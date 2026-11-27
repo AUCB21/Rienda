@@ -1,7 +1,7 @@
 import tempfile
 from pathlib import Path
 from urllib.error import URLError
-import config, history, loop, main, services, tools
+import config, history, llm, loop, main, services, tools
 import tools.checkpoint, tools.guard, tools.read, tools.search, tools.shell, tools.web, tools.write
 
 config.OUT = Path(tempfile.mkdtemp()).resolve()
@@ -26,7 +26,7 @@ def fake_llm(req, **kw):  # the model server: props, /apply-template = message c
     elif "/slots/" in u: out = {}
     else: out = {"tokens": [0] * (len(json.loads(req.data)["content"]) // 4)}
     return io.BytesIO(json.dumps(out).encode())
-loop.urlopen = fake_llm
+loop.urlopen = llm.urlopen = fake_llm
 real_urlopen = services.urlopen
 def probe_urlopen(req, **kw):  # status() probes the model server and SearXNG: never the real ones; the embedder (recall) stays real
     if getattr(req, "full_url", req).startswith((config.LLM_URL.removesuffix("/v1"), config.SEARX)): raise URLError("test")
@@ -1104,7 +1104,7 @@ assert config.read_json(config.SETTINGS) == moved and config.migrate_settings() 
 assert {k: config.cfg()[k] for k in ("temperature", "result_chars", "tokens_per_call", "cmd_timeout", "answer_tokens")} == {"temperature": 0.9, "result_chars": 5000, "tokens_per_call": 256, "cmd_timeout": 7, "answer_tokens": 6144}
 config.save_settings({"mode": "remote"})  # switching mode changes cfg(): the shared keys stay, the saved Local ones and Local's limits don't apply
 c = config.cfg()
-assert (c["mode"], c["instructions"], c["temperature"], c["tokens_per_call"], c["fail_limit"], c["all_browser_tools"]) == ("remote", "hi", 0.4, 0, 0, True)
+assert (c["mode"], c["instructions"], c["temperature"], c["tokens_per_call"], c["fail_limit"], c["all_browser_tools"]) == ("remote", "hi", None, 0, 0, True)  # Remote's sampling is unset (null = not sent) until the user sets it
 config.save_settings({"temperature": 1.2, "fail_limit": 5})  # saved under the active mode only
 saved = config.read_json(config.SETTINGS)
 assert saved["remote"] == {"temperature": 1.2, "fail_limit": 5} and saved["local"] == moved["local"] and "lan" not in saved and saved["mode"] == "remote" and "temperature" not in saved
@@ -1125,4 +1125,88 @@ dev = (tmpd / "dev-etc").as_posix()
 assert probe(RIENDA_ETC=str(tmpd / "dev-etc"), RIENDA_PORT="8001") == [dev, f"{dev}/agent.db", f"{dev}/settings.json", f"{dev}/permissions.json", f"{dev}/llama.log", "8001"]
 home = Path(__file__).resolve().parent.parent.as_posix()
 assert probe() == [f"{home}/etc", f"{home}/etc/agent.db", f"{home}/etc/settings.json", f"{home}/etc/permissions.json", f"{home}/etc/llama.log", "8000"]
+# 2.1 llm.py: the providers table, the active model of each mode and its errors, extras, counting and calibration, the settings of models and sampling
+import math
+assert {k: (p["format"], p["key"]) for k, p in llm.PROVIDERS.items()} == {"gemini": ("openai", "GEMINI_API_KEY"), "anthropic": ("anthropic", "ANTHROPIC_API_KEY"), "openai": ("openai", "OPENAI_API_KEY"), "lan": ("openai", "LAN_API_KEY"), "local": ("llama", None)}
+assert [llm.PROVIDERS[k]["url"] for k in ("gemini", "anthropic", "openai")] == ["https://generativelanguage.googleapis.com/v1beta/openai/", "https://api.anthropic.com/v1", "https://api.openai.com/v1"]
+assert config.REMOTE_PROVIDERS == ("gemini", "anthropic", "openai") and set(config.REMOTE_PROVIDERS) <= set(llm.PROVIDERS) and set(llm.PROVIDERS) - set(config.REMOTE_PROVIDERS) == {"lan", "local"}
+env_saved, settings_saved = dict(config.ENV), config.SETTINGS
+config.SETTINGS = tmpd / "s21.json"
+config.ENV.clear()
+config.save_settings({"mode": "lan"})
+refuses(llm.active, "no model selected: choose one in Settings (model)")
+config.save_settings({"model": "q", "models": [{"id": "q", "context": 8192}]})
+refuses(llm.active, "LAN_URL is not set")
+config.ENV["LAN_URL"] = "http://h:1/v1"
+assert llm.active() == {"provider": "lan", "format": "openai", "url": "http://h:1/v1", "key": "none", "model": "q", "context": 8192}  # a keyless LAN server: "none"
+config.ENV["LAN_API_KEY"] = "k1"
+assert llm.active()["key"] == "k1" and llm.active(config.cfg())["context"] == 8192
+config.save_settings({"model": "zz"})
+refuses(llm.active, "'zz' is not in the models list")
+config.save_json(config.SETTINGS, config.read_json(config.SETTINGS) | {"lan": {"model": "q", "models": [{"id": "q"}]}})  # edited by hand: no context
+refuses(llm.active, "no context window for 'q': set it in Settings (models)")
+config.save_settings({"mode": "remote"})  # the default list: Gemini
+refuses(llm.active, "GEMINI_API_KEY is not set")
+config.ENV["GEMINI_API_KEY"] = "g1"
+assert llm.active() == {"provider": "gemini", "format": "openai", "url": llm.PROVIDERS["gemini"]["url"], "key": "g1", "model": "gemini-3.8-flash", "context": 1048576}
+config.save_settings({"model": "claude-x", "models": [{"id": "claude-x", "provider": "anthropic", "context": 200000}, {"id": "gpt-x", "provider": "openai", "context": 400000}]})
+refuses(llm.active, "the anthropic format isn't implemented yet")
+config.save_settings({"model": "gpt-x"})
+refuses(llm.active, "OPENAI_API_KEY is not set")
+config.ENV["OPENAI_API_KEY"] = "o1"
+assert (llm.active()["url"], llm.active()["key"]) == ("https://api.openai.com/v1", "o1")
+config.save_settings({"mode": "local"})
+assert llm.active() == {"provider": "local", "format": "llama", "url": config.LLM_URL, "key": "none", "model": "m", "context": 65536}  # /props: the model path's stem and n_ctx
+assert llm.extras("llama", True) == {"top_k": 20, "min_p": 0.0, "timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
+assert llm.extras("llama", False)["chat_template_kwargs"] == {"enable_thinking": False} and llm.extras("openai", True) == llm.extras("anthropic", True) == {}
+# counting: Local exact (the fake server: 1 token per 4 chars), others chars x ratio, recalibrated by every call's usage.prompt_tokens, per model id
+m21 = [{"role": "user", "content": "a" * 100}]
+al, ao, ao2 = {"format": "llama", "model": "m"}, {"format": "openai", "model": "calib-1"}, {"format": "openai", "model": "calib-2"}
+llm.RATIO.clear()
+chars = llm.size(m21, [])
+assert llm.count(al, m21, [], False) == 25 and llm.text_tokens(al, "a" * 40) == 10
+assert llm.count(ao, m21, [], False) == math.ceil(chars / 3.5) and llm.text_tokens(ao, "a" * 35) == 10
+class Fake21:
+    def __init__(self, chunks): self.chunks, self.kw, self.chat = chunks, [], NS(completions=NS(create=self.create))
+    async def create(self, **kw): self.kw.append(kw); return Stream(self.chunks)
+usage21 = lambda p, c, cached=None: NS(choices=[], usage=NS(prompt_tokens=p, completion_tokens=c, prompt_tokens_details=NS(cached_tokens=cached) if cached is not None else None))
+async def deltas(cl, a, *args): return [d async for d in llm.stream(cl, a, *args)]
+config.save_settings({"mode": "remote"})
+fk = Fake21([chunk(text="hi"), chunk(finish="stop"), usage21(120, 3, 100)])
+ds = asyncio.run(deltas(fk, ao, m21, [{"type": "function"}], False, 99, True))
+assert [d.get("content") for d in ds[:1]] == ["hi"] and ds[1]["finish"] == "stop" and ds[2] == {"usage": {"prompt": 120, "completion": 3, "cached": 100}}
+(kw,) = fk.kw  # the capped turn of an openai-format server: no tools, no tool_choice, usage asked for, no llama field, sampling only when set (Remote's are unset)
+assert kw == {"model": "calib-1", "messages": m21, "stream": True, "max_tokens": 99, "stream_options": {"include_usage": True}}, kw
+assert llm.RATIO == {"calib-1": 120 / llm.size(m21, None)} and llm.count(ao, m21, [], False) == math.ceil(chars * 120 / llm.size(m21, None)) and llm.count(ao2, m21, [], False) == math.ceil(chars / 3.5)  # calibrated on what was sent (no tools); another model keeps the start ratio
+asyncio.run(deltas(Fake21([usage21(60, 1)]), ao, m21, [], False, 9, False))
+assert llm.RATIO["calib-1"] == 60 / chars  # recalibrated after every call
+config.save_settings({"mode": "local"})
+fk = Fake21([chunk(text="x")])
+asyncio.run(deltas(fk, {"format": "llama", "model": "m"}, m21, [{"type": "function"}], True, 99, True))  # Local keeps tools with tool_choice none, and the llama fields
+assert fk.kw[0]["tools"] == [{"type": "function"}] and fk.kw[0]["tool_choice"] == "none" and fk.kw[0]["model"] == "local" and fk.kw[0]["extra_body"] == llm.extras("llama", True) and "stream_options" not in fk.kw[0] and (fk.kw[0]["temperature"], fk.kw[0]["top_p"]) == (0.5, 0.95)  # the thinking pair
+# settings: models and the selected model per mode, sampling a number or null
+config.SETTINGS = tmpd / "s21b.json"
+config.save_settings({"mode": "remote"})
+c = config.cfg()
+assert c["model"] == "gemini-3.8-flash" and c["models"] == [{"id": i, "provider": "gemini", "context": 1048576} for i in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen")] and all(c[k] is None for k in config.SAMPLING)
+d = config.defaults("lan")
+assert (d["model"], d["models"], d["temperature"], d["top_p_think"]) == ("", [], 0.4, 0.95) and config.defaults()["models"] == [] and {"model", "models"} <= config.MODE_KEYS
+config.save_settings({"temperature": 0.7, "top_p": None, "model": "gemini-3.6-flash"})
+assert (config.cfg()["temperature"], config.cfg()["top_p"], config.cfg()["model"]) == (0.7, None, "gemini-3.6-flash") and config.read_json(config.SETTINGS)["remote"] == {"temperature": 0.7, "top_p": None, "model": "gemini-3.6-flash"}
+config.save_settings({"mode": "lan", "models": [{"id": "a", "context": 4096}, {"id": "b", "context": 1}], "model": "a", "temperature": None, "top_p_think": 0.5})
+assert config.read_json(config.SETTINGS)["lan"] == {"models": [{"id": "a", "context": 4096}, {"id": "b", "context": 1}], "model": "a", "temperature": None, "top_p_think": 0.5}
+config.save_settings({"mode": "local", "temperature": None}); assert config.cfg()["temperature"] is None  # null in any mode
+before = config.read_json(config.SETTINGS)
+ok = {"id": "a", "context": 4096}
+for bad, msg in [({"models": "x"}, "must be a list"), ({"models": ["a"]}, "each model must have exactly"), ({"models": [ok | {"provider": "gemini"}]}, "exactly ['context', 'id']"), ({"models": [{"id": "a"}]}, "each model must have"),
+                 ({"models": [ok | {"id": ""}]}, "non-empty string"), ({"models": [ok | {"id": 5}]}, "non-empty string"), ({"models": [ok | {"context": 0}]}, "at least 1"), ({"models": [ok | {"context": 1.5}]}, "whole number"),
+                 ({"models": [ok | {"context": True}]}, "whole number"), ({"models": [ok | {"context": "8"}]}, "whole number"), ({"models": [ok, ok]}, "unique"), ({"model": 5}, "model must be a str"),
+                 ({"temperature": "hot"}, "must be a number or null"), ({"top_p": True}, "must be a number or null"), ({"top_p": 0}, "between 0.01 and 1"), ({"temperature": 9}, "between 0 and 2"),
+                 ({"answer_tokens": None}, "must be a number"), ({"fail_limit": None}, "must be a number"), ({"mode": "remote", "models": [{"id": "a", "context": 1}]}, "exactly ['context', 'id', 'provider']"),
+                 ({"mode": "remote", "models": [{"id": "a", "context": 1, "provider": "cloud"}]}, "provider of a must be one of"), ({"mode": "remote", "model": "x", "temperature": "bad"}, "must be a number or null")]:
+    refuses(lambda: config.save_settings(bad), msg)
+    assert config.read_json(config.SETTINGS) == before, bad  # nothing half-saved
+config.save_settings({"mode": "remote", "models": [{"id": "c", "provider": "anthropic", "context": 200000}, {"id": "d", "provider": "openai", "context": 1}]})
+assert [m["id"] for m in config.cfg()["models"]] == ["c", "d"]
+config.ENV.clear(); config.ENV.update(env_saved); config.SETTINGS = settings_saved
 print("ok")

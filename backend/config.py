@@ -97,7 +97,10 @@ EMBED_CHARS = 6000  # input cut, well inside the window even for dense text (800
 
 
 MODES = ("local", "lan", "remote")  # one at a time: settings.json = shared keys + "mode" + one dict of MODE_KEYS per mode
-MODE_KEYS = {"temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens", "tokens_per_call", "fail_limit", "search_budget", "search_unread",
+SAMPLING = ("temperature", "temperature_think", "top_p", "top_p_think")  # a number, or None = not sent (the provider's default); Remote's default
+REMOTE_PROVIDERS = ("gemini", "anthropic", "openai")  # llm.PROVIDERS minus lan and local: what a Remote model entry may name
+GEMINI = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen")  # Remote's default list; input window 1,048,576 on all three (aistudio.google.com/docs/models, 2026-11-27)
+MODE_KEYS = {"model", "models", "temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens", "tokens_per_call", "fail_limit", "search_budget", "search_unread",
              "result_chars", "past_result_chars", "page_chars", "all_browser_tools", "verified_ending"}
 LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remote): 0 = off; all_browser_tools and verified_ending are on/off
     "tokens_per_call": (512, 0),  # tool-call cap per task = n_ctx // this (64K ctx: 128, 128K: 256); stops loops. Not told to the model, so it doesn't stop early
@@ -130,7 +133,9 @@ def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all
         "cache_days": 14,  # tool results cached per chat (history.cached) are reused this long, then purged when the DB opens
         "slots_keep": 5,  # newest prompt-cache files kept (~700 MB each at 31K tokens)
         "confirm_tools": sorted(CONFIRM),
-    } | {k: v[mode == "remote"] for k, v in LIMITS.items()}
+        "model": GEMINI[0] if mode == "remote" else "",  # the selected id and the mode's list; Local uses neither (the model is whatever the launcher runs). LAN entries: {"id", "context"}; Remote's add "provider"
+        "models": [{"id": m, "provider": "gemini", "context": 1048576} for m in GEMINI] if mode == "remote" else [],
+    } | {k: v[mode == "remote"] for k, v in LIMITS.items()} | {k: None for k in SAMPLING if mode == "remote"}
 
 
 def cfg():  # read per use: changes saved in the page apply to the next question or command. Defaults | the file's shared keys | the active mode's saved keys
@@ -153,12 +158,22 @@ def save_settings(
     d = defaults(mode)  # refuses an unknown mode
     for k, v in changes.items():
         assert k in d, f"unknown setting: {k}"
+        if k in SAMPLING and v is None:  # not sent: the provider's default
+            continue
         if k in RANGES:  # a float setting takes an int from JSON, never a bool
-            assert type(v) in ((int, float) if type(d[k]) is float else (int,)), f"{k} must be a number"
+            assert type(v) in ((int, float) if k in SAMPLING or type(d[k]) is float else (int,)), f"{k} must be a number" + (" or null" if k in SAMPLING else "")
             lo, hi = RANGES[k]
             assert lo <= v and (hi is None or v <= hi), f"must be at least {lo}" if hi is None else f"must be between {lo} and {hi}"  # shown under the field, which names it
         else:
             assert type(v) is type(d[k]), f"{k} must be a {type(d[k]).__name__}"
+    if "models" in changes:  # entries {"id", "context"} (+ "provider" in Remote): unique non-empty ids, a whole context of at least 1
+        keys = {"id", "context", "provider"} if mode == "remote" else {"id", "context"}
+        for m in changes["models"]:
+            assert isinstance(m, dict) and set(m) == keys, f"each model must have exactly {sorted(keys)}"
+            assert isinstance(m["id"], str) and m["id"].strip(), "model id must be a non-empty string"
+            assert type(m["context"]) is int and m["context"] >= 1, f"context of {m['id']} must be a whole number of at least 1"
+            assert mode != "remote" or m["provider"] in REMOTE_PROVIDERS, f"provider of {m['id']} must be one of {REMOTE_PROVIDERS}"
+        assert len({m["id"] for m in changes["models"]}) == len(changes["models"]), "model ids must be unique"
     assert changes.get("system_prompt", "x").strip(), "system prompt can't be empty"
     assert all(isinstance(t, str) and t for t in changes.get("confirm_tools", [])), (
         "confirm_tools must be tool names"
