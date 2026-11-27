@@ -1338,7 +1338,7 @@ for status, msg in [(400, "This model's maximum context length is 4 tokens, you 
             asyncio.run(loop.run("boom", emit=ev.append, control=ctl, log=logs.append, chat="lanchat"))
         raise SystemExit("provider error not raised")
     except llm.ProviderError as e:
-        assert str(e) == msg and len(FakeOpenAI.reqs) == 1, (str(e), len(FakeOpenAI.reqs))
+        assert str(e) == msg and llm.LAST["error"] == msg and len(FakeOpenAI.reqs) == 1 and KEY not in str(e), (str(e), len(FakeOpenAI.reqs))
         fails.append("".join(traceback.format_exception(e)))
 FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [(500, {"detail": "plain"})]  # no error.message: the body as it came
 try:
@@ -1397,7 +1397,25 @@ FakeOpenAI.replies[:] = [no_usage]
 assert main.api_test(what="model")["text"].endswith(" ms")  # nothing reported: no made-up tok/s
 FakeOpenAI.replies[:] = [(429, {"error": {"message": "quota exceeded for today"}})]
 refuses(lambda: main.api_test(what="model"), "quota exceeded for today")
-assert main.status()["last_error"] == "quota exceeded for today"
+assert main.status()["last_error"] == "quota exceeded for today" and KEY not in main.status()["last_error"]
+GEM = "You exceeded your current quota.\nlimit: 5, model: gemini-4-hydrogen\nPlease retry in 3.41s. https://ai.google.dev/gemini-api/docs/rate-limits"
+gem429 = (429, [{"error": {"code": 429, "message": GEM, "status": "RESOURCE_EXHAUSTED", "details": [{"@type": "x", "violations": []}]}}])  # Gemini's list-shaped error body
+FakeOpenAI.replies[:] = [gem429]
+try: main.api_test(what="model")
+except AssertionError as e: assert str(e) == GEM and KEY not in str(e), str(e)  # the inner message only, not the raw JSON
+else: raise SystemExit("no error")
+assert main.status()["last_error"] == GEM
+async def run_events():  # the run's error event, as the page receives it
+    r = await main.api_run(task="q", think=False, chat="rl429", project=None)
+    return "".join([c.decode() if isinstance(c, bytes) else c async for c in r.body_iterator])
+FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [gem429]
+out = asyncio.run(run_events())
+assert json.dumps(GEM)[1:-1] in out and "RESOURCE_EXHAUSTED" not in out and KEY not in out and len(FakeOpenAI.reqs) == 1, out  # the inner message in the event; no retry
+FakeOpenAI.replies[:] = [(400, {"error": {"message": "bad request"}})]
+assert '"error": "bad request"' in asyncio.run(run_events())  # a dict body as before
+class Resp: text = "<html>gateway down</html>"
+assert llm.verbatim(NS(body=None, response=Resp)) == "<html>gateway down</html>" and llm.verbatim(NS(body=[], response=Resp)) == Resp.text and llm.verbatim(NS(body=[{"x": 1}], response=Resp)) == Resp.text  # no message: the raw text
+seen.append(out)
 config.ENV["LAN_URL"] = "http://127.0.0.1:1/v1"
 refuses(lambda: main.api_test(what="model"), "can't reach http://127.0.0.1:1/v1")
 config.ENV["LAN_URL"] = f"http://127.0.0.1:{srv.server_port}/v1"
@@ -1412,6 +1430,9 @@ r = main.api_test(what="model")["text"]
 assert r.startswith("gemini-3.8-flash · 1,048,576 context · ") and FakeOpenAI.reqs[0]["auth"] == "Bearer g-secret" and main.status()["last_error"] is None
 assert len(wreqs) == 1 and main.api_models()["models"][0]["context"] == 1048576 and len(wreqs) == 1  # Test filled the cache; the list reads it
 seen.append(r + json.dumps(main.status()) + json.dumps([q.full_url for q in wreqs]))
+FakeOpenAI.replies[:] = [(429, {"error": {"message": "free tier exhausted"}})]
+refuses(lambda: main.api_test(what="model"), "free tier exhausted")
+seen.append(llm.LAST["error"])
 llm.WINDOWS.clear(); wanswer[0] = urllib.error.HTTPError("u", 403, "x", {}, io.BytesIO(b"permission denied"))
 refuses(lambda: main.api_test(what="model"), "gemini model gemini-3.8-flash: HTTP 403: permission denied")
 try: main.api_test(what="model")

@@ -21,8 +21,9 @@ class ProviderError(Exception):  # a provider's error answer (400 context length
     pass
 
 
-def verbatim(e):  # the provider's message: a JSON body's error.message, else the response text (the SDK's e.message adds "Error code: N - ")
-    b = e.body.get("error", e.body) if isinstance(e.body, dict) else e.body
+def verbatim(e):  # the provider's message: a JSON body's error.message, else the response text (the SDK's e.message adds "Error code: N - "). Gemini's body is a list: [{"error": {...}}]
+    b = e.body[0] if isinstance(e.body, list) and e.body else e.body
+    b = b.get("error", b) if isinstance(b, dict) else b
     return b["message"] if isinstance(b, dict) and isinstance(b.get("message"), str) and b["message"] else e.response.text
 
 

@@ -51,7 +51,7 @@ code, kbd { font-family:var(--mono) }
 .ic-s { width:.9375rem; height:.9375rem }
 .tag { font:500 .6875rem/1 var(--mono); color:var(--accent-t) }
 .muted { color:var(--muted); font-size:.8125rem }
-.error { color:var(--bad); white-space:pre-wrap }
+.error { color:var(--bad); white-space:pre-wrap; overflow-wrap:anywhere }  /* provider messages: newlines kept, long URLs wrap */
 .row { display:flex; align-items:center; gap:.75rem; margin-top:.625rem }
 h1 { font-size:1rem; font-weight:600; color:var(--ink-hi); margin:0; flex:1 }  /* bar titles: the chat header, dialog headers */
 h1, h2, h3, h4, h5, h6, legend { text-wrap:balance } b { font-weight:600 }  /* weights in use: 400, 500, 600 */
