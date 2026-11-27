@@ -335,7 +335,7 @@ export default function Chat({ s, files, chat, project, onProject, pairs, live, 
     dur(Math.round((Date.now() - metrics.t0) / 1000)), `${(metrics.gen ?? 0).toLocaleString()} tokens`, metrics.phase,
   ].join(" · ");
   const metricsTail = metrics && [
-    metrics.model, `step ${metrics.step}/${metrics.steps}`,
+    metrics.model, `step ${metrics.step}${metrics.steps != null ? `/${metrics.steps}` : ""}`,
     metrics.ctx != null && `${metrics.ctx.toLocaleString()} / ${metrics.n_ctx.toLocaleString()} ctx`,
     metrics.tps != null && `${metrics.tps} t/s`,
   ].filter(Boolean).join(" · ");

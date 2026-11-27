@@ -287,7 +287,7 @@ async def run(
     n_ctx, model = a["context"], a["model"]
     answer_tokens = lim["answer_tokens"]  # the cap on one reply and the room kept free in n_ctx for it
     assert n_ctx > answer_tokens, f"n_ctx {n_ctx} leaves no room for a prompt (need > {answer_tokens})"
-    max_calls = n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else 0  # 0 = no cap on tool calls
+    max_calls = n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None  # None = no cap on tool calls
     used = dict.fromkeys(("prompt_tokens", "completion_tokens", "cached_tokens"), 0)  # outside Local: what the provider's usage reported, summed over the run
     budget = None  # the newest context-budget event, saved in stats
     stats = lambda: {
@@ -361,7 +361,7 @@ async def run(
                 note({"type": "inject", "text": m})
             asked = control["answer_now"]
             capped = (
-                0 < max_calls <= calls or forced or asked
+                (max_calls is not None and max_calls <= calls) or forced or asked
             )  # cap reached, too many failures or answer-now: one last turn without tools, so the run ends with an answer
             if capped:
                 why = "answer requested" if asked else "too many tool calls failed" if forced else f"cap of {max_calls} tool calls reached"
@@ -522,7 +522,7 @@ async def run(
                 RUN.get()["web"] |= is_web(name)
                 step_note = lambda e, s=item["step"]: note(e | {"step": s})  # events of this call, for the page to attach to it
                 item["text"] = f"{name} {c['function']['arguments'][:200]}"  # show() may have listed it with partial arguments
-                log(f"> [{item['step']}/{max_calls}] {item['text']}")
+                log(f"> [{item['step']}/{max_calls or '-'}] {item['text']}")
                 trace.append(item)
                 raw = c["function"]["arguments"]
                 salvaged = False  # a cut-off write_file whose whole lines are saved

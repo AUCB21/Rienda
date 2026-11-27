@@ -962,10 +962,10 @@ loop.TOOLS["fetch_page"] = real_fp
 # 1.3 limits: each is off at its off value and respected at N (search_budget and search_unread are tested with the searches above)
 Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="ran")]))
 clickn = lambda n: Stream([chunk([NS(index=i, id=f"c{i}", function=NS(name="browser_click", arguments=json.dumps({"ref": f"e{i}"}))) for i in range(n)])])
-for tpc, n, hit in [(8192, 8, True), (8192, 7, False), (0, 8, False)]:  # 64K context // 8192 = 8 tool calls; 0 = no cap (the meta event says steps 0)
+for tpc, n, hit in [(8192, 8, True), (8192, 7, False), (0, 8, False)]:  # 64K context // 8192 = 8 tool calls; 0 = no cap (the meta event says steps null)
     config.save_settings({"tokens_per_call": tpc})
     script(clickn(n), Stream([chunk(text="final")]))
-    assert choices == ["auto", "none" if hit else "auto"] and [e["steps"] for e in ev if e["type"] == "meta"] == [65536 // tpc if tpc else 0], (tpc, n, choices)
+    assert choices == ["auto", "none" if hit else "auto"] and [e["steps"] for e in ev if e["type"] == "meta"] == [65536 // tpc if tpc else None], (tpc, n, choices)
 config.save_settings({"tokens_per_call": 512})
 Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="### Error\nref not found")]))
 for fl, n, hit in [(3, 3, True), (3, 2, False), (0, 6, False)]:  # failure score forces the answer at fail_limit; 0 = never

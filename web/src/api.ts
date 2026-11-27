@@ -7,7 +7,7 @@ export const post = (url: string, body = {}) =>
 export type Item = { type: string; text: string; out?: string; open?: boolean; id?: string; options?: Record<string, string>; chosen?: string; step?: number; choice?: string; label?: string; at?: string; draft?: string };  // draft: live text of a write_file/edit_file call still being written
 // one SSE event of a run: backend/config.py EVENTS lists the same names (emit refuses any other)
 export type Ev =
-  | { type: "meta"; model: string; n_ctx: number; steps: number }
+  | { type: "meta"; model: string; n_ctx: number; steps: number | null }
   | { type: "step" | "stopped" }
   | { type: "reasoning" | "content" | "nar" | "diff" | "inject" | "warn"; text: string }  // nar, diff, inject, warn are kept as trace Items
   | { type: "tool"; text: string; step?: number }  // a notice ("compacting context…") has no step
@@ -25,7 +25,7 @@ export type Budget = { n: number; limit: number; n_ctx: number; parts: Record<st
 export type Stats = { model: string; prompt_tps: number; gen_tps: number; seconds: number; budget?: Budget };  // the turn's last budget is saved with it
 export type Pair = { id?: number; question: string; answer: string; rating?: number; trace?: Item[]; reasoning?: string; stats?: Stats };  // id: the turn, for /api/rate
 export type SearchHit = { chat: string; snippet: string };  // /api/search
-export type Metrics = { model: string; n_ctx: number; steps: number; step: number; ctx?: number; tps?: number; frac?: number; gen?: number; phase?: string; t0: number };
+export type Metrics = { model: string; n_ctx: number; steps: number | null; step: number; ctx?: number; tps?: number; frac?: number; gen?: number; phase?: string; t0: number };
 export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segment
 export type FileItem = { name: string; path: string; url: string; adds?: number; dels?: number; diff?: string };  // a file of the chat's workspace (/api/files); the newest 10 changed since the last checkpoint carry their counts and patch
 export type Live = { chat: string; task: string; items: Item[]; budget?: Budget };
