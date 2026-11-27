@@ -365,7 +365,7 @@ async def api_run(
                 e, BaseExceptionGroup
             ):  # anyio wraps the real error; show the innermost one
                 e = e.exceptions[0]
-            msg = str(e) if isinstance(e, llm.ProviderError) else f"{type(e).__name__}: {e}"  # a provider's answer is the message itself ("Rate limited by Gemini: ...")
+            msg = str(e) if isinstance(e, llm.ProviderError) else f"{type(e).__name__}: {e}"  # a provider's answer is the message itself, without the exception's name
             if (isinstance(e, URLError) and not isinstance(e, HTTPError)) or "Connection" in type(e).__name__:  # the model server is down or still loading
                 msg += " — can't reach the model server; is it running (and finished loading)?"
             print(f"= ERROR: {msg}", file=sys.stderr)

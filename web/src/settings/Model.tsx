@@ -37,14 +37,14 @@ function ModeSwitch({ p }: { p: P }) {
 }
 
 // a labelled cell of a model row: the label shows only when the rows stack (<=40em); the header row labels the columns above
-const Cell = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="mcell"><span className="mlab">{label}</span>{children}</div>;
+const Cell = ({ label, empty, children }: { label: string; empty?: boolean; children: React.ReactNode }) => <div className={"mcell" + (empty ? " is-empty" : "")}><span className="mlab">{label}</span>{children}</div>;  // empty: keeps its grid column, but is gone when stacked
 
 // a LAN model's context window: formatted text and a pencil; the number box exists only while editing (Enter or blur saves, Esc cancels, an empty box drops it)
-function Ctx({ id, context, save }: { id: string; context: number | null; save: (n: number) => Promise<boolean> }) {
+function Ctx({ id, context, save, clear }: { id: string; context: number | null; save: (n: number) => Promise<boolean>; clear: () => void }) {
   const [edit, setEdit] = useState(false), btn = useRef<HTMLButtonElement>(null), back = useRef(false), busy = useRef(false);
   useEffect(() => { if (!edit && back.current) { back.current = false; btn.current?.focus(); } }, [edit]);  // after Enter or Esc the pencil takes the focus back
   const open = () => { busy.current = false; setEdit(true); };
-  const close = (refocus: boolean) => { back.current = refocus; setEdit(false); };
+  const close = (refocus: boolean) => { back.current = refocus; setEdit(false); clear(); };  // a cancel or a save leaves no stale refusal under the row
   const commit = async (el: HTMLInputElement, refocus: boolean) => {
     if (busy.current) return;
     const n = el.value === "" ? 0 : el.valueAsNumber;
@@ -94,7 +94,7 @@ function Lan({ p }: { p: P }) {
       <Head cols={["Model", "Context window (tokens)"]} />
       <div role="radiogroup" aria-label="Model">
         {ids.map(id => <Pick key={id} p={p} id={id} need={saved.get(id) == null}>
-          <Cell label="Context window (tokens)"><Ctx id={id} context={saved.get(id) ?? null} save={n => ctx(id, n)} /></Cell>
+          <Cell label="Context window (tokens)"><Ctx id={id} context={saved.get(id) ?? null} save={n => ctx(id, n)} clear={p.clear} /></Cell>
         </Pick>)}
       </div>
     </div>}
@@ -124,7 +124,7 @@ function Remote({ p }: { p: P }) {
       <div role="radiogroup" aria-label="Model">
         {a.models.map(m => <Pick key={m.id} p={p} id={m.id}>
           <Cell label="Provider"><span className="muted">{PROVIDER[m.provider as keyof typeof PROVIDER].name}</span>{keyMissing(p, m.provider) && <SLink to="providers">Key missing</SLink>}</Cell>
-          <Cell label="Context window">{win.get(m.id) != null && <span className="muted">{win.get(m.id)!.toLocaleString()} tokens</span>}</Cell>
+          <Cell label="Context window" empty={win.get(m.id) == null}>{win.get(m.id) != null && <span className="muted">{win.get(m.id)!.toLocaleString()} tokens</span>}</Cell>
           <div className="mcell mact"><IconButton label={"Remove " + m.id} title="Remove" className="iconbtn-s" onClick={() => p.save("add", put(a.models.filter(x => x.id !== m.id), a.model === m.id ? { model: "" } : {}))}><X className="ic-s" /></IconButton></div>
         </Pick>)}
       </div>

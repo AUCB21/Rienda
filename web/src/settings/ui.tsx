@@ -76,9 +76,10 @@ export function TestRow({ what, title, desc, done }: { what: "model" | "search";
     setT(await post("/api/test", { what }).then(x => ({ text: x.text as string }), (x: Error) => ({ text: x.message, bad: !SETUP.test(x.message) })));  // a missing setting is a step to do, not a failure: no error color
     done?.();
   };
-  return <Row title={title} desc={desc}>
-    <button disabled={t?.busy} onClick={run}>{t?.busy ? "Testing…" : "Test"}</button>
-    <div role="status" className={t?.bad ? "error" : "muted"}>{t?.text}</div></Row>;
+  return <>
+    <Row title={title} desc={desc}><button disabled={t?.busy} onClick={run}>{t?.busy ? "Testing…" : "Test"}</button></Row>
+    <div role="status" className={"test-out " + (t?.bad ? "error" : "muted")}>{t?.text}</div>  {/* under the row, full width: a provider's message can be long */}
+  </>;
 }
 
 export function Add({ ph, onAdd, list }: { ph: string; onAdd: (v: string) => void; list?: string }) {
