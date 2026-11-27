@@ -102,7 +102,7 @@ imports stay flat (`import config as C`, `from tools import ...`). `config.HOME`
 |---|---|---|
 | `main.py` | 531 | FastAPI routes, SSE streaming, run orchestration (`RUNS`, `STEER`, `TASKS`), startup, `undo` CLI |
 | `config.py` | 382 | Paths (`C.NAME`), knobs, settings keyed by mode, `.env` keys (`ENV`, never `os.environ`), permissions, web taint, memory facts/notes |
-| `llm.py` | 183 | The model call: `PROVIDERS`, `active()` (provider, model, context, resolved once per run), `client()`, `stream()` (normalized deltas), `complete()`, token counts (Local exact, others estimated and calibrated from usage), `get_models()` |
+| `llm.py` | 209 | The model call: `PROVIDERS`, `active()` (provider, model, context, resolved once per run), `window()` (a Remote model's context window read from its provider, cached per process), `verbatim()` (the provider's error message, Gemini's list-shaped body unwrapped), `client()`, `stream()` (normalized deltas), `complete()`, token counts (Local exact, others estimated and calibrated from usage), `get_models()` |
 | `loop.py` | 629 | `run()`, system prompt, context budget (`budget` events), compaction, MCP spawn, tool dispatch, prompt-cache slots (Local) |
 | `history.py` | 251 | SQLite chat store, FTS5 search, vector search, hybrid recall, cache, rating, chat meta |
 | `services.py` | 166 | SearXNG start/stop, llama-server start/stop, embedding server, GPU sampler (`GPU`, see "GPU and spill") |
@@ -123,8 +123,8 @@ Shared paths/knobs: `import config as C`, tests repoint them (`config.OUT = ...`
 
 1. `POST /api/run` (`main.api_run`): 409 if the chat already runs. Creates `RUNS[chat]`, starts `work()` as a task,
    streams events to the caller over SSE. Other tabs/reloads join with `POST /api/attach` (replays the run's events).
-2. `loop.run()`: resolves the model once (`llm.active()`: Local reads `/props`; LAN and Remote take the model and its
-   context window from settings), spawns Playwright MCP, restores the chat's prompt-cache slot (Local), builds the
+2. `loop.run()`: resolves the model once (`llm.active()`: Local reads `/props`; LAN takes the model and its context
+   window from settings; Remote takes the model from settings and its window from the provider, `llm.window()`), spawns Playwright MCP, restores the chat's prompt-cache slot (Local), builds the
    system prompt (memory facts, project, tools), emits `meta` (`steps` is null when there's no tool-call cap).
    Outside Local a provider error ends the run with the provider's own message: no retry, no fallback.
 3. Each step: drain steering messages (`inject`), check the tool-call cap / answer-now, compact if needed, trim old tool
@@ -198,7 +198,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 | Method | Path | What |
 |---|---|---|
 | GET | `/api/status` | Health, mode, `last_error` (the newest provider error, until the next success), models, chats list, active runs, servers (model and SearXNG probed concurrently: ~2 s when both are down), the latest GPU reading; each call keeps the GPU sampler awake. Health per mode: Local probes llama-server, LAN `GET {LAN_URL}/models`, Remote never touches the network (`ready` when the key is set, else `not set up`) |
-| GET | `/api/models` | The active mode's models: Local the launch scripts, LAN the server's ids with their context from settings (null until set), Remote the saved list with `key_missing` |
+| GET | `/api/models` | The active mode's models: Local the launch scripts, LAN the server's ids with their context from settings (null until set), Remote the saved list with `key_missing` and `context` (the window a Test or run has read, else null; no network call) |
 | GET | `/api/files?project=` | The chat's workspace (its project folder, or `out/`): newest 300 of the first 5000 files, gitignored and secret-looking ones left out. In a project the top 10 carry `adds`/`dels`/`diff` against the newest checkpoint |
 | GET | `/api/search?q=` | FTS5 keyword search over past turns |
 | GET | `/api/shot` | Latest screenshot |
