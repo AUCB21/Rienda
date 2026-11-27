@@ -25,6 +25,14 @@ def verbatim(e):  # the provider's message: a JSON body's error.message, else th
     return b["message"] if isinstance(b, dict) and isinstance(b.get("message"), str) and b["message"] else e.response.text
 
 
+LAST = {"error": None}  # the newest provider error, until the next success: status shows it beside the mode
+
+
+def fail(e):
+    LAST["error"] = verbatim(e)
+    return ProviderError(LAST["error"])
+
+
 START_RATIO = 1 / 3.5  # tokens per char before a model's first call has been measured
 RATIO = {}  # model id -> tokens per char, recalibrated from usage.prompt_tokens after every call
 
@@ -73,6 +81,10 @@ def active(c=None):  # the mode's model, resolved once per run: provider, format
 
 def client(a):  # one per run (async with): explicit key and URL, never the environment's. Retries off outside Local: a provider error ends the run
     return AsyncOpenAI(base_url=a["url"], api_key=a["key"], **({} if a["format"] == "llama" else {"max_retries": 0}))
+
+
+def models_request(url, key):  # GET {url}/models, the key as a Bearer token when there is one (the same call lists models and checks a LAN server is up)
+    return Request(url.rstrip("/") + "/models", headers={"Authorization": f"Bearer {key}"} if key and key != "none" else {})
 
 
 def extras(fmt, think):  # request fields only llama-server knows
@@ -139,14 +151,20 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped):
                 yield d
         finally:
             await s.close()  # also when the caller stops early: frees llama-server's slot
+        LAST["error"] = None  # a reply that ran to its end
     except APIStatusError as e:  # 400 context length, 429, 5xx...: the provider's own message, no retry
-        raise ProviderError(verbatim(e)) from None
+        raise fail(e) from None
 
 
-async def complete(cl, a, msgs, **kw):  # one plain reply (summaries): text; Local with thinking off
+async def complete(cl, a, msgs, usage=None, **kw):  # one plain reply (summaries, Test): text; Local with thinking off. usage: a dict filled with prompt and completion tokens when the server reports them
     if a["format"] == "llama":
         kw["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
     try:
-        return (await cl.chat.completions.create(model=model_id(a), messages=msgs, **kw)).choices[0].message.content
+        r = await cl.chat.completions.create(model=model_id(a), messages=msgs, **kw)
+        text = r.choices[0].message.content
+        if usage is not None and r.usage:
+            usage.update(prompt=r.usage.prompt_tokens, completion=r.usage.completion_tokens)
     except APIStatusError as e:
-        raise ProviderError(verbatim(e)) from None
+        raise fail(e) from None
+    LAST["error"] = None
+    return text

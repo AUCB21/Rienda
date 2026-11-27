@@ -292,7 +292,7 @@ async def run(
     budget = None  # the newest context-budget event, saved in stats
     stats = lambda: {
         "model": model,
-        "prompt_tps": round(1000 * tm["prompt_n"] / (tm["prompt_ms"] or 1), 1),
+        "prompt_tps": round(1000 * tm["prompt_n"] / (tm["prompt_ms"] or 1), 1) if local else None,  # None: a provider doesn't report it, not 0
         "gen_tps": round(1000 * tm["predicted_n"] / (tm["predicted_ms"] or 1), 1),
         "seconds": round(time.monotonic() - t0),
         "budget": budget,

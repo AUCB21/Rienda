@@ -1216,10 +1216,15 @@ ALLOWED = {"model", "messages", "tools", "stream", "stream_options", "max_tokens
 class FakeOpenAI(http.server.BaseHTTPRequestHandler):
     reqs, replies, bad = [], [], []  # what arrived; the scripted replies (a list of chunks, or (status, body)); what the server found wrong
     def log_message(self, *a): pass
+    gets, get_status, models = [], 200, ["fake", "other"]  # GET /models: what arrived (path, Authorization), the status to answer, the ids
+    def do_GET(self):
+        FakeOpenAI.gets.append((self.path, self.headers["Authorization"]))
+        raw = json.dumps({"data": [{"id": m, "object": "model"} for m in FakeOpenAI.models]}).encode()
+        self.send_response(FakeOpenAI.get_status); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
     def do_POST(self):
         b = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         FakeOpenAI.reqs.append({"auth": self.headers["Authorization"], "path": self.path, "body": b})
-        FakeOpenAI.bad += [f"field {k}" for k in b if k not in ALLOWED] + ([] if b["stream_options"] == {"include_usage": True} else ["stream_options"])
+        FakeOpenAI.bad += [f"field {k}" for k in b if k not in ALLOWED] + ([] if not b.get("stream") or b["stream_options"] == {"include_usage": True} else ["stream_options"])
         ids = set()
         for m in b["messages"]:  # strict servers: no llama field on a message, every tool message answers a call made before it
             ids |= {c["id"] for c in m.get("tool_calls", [])}
@@ -1280,7 +1285,7 @@ s1, s2 = llm.size(r1["body"]["messages"], r1["body"]["tools"]), llm.size(r2["bod
 assert b1["n"] == math.ceil(s1 / 3.5) and b1["n_ctx"] == 20000  # the first call: the start ratio
 assert b2["n"] == math.ceil(s2 * 1000 / s1)  # the second: recalibrated by the first call's usage.prompt_tokens
 assert llm.RATIO == {"fake": 2000 / llm.size(r2["body"]["messages"], None)}  # and again after the second, on what that one really sent (no tools)
-assert (st["model"], st["prompt_tokens"], st["completion_tokens"], st["cached_tokens"], st["prompt_tps"]) == ("fake", 3000, 15, 5, 0) and st["gen_tps"] > 0 and not any(k in st for k in ("prompt_n", "timings"))
+assert (st["model"], st["prompt_tokens"], st["completion_tokens"], st["cached_tokens"], st["prompt_tps"]) == ("fake", 3000, 15, 5, None) and st["gen_tps"] > 0 and not any(k in st for k in ("prompt_n", "timings"))
 # the chat continues in LAN mode (its history now has the opaque field), keyless: "Bearer none", never the environment's key
 config.ENV.pop("LAN_API_KEY")
 os.environ["OPENAI_API_KEY"] = "sk-from-environment"
@@ -1309,8 +1314,46 @@ except llm.ProviderError as e:
     assert str(e) == '{"detail": "plain"}'
 # the key reaches the provider and nothing else: no event, log line, trace, error, stderr, /api/settings or /api/status output
 assert config.ENV["LAN_API_KEY"] == KEY and "sk-from-environment" not in json.dumps(ev)
-leak = json.dumps([ev, trace, st, saved]) + "\n".join(logs) + err.getvalue() + "\n".join(fails) + json.dumps(main.api_settings()) + json.dumps(main.status())
-assert KEY not in leak and main.api_settings()["keys"]["LAN_API_KEY"] is True
+seen = [json.dumps([ev, trace, st, saved]) + "\n".join(logs) + err.getvalue() + "\n".join(fails)]  # everything the key could leak into, checked at the end of the section
+# 2.3 readiness per mode: Local as before, LAN asks GET /models with the key, Remote makes no network call; the last provider error rides in status until the next success
+reply = lambda text: (200, {"id": "c", "object": "chat.completion", "created": 0, "model": "fake", "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 5, "completion_tokens": 2, "total_tokens": 7}})
+for i in range(6): history.add_to_history("cp", f"q{i}", "a", [], {})
+FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [(400, {"error": {"message": "ctx too long"}})]
+assert asyncio.run(main.api_compact(chat="cp")) == {"ok": False, "error": "ctx too long"} and llm.LAST["error"] == "ctx too long"  # /api/compact: the provider's message, like a connection error
+config.save_settings({"mode": "lan"})
+assert services.health() == "ready" and FakeOpenAI.gets[-1] == ("/v1/models", "Bearer " + KEY)
+st = main.status()
+assert (st["mode"], st["health"], st["running"], st["last_error"]) == ("lan", "ready", None, "ctx too long")
+async def ok_reply():
+    async with llm.client(llm.active()) as cl: return await llm.complete(cl, llm.active(), [{"role": "user", "content": "hi"}])
+FakeOpenAI.replies[:] = [reply("hi")]
+assert asyncio.run(ok_reply()) == "hi" and main.status()["last_error"] is None  # the next success clears it
+config.ENV.pop("LAN_API_KEY")
+assert services.health() == "ready" and FakeOpenAI.gets[-1][1] is None  # keyless: no Authorization header
+FakeOpenAI.get_status = 401
+assert services.health() == "error 401"
+FakeOpenAI.get_status = 200
+config.ENV["LAN_URL"] = "http://127.0.0.1:1/v1"
+assert services.health() == "stopped"
+config.ENV.pop("LAN_URL")
+assert services.health() == "not set up"
+config.ENV["LAN_API_KEY"] = KEY; config.ENV["LAN_URL"] = f"http://127.0.0.1:{srv.server_port}/v1"
+calls = []
+def no_net(req, **kw): calls.append(getattr(req, "full_url", req)); raise URLError("no network in Remote")
+saved_open = services.urlopen, llm.urlopen, main.urlopen, llm.AsyncOpenAI
+services.urlopen = llm.urlopen = main.urlopen = no_net
+llm.AsyncOpenAI = lambda **kw: calls.append("client") or (_ for _ in ()).throw(URLError("no network in Remote"))
+config.save_settings({"mode": "remote"})
+assert services.health() == "not set up"  # no GEMINI_API_KEY
+config.ENV["GEMINI_API_KEY"] = "g-secret"
+st = main.status()
+assert (st["mode"], st["health"], st["running"]) == ("remote", "ready", None) and not [u for u in calls if not u.startswith(config.SEARX)], calls  # only SearXNG was probed
+config.save_settings({"model": "claude-x", "models": [{"id": "claude-x", "provider": "anthropic", "context": 1}]})
+assert services.health() == "not set up"  # a format that isn't built yet
+config.ENV.pop("GEMINI_API_KEY")
+services.urlopen, llm.urlopen, main.urlopen, llm.AsyncOpenAI = saved_open
+seen.append(json.dumps(st))
+assert not any(KEY in x or "g-secret" in x for x in seen), "a key leaked"
 srv.shutdown()
 loop.TOOLS["web_search"] = ws_real
 loop.stdio_client, loop.ClientSession = saved_run

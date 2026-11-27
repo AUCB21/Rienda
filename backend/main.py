@@ -34,7 +34,8 @@ def status():
     with ThreadPoolExecutor() as ex:  # a closed port costs its whole timeout: probe both at once
         h, searx = ex.map(lambda probe: probe(), (health, searxng_health))
     scripts = list(map(str, services.MODEL_SCRIPTS()))
-    running = (
+    mode = cfg()["mode"]
+    running = None if mode != "local" else (
         services.CURRENT
         if h == "loading"
         else script_for(
@@ -49,6 +50,8 @@ def status():
         "models": scripts,
         "running": running,
         "health": h,
+        "mode": mode,
+        "last_error": llm.LAST["error"],  # the newest provider error (Test or run), until the next success
         "searxng": searx,
         "chat": history.CHAT,
         "active": [{"chat": c, "task": r["task"]} for c, r in RUNS.items() if not r["done"]],
@@ -420,6 +423,8 @@ async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summari
             summary = await loop.summarize(cl, a, text)
     except (URLError, APIConnectionError):  # refused connection (HTTP errors are OSError, not URLError)
         return {"ok": False, "error": "can't reach the model server; is it running (and finished loading)?"}
+    except llm.ProviderError as e:
+        return {"ok": False, "error": str(e)}
     compact_chat(chat, "[Earlier conversation compacted]\n" + summary, keep)  # old turns stay searchable
     tok = lambda ps: asyncio.to_thread(llm.text_tokens, a, "".join(p["question"] + p["answer"] for p in ps))
     after = turns(chat)

@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import config as C
+import llm
 
 EMBEDDER = None  # the embedding llama-server (C.EMBED_CMD), started on first embed(); stop_model kills it too, embed() restarts it
 atexit.register(lambda: EMBEDDER and EMBEDDER.kill())
@@ -83,9 +84,21 @@ def searxng_health():
         return "down"
 
 
-def health():  # state of whatever llama-server listens on C.LLM_URL
+def health():  # Local: state of whatever llama-server listens on C.LLM_URL. LAN: GET {LAN_URL}/models. Remote: no network, ready when the model's provider key is set
+    mode = C.cfg()["mode"]
+    if mode == "remote":
+        try:
+            llm.active()
+        except AssertionError:  # no model, no key, a format not built yet
+            return "not set up"
+        return "ready"
     try:
-        urlopen(C.LLM_URL.removesuffix("/v1") + "/health", timeout=2)
+        if mode == "lan":
+            if not C.ENV.get("LAN_URL"):
+                return "not set up"
+            urlopen(llm.models_request(C.ENV["LAN_URL"], C.ENV.get("LAN_API_KEY")), timeout=2)
+        else:
+            urlopen(C.LLM_URL.removesuffix("/v1") + "/health", timeout=2)
         return "ready"
     except HTTPError as e:
         return "loading" if e.code == 503 else f"error {e.code}"
