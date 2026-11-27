@@ -468,6 +468,25 @@ def api_settings():  # everything the Settings view edits
     }
 
 
+@app.get("/api/models")
+def api_models():  # the active mode's models, for the picker: {"mode", "model": the selected id or null, "models": [...]}. Local: {"id": launch script}. LAN: the server's ids, {"id", "context"} (null until set in Settings). Remote: the saved list, {"id", "provider", "context", "key_missing"}
+    c = cfg()
+    if c["mode"] == "local":
+        models = [{"id": str(s)} for s in services.MODEL_SCRIPTS()]
+    elif c["mode"] == "lan":
+        ctx = {m["id"]: m["context"] for m in c["models"]}
+        models = [{"id": i, "context": ctx.get(i)} for i in llm.get_models(llm.endpoint("lan"))]
+    else:
+        models = [m | {"key_missing": not C.ENV.get(llm.PROVIDERS[m["provider"]]["key"])} for m in c["models"]]
+    return {"mode": c["mode"], "model": c["model"] or None, "models": models}
+
+
+@app.post("/api/models/fetch")
+def api_models_fetch(provider: str = Body(embed=True)):  # "Fetch from provider": the ids one provider lists, to pick from. Reads only: the list in settings changes when the page saves it
+    assert provider in C.REMOTE_PROVIDERS, f"provider must be one of {C.REMOTE_PROVIDERS}"
+    return {"provider": provider, "ids": llm.get_models(llm.endpoint(provider))}
+
+
 async def test_model():  # LAN and Remote: a 16-token reply through the client; model, context, latency and tok/s from the reported usage (left out when the server reports none)
     a, usage, t = llm.active(), {}, time.monotonic()
     try:

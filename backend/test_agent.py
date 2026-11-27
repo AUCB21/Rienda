@@ -1378,6 +1378,33 @@ seen.append(r + json.dumps(main.status()))
 llm.PROVIDERS["gemini"]["url"] = real_gemini
 config.ENV.pop("GEMINI_API_KEY")
 refuses(lambda: main.api_test(what="model"), "GEMINI_API_KEY is not set")
+# 2.5 model lists per mode
+config.save_settings({"mode": "local"})
+assert main.api_models() == {"mode": "local", "model": None, "models": [{"id": str(s)} for s in services.MODEL_SCRIPTS()]}  # the launch scripts: no context or key to report
+config.save_settings({"mode": "lan"})
+llm.urlopen = real_urlopen  # the fake server is real HTTP
+FakeOpenAI.gets[:] = []
+assert main.api_models() == {"mode": "lan", "model": "fake", "models": [{"id": "fake", "context": 20000}, {"id": "other", "context": None}]} and FakeOpenAI.gets == [("/v1/models", "Bearer " + KEY)]  # the server's ids; a context still to be set is null
+FakeOpenAI.get_status = 401
+refuses(main.api_models, "HTTP 401")
+FakeOpenAI.get_status = 200
+config.ENV["LAN_URL"] = "http://127.0.0.1:1/v1"
+refuses(main.api_models, "can't reach http://127.0.0.1:1/v1")
+config.ENV["LAN_URL"] = f"http://127.0.0.1:{srv.server_port}/v1"
+config.save_settings({"mode": "remote", "model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini", "context": 1048576}, {"id": "gpt-x", "provider": "openai", "context": 400000}]})
+m = main.api_models()
+assert m == {"mode": "remote", "model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini", "context": 1048576, "key_missing": True}, {"id": "gpt-x", "provider": "openai", "context": 400000, "key_missing": True}]}
+config.ENV["GEMINI_API_KEY"] = "g-secret"
+assert [x["key_missing"] for x in main.api_models()["models"]] == [False, True]
+FakeOpenAI.models, FakeOpenAI.gets[:], before = ["models/gemini-3.8-flash", "gemini-x"], [], config.read_json(config.SETTINGS)
+llm.PROVIDERS["gemini"]["url"] = config.ENV["LAN_URL"]
+f = main.api_models_fetch(provider="gemini")
+assert f == {"provider": "gemini", "ids": ["gemini-3.8-flash", "gemini-x"]} and FakeOpenAI.gets == [("/v1/models", "Bearer g-secret")] and config.read_json(config.SETTINGS) == before  # bare ids; settings untouched
+llm.PROVIDERS["gemini"]["url"] = real_gemini
+refuses(lambda: main.api_models_fetch(provider="lan"), "provider must be one of")
+refuses(lambda: main.api_models_fetch(provider="anthropic"), "isn't implemented")
+refuses(lambda: main.api_models_fetch(provider="openai"), "OPENAI_API_KEY is not set")
+seen.append(json.dumps([m, f, main.api_models()]))
 assert not any(KEY in x or "g-secret" in x for x in seen), "a key leaked"
 srv.shutdown()
 loop.TOOLS["web_search"] = ws_real

@@ -69,14 +69,27 @@ def active(c=None):  # the mode's model, resolved once per run: provider, format
     m = next((m for m in c["models"] if m["id"] == c["model"]), None)
     assert m, f"model {c['model']!r} is not in the models list: add it in Settings (models)"
     assert isinstance(m.get("context"), int) and m["context"] >= 1, f"no context window for {c['model']!r}: set it in Settings (models)"
-    provider = m["provider"] if c["mode"] == "remote" else "lan"
+    return endpoint(m["provider"] if c["mode"] == "remote" else "lan") | {"model": m["id"], "context": m["context"]}
+
+
+def endpoint(provider):  # where and how to call a provider: format, URL, key ("none" for a keyless LAN server). A missing key or URL fails naming it
     p = PROVIDERS[provider]
     assert p["format"] != "anthropic", "the anthropic format isn't implemented yet: pick a gemini or openai model"
     url = C.ENV.get("LAN_URL") if provider == "lan" else p["url"]
     assert url, "LAN_URL is not set: add the server's URL in Settings (keys)"
     key = C.ENV.get(p["key"], "")
     assert key or provider == "lan", f"{p['key']} is not set: add it in Settings (keys)"
-    return {"provider": provider, "format": p["format"], "url": url, "key": key or "none", "model": m["id"], "context": m["context"]}
+    return {"provider": provider, "format": p["format"], "url": url, "key": key or "none"}
+
+
+def get_models(e):  # the ids a server lists at GET {url}/models (Gemini prefixes them "models/": the chat call takes the bare id)
+    try:
+        with urlopen(models_request(e["url"], e["key"]), timeout=5) as r:
+            return [m["id"].removeprefix("models/") for m in json.load(r)["data"]]
+    except HTTPError as x:
+        raise AssertionError(f"{e['provider']} /models: HTTP {x.code}: {x.read().decode(errors='replace')[:300]}") from None
+    except OSError:
+        raise AssertionError(f"can't reach {e['url']}") from None
 
 
 def client(a):  # one per run (async with): explicit key and URL, never the environment's. Retries off outside Local: a provider error ends the run
