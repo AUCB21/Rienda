@@ -238,14 +238,14 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 
 | File | Lines | What it does |
 |---|---|---|
-| `App.tsx` | 381 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers |
-| `Chat.tsx` | 457 | Thread (trace, step folding, approval card), composer, metrics line, scroll-stick, `@file` / `/command` popup, working-folder chip (full path + Open folder), spill warning |
-| `Sidebar.tsx` | 342 | Chats grouped by project, search, chat menu (fork/pin/unread/archive/rename/delete), model + SearXNG start/stop, theme toggle |
-| `Settings.tsx` | 198 | Sections: Instructions, Memory, Model (sampling per mode, answer tokens, Test), Web search (results, Test), Permissions, Advanced (tools that need approval, tokens per call, command timeout, result chars, cache days, slots kept, system prompt). Numbers save on blur; range errors show under the field |
-| `RightPanel.tsx` | 128 | Activity rail, tabs Run / Files / Machine. Files: the 10 newest files with +N −M, their diff and Open (OS default app). Machine: GPU, model terminal, browser, dev servers |
-| `RunTab.tsx` | 64 | Run tab: context bar (`budget`), tools used, sources, files touched, last turn stats, for the chat on screen |
+| `App.tsx` | 397 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings replaces `Chat`); the mode's model list (`/api/models`, outside Local) |
+| `Chat.tsx` | 470 | Thread (trace, step folding, approval card), composer (gate: Start model in Local, Set up a model elsewhere), mode indicator in the header, metrics line, scroll-stick, `@file` / `/command` popup, working-folder chip (full path + Open folder), spill warning (Local) |
+| `Sidebar.tsx` | 363 | Chats grouped by project, search, chat menu (fork/pin/unread/archive/rename/delete), Models (Local: start/stop; LAN/Remote: pick), SearXNG start/stop, theme toggle |
+| `settings/` | 13-129 each | Settings as a full page at `#settings/<page>`: `Settings.tsx` (route, nav, Esc, focus), `route.ts`, `ui.tsx` (`Row`, `Num`, `Toggle`, `TestRow`, `SLink`), one file per page: General, Model (mode switch, per-mode models, sampling, Test), Providers (write-only keys, LAN URL), Search, Permissions, Limits (Local and LAN), Tuning (guide, Local and LAN), Advanced. Numbers save on blur; range errors show under the field |
+| `RightPanel.tsx` | 130 | Activity rail, tabs Run / Files / Machine. Files: the 10 newest files with +N −M, their diff and Open (OS default app). Machine: GPU and model terminal (Local only), browser, dev servers |
+| `RunTab.tsx` | 65 | Run tab: context bar (`budget`, "≈" outside Local), tools used, sources, files touched, last turn stats, for the chat on screen |
 | `md.tsx` | 102 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
-| `Dialog.tsx` | 67 | Icons, native `<dialog>` wrapper, `CopyBtn` |
+| `Dialog.tsx` | 69 | Icons, native `<dialog>` wrapper, `CopyBtn` |
 | `Preview.tsx`, `api.ts`, `ui.tsx` | 27, 44, 5 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types; `IconButton` |
 
 Layout: sidebar | chat | activity rail, both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
@@ -257,7 +257,7 @@ Data flow:
 - `ask()` posts `/api/run` (or `/api/attach` on 409 / resume) and reads SSE by hand. One live run is rendered at a time;
   the chat on screen owns the composer only when `live.chat === chat` (`here`). The poll prefers the on-screen chat's run.
 - Keyed by chat: `streaming`, `queue`, `drafts`. Sending while another chat runs queues; Enter during your own run steers.
-- localStorage: `sidebar`, `sideW`, `railW`, `railTab`, `theme`, `project:<chat>` (pending project of an unsaved chat), `folded` groups.
+- localStorage: `sidebar`, `sideW`, `railW`, `railTab`, `theme`, `remoteNoticeOk` (the data-use note was confirmed), `project:<chat>` (pending project of an unsaved chat), `folded` groups.
 - The Files tab refetches `/api/files` on chat switch and after each write in a run; a stale reply for another chat is dropped.
 - Live answers render as markdown while streaming; runs of 4+ plain steps fold into "Steps" (newest 2 stay visible live).
 - Checkpoint `nar` lines get an **Undo** button (two-click `Arm`, shared with Clear; hidden while the chat runs) that

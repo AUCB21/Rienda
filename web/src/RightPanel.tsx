@@ -23,24 +23,26 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
     pick(t); document.getElementById("rail-tab-" + t)!.focus();
   };
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
-  const g = s.gpu;
+  const g = s.gpu, local = s.mode === "local";  // the GPU card and the model terminal are llama-server's: Local only
   const [zoom, setZoom] = useState(false), [shown, setShown] = useState<string>();  // shown: the file whose changes are open
   const term = useRef<HTMLPreElement>(null), next = useRef(0);
   // model terminal: fetch only the bytes added to llama.log since last poll; follows the bottom unless you scrolled up
   useEffect(() => {
     const poll = async () => {
       if (document.hidden || idle || tab !== "Machine") return;  // nobody can see it; the next visible tick (or reopening the drawer or the tab) catches up
-      const r = await get(`/api/log?from=${next.current}`), t = term.current!;
+      const r = await get(`/api/log?from=${next.current}`), t = term.current;
+      if (!t) return;  // the mode left Local while the request was in flight
       const atBottom = t.scrollTop + t.clientHeight >= t.scrollHeight - 5;
       if (r.reset) t.innerHTML = "";
       if (r.text) t.insertAdjacentHTML("beforeend", r.text.split("\n").map(paint).join("\n"));
       next.current = r.next;
       if (atBottom) t.scrollTop = t.scrollHeight;
     };
+    if (!local) { next.current = 0; return; }  // no terminal outside Local; a fresh one reads the log from the start
     poll();
     const t = setInterval(poll, 1000);
     return () => clearInterval(t);
-  }, [idle, tab]);
+  }, [idle, tab, local]);
   const shot = `/api/shot?v=${s.shot}`;
   const state = s.health.split(" ")[0];
   const [termState, termDot] = state === "ready" ? ["serving", "is-running"] : state === "loading" ? ["loading", "is-loading"] : ["idle", ""];
@@ -53,7 +55,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       <div {...panel("Run")}>{tab === "Run" && <RunTab s={s} pairs={pairs} live={live} onFile={onFile} />}</div>
 
       <div {...panel("Machine")}>
-      <section className="card">
+      {local && <section className="card">
         <div className="card-h"><Bolt />GPU{g.util != null && <span className="ml">{g.util}%</span>}</div>
         {g.error && <p className="rp-note rp-bad" role="status">{g.error}</p>}
         {g.vram_total != null && <>
@@ -62,15 +64,15 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
           <p className="rp-note">{g.model_vram == null ? "Model not running" : `Model in VRAM: ${gb(g.model_vram)} GB · in system RAM: ${gb(g.model_ram!)} GB`}</p>
           {g.spill && <p className="rp-note rp-warn">{spillMsg(s)}</p>}  {/* not live: the composer line announces it */}
         </>}
-      </section>
+      </section>}
 
-      <section className="card">
+      {local && <section className="card">
         <div className="card-h"><Terminal />Model terminal
           <span className="live ml"><span className={termDot}><span className="dot" /></span>{termState}</span>
           <IconButton label="Clear terminal" className="iconbtn-s" onClick={() => term.current!.innerHTML = ""}><Trash className="ic-s" /></IconButton>
         </div>
         <pre className="term" ref={term} />
-      </section>
+      </section>}
 
       <section className="card">
         <div className="card-h"><Globe />Browser

@@ -22,16 +22,17 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
   }
   const done = pairs.filter(p => p.stats?.model), st = done[done.length - 1]?.stats, b = live?.budget ?? [...pairs].reverse().find(p => p.stats?.budget)?.stats?.budget;
   if (!b && !tools.length && !urls.length && !queries.length && !files.size && !st) return <p className="vempty">Nothing yet: context use, tools, sources and files show up here once the agent works in this chat.</p>;
+  const est = s.mode === "local" ? "" : "≈";  // outside Local the prompt size is an estimate, calibrated by the provider's count
   const frac = b ? b.n / b.limit : 0, level = frac >= .9 ? " is-bad" : frac >= .7 ? " is-warn" : "";  // reddens as auto-compact (and a failing run) nears
   const last = done.length ? trace(done[done.length - 1]).filter(isStep).length : 0;
   return <>
     {b && <section className={"card ctx" + level}>
-      <div className="card-h"><Bolt />Context<span className="ml">{Math.round(100 * frac)}%</span></div>
+      <div className="card-h"><Bolt />Context<span className="ml">{est}{Math.round(100 * frac)}%</span></div>
       <div className="meter" role="meter" aria-label="Context used before auto-compact" aria-valuemin={0} aria-valuemax={b.limit} aria-valuenow={b.n}>
         {Object.values(b.parts).map((v, i) => <i key={i} style={{ width: `${100 * v / b.limit}%`, opacity: 1 - i * .18 }} />)}
       </div>
       <ul className="legend">{Object.entries(b.parts).map(([k, v], i) => v > 0 && <li key={k}><i style={{ opacity: 1 - i * .18 }} />{k}<b>{v.toLocaleString()}</b></li>)}</ul>
-      <p className="rp-note">{b.n.toLocaleString()} / {b.limit.toLocaleString()} tokens · auto-compacts at 100%</p>
+      <p className="rp-note">{est}{b.n.toLocaleString()} /{b.limit.toLocaleString()} tokens · auto-compacts at 100%</p>
     </section>}
     {!!tools.length && <section className="card">
       <div className="card-h"><Terminal />Tools used</div>
