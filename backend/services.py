@@ -85,10 +85,13 @@ def searxng_health():
 
 
 def health():  # Local: state of whatever llama-server listens on C.LLM_URL. LAN: GET {LAN_URL}/models. Remote: no network, ready when the model's provider key is set
-    mode = C.cfg()["mode"]
+    c = C.cfg()
+    mode = c["mode"]
     if mode == "remote":
         try:
-            llm.active()
+            m = next((m for m in c["models"] if m["id"] == c["model"]), None)
+            assert m, "no model selected"
+            llm.endpoint(m["provider"])  # not active(): that asks the provider for the context window
         except AssertionError:  # no model, no key, a format not built yet
             return "not set up"
         return "ready"

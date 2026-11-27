@@ -133,8 +133,8 @@ def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all
         "cache_days": 14,  # tool results cached per chat (history.cached) are reused this long, then purged when the DB opens
         "slots_keep": 5,  # newest prompt-cache files kept (~700 MB each at 31K tokens)
         "confirm_tools": sorted(CONFIRM),
-        "model": GEMINI[0] if mode == "remote" else "",  # the selected id and the mode's list; Local uses neither (the model is whatever the launcher runs). LAN entries: {"id", "context"}; Remote's add "provider"
-        "models": [{"id": m, "provider": "gemini", "context": 1048576} for m in GEMINI] if mode == "remote" else [],
+        "model": GEMINI[0] if mode == "remote" else "",  # the selected id and the mode's list; Local uses neither (the model is whatever the launcher runs). LAN entries: {"id", "context"}; Remote: {"id", "provider"} (the provider fixes the context)
+        "models": [{"id": m, "provider": "gemini"} for m in GEMINI] if mode == "remote" else [],
     } | {k: v[mode == "remote"] for k, v in LIMITS.items()} | {k: None for k in SAMPLING if mode == "remote"}
 
 
@@ -166,12 +166,12 @@ def save_settings(
             assert lo <= v and (hi is None or v <= hi), f"must be at least {lo}" if hi is None else f"must be between {lo} and {hi}"  # shown under the field, which names it
         else:
             assert type(v) is type(d[k]), f"{k} must be a {type(d[k]).__name__}"
-    if "models" in changes:  # entries {"id", "context"} (+ "provider" in Remote): unique non-empty ids, a whole context of at least 1
-        keys = {"id", "context", "provider"} if mode == "remote" else {"id", "context"}
+    if "models" in changes:  # entries {"id", "context"} in LAN, {"id", "provider"} in Remote: unique non-empty ids, a whole context of at least 1 (LAN)
+        keys = {"id", "provider"} if mode == "remote" else {"id", "context"}
         for m in changes["models"]:
             assert isinstance(m, dict) and set(m) == keys, f"each model must have exactly {sorted(keys)}"
             assert isinstance(m["id"], str) and m["id"].strip(), "model id must be a non-empty string"
-            assert type(m["context"]) is int and m["context"] >= 1, f"context of {m['id']} must be a whole number of at least 1"
+            assert mode == "remote" or (type(m["context"]) is int and m["context"] >= 1), f"context of {m['id']} must be a whole number of at least 1"
             assert mode != "remote" or m["provider"] in REMOTE_PROVIDERS, f"provider of {m['id']} must be one of {REMOTE_PROVIDERS}"
         assert len({m["id"] for m in changes["models"]}) == len(changes["models"]), "model ids must be unique"
     assert changes.get("system_prompt", "x").strip(), "system prompt can't be empty"
@@ -182,13 +182,19 @@ def save_settings(
     save_json(SETTINGS, s | {k: v for k, v in changes.items() if k not in MODE_KEYS} | ({mode: s.get(mode, {}) | own} if own else {}))
 
 
-def migrate_settings():  # V3 shape: MODE_KEYS found at the top level of settings.json move under "local"; the old file is kept as settings.json.bak. Returns the moved keys
+def migrate_settings():  # V3 shape: MODE_KEYS found at the top level of settings.json move under "local" (the old file is kept as settings.json.bak); a saved Remote model's "context" is dropped (the provider fixes it). Returns what it did, one line each
     s = read_json(SETTINGS)
-    old = {k: v for k, v in s.items() if k in MODE_KEYS}
+    old, notes = {k: v for k, v in s.items() if k in MODE_KEYS}, []
     if old:
         SETTINGS.with_name(SETTINGS.name + ".bak").write_bytes(SETTINGS.read_bytes())
-        save_json(SETTINGS, {k: v for k, v in s.items() if k not in old} | {"local": old | s.get("local", {})})
-    return sorted(old)
+        s = {k: v for k, v in s.items() if k not in old} | {"local": old | s.get("local", {})}
+        notes.append(f"moved {', '.join(sorted(old))} under local; the old file is settings.json.bak")
+    if any("context" in m for m in s.get("remote", {}).get("models", [])):
+        s["remote"]["models"] = [{k: v for k, v in m.items() if k != "context"} for m in s["remote"]["models"]]
+        notes.append("dropped context from the Remote models: the provider fixes it")
+    if notes:
+        save_json(SETTINGS, s)
+    return notes
 
 
 def parse_env(text):  # KEY=VALUE lines; blank lines and # comments skipped

@@ -472,15 +472,15 @@ def api_settings():  # everything the Settings view edits
 
 
 @app.get("/api/models")
-def api_models():  # the active mode's models, for the picker: {"mode", "model": the selected id or null, "models": [...]}. Local: {"id": launch script}. LAN: the server's ids, {"id", "context"} (null until set in Settings). Remote: the saved list, {"id", "provider", "context", "key_missing"}
+def api_models():  # the active mode's models, for the picker: {"mode", "model": the selected id or null, "models": [...]}. Local: {"id": launch script}. LAN: the server's ids, {"id", "context"} (null until set in Settings). Remote: the saved list, {"id", "provider", "context" (the cached window or null), "key_missing"}
     c = cfg()
     if c["mode"] == "local":
         models = [{"id": str(s)} for s in services.MODEL_SCRIPTS()]
     elif c["mode"] == "lan":
         ctx = {m["id"]: m["context"] for m in c["models"]}
         models = [{"id": i, "context": ctx.get(i)} for i in llm.get_models(llm.endpoint("lan"))]
-    else:
-        models = [m | {"key_missing": not C.ENV.get(llm.PROVIDERS[m["provider"]]["key"])} for m in c["models"]]
+    else:  # the window is cached by Test and runs: no network call here
+        models = [m | {"context": llm.WINDOWS.get((m["provider"], m["id"])), "key_missing": not C.ENV.get(llm.PROVIDERS[m["provider"]]["key"])} for m in c["models"]]
     return {"mode": c["mode"], "model": c["model"] or None, "models": models}
 
 
@@ -569,8 +569,8 @@ if __name__ == "__main__":
         sys.exit(undo(*sys.argv[2:4]))
     C.ETC.mkdir(exist_ok=True)
     C.OUT.mkdir(exist_ok=True)
-    if moved := C.migrate_settings():
-        life(f"settings.json: moved {', '.join(moved)} under local; the old file is settings.json.bak")
+    for note in C.migrate_settings():
+        life(f"settings.json: {note}")
     shutil.rmtree(
         Path(tempfile.gettempdir()) / "agent-playwright", ignore_errors=True
     )  # last session's screenshots and logs

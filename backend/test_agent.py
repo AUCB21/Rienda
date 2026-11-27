@@ -1099,9 +1099,16 @@ refuses(lambda: main.api_keys(name="LAN_URL", value="a\nGEMINI_API_KEY=b"), "one
 config.SETTINGS = tmpd / "settings.json"
 flat = {"instructions": "hi", "cmd_timeout": 7, "temperature": 0.9, "top_p": 0.5, "result_chars": 5000, "tokens_per_call": 256}
 config.save_json(config.SETTINGS, flat)
-assert config.migrate_settings() == ["result_chars", "temperature", "tokens_per_call", "top_p"] and json.loads((tmpd / "settings.json.bak").read_text()) == flat
+assert config.migrate_settings() == ["moved result_chars, temperature, tokens_per_call, top_p under local; the old file is settings.json.bak"] and json.loads((tmpd / "settings.json.bak").read_text()) == flat
 moved = {"instructions": "hi", "cmd_timeout": 7, "local": {"temperature": 0.9, "top_p": 0.5, "result_chars": 5000, "tokens_per_call": 256}}
 assert config.read_json(config.SETTINGS) == moved and config.migrate_settings() == [] and config.read_json(config.SETTINGS) == moved  # once
+config.SETTINGS = tmpd / "s12.json"  # a saved Remote list with a context: dropped (the provider fixes it), LAN's kept, Local-shaped file untouched, idempotent
+old_remote = {"lan": {"models": [{"id": "a", "context": 4}]}, "remote": {"temperature": 0.2, "models": [{"id": "x", "provider": "gemini", "context": 5}, {"id": "y", "provider": "openai"}]}}
+config.save_json(config.SETTINGS, old_remote)
+assert config.migrate_settings() == ["dropped context from the Remote models: the provider fixes it"]
+new_remote = {"lan": old_remote["lan"], "remote": {"temperature": 0.2, "models": [{"id": "x", "provider": "gemini"}, {"id": "y", "provider": "openai"}]}}
+assert config.read_json(config.SETTINGS) == new_remote and config.migrate_settings() == [] and config.read_json(config.SETTINGS) == new_remote
+config.SETTINGS = tmpd / "settings.json"
 assert {k: config.cfg()[k] for k in ("temperature", "result_chars", "tokens_per_call", "cmd_timeout", "answer_tokens")} == {"temperature": 0.9, "result_chars": 5000, "tokens_per_call": 256, "cmd_timeout": 7, "answer_tokens": 6144}
 config.save_settings({"mode": "remote"})  # switching mode changes cfg(): the shared keys stay, the saved Local ones and Local's limits don't apply
 c = config.cfg()
@@ -1149,13 +1156,37 @@ refuses(llm.active, "no context window for 'q': set it in Settings › Model")
 config.save_settings({"mode": "remote"})  # the default list: Gemini
 refuses(llm.active, "GEMINI_API_KEY is not set")
 config.ENV["GEMINI_API_KEY"] = "g1"
-assert llm.active() == {"provider": "gemini", "format": "openai", "url": llm.PROVIDERS["gemini"]["url"], "key": "g1", "model": "gemini-3.8-flash", "context": 1048576}
-config.save_settings({"model": "claude-x", "models": [{"id": "claude-x", "provider": "anthropic", "context": 200000}, {"id": "gpt-x", "provider": "openai", "context": 400000}]})
+wreqs, wanswer, lu = [], [{"inputTokenLimit": 1048576}], llm.urlopen  # window(): the provider's answer; fake HTTP only, never Google
+def gwin(req, timeout=0):
+    wreqs.append(req)
+    if isinstance(wanswer[0], Exception): raise wanswer[0]
+    return io.BytesIO(json.dumps(wanswer[0]).encode())
+llm.urlopen = gwin
+llm.WINDOWS.clear()
+assert llm.active() == {"provider": "gemini", "format": "openai", "url": llm.PROVIDERS["gemini"]["url"], "key": "g1", "model": "gemini-3.8-flash", "context": 1048576}  # Remote: the window comes from the provider
+assert [r.full_url for r in wreqs] == ["https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash"] and dict((k.lower(), v) for k, v in wreqs[0].header_items()) == {"x-goog-api-key": "g1"}  # the key in the header only
+assert llm.active()["context"] == llm.window("gemini", "gemini-3.8-flash") == 1048576 and len(wreqs) == 1  # cached per process
+wanswer[0] = {"inputTokenLimit": 32768}
+assert llm.window("gemini", "gemini-x") == 32768 and len(wreqs) == 2 and llm.WINDOWS == {("gemini", "gemini-3.8-flash"): 1048576, ("gemini", "gemini-x"): 32768}  # per (provider, id)
+for ans, msg in [(urllib.error.HTTPError("u", 403, "x", {}, io.BytesIO(b"permission denied")), "gemini model gemini-y: HTTP 403: permission denied"), (urllib.error.URLError("down"), "can't reach gemini to read the context window of gemini-y"),
+                 ({"name": "models/gemini-y"}, "gemini gave no context window for gemini-y"), ({"inputTokenLimit": "8"}, "gave no context window"), ({"inputTokenLimit": 0}, "gave no context window")]:
+    wanswer[0] = ans
+    try: llm.window("gemini", "gemini-y")
+    except AssertionError as e: assert msg in str(e) and "g1" not in str(e), str(e)
+    else: raise SystemExit(f"no error for {ans}")
+assert ("gemini", "gemini-y") not in llm.WINDOWS  # a failure isn't cached
+for p in ("anthropic", "openai"): refuses(lambda: llm.window(p, "m"), f"no context-window source for {p} yet")
+config.ENV.pop("GEMINI_API_KEY"); llm.WINDOWS.clear()
+refuses(lambda: llm.window("gemini", "gemini-3.8-flash"), "GEMINI_API_KEY is not set")
+config.ENV["GEMINI_API_KEY"] = "g1"
+config.save_settings({"model": "claude-x", "models": [{"id": "claude-x", "provider": "anthropic"}, {"id": "gpt-x", "provider": "openai"}]})
 refuses(llm.active, "the anthropic format isn't implemented yet")
 config.save_settings({"model": "gpt-x"})
 refuses(llm.active, "OPENAI_API_KEY is not set")
 config.ENV["OPENAI_API_KEY"] = "o1"
-assert (llm.active()["url"], llm.active()["key"]) == ("https://api.openai.com/v1", "o1")
+refuses(llm.active, "no context-window source for openai yet")
+assert (llm.endpoint("openai")["url"], llm.endpoint("openai")["key"]) == ("https://api.openai.com/v1", "o1")
+llm.urlopen = lu
 config.save_settings({"mode": "local"})
 assert llm.active() == {"provider": "local", "format": "llama", "url": config.LLM_URL, "key": "none", "model": "m", "context": 65536}  # /props: the model path's stem and n_ctx
 assert llm.extras("llama", True) == {"top_k": 20, "min_p": 0.0, "timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
@@ -1189,7 +1220,7 @@ assert fk.kw[0]["tools"] == [{"type": "function"}] and fk.kw[0]["tool_choice"] =
 config.SETTINGS = tmpd / "s21b.json"
 config.save_settings({"mode": "remote"})
 c = config.cfg()
-assert c["model"] == "gemini-3.8-flash" and c["models"] == [{"id": i, "provider": "gemini", "context": 1048576} for i in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen")] and all(c[k] is None for k in config.SAMPLING)
+assert c["model"] == "gemini-3.8-flash" and c["models"] == [{"id": i, "provider": "gemini"} for i in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen")] and all(c[k] is None for k in config.SAMPLING)
 d = config.defaults("lan")
 assert (d["model"], d["models"], d["temperature"], d["top_p_think"]) == ("", [], 0.4, 0.95) and config.defaults()["models"] == [] and {"model", "models"} <= config.MODE_KEYS
 config.save_settings({"temperature": 0.7, "top_p": None, "model": "gemini-3.6-flash"})
@@ -1203,11 +1234,12 @@ for bad, msg in [({"models": "x"}, "must be a list"), ({"models": ["a"]}, "each 
                  ({"models": [ok | {"id": ""}]}, "non-empty string"), ({"models": [ok | {"id": 5}]}, "non-empty string"), ({"models": [ok | {"context": 0}]}, "at least 1"), ({"models": [ok | {"context": 1.5}]}, "whole number"),
                  ({"models": [ok | {"context": True}]}, "whole number"), ({"models": [ok | {"context": "8"}]}, "whole number"), ({"models": [ok, ok]}, "unique"), ({"model": 5}, "model must be a str"),
                  ({"temperature": "hot"}, "must be a number or null"), ({"top_p": True}, "must be a number or null"), ({"top_p": 0}, "between 0.01 and 1"), ({"temperature": 9}, "between 0 and 2"),
-                 ({"answer_tokens": None}, "must be a number"), ({"fail_limit": None}, "must be a number"), ({"mode": "remote", "models": [{"id": "a", "context": 1}]}, "exactly ['context', 'id', 'provider']"),
-                 ({"mode": "remote", "models": [{"id": "a", "context": 1, "provider": "cloud"}]}, "provider of a must be one of"), ({"mode": "remote", "model": "x", "temperature": "bad"}, "must be a number or null")]:
+                 ({"answer_tokens": None}, "must be a number"), ({"fail_limit": None}, "must be a number"), ({"mode": "remote", "models": [{"id": "a", "context": 1}]}, "exactly ['id', 'provider']"),
+                 ({"mode": "remote", "models": [{"id": "a", "context": 1, "provider": "gemini"}]}, "exactly ['id', 'provider']"), ({"mode": "remote", "models": [{"id": "a"}]}, "exactly ['id', 'provider']"),
+                 ({"mode": "remote", "models": [{"id": "a", "provider": "cloud"}]}, "provider of a must be one of"), ({"mode": "remote", "model": "x", "temperature": "bad"}, "must be a number or null")]:
     refuses(lambda: config.save_settings(bad), msg)
     assert config.read_json(config.SETTINGS) == before, bad  # nothing half-saved
-config.save_settings({"mode": "remote", "models": [{"id": "c", "provider": "anthropic", "context": 200000}, {"id": "d", "provider": "openai", "context": 1}]})
+config.save_settings({"mode": "remote", "models": [{"id": "c", "provider": "anthropic"}, {"id": "d", "provider": "openai"}]})
 assert [m["id"] for m in config.cfg()["models"]] == ["c", "d"]
 config.ENV.clear(); config.ENV.update(env_saved); config.SETTINGS = settings_saved
 # 2.2 the loop on llm.py: a full task in LAN mode against a fake OpenAI-format server (stdlib http.server in a thread, port 0)
@@ -1349,7 +1381,7 @@ assert services.health() == "not set up"  # no GEMINI_API_KEY
 config.ENV["GEMINI_API_KEY"] = "g-secret"
 st = main.status()
 assert (st["mode"], st["health"], st["running"]) == ("remote", "ready", None) and not [u for u in calls if not u.startswith(config.SEARX)], calls  # only SearXNG was probed
-config.save_settings({"model": "claude-x", "models": [{"id": "claude-x", "provider": "anthropic", "context": 1}]})
+config.save_settings({"model": "claude-x", "models": [{"id": "claude-x", "provider": "anthropic"}]})
 assert services.health() == "not set up"  # a format that isn't built yet
 config.ENV.pop("GEMINI_API_KEY")
 services.urlopen, llm.urlopen, main.urlopen, llm.AsyncOpenAI = saved_open
@@ -1369,13 +1401,22 @@ assert main.status()["last_error"] == "quota exceeded for today"
 config.ENV["LAN_URL"] = "http://127.0.0.1:1/v1"
 refuses(lambda: main.api_test(what="model"), "can't reach http://127.0.0.1:1/v1")
 config.ENV["LAN_URL"] = f"http://127.0.0.1:{srv.server_port}/v1"
-config.save_settings({"mode": "remote", "model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini", "context": 1048576}]})
+config.save_settings({"mode": "remote", "model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini"}]})
 config.ENV["GEMINI_API_KEY"] = "g-secret"
 real_gemini, llm.PROVIDERS["gemini"]["url"] = llm.PROVIDERS["gemini"]["url"], config.ENV["LAN_URL"]  # the fake server stands in for Google
+lu, llm.urlopen = llm.urlopen, gwin  # the window request goes to the fake too
+llm.WINDOWS.clear(); wreqs.clear(); wanswer[0] = {"inputTokenLimit": 1048576}
+assert main.api_models()["models"][0]["context"] is None and not wreqs  # before any Test: unknown, and the list made no network call
 FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [reply("hi")]
 r = main.api_test(what="model")["text"]
 assert r.startswith("gemini-3.8-flash · 1,048,576 context · ") and FakeOpenAI.reqs[0]["auth"] == "Bearer g-secret" and main.status()["last_error"] is None
-seen.append(r + json.dumps(main.status()))
+assert len(wreqs) == 1 and main.api_models()["models"][0]["context"] == 1048576 and len(wreqs) == 1  # Test filled the cache; the list reads it
+seen.append(r + json.dumps(main.status()) + json.dumps([q.full_url for q in wreqs]))
+llm.WINDOWS.clear(); wanswer[0] = urllib.error.HTTPError("u", 403, "x", {}, io.BytesIO(b"permission denied"))
+refuses(lambda: main.api_test(what="model"), "gemini model gemini-3.8-flash: HTTP 403: permission denied")
+try: main.api_test(what="model")
+except AssertionError as e: seen.append(str(e))
+llm.urlopen = lu
 llm.PROVIDERS["gemini"]["url"] = real_gemini
 config.ENV.pop("GEMINI_API_KEY")
 refuses(lambda: main.api_test(what="model"), "GEMINI_API_KEY is not set")
@@ -1392,9 +1433,13 @@ FakeOpenAI.get_status = 200
 config.ENV["LAN_URL"] = "http://127.0.0.1:1/v1"
 refuses(main.api_models, "can't reach http://127.0.0.1:1/v1")
 config.ENV["LAN_URL"] = f"http://127.0.0.1:{srv.server_port}/v1"
-config.save_settings({"mode": "remote", "model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini", "context": 1048576}, {"id": "gpt-x", "provider": "openai", "context": 400000}]})
+config.save_settings({"mode": "remote", "model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini"}, {"id": "gpt-x", "provider": "openai"}]})
+llm.WINDOWS[("gemini", "gemini-3.8-flash")] = 1048576  # as a Test would have left it
+lu, llm.urlopen, n = llm.urlopen, gwin, len(wreqs)
 m = main.api_models()
-assert m == {"mode": "remote", "model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini", "context": 1048576, "key_missing": True}, {"id": "gpt-x", "provider": "openai", "context": 400000, "key_missing": True}]}
+assert len(wreqs) == n  # no network call
+llm.urlopen = lu
+assert m == {"mode": "remote", "model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini", "context": 1048576, "key_missing": True}, {"id": "gpt-x", "provider": "openai", "context": None, "key_missing": True}]}
 config.ENV["GEMINI_API_KEY"] = "g-secret"
 assert [x["key_missing"] for x in main.api_models()["models"]] == [False, True]
 # 3.2 status says the selected model and its provider outside Local; settings return the LAN URL and no key value

@@ -3,6 +3,7 @@
 import json, math
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 from openai import APIStatusError, AsyncOpenAI
 import config as C
@@ -68,8 +69,32 @@ def active(c=None):  # the mode's model, resolved once per run: provider, format
     assert c["model"], "no model selected: choose one in Settings › Model"
     m = next((m for m in c["models"] if m["id"] == c["model"]), None)
     assert m, f"model {c['model']!r} is not in the models list: add it in Settings › Model"
-    assert isinstance(m.get("context"), int) and m["context"] >= 1, f"no context window for {c['model']!r}: set it in Settings › Model"
-    return endpoint(m["provider"] if c["mode"] == "remote" else "lan") | {"model": m["id"], "context": m["context"]}
+    remote = c["mode"] == "remote"
+    if not remote:
+        assert isinstance(m.get("context"), int) and m["context"] >= 1, f"no context window for {c['model']!r}: set it in Settings › Model"
+    e = endpoint(m["provider"] if remote else "lan")
+    return e | {"model": m["id"], "context": window(m["provider"], m["id"]) if remote else m["context"]}
+
+
+WINDOWS = {}  # (provider, model id) -> context window read from the provider, kept for the process
+
+
+def window(provider, model_id):  # a Remote model's context window, fixed by its provider: asked once, then cached. The key goes in a header, never the URL
+    assert provider == "gemini", f"no context-window source for {provider} yet"
+    if (provider, model_id) not in WINDOWS:
+        name = PROVIDERS[provider]["key"]
+        assert C.ENV.get(name), f"{name} is not set: add it in Settings › Providers"
+        req = Request("https://generativelanguage.googleapis.com/v1beta/models/" + quote(model_id, safe=""), headers={"x-goog-api-key": C.ENV[name]})
+        try:
+            with urlopen(req, timeout=5) as r:
+                n = json.load(r).get("inputTokenLimit")
+        except HTTPError as x:
+            raise AssertionError(f"{provider} model {model_id}: HTTP {x.code}: {x.read().decode(errors='replace')[:300]}") from None
+        except OSError:
+            raise AssertionError(f"can't reach {provider} to read the context window of {model_id}") from None
+        assert type(n) is int and n >= 1, f"{provider} gave no context window for {model_id}"
+        WINDOWS[provider, model_id] = n
+    return WINDOWS[provider, model_id]
 
 
 def endpoint(provider):  # where and how to call a provider: format, URL, key ("none" for a keyless LAN server). A missing key or URL fails naming it
