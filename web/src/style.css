@@ -76,6 +76,8 @@ button:disabled { opacity:.45; cursor:default }
 .btn-s:disabled { opacity:.55; cursor:progress }
 input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:.5rem; padding:.4rem .6rem; background:var(--bg) }
 input[type=checkbox] { padding:0 }
+::placeholder { color:var(--ink3); opacity:1 }  /* the browser's #757575 is 4.3:1 on the light background; --ink3 is above 4.5:1 in both themes */
+.spane p, .spane .muted { text-wrap:pretty }
 input:not([type=checkbox]) { flex:1; min-width:0 }
 textarea { width:100%; resize:vertical }
 select { font-size:.8125rem; padding:.2rem .4rem; max-width:50% }
