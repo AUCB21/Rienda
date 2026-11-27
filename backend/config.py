@@ -1,0 +1,299 @@
+"""Paths, knobs and settings shared by every module. Tests repoint these (config.OUT = ...): other modules read them as C.NAME."""
+
+import contextvars, json, os, re, sys
+from datetime import datetime
+from pathlib import Path
+
+LLM_URL = os.environ.get("LLM_URL", "http://127.0.0.1:9931/v1")
+if sys.flags.optimize:
+    raise SystemExit("run without -O: every guard in this file is an assert")
+PORT = 8000
+HOME = (
+    Path(__file__).resolve().parent.parent
+)  # the project root (this file is in backend/): write_file never writes backend/ or state (permissions, settings, history)
+ETC = HOME / "etc"  # runtime data: db, logs, settings, permissions (gitignored, created on first use)
+OUT = (
+    HOME / "out"
+)  # data files live in the project root, whatever folder it is started from
+BASH = r"C:\Program Files\Git\usr\bin\bash.exe"  # Git Bash; a plain "bash" resolves to WSL on Windows
+LOG = ETC / "llama.log"  # output of the model server started from the UI
+DB = ETC / "agent.db"  # chats: SQLite, see history.py
+TOKENS_PER_CALL = 512  # tool-call cap per task = n_ctx // this (64K ctx: 128, 128K: 256); stops loops. Not told to the model, so it doesn't stop early
+LOCAL = Path(
+    "C:/Projects"
+).resolve()  # list_dir/read_file read anything under here; projects (C:/Projects/<name>) can be written
+PERMS = (
+    ETC / "permissions.json"
+)  # {"C:/Projects/<name>": {"allow": [command prefixes], "trust"?: true}}: set by the page's "Always" buttons
+# or by hand, never by the model (write_file refuses this file).
+# "*" = {"allow": [prefixes]} holds command prefixes for every project (no trust, not a project). Each entry may have "meta":
+# {"cmd:<prefix>" | "trust" | "write": {"at", "chat", "title"}}: who granted what, when.
+# State of the current run: web = web content is in the chat's context (trust is paused), checkpointed = projects snapshotted this run,
+# chat/title = who asks (recorded in grants).
+# The default dict serves code called outside run() (tests).
+RUN = contextvars.ContextVar("run", default={"web": False, "checkpointed": set(), "chat": None, "title": ""})
+WORKDIR = contextvars.ContextVar("workdir", default=None)  # the run's one workspace: the selected project, else OUT (None outside run(), e.g. tests)
+EVENTS = {"meta", "step", "reasoning", "content", "tool", "result", "progress", "draft", "stats", "budget", "confirm", "approval", "nar", "diff", "inject", "warn", "done", "error", "stopped"}  # SSE event types of a run: main.emit refuses others; web/src/api.ts Ev is the same list with fields
+CMD_TIMEOUT = 120  # seconds per run_command
+SETTINGS = (
+    ETC / "settings.json"
+)  # agent settings edited in the page (keys of cfg()); missing keys = the defaults here
+SHELL_ENV = {
+    **os.environ,
+    "PATH": str(Path(BASH).parent) + os.pathsep + os.environ["PATH"],
+}  # Git Bash's ls, grep, sleep...
+CONFIRM = {
+    "browser_run_code_unsafe",
+    "browser_file_upload",
+}  # tools that can reach this PC: each call waits for Allow/Deny in the page
+MEMORY = (
+    OUT / "memory.md"
+)  # global memory: one "- fact" per line, shared by all chats, editable by hand
+MEMORY_NOTES = OUT / "memory_notes.md"  # longer notes: ## title\nbody, searched via recall
+SYSTEM = """You are an agent on the user's Windows PC. Do the work with your tools, then answer in plain text.
+
+## Workspace
+- You work in one workspace: the chosen project, or out/ when none. Plain filenames act there: write_file('x.py'), read_file('x.py'), run_command('python x.py').
+- An absolute C:/Projects/... path reaches another project. Local files outside C:/Projects are out of reach.
+- The user approves new folders and commands in the app: never ask them to confirm or say "yes" in chat.
+
+## Which tool for which job
+- Find files: find_files (glob). Find code: search (regex). See a folder: list_dir. Symbols of code (with line numbers): outline, then read_file with lines for just that part.
+- Change a file: edit_file (one exact, unique old text -> new text). New file: write_file, at most about 400 lines per call. Bigger file: first write_file a short skeleton with one <!-- SECTION: name --> marker per section, then fill each section with edit_file replacing its marker. Remove a file: delete_file.
+- Run code or tests: run_command. Dev servers and other long-running commands: run_command with background=true, read them with command_output, end them with stop_command.
+- Research: web_search, then fetch_page on 3+ of the best results with your question as query. Snippets are not research. Never guess URLs.
+- Read a web page: fetch_page. browser_navigate (returns the text; read_page with start=N for more) only to click/type, for JS pages, or to check a page you built. Click or type on a page: browser_snapshot first to get element refs, then browser_click or browser_type with that ref as target.
+- Open a local HTML file: browser_navigate to file:///C:/Projects/<path>. Never start a server just to show a file. A dev server you started: http://localhost:<port>.
+- Check a page you built: browser_evaluate to read what rendered (getComputedStyle(el).display and colors of key elements, el.getBoundingClientRect() sizes, text color differs from its background), then browser_console_messages for errors.
+- You cannot see images.
+- Past chats: recall. A lasting fact about the user, or "remember this": remember.
+
+## When to use tools
+- Chat, translation, rewriting, simple math, or something said earlier in the chat: answer directly, no tools.
+- Asked to edit, run, check, find or build something: do it with the tools. Never describe a change instead of making it.
+
+## Rules
+- Several steps: before each tool call write one short line saying what is done and what you do now (e.g. "Colors section done; now: typography").
+- Never invent page content or results: if a page or command fails, say so.
+- A call failed: read the file again and fix your input once. The same call failed twice: change approach or give your final answer.
+- Before you say something works or is done, verify it with a tool (re-read the file, run the test, evaluate the page). Report success only if the result shows it; if you could not verify, say so plainly.
+- Cite source URLs for facts from the web.
+- Final answer: what you did and what the checks showed. No status tables, no restating the plan."""
+CHECKPOINTS = HOME / "checkpoints"  # snapshots of projects with no git repo of their own
+SEARX = "http://127.0.0.1:8888"  # the local SearXNG (docker-compose.yml)
+EMBED_URL = "http://127.0.0.1:9932"  # CPU-only llama-server for recall's vector search (services.embed)
+# EmbeddingGemma-2 Q8_0 (310 MB, ggml-org/embeddinggemma-2-GGUF): 768 dims, 8192-token window, multilingual (Spanish
+# queries find English turns), prefixes in services.embed. -ngl 0 + --device none (+ CUDA hidden in services.embed_up):
+# no VRAM taken from the chat model
+LLAMA = Path(os.environ.get("LLAMA_DIR") or HOME / "llama")  # llama.cpp binaries, models/ (GGUFs), slots/ and the run_*.sh launchers; gitignored, never published. LLAMA_DIR: a worktree or another install points at the real folder
+EMBED_CMD = [str(LLAMA / "llama-server.exe"), "-m", str(LLAMA / "models/embeddinggemma-2-Q8_0.gguf"), "--embedding",
+             "--host", "127.0.0.1", "--port", "9932", "-ngl", "0", "--device", "none", "-np", "1",
+             "-c", "8192", "-b", "8192", "-ub", "8192"]
+SLOTS = LLAMA / "slots"  # llama-server's --slot-save-path: one prompt-cache file per model+chat (loop.slot)
+EMBED_DIM = 768
+EMBED_CHARS = 6000  # input cut, well inside the window even for dense text (8000 random symbols fit); prose ~2.5 s on CPU
+
+
+def defaults():
+    return {
+        "instructions": "",
+        "use_memory": True,
+        "generate_memory": True,
+        "system_prompt": SYSTEM,
+        "tokens_per_call": TOKENS_PER_CALL,
+        "cmd_timeout": CMD_TIMEOUT,
+        "temperature": 0.4,  # sampling per mode, overrides the launch script's --temp; lower than Qwen3's recommended for coding (deterministic code, reliable tool-call JSON)
+        "temperature_think": 0.5,
+        "top_p": 0.8,
+        "top_p_think": 0.95,
+        "answer_tokens": 6144,  # cap on one model reply (max_tokens), the room kept free in n_ctx for it, and the compact summary
+        "search_results": 10,  # web_search hits returned
+        "result_chars": 24_000,  # per tool result, cut with a visible marker (~60 s of prompt processing each)
+        "cache_days": 14,  # tool results cached per chat (history.cached) are reused this long, then purged when the DB opens
+        "slots_keep": 5,  # newest prompt-cache files kept (~700 MB each at 31K tokens)
+        "confirm_tools": sorted(CONFIRM),
+    }
+
+
+def cfg():  # read per use: changes saved in the page apply to the next question or command
+    return defaults() | read_json(SETTINGS)
+
+
+RANGES = {  # inclusive (min, max) per number setting
+    "tokens_per_call": (16, 8192), "cmd_timeout": (1, 3600), "temperature": (0, 2), "temperature_think": (0, 2),
+    "top_p": (0.01, 1), "top_p_think": (0.01, 1), "answer_tokens": (256, 32768), "search_results": (1, 20),
+    "result_chars": (1000, 200000), "cache_days": (0, 365), "slots_keep": (1, 50),
+}
+def save_settings(
+    changes,
+):  # any subset of the settings, merged into the saved ones; asserts give the page a readable error
+    d = defaults()
+    for k, v in changes.items():
+        assert k in d, f"unknown setting: {k}"
+        if k in RANGES:  # a float setting takes an int from JSON, never a bool
+            assert type(v) in ((int, float) if type(d[k]) is float else (int,)), f"{k} must be a number"
+            lo, hi = RANGES[k]
+            assert lo <= v <= hi, f"must be between {lo} and {hi}"  # shown under the field, which names it
+        else:
+            assert type(v) is type(d[k]), f"{k} must be a {type(d[k]).__name__}"
+    assert changes.get("system_prompt", "x").strip(), "system prompt can't be empty"
+    assert all(isinstance(t, str) and t for t in changes.get("confirm_tools", [])), (
+        "confirm_tools must be tool names"
+    )
+    save_json(SETTINGS, read_json(SETTINGS) | changes)
+
+
+def memory_facts():
+    return (
+        [
+            l.removeprefix("- ")
+            for l in MEMORY.read_text("utf-8").splitlines()
+            if l.strip()
+        ]
+        if MEMORY.exists()
+        else []
+    )
+
+
+def save_memory(facts):
+    assert all(isinstance(f, str) and f.strip() and "\n" not in f for f in facts), (
+        "each fact must be one non-empty line"
+    )
+    OUT.mkdir(exist_ok=True)
+    MEMORY.write_text("".join(f"- {f.strip()}\n" for f in facts), "utf-8")
+
+
+def memory_notes():
+    """Parse memory_notes.md into [{"title": ..., "body": ...}]."""
+    if not MEMORY_NOTES.exists():
+        return []
+    parts = re.split(r"^## ", MEMORY_NOTES.read_text("utf-8"), flags=re.M)[1:]  # text before the first heading is dropped
+    return [{"title": h.strip(), "body": b.strip()} for h, _, b in (p.partition("\n") for p in parts)]
+
+
+def save_memory_note(title, body):
+    """Append or replace a note in memory_notes.md, then re-index."""
+    assert title.strip() and body.strip(), "title and body must be non-empty"
+    title = title.strip()
+    notes = [n for n in memory_notes() if n["title"] != title]
+    notes.append({"title": title, "body": body.strip()})
+    OUT.mkdir(exist_ok=True)
+    MEMORY_NOTES.write_text(
+        "\n".join(f"## {n['title']}\n{n['body']}\n" for n in notes), "utf-8"
+    )
+    import history
+    history.index_memory(notes)
+
+
+def save_perms(
+    perms,
+):  # {project or "*": {"allow": [prefixes], "trust"?: bool, "meta"?: {...}}}; meta of removed items is dropped, the rest is validated
+    for k, v in perms.items():
+        assert k == "*" or project_of(local_path(k)) == k, (
+            f"not a project folder (C:/Projects/<name>): {k}"
+        )
+        assert (
+            isinstance(v, dict)
+            and {"allow"} <= set(v) <= {"allow", "trust", "meta"}
+            and type(v.get("trust", False)) is bool
+            and not (k == "*" and "trust" in v)
+            and isinstance(v["allow"], list)
+            and all(isinstance(a, str) and a.strip() for a in v["allow"])
+            and isinstance(v.get("meta", {}), dict)
+        ), f"bad entry for {k}: {v}"
+        if "meta" in v:
+            live = {f"cmd:{a}" for a in v["allow"]} | ({"trust"} if v.get("trust") else set()) | ({"write"} if k != "*" else set())
+            v["meta"] = {m: w for m, w in v["meta"].items() if m in live}
+            assert all(
+                isinstance(w, dict) and set(w) == {"at", "chat", "title"} and isinstance(w["at"], str)
+                and isinstance(w["chat"], (str, type(None))) and isinstance(w["title"], str)
+                for w in v["meta"].values()
+            ), f"bad meta for {k}: {v['meta']}"
+    save_json(PERMS, perms)
+
+
+def load_perms():
+    return read_json(PERMS)
+
+
+def grant(
+    project, prefix=None, trust=False
+):  # an "Always" click: the project becomes writable, plus a command prefix if given ("*" = every project); trust = every command runs without asking. Each new item records who granted it
+    p = load_perms()
+    marks = ["write"] * (project not in p and project != "*")
+    e = p.setdefault(project, {"allow": []})
+    if prefix and prefix not in e["allow"]:
+        e["allow"].append(prefix)
+        marks.append(f"cmd:{prefix}")
+    if trust and not e.get("trust"):
+        e["trust"] = True
+        marks.append("trust")
+    r = RUN.get()
+    who = {"at": datetime.now().isoformat(timespec="seconds"), "chat": r.get("chat"), "title": r.get("title", "")}
+    if marks:
+        e.setdefault("meta", {}).update(dict.fromkeys(marks, who))
+    save_json(PERMS, p)
+
+
+def project_of(path):  # C:/Projects/<name>/... -> "C:/Projects/<name>"
+    rel = path.relative_to(LOCAL)
+    assert rel.parts, f"not inside a project folder: {path.as_posix()}"
+    return (LOCAL / rel.parts[0]).as_posix()
+
+
+def read_json(path):  # {} until the file exists
+    return json.loads(path.read_text("utf-8")) if path.exists() else {}
+
+
+def save_json(
+    path, data
+):  # history, permissions, settings: write aside, then swap, so a crash mid-write can't corrupt the file
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
+    tmp.replace(path)
+
+
+def workdir():
+    return WORKDIR.get() or OUT
+
+
+def local_path(path):  # relative paths resolve against the run's workspace; absolute ones as-is, both must stay under LOCAL
+    p = (workdir() / path).resolve()
+    assert p.is_relative_to(LOCAL), f"outside {LOCAL}: {path!r}"
+    return p
+
+
+def is_web(name):
+    return name.startswith("browser_") or name in ("read_page", "web_search", "fetch_page")
+
+
+def tainted(past):
+    return any(
+        is_web(c["function"]["name"])
+        for qa in past
+        for m in qa.get("msgs", [])
+        for c in m.get("tool_calls", [])
+    )
+
+
+def clip(text):
+    n, cap = len(text), cfg()["result_chars"]
+    return (
+        text
+        if n <= cap
+        else text[:cap]
+        + f"\n[TRUNCATED: showing {cap} of {n} chars]"
+    )
+
+
+def text_slice(
+    text, start, tool, size=None
+):  # one chunk (default result_chars), telling the model how to get the next
+    end = start + (size or cfg()["result_chars"])
+    if end < len(text):
+        tail = f"\n[showing chars {start}-{end} of {len(text)}; call {tool} with start={end} for more]"
+    elif tool == "read_file":
+        tail = f"\n[end of file: {len(text)} chars, {len(text.splitlines())} lines]"
+    else:
+        tail = f"\n[end of page: {len(text)} chars]"
+    return text[start:end] + tail

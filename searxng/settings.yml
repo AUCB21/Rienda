@@ -1,0 +1,26 @@
+# SearXNG config for the agent's local web_search. Overrides only what we need on top of the image defaults.
+use_default_settings: true
+
+general:
+  contact_url: "mailto:localhost"
+
+server:
+  secret_key: "ultrasecretkey"  # placeholder: SEARXNG_SECRET (per install, services.searx_secret) overrides it
+  limiter: false            # local single-user API: do NOT bot-block our own programmatic requests
+  image_proxy: false
+
+search:
+  formats:                  # enable the JSON API that web_search calls (html stays on for manual browsing)
+    - html
+    - json
+  autocomplete: ""
+  default_lang: "en"
+
+ui:
+  default_locale: "en"
+
+engines:                    # on top of the defaults (brave, duckduckgo, google cse, wikipedia): one suspended engine mustn't take search down
+  - name: bing              # answered from here on 2026-11-17; google, qwant, privacywall, seznam, gmx, yep didn't
+    disabled: false
+  - name: yahoo
+    disabled: false

@@ -1,0 +1,1007 @@
+import tempfile
+from pathlib import Path
+from urllib.error import URLError
+import config, history, loop, main, services, tools
+import tools.checkpoint, tools.guard, tools.read, tools.search, tools.shell, tools.web, tools.write
+
+config.OUT = Path(tempfile.mkdtemp()).resolve()
+config.CHECKPOINTS = Path(tempfile.mkdtemp())  # snapshots of git-less test projects
+config.SETTINGS = config.OUT / "settings.json"  # never the real settings.json: defaults apply until a test saves some
+p = config.OUT / "sub/r.md"; p.parent.mkdir(parents=True, exist_ok=True); p.write_text("hi"); assert p.read_text() == "hi"
+
+setrc = lambda n: config.save_json(config.SETTINGS, config.read_json(config.SETTINGS) | {"result_chars": n})  # below the validated range: written directly
+setrc(10)
+assert config.clip("a" * 5) == "a" * 5 and "TRUNCATED: showing 10 of 30" in config.clip("a" * 30)
+msgs = [{"role": "user", "content": "q"}] + [{"role": "tool", "content": "x" * 100} for _ in range(4)]
+import datetime, io, json
+pad = [0]  # chars the fake chat template adds to every prompt
+def fake_llm(req, **kw):  # the model server: props, /apply-template = message contents joined, /tokenize = 1 token per 4 chars
+    u = getattr(req, "full_url", req)
+    if u.endswith("/props"): out = {"model_path": "m.gguf", "default_generation_settings": {"n_ctx": 65536}}
+    elif u.endswith("/apply-template"):
+        ms = json.loads(req.data)["messages"]
+        for m in ms:
+            for c in m.get("tool_calls", []): json.loads(c["function"]["arguments"])  # the real server answers 500 on broken arguments
+        out = {"prompt": "".join(m["content"] or "" for m in ms) + "x" * pad[0]}
+    elif "/slots/" in u: out = {}
+    else: out = {"tokens": [0] * (len(json.loads(req.data)["content"]) // 4)}
+    return io.BytesIO(json.dumps(out).encode())
+loop.urlopen = fake_llm
+real_urlopen = services.urlopen
+def probe_urlopen(req, **kw):  # status() probes the model server and SearXNG: never the real ones; the embedder (recall) stays real
+    if getattr(req, "full_url", req).startswith((config.LLM_URL.removesuffix("/v1"), config.SEARX)): raise URLError("test")
+    return real_urlopen(req, **kw)
+services.urlopen = probe_urlopen
+assert loop.tokens("a" * 40) == 10 and loop.prompt_tokens([{"role": "user", "content": "a" * 40}], [], False) == 10
+loop.trim_history(msgs, 20)  # each elision saves 13 tokens: two oldest go, then under
+assert [m["content"].startswith("[ELIDED") for m in msgs[1:]] == [True, True, False, False], msgs
+raw = '### Result\n"' + "a\\nb" * 10 + '"\n### Ran Playwright code\n```js\n```'  # page text "a\nb" x10 = 30 chars
+assert tools.web.page_slice(raw, 0) == "a\nb" * 3 + "a\n[showing chars 0-10 of 30; call read_page with start=10 for more]"
+assert tools.web.page_slice(raw, 25) == "\nba\nb\n[end of page: 30 chars]"  # last chunk: end marker, not "more"
+EOF2, EOF1 = "\n[end of file: 2 chars, 1 lines]", "\n[end of file: 1 chars, 1 lines]"
+tf = "a\nb\nc\n"  # read_file: whole file in one chunk, several chunks, start past the end
+assert config.text_slice(tf, 0, "read_file") == tf + "\n[end of file: 6 chars, 3 lines]"
+assert config.text_slice(tf, 0, "read_file", 4) == "a\nb\n\n[showing chars 0-4 of 6; call read_file with start=4 for more]"
+assert config.text_slice(tf, 4, "read_file", 4) == "c\n\n[end of file: 6 chars, 3 lines]"
+assert config.text_slice(tf, 99, "read_file") == "\n[end of file: 6 chars, 3 lines]"
+assert tools.web.page_slice("### Error\nno page", 0) == "### Error\nno page"
+config.DB = config.OUT / "agent.db"  # chats: new ids, saving, reopening, unknown id
+assert history.select_chat(None)["chat"] == "1" and history.select_chat(None)["chat"] == "1"  # empty chat isn't saved
+i1, i2 = history.add_to_history("1", "q1", "a1", [{"type": "tool", "text": "t"}], {"gen_tps": 1.5}), history.add_to_history("1", "q2", "a2", [], {})  # -> turn ids, for rating
+assert history.select_chat(None) == {"chat": "2", "pairs": []}
+assert history.select_chat("1")["pairs"] == [{"id": i1, "question": "q1", "answer": "a1", "rating": 0, "trace": [{"type": "tool", "text": "t"}], "stats": {"gen_tps": 1.5}}, {"id": i2, "question": "q2", "answer": "a2", "rating": 0, "trace": [], "stats": {}}]
+assert [c["title"] for c in main.status()["chats"]] == ["q1"] and main.status()["chats"][0]["count"] == 2
+assert (main.status()["health"], main.status()["searxng"]) == ("stopped", "down")  # probe_urlopen refuses both
+def bad_probe(*a, **kw): raise ValueError("probe bug")
+services.urlopen = bad_probe  # only OSError reads as "down": a bug in the probe raises
+try:
+    services.searxng_health()
+    raise SystemExit("probe bug read as down")
+except ValueError:
+    services.urlopen = probe_urlopen
+real_run = services.subprocess.run  # docker(): a failure raises with its output (or the exit code), success returns the output
+fake = lambda code, out, err: lambda a, **kw: services.subprocess.CompletedProcess(a, code, out, err)
+for services.subprocess.run, msg in [(fake(1, "", "boom"), "boom"), (fake(2, "", ""), "docker x exit code 2")]:
+    try:
+        services.docker("x")
+        raise SystemExit("failed docker not caught")
+    except AssertionError as e:
+        assert msg in str(e), e
+services.subprocess.run = fake(0, "up\n", "")
+assert services.docker("x") == "up"
+services.subprocess.run = real_run
+history.add_to_history("2", "q3", "a3", [], {}), history.delete_chat("2")  # deleting removes only that chat
+assert [c["id"] for c in history.chats()] == ["1"] and history.search("q3") == []  # and from the search index
+try:
+    history.select_chat("99")
+    raise SystemExit("unknown chat not caught")
+except AssertionError:
+    pass
+items = []
+for k, t in [("reasoning", "a"), ("reasoning", "b"), ("content", "c"), ("reasoning", "d")]:
+    loop.add(items, k, t)
+assert items == [{"type": "reasoning", "text": "ab"}, {"type": "content", "text": "c"}, {"type": "reasoning", "text": "d"}]
+sh = [config.OUT / "a.sh", config.OUT / "b.sh", config.OUT / "c.sh"]  # -m matched by file name; quotes, backslashes and -hf handled
+for f, text in zip(sh, ['llama-server -m "C:/m/Qwen-Q6.gguf" -c 1\n', "llama-server -hf org/x:Q4\n", "llama-server --port 1 -m C:\\m\\other.gguf\n"]):
+    f.write_text(text)
+assert services.script_for("D:\\x\\Qwen-Q6.gguf", map(str, sh)) == str(sh[0]) and services.script_for("C:/m/other.gguf", map(str, sh)) == str(sh[2])
+assert services.script_for("C:/m/none.gguf", map(str, sh)) is None
+config.MEMORY = config.OUT / "memory.md"  # global memory: appended facts end up in the system prompt
+config.MEMORY_NOTES = config.OUT / "memory_notes.md"
+today = datetime.date.today()
+dated = config.SYSTEM + f"\n\nToday is {today} ({today:%A})."
+assert loop.system_prompt() == dated
+config.MEMORY.write_text(" \n", "utf-8")  # an empty memory file adds no heading
+assert "What you remember" not in loop.system_prompt() and loop.system_prompt() == dated
+config.MEMORY.unlink()
+tools.write.remember(" likes green "), tools.write.remember("lives in BA")
+assert "What you remember" in loop.system_prompt()
+assert loop.system_prompt().endswith("from earlier chats):\n- likes green\n- lives in BA\n")
+assert tools.write.remember("a\nb") == "remembered (note: searchable via recall)"  # multi-line: saved as a note
+config.MEMORY_NOTES.unlink(), history.index_memory([])  # clean up
+# memory notes: long facts go to memory_notes.md and are searchable; short facts stay in memory.md
+assert tools.write.remember("short fact") == "remembered"
+long_body = "A longer note body that exceeds 200 characters " + "x" * 200
+assert tools.write.remember("title\n" + long_body) == "remembered (note: searchable via recall)"
+assert "short fact" in config.memory_facts() and not any("title" in f or "longer note" in f for f in config.memory_facts())
+assert config.memory_notes() == [{"title": "title", "body": long_body}]
+assert any(h["question"] == "title" for h in history.search("title"))
+config.MEMORY_NOTES.unlink(), history.index_memory([])
+assert config.memory_notes() == [] and history.search("title") == []
+# a >200 char single-line fact also goes to notes
+assert tools.write.remember("z" * 201) == "remembered (note: searchable via recall)"
+assert config.memory_notes()[0]["title"] == "z" * 201
+config.MEMORY_NOTES.unlink(), history.index_memory([])
+# system prompt mentions notes only when the file is non-empty
+config.MEMORY_NOTES.write_text("## note\nbody\n", "utf-8")
+assert "searchable via recall" in loop.system_prompt()
+config.MEMORY_NOTES.write_text("", "utf-8")
+assert "searchable via recall" not in loop.system_prompt()
+config.MEMORY_NOTES.unlink(missing_ok=True)
+assert "searchable via recall" not in loop.system_prompt()
+config.LOCAL = config.OUT; setrc(1000)  # read-only local files: listing, paging, no escape, absolute paths inside are fine
+assert "memory.md  (" in tools.read.list_dir("") and "sub/" in tools.read.list_dir(".")
+assert tools.read.read_file(str(config.OUT / "sub/r.md")) == "hi" + EOF2 and tools.read.read_file("memory.md", 5).startswith("es green")
+for bad in ["..", "C:/Windows/win.ini"]:
+    try:
+        tools.read.read_file(bad)
+        raise SystemExit(f"escape not caught: {bad}")
+    except AssertionError:
+        pass
+(config.OUT / "sub/l.md").write_text("a\nb\nc\nd\n")  # read_file lines: middle, end clamped, then rejected: past the end, with start, malformed
+assert tools.read.read_file("sub/l.md", lines="2-3") == "[lines 2-3 of 4]\nb\nc\n" and tools.read.read_file("sub/l.md", lines="3-99") == "[lines 3-4 of 4]\nc\nd\n"
+for kw, msg in [({"lines": "5-6"}, "file has 4 lines"), ({"lines": "2-3", "start": 1}, "not both"), ({"lines": "3-2"}, "like 120-180"), ({"lines": "x"}, "like 120-180")]:
+    try:
+        tools.read.read_file("sub/l.md", **kw)
+        raise SystemExit(f"bad lines not caught: {kw}")
+    except AssertionError as e:
+        assert msg in str(e), e
+o = config.OUT / "sub/o"; o.mkdir()  # outline: symbols with line numbers (methods indented, signature on one line), folder mode, other extensions rejected
+(o / "a.py").write_text("def f(a, b=1):\n    pass\n\nclass C:\n    def m(self,\n          x): pass\n"); (o / "b.tsx").write_text("interface P { a: number }\nfunction F({ a }: P) { return <b>{a}</b> }\nexport const g = (x: number,\n y = 2) => x\nclass K { m(a) {} }\n"); (o / "c.md").write_text("# x")
+PY, TSX = "1: def f(a, b=1)\n4: class C\n  5: def m(self, x)", "1: interface P\n2: function F({ a }: P)\n3: function g(x: number, y = 2)\n5: class K\n  5: method m(a)"
+assert tools.read.outline("sub/o/a.py") == PY and tools.read.outline("sub/o/b.tsx") == TSX and tools.read.outline("sub/o") == f"a.py\n{PY}\nb.tsx\n{TSX}"
+try:
+    tools.read.outline("sub/o/c.md")
+    raise SystemExit("outline of .md not caught")
+except AssertionError as e:
+    assert ".py .ts .tsx .js .jsx" in str(e), e
+import asyncio  # projects: writes and commands ask unless permissions.json allows them; "always" grants
+config.PERMS, config.CMD_TIMEOUT, asked = config.OUT / "permissions.json", 2, []
+real_approve = tools.guard.approve
+answer = lambda choice: lambda emit, text, options: asked.append(options) or asyncio.sleep(0, choice)
+w = lambda path, choice: asyncio.run((setattr(tools.guard, "approve", answer(choice)), tools.write.write_any(path, "x", None))[1])
+cmd = lambda c, choice="deny": asyncio.run((setattr(tools.guard, "approve", answer(choice)), tools.shell.run_command(c, str(config.OUT / "app"), None))[1])
+assert w("rel.md", "deny").startswith("wrote") and not asked  # relative: out/, never asks
+assert w(str(config.OUT / "app/a.py"), "deny") == tools.guard.DENIED and not (config.OUT / "app/a.py").exists()
+assert w(str(config.OUT / "app/a.py"), "always").startswith("wrote") and list(config.load_perms()) == [(config.OUT / "app").as_posix()]
+asked.clear()
+assert w(str(config.OUT / "app/b.py"), "deny").startswith("wrote") and not asked
+for bad in [str(config.PERMS), str(config.OUT)]:  # permissions.json itself, and the root (no project)
+    try:
+        w(bad, "always")
+        raise SystemExit(f"bad write not caught: {bad}")
+    except AssertionError:
+        pass
+assert cmd("echo hi") == tools.guard.DENIED and "always" in asked[-1]
+assert cmd("echo hi", "always") == "exit code 0\nhi\n" and config.load_perms()[(config.OUT / "app").as_posix()]["allow"] == ["echo hi"]
+asked.clear()
+assert cmd("echo hi there").startswith("exit code 0") and not asked  # allowed prefix: runs without asking
+assert cmd("echo hi && echo x") == tools.guard.DENIED and "always" not in asked[-1]  # chained: asks, can't be remembered
+assert cmd("echo hix") == tools.guard.DENIED  # prefix matches whole words only
+assert cmd("echo hi \necho x") == tools.guard.DENIED and "always" not in asked[-1]  # a newline chains too
+assert cmd("echo -n hi") == tools.guard.DENIED and "always" not in asked[-1]  # a flag is no prefix to remember ("python -c")
+before = config.load_perms()  # "trust" from the card: the project runs every command without asking, chained ones too
+assert "trust" in asked[-1] and cmd("echo a && echo b", "trust").startswith("exit code 0") and config.load_perms()[(config.OUT / "app").as_posix()]["trust"] is True
+asked.clear()
+assert cmd("echo c && echo d").startswith("exit code 0") and not asked
+config.save_perms(before)
+try:  # memory.md is only written by remember
+    w("memory.md", "deny")
+    raise SystemExit("memory.md overwrite not caught")
+except AssertionError:
+    pass
+# delete_file: same gate as write (via guard_local); removes a file, never a directory or missing path
+dl = lambda path, choice="deny": asyncio.run((setattr(tools.guard, "approve", answer(choice)), tools.write.delete_file(path, None))[1])
+(config.OUT / "del.md").write_text("x")
+asked.clear()
+assert dl("del.md").startswith("deleted") and not (config.OUT / "del.md").exists() and not asked  # free out/: no ask
+(config.OUT / "app/d.py").write_text("x")  # app/ was granted ("always") above, so no ask
+assert dl(str(config.OUT / "app/d.py")).startswith("deleted") and not (config.OUT / "app/d.py").exists()
+for bad in ["sub", "nope.md"]:  # a directory, and a missing path: both rejected, not silently ok
+    try:
+        dl(bad)
+        raise SystemExit(f"bad delete not caught: {bad}")
+    except AssertionError:
+        pass
+(config.OUT / "app/.env").write_text("KEY=1")  # secret-looking names ask before a read; others don't
+rd = lambda path, choice: asyncio.run((setattr(tools.guard, "approve", answer(choice)), tools.read.read_any(path, None))[1])
+asked.clear()
+assert rd("app/b.py", "deny") == "x" + EOF1 and not asked
+assert rd("app/.env", "deny") == tools.guard.DENIED and rd("app/.env", "once") == "KEY=1\n[end of file: 5 chars, 1 lines]" and len(asked) == 2
+assert all(tools.guard.SECRET.fullmatch(n) for n in [".env.local", "server.pem", "id_ed25519", ".npmrc", "client_secret.json"])
+assert not any(tools.guard.SECRET.fullmatch(n) for n in ["main.py", "tokenizer.json", "environment.yml", "keys.md"])
+tools.read.MAX_READ_BYTES = 1  # huge files are refused instead of loaded
+try:
+    tools.read.read_file("app/.env")
+    raise SystemExit("big file not caught")
+except AssertionError:
+    tools.read.MAX_READ_BYTES = 20_000_000
+config.HOME = config.OUT / "home"  # the agent's own folder, and names Windows would rewrite onto another file
+for bad in [config.HOME / "backend/main.py", config.HOME / "backend/test_agent.py", config.HOME / "Backend/Main.PY", config.HOME / "backend/tools/x.py", config.HOME / "run.sh", config.HOME / ".venv/x.py", config.OUT / "app/n.py.", config.OUT / "app/n.py::$DATA", config.OUT / "app/sub /a.py"]:
+    try:
+        w(str(bad), "always")
+        raise SystemExit(f"bad write not caught: {bad}")
+    except AssertionError:
+        pass
+assert w(str(config.HOME / "web/src/App.tsx"), "always").startswith("wrote")  # the agent may edit its UI, just not its own code/state
+assert cmd("sleep 5", "once").startswith("TIMED OUT")
+real_run = tools.shell.subprocess.run  # a taskkill that fails raises (else communicate() would hang); the stub kills for real, so no sleep is left behind
+tools.shell.subprocess.run = lambda a, **kw: (real_run(a, **kw), tools.shell.subprocess.CompletedProcess(a, 1, "", "denied"))[1]
+try:
+    cmd("sleep 5", "once")
+    raise SystemExit("failed taskkill not caught")
+except AssertionError as e:
+    assert "taskkill" in str(e) and "denied" in str(e), e
+tools.shell.subprocess.run = real_run
+try:  # an orphan (its parent is gone, so taskkill /T can't see it) keeps the output pipe open: an ERROR after 2+5 s, not a hang until it exits
+    cmd("(sleep 15 & cat /proc/$!/winpid > orphan.pid); sleep 60", "once")
+    raise SystemExit("orphan holding the output not caught")
+except AssertionError as e:
+    assert "background=true" in str(e), e
+finally:
+    tools.shell.subprocess.run(["taskkill", "/F", "/PID", (config.OUT / "app/orphan.pid").read_text().strip()], capture_output=True)
+config.SETTINGS = config.OUT / "settings.json"  # settings: memory/permissions/agent editing, validated
+config.save_memory(["likes green", "lives in BA"]) or None
+assert config.memory_facts() == ["likes green", "lives in BA"]
+config.save_settings({"cmd_timeout": 3}), config.save_settings({"cmd_timeout": 2})
+assert config.cfg()["cmd_timeout"] == 2 and config.cfg()["system_prompt"] == config.SYSTEM
+config.save_settings({"instructions": "be brief", "use_memory": False})  # merged: cmd_timeout kept
+assert config.cfg()["cmd_timeout"] == 2 and loop.system_prompt() == dated + "\n\nThe user's instructions:\nbe brief"
+config.save_settings({"instructions": "", "use_memory": True})
+assert loop.system_prompt().endswith("- likes green\n- lives in BA\n")
+config.save_settings({"temperature": 1}); assert config.cfg()["temperature"] == 1  # an int is fine for a float setting
+config.save_settings({"result_chars": 1000}); assert config.clip("a" * 1001).endswith("showing 1000 of 1001 chars]")
+for bad in [lambda: config.save_settings({"temperature": 3}), lambda: config.save_settings({"search_results": 0}), lambda: config.save_settings({"top_p": True}), lambda: config.save_settings({"cache_days": 1.5}),
+            lambda: config.save_settings({"cmd_timeout": 0}), lambda: config.save_settings({"use_memory": 1}), lambda: config.save_settings({"nope": 1}), lambda: config.save_memory(["a\nb"]),
+            lambda: config.save_perms({(config.OUT / "app/sub").as_posix(): {"allow": []}}), lambda: config.save_perms({(config.OUT / "app").as_posix(): {"allow": [""]}})]:
+    try:
+        bad()
+        raise SystemExit("bad settings not caught")
+    except AssertionError:
+        pass
+tools.shell.SERVER_WARMUP = 1  # background commands: start (asks like any command), output while running, stop kills it
+srv = lambda c: asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command(c, str(config.OUT / "app"), None, True))[1])
+out = srv("echo up; sleep 30")
+sid = out.split()[2]
+assert out.startswith("background id ") and "running;" in out and "up" in out, out
+proc = tools.shell.SERVERS[sid]["proc"]
+assert tools.shell.stop_command(sid) == f"background command {sid} stopped" and proc.wait(5) is not None and sid not in tools.shell.SERVERS
+assert "exited with code 3" in tools.shell.command_output(srv("exit 3").split()[2])
+try:
+    tools.shell.command_output("nope")
+    raise SystemExit("unknown server not caught")
+except AssertionError:
+    pass
+ed = lambda path, old, new, choice="deny": asyncio.run((setattr(tools.guard, "approve", answer(choice)), tools.write.edit_file(path, old, new, None))[1])
+f = str(config.OUT / "app/e.py")  # edit_file: exactly-once replace in a writable project, through write_any's guards
+(config.OUT / "app/e.py").write_text("a = 1\nb = 2\nb = 2\n")
+assert ed(f, "a = 1", "a = 10") == f"edited {f}: replaced 5 chars with 6" and (config.OUT / "app/e.py").read_text() == "a = 10\nb = 2\nb = 2\n"
+for old, msg in [("zzz", "not found"), ("b = 2", "occurs 2 times"), ("", "empty")]:
+    try:
+        ed(f, old, "x")
+        raise SystemExit(f"bad edit not caught: {old!r}")
+    except AssertionError as e:
+        assert msg in str(e), e
+for nl in ("\r\n", "\n"):  # line endings survive an edit, whichever the file has; the model always matches on \n
+    (config.OUT / "app/nl.py").write_bytes(f"x = 1{nl}y = 2{nl}".encode())
+    assert ed(str(config.OUT / "app/nl.py"), "x = 1\ny", "x = 3\nz").startswith("edited") and (config.OUT / "app/nl.py").read_bytes() == f"x = 3{nl}z = 2{nl}".encode()
+(config.OUT / "fresh").mkdir()  # not yet writable: denied, file untouched
+(config.OUT / "fresh/n.py").write_text("n = 1")
+assert ed(str(config.OUT / "fresh/n.py"), "n = 1", "n = 2") == tools.guard.DENIED and (config.OUT / "fresh/n.py").read_text() == "n = 1"
+(config.OUT / "app/ap.txt").write_text("a\nb\n")  # write_file append=true: adds to the end, reports the total; a missing file fails
+assert asyncio.run(tools.write.write_any(str(config.OUT / "app/ap.txt"), "c\nd\n", None, append=True)) == f"appended 2 lines: {(config.OUT / 'app/ap.txt').as_posix()} now has 4 lines" and (config.OUT / "app/ap.txt").read_text() == "a\nb\nc\nd\n"
+try:
+    asyncio.run(tools.write.write_any(str(config.OUT / "app/none.txt"), "x", None, append=True))
+    raise SystemExit("append to a missing file not caught")
+except AssertionError as e:
+    assert "append needs an existing file" in str(e), e
+for run, msg in [(lambda: tools.write.write_any(f, (config.OUT / "app/e.py").read_text(newline=""), None), "no change"), (lambda: tools.write.write_any(f, "", None, append=True), "no change"), (lambda: tools.write.edit_file(f, "a = 10", "a = 10", None), "identical")]:  # a write that changes nothing is an ERROR, not a success
+    try:
+        asyncio.run(run())
+        raise SystemExit(f"no-op write not caught: {msg}")
+    except AssertionError as e:
+        assert msg in str(e), e
+(config.OUT / "app/node_modules").mkdir()  # search / find_files: path:line, pruning, secrets, bad regex
+(config.OUT / "app/node_modules/dep.py").write_text("b = 2\n")
+assert tools.search.search("b = 2", "app") == "e.py:2: b = 2\ne.py:3: b = 2", tools.search.search("b = 2", "app")  # .env and node_modules left out
+assert tools.search.search("KEY", "app") == "no matches" and tools.search.search("b = 2", "app", "*.md") == "no matches"
+assert tools.search.find_files("*.py", "app").splitlines() == ["a.py", "b.py", "e.py", "nl.py"] and tools.search.find_files("*.nope") == "no files"
+try:
+    tools.search.search("(")
+    raise SystemExit("bad regex not caught")
+except AssertionError:
+    pass
+assert "Current project: C:/p" in loop.system_prompt("C:/p") and "no AGENT.md yet" in loop.system_prompt("C:/p") and "`check: <command>`" in loop.system_prompt("C:/p")
+import json  # working context: compact, replay, named elision, msgs in history
+call = lambda i, n, a: {"id": i, "type": "function", "function": {"name": n, "arguments": a}}
+turn = [{"role": "assistant", "content": None, "reasoning_content": "hmm", "tool_calls": [call("c1", "write_file", json.dumps({"path": "a.py", "content": "x" * 600})), call("c2", "read_file", "{bad json")]},
+        {"role": "tool", "tool_call_id": "c1", "content": "y" * 2500}, {"role": "tool", "tool_call_id": "c2", "content": "short"}]
+snap = json.dumps(turn)
+cm = loop.compact(turn)
+assert json.dumps(turn) == snap and "reasoning_content" not in cm[0] and cm[0] is not turn[0]  # input untouched
+assert cm[1]["content"].startswith("y" * 2000 + "\n[CUT") and "2500" in cm[1]["content"] and cm[2]["content"] == "short"
+assert json.loads(cm[0]["tool_calls"][0]["function"]["arguments"]) == {"path": "a.py", "content": "[600 chars omitted]"}
+assert cm[0]["tool_calls"][1]["function"]["arguments"] == "{bad json"
+pair = {"question": "q", "answer": "a"}
+assert loop.replay([pair]) == [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}]
+assert loop.replay([pair | {"msgs": cm}, pair]) == [{"role": "user", "content": "q"}, *cm, {"role": "assistant", "content": "a"}] + loop.replay([pair])
+tm = [{"role": "assistant", "content": None, "tool_calls": [call("c1", "read_file", '{"path": "' + "p" * 200 + '"}')]}, {"role": "tool", "tool_call_id": "c1", "content": "x" * 100},
+      {"role": "tool", "tool_call_id": "zz", "content": "x" * 100}, {"role": "tool", "tool_call_id": "c3", "content": "x" * 100}]
+loop.trim_history(tm, 1000)
+assert tm[1]["content"] == '[ELIDED: output of read_file {"path": "' + "p" * 90 + ' removed to fit context; call it again if needed]', tm[1]
+assert tm[2]["content"] == "[ELIDED: old tool output removed to fit context]" and tm[3]["content"] == "x" * 100  # unmatched: generic; newest kept
+history.add_to_history("7", "q", "a", [], {}), history.add_to_history("7", "q", "a", [], {}, cm)
+assert "msgs" not in history.turns("7")[0] and history.turns("7")[1]["msgs"] == cm
+assert history.search("read_file")[0]["chat"] == "7" and not history.search("read_file")[0]["web"]  # tool calls and results are indexed
+history.add_to_history("7", "q", "a", [], {}, [{"role": "assistant", "content": None, "tool_calls": [call("c9", "web_search", "{}")]}])
+assert history.search("web_search")[0]["web"]
+for t in ['"', "*", "(", "-", "NEAR", "a:b", 'x" OR "y', "NEAR(a b)"]:  # FTS syntax in the query is plain text
+    history.search(t)
+try:
+    history.search("  ")
+    raise SystemExit("empty query not caught")
+except AssertionError:
+    pass
+history.add_to_history("8", "first zebra", "a", [], {}), [history.add_to_history("8", f"k{i}", "a", [], {}) for i in range(3)]  # compact: hidden but searchable
+history.compact_chat("8", "SUMMARY", 2)
+assert [t["question"] for t in history.turns("8")] == ["first zebra", "k1", "k2"] and history.turns("8")[0]["answer"] == "SUMMARY"
+assert [c for c in history.chats() if c["id"] == "8"] == [{"id": "8", "title": "first zebra", "count": 3}] and history.search("k0")[0]["chat"] == "8"
+history.delete_chat("8")
+assert history.search("zebra") == [] and history.search("SUMMARY") == []
+history.add_to_history("r1", "quokka habitat", "plain answer", [], {}), history.add_to_history("r2", "quokka diet", "web answer", [], {}, [{"role": "assistant", "content": None, "tool_calls": [call("c8", "read_page", "{}")]}])
+config.RUN.set({"web": False, "checkpointed": set(), "chat": "r2"})  # recall: finds by keyword, skips the current chat, taints only on web turns
+r = tools.recall.recall("quokka")
+assert "chat r1: quokka habitat" in r and "r2" not in r and not config.RUN.get()["web"] and tools.recall.recall("nonexistentword").startswith("Nothing found")
+config.RUN.set({"web": False, "checkpointed": set(), "chat": "r1"})
+assert "chat r2: quokka diet" in tools.recall.recall("quokka") and config.RUN.get()["web"]
+history.add_to_history("v1", "my bike chain snapped, how do I fix it", "Push out the broken link's pin with a chain tool.", [], {}, [{"role": "assistant", "content": None, "tool_calls": [call("c9", "read_page", "{}")]}])
+config.RUN.set({"web": False, "checkpointed": set(), "chat": "v2"})  # vector side: a paraphrase with no shared keyword, and its web turn still taints
+assert history.search("repairing a broken bicycle") == [] and "chat v1: my bike chain" in tools.recall.recall("repairing a broken bicycle") and config.RUN.get()["web"]
+import subprocess  # trust mode: save_perms, taint, trusted projects skip command approval; checkpoint before the first change
+pa, tr, gp = [(config.OUT / n).as_posix() for n in ("app", "tr", "gp")]
+for n in ("tr", "gp"):
+    (config.OUT / n).mkdir()
+config.save_perms({tr: {"allow": [], "trust": True}, pa: {"allow": []}})
+assert config.load_perms()[tr] == {"allow": [], "trust": True}
+config.grant(tr, "echo hi")
+assert {k: v for k, v in config.load_perms()[tr].items() if k != "meta"} == {"allow": ["echo hi"], "trust": True} and "trust" not in config.load_perms()[pa]
+assert {p["path"]: p["trusted"] for p in main.status()["projects"] if p["path"] in (pa, tr)} == {pa: False, tr: True}
+for bad in [{"allow": [], "trust": "yes"}, {"allow": [], "trust": 1}, {"allow": [], "x": 1}, {"trust": True}]:
+    try:
+        config.save_perms({tr: bad})
+        raise SystemExit(f"bad perms not caught: {bad}")
+    except AssertionError:
+        pass
+config.RUN.set({"web": False, "checkpointed": set()})
+ran = lambda c, d: asyncio.run((setattr(tools.guard, "approve", answer("deny")), tools.shell.run_command(c, d, None))[1])
+asked.clear()
+assert ran("echo free", str(config.OUT / "tr")).startswith("exit code 0") and ran("echo a && echo b", str(config.OUT / "tr")).startswith("exit code 0") and not asked  # trusted
+assert ran("echo free", str(config.OUT / "app")) == tools.guard.DENIED and len(asked) == 1 and "trust is paused" not in str(asked)  # untrusted: asks as before
+# grant() records who/when; save_perms takes the new shapes, prunes meta of removed items, refuses bad ones; "*" = prefixes for every project
+config.RUN.set({"web": False, "checkpointed": set(), "chat": "c1", "title": "hello"})
+perms0 = config.load_perms()
+config.grant(pa, "echo m")
+config.grant(pa, trust=True)
+m = config.load_perms()[pa]["meta"]
+who = {"at": m["trust"]["at"], "chat": "c1", "title": "hello"}
+assert len(who["at"]) == 19 and m == {"cmd:echo m": who, "trust": who}  # pa was writable already: no "write" mark
+config.grant(gp)
+assert config.load_perms()[gp]["meta"] == {"write": who}
+M = {"at": "t", "chat": None, "title": ""}
+good = {"*": {"allow": ["echo a"], "meta": {"cmd:echo a": M}}, pa: {"allow": ["x"], "trust": True, "meta": {"write": M, "trust": M, "cmd:x": M}}}
+config.save_perms(good)
+assert config.load_perms() == good
+config.save_perms({pa: {"allow": [], "meta": {"cmd:gone": M, "trust": M, "write": M}}, "*": {"allow": [], "meta": {"write": M}}})
+assert config.load_perms() == {pa: {"allow": [], "meta": {"write": M}}, "*": {"allow": [], "meta": {}}}  # stale meta pruned
+for bad in [{"*": {"allow": [], "trust": True}}, {"*": {"allow": [], "x": 1}}, {pa: {"allow": [], "meta": []}}, {pa: {"allow": [], "meta": {"write": {"at": 1, "chat": None, "title": ""}}}},
+            {pa: {"allow": [], "meta": {"write": {"at": "t", "chat": None}}}}, {pa: {"allow": [], "meta": {"write": {**M, "extra": 1}}}}, {pa: {"meta": {}}}]:
+    try:
+        config.save_perms(bad)
+        raise SystemExit(f"bad perms not caught: {bad}")
+    except AssertionError:
+        pass
+config.save_perms(perms0)
+(config.OUT / "ev").mkdir()
+ev_dir, ask = str(config.OUT / "ev"), lambda c, choice: asyncio.run((setattr(tools.guard, "approve", answer(choice)), tools.shell.run_command(c, ev_dir, None))[1])
+asked.clear()
+assert ask("echo q2", "everywhere").startswith("exit code 0") and list(asked[-1])[:3] == ["once", "always", "everywhere"] and "every project" in asked[-1]["everywhere"]
+assert config.load_perms()["*"]["allow"] == ["echo q2"] and (config.OUT / "ev").as_posix() not in config.load_perms()  # granted for all, nothing for the project
+meta = config.load_perms()["*"]["meta"]["cmd:echo q2"]
+assert meta == {"at": meta["at"], "chat": "c1", "title": "hello"}
+asked.clear()
+assert ask("echo q2 again", "deny").startswith("exit code 0") and ask("echo q2", "deny").startswith("exit code 0") and not asked  # runs in another project, no ask
+assert ask("echo q2 && echo y", "deny") == tools.guard.DENIED and asked and "everywhere" not in asked[-1]  # chained still asks
+assert "*" not in [p["path"] for p in main.status()["projects"]] and all(p["path"].startswith(config.LOCAL.as_posix()) for p in main.status()["projects"])
+config.save_perms(perms0)
+lc, config.LOCAL = config.LOCAL, config.OUT.parent  # no cwd: runs in the out/ workspace
+assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("pwd", emit=None))[1]).endswith(config.OUT.name + "\n")
+config.LOCAL = lc
+config.RUN.set({"web": True, "checkpointed": set()})  # tainted: asks, says why
+texts = []
+tools.guard.approve = lambda emit, text, options: texts.append(text) or asyncio.sleep(0, "deny")
+assert asyncio.run(tools.shell.run_command("echo free", str(config.OUT / "tr"), None)) == tools.guard.DENIED and "trust is paused" in texts[-1] and "web content" in texts[-1]
+web = lambda *names: [{"question": "q", "answer": "a", "msgs": [{"role": "assistant", "content": None, "tool_calls": [call("c", n, "{}") for n in names]}]}]
+assert config.tainted([]) is False and config.tainted([pair]) is False and config.tainted(web("read_file", "search")) is False
+assert config.tainted(web("read_file", "browser_navigate")) and config.tainted(web("read_page")) and config.tainted([pair] + web("browser_click"))
+subprocess.run(["git", "init", "-q"], cwd=gp, check=True)  # checkpoint: one ref per run and project, pre-write content, index untouched
+(config.OUT / "gp/f.txt").write_text("before")
+config.grant(gp)
+config.RUN.set({"web": False, "checkpointed": set()})
+lines = []
+wg = lambda text: asyncio.run((setattr(tools.guard, "approve", answer("deny")), tools.write.write_any(f"{gp}/f.txt", text, lines.append))[1])
+git = lambda *a: subprocess.run(["git", *a], cwd=gp, capture_output=True, text=True, check=True).stdout.strip()
+assert wg("one").startswith("wrote") and wg("two").startswith("wrote") and (config.OUT / "gp/f.txt").read_text() == "two"
+refs = git("for-each-ref", "--format=%(refname)", "refs/agent").splitlines()
+assert len(refs) == 1 and refs[0].startswith("refs/agent/") and git("show", f"{refs[0]}:f.txt") == "before", refs
+assert [l["type"] for l in lines] == ["nar", "diff", "diff"] and refs[0] in lines[0]["text"] and f"main.py undo {gp} {refs[0]}" in lines[0]["text"], lines
+assert lines[1]["text"].splitlines()[-2:] == ["-before", "+one"] and f"+++ {gp}/f.txt" in lines[1]["text"]  # each write shows what changed
+assert git("status", "--porcelain") == "?? f.txt"  # not staged: the index is as the user left it
+asyncio.run(tools.write.write_any(f"{gp}/new/n.txt", "x", lines.append))  # undo: changes reverted, files created since removed, index still untouched
+assert tools.checkpoint.undo(gp) == f"{gp} restored to {refs[0]}" and (config.OUT / "gp/f.txt").read_text() == "before" and not (config.OUT / "gp/new").exists()
+assert git("status", "--porcelain") == "?? f.txt"
+assert wg("three").startswith("wrote") and main.api_undo(chat="u", project=gp, ref=refs[0]) == {"ok": True, "text": f"{gp} restored to {refs[0]}"} and (config.OUT / "gp/f.txt").read_text() == "before"  # the Undo button's endpoint
+main.RUNS["u"] = {"done": False}
+try:
+    main.api_undo(chat="u", project=gp, ref=refs[0])
+    raise SystemExit("undo of running chat not caught")
+except AssertionError:
+    pass
+main.RUNS.pop("u")
+import time  # only the newest KEEP checkpoints stay
+tools.checkpoint.KEEP = 2
+for _ in range(3):
+    time.sleep(1.1), tools.checkpoint.checkpoint(gp)
+assert len(git("for-each-ref", "refs/agent").splitlines()) == 2
+config.RUN.set({"web": False, "checkpointed": set()})  # a fetching command taints the run: the next command asks again
+asked.clear()
+assert ran("curl --version", str(config.OUT / "tr")).startswith("exit code 0") and not asked and ran("echo free", str(config.OUT / "tr")) == tools.guard.DENIED and len(asked) == 1
+config.RUN.set({"web": False, "checkpointed": set()})  # no .git: snapshot kept outside the project, once per run; undo works the same
+lines.clear()
+assert asyncio.run(tools.write.write_any(f"{tr}/f.txt", "x", lines.append)).startswith("wrote") and asyncio.run(tools.write.write_any(f"{tr}/g.txt", "x", lines.append)).startswith("wrote")
+assert [l["type"] for l in lines] == ["nar", "diff", "diff"] and lines[0]["text"].startswith("checkpoint refs/agent/") and not (config.OUT / "tr/.git").exists() and (config.CHECKPOINTS / "tr").is_dir(), lines
+assert tools.checkpoint.undo(tr).startswith(f"{tr} restored") and not (config.OUT / "tr/f.txt").exists() and not (config.OUT / "tr/g.txt").exists()
+(config.OUT / "tr/f.txt").write_text("x\ny\n"); (config.OUT / "tr/h.txt").write_text("keep")  # files panel: +N -M and the patch against the newest checkpoint, bare repo
+tools.checkpoint.checkpoint(tr)
+(config.OUT / "tr/f.txt").write_text("x\nz\nw\n"); (config.OUT / "tr/n.txt").write_text("diff --git a/q b/q\n")  # a header-like line inside a file must not split the patch
+fl = {f["name"]: f for f in main.api_files(tr)}
+assert (fl["f.txt"]["adds"], fl["f.txt"]["dels"]) == (2, 1) and "+z" in fl["f.txt"]["diff"] and (fl["n.txt"]["adds"], fl["n.txt"]["dels"]) == (1, 0) and "adds" not in fl["h.txt"], fl
+(config.OUT / "tr/.gitignore").write_text("*.log\n"); (config.OUT / "tr/x.log").write_text("l\n")  # no .git, but the snapshot repo's git add honours a .gitignore too
+assert "x.log" not in [f["name"] for f in main.api_files(tr)]
+(config.OUT / "gp/f.txt").write_text("q\n"); tools.checkpoint.checkpoint(gp); (config.OUT / "gp/f.txt").write_text("r\n")  # own .git: same, user's index untouched
+assert main.api_files(gp)[0]["name"] == "f.txt" and main.api_files(gp)[0]["adds"] == 1 and git("status", "--porcelain") == "?? f.txt"
+(config.OUT / "gp/.git/info/exclude").write_text("*.log\n"); (config.OUT / "gp/x.log").write_text("l\n")  # a gitignored file (git add would refuse it)
+assert [f["name"] for f in main.api_files(gp)] == ["f.txt"]  # not listed at all
+(config.OUT / "ck").mkdir()  # check: AGENT.md's `check:` line runs for the files a step changed, with run_command's approvals; the file's own lines come first, 3000 chars at most
+ck, notes, ckf = (config.OUT / "ck").as_posix(), config.OUT / "ck/AGENT.md", config.OUT / "ck/f.py"
+chk = lambda text, choice="deny": asyncio.run((notes.write_text(text, newline=""), setattr(tools.guard, "approve", answer(choice)), tools.shell.check(ck, [ckf], None))[2])
+asked.clear()
+assert asyncio.run(tools.shell.check(ck, [ckf], None)) is None and chk("# notes\ncheck:\ncheck: \n") is None  # no AGENT.md; no command on the check lines
+assert chk("check: echo hi\n") == "CHECK echo hi: denied" and len(asked) == 1  # untrusted project: asks like run_command
+config.save_perms(config.load_perms() | {ck: {"allow": [], "trust": True}})
+assert chk("# x\r\ncheck: true\r\n") == "CHECK true: exit 0"
+r = chk("check: echo other.txt:1 warn; echo f.py:2 error; exit 1\n")
+assert r == "CHECK echo other.txt:1 warn; echo f.py:2 error; exit 1: exit code 1\nf.py:2 error\nother.txt:1 warn", r
+setrc(10_000)  # above the cap: the shell's own clip must not cut first
+r = chk("check: seq 2000; echo f.py:9 late; exit 1\n")
+setrc(1000)
+assert len(r) == 3000 and r.startswith("CHECK seq 2000; echo f.py:9 late; exit 1: exit code 1\nf.py:9 late\n1\n2\n"), r
+(config.OUT / "broken").mkdir()  # a failed checkpoint blocks the write, and every later one of the run
+(config.OUT / "broken/.git").write_text("garbage")
+config.grant(brk := (config.OUT / "broken").as_posix())
+config.RUN.set({"web": False, "checkpointed": set()})
+for n in ("a", "b"):
+    try:
+        asyncio.run(tools.write.write_any(f"{brk}/{n}.txt", "x", lines.append))
+        raise SystemExit("failed checkpoint didn't block the write")
+    except AssertionError:
+        pass
+assert not list((config.OUT / "broken").glob("*.txt"))
+assert config.is_web("web_search") and tools.TOOLS["web_search"].schema["function"]["parameters"]["required"] == ["query"]
+assert sorted(tools.TOOLS) == sorted(["list_dir", "outline", "read_file", "find_files", "search", "run_command", "command_output", "stop_command", "web_search", "fetch_page", "read_page", "remember", "recall", "delete_file", "write_file", "edit_file"]), list(tools.TOOLS)
+t = lambda r: {"role": r, "content": "x"}
+tc = {"role": "assistant", "content": None, "tool_calls": [{"id": "1", "type": "function", "function": {"name": "f", "arguments": "{}"}}]}
+assert loop.compaction_span([t("system"), t("user"), t("assistant")], 2, 6) is None  # short convo: nothing to compact
+long = [t("system"), t("user"), t("assistant"), t("assistant"), tc, t("tool"), t("tool"), t("tool")] + [t("assistant")] * 5  # naive cut (index 7) lands on a tool message
+assert loop.compaction_span(long, 2, 6) == (2, 4)  # walked back to the assistant(tool_calls), group stays in the tail
+# multi-turn: the current task sits after past turns (lo = where this turn begins), so the task is kept verbatim, not summarized
+multi = [t("system"), t("user"), t("assistant"), t("user")] + [t("assistant")] * 8  # past Q&A at 1-2, current task at 3, this turn begins at 4
+assert loop.compaction_span(multi, 4, 6) == (4, 6) and multi[3]["role"] == "user"  # summarizes only [4:6]; the task at index 3 stays out of the span
+bp = loop.budget_parts(multi + [t("tool")], 4, [], 1000)  # this turn begins at 4: the task is at 3, Earlier turns are 1-2
+assert sum(bp.values()) == 1000 and list(bp) == ["System & tools", "Earlier turns", "Task", "Tool results", "Agent"] and bp["Tool results"] > 0, bp
+# one workspace: relative paths of every file tool resolve against WORKDIR (the project), else out/
+base = config.OUT  # tests run with LOCAL == OUT: nest a real out/ inside it
+config.OUT = base / "outd"
+config.OUT.mkdir()
+asked.clear()
+assert w("t.py", "deny").startswith("wrote") and tools.read.read_file("t.py") == "x" + EOF1 and not asked  # write then read: same file, free in out/
+(base / "proj").mkdir()
+config.WORKDIR.set(base / "proj")
+assert w("t.py", "deny") == tools.guard.DENIED and not (base / "proj/t.py").exists()  # project workspace: asks like an absolute project path
+assert w("t.py", "always").startswith("wrote") and (base / "proj/t.py").exists() and tools.read.read_file("t.py") == "x" + EOF1
+assert "t.py  (" in tools.read.list_dir("") and tools.search.search("x", "", "t.py") == "t.py:1: x" and tools.search.find_files("t.py") == "t.py"
+asked.clear()
+assert asyncio.run(tools.shell.run_command("pwd", emit=None)).endswith("proj\n") and asked  # default cwd = workspace (asks: project has no allowed prefix)
+assert tools.read.read_file(str(base / "sub/r.md")) == "hi" + EOF2  # absolute still reaches elsewhere
+for bad in ["../..", "C:/Windows/win.ini"]:  # and still can't leave LOCAL
+    try:
+        tools.read.read_file(bad)
+        raise SystemExit(f"escape not caught: {bad}")
+    except AssertionError:
+        pass
+config.WORKDIR.set(None)
+for bad in ["../home/backend/main.py", "../home/.venv/x.py", "n.py.", "n.py::$DATA", "../memory.md", "."]:  # guards hold for relative paths in out/ too
+    try:
+        w(bad, "always")
+        raise SystemExit(f"bad write not caught: {bad}")
+    except AssertionError:
+        pass
+config.OUT = base
+# re-attachable runs: emit buffers events (collapsing progress/stats to the latest) and fans out to every subscriber;
+# finish delivers the terminal event to subscribers, then drops the run
+main.RUNS["x"] = {"task": "t", "events": [], "subs": set(), "done": False}
+try:
+    main.emit("x", {"type": "bogus"})
+    raise SystemExit("unknown event not caught")
+except AssertionError:
+    pass
+q = asyncio.Queue()
+main.RUNS["x"]["subs"].add(q)
+for e in [{"type": "tool"}, {"type": "progress", "gen": 1}, {"type": "progress", "gen": 2}, {"type": "stats"}]:
+    main.emit("x", e)
+assert [e["type"] for e in main.RUNS["x"]["events"]] == ["tool", "progress", "stats"]  # buffer keeps only the latest progress/stats
+assert main.RUNS["x"]["events"][1]["gen"] == 2
+main.finish("x", {"type": "done"})
+assert "x" not in main.RUNS  # run dropped after finish
+assert [q.get_nowait()["type"] for _ in range(q.qsize())] == ["tool", "progress", "progress", "stats", "done"]  # subs got every event + terminal
+# web_search: SearXNG JSON -> numbered hits; per chat, results are cached in the DB (history.cached), 14 days
+n = [0]
+tools.web.urlopen = lambda url, timeout=0: (n.__setitem__(0, n[0] + 1), type("R", (), {"read": lambda s: b'{"results":[{"title":"t","url":"u","content":"c"}]}'})())[1]
+history._insert("c1", "q", "a", [], {}, None)  # delete_chat below needs the chat to exist (no embedding call)
+config.RUN.set({"web": False, "checkpointed": set(), "chat": None})
+assert tools.web.web_search("q") == "1. t\n   u\n   c" and tools.web.web_search("q") and n[0] == 2  # no chat: never cached
+config.RUN.set({"web": False, "checkpointed": set(), "chat": "c1"})
+n[0] = 0
+assert tools.web.web_search("cached once") == "1. t\n   u\n   c" and tools.web.web_search("cached once") and n[0] == 1  # repeat: no urlopen
+config.RUN.set({"web": False, "checkpointed": set(), "chat": "c2"})
+tools.web.web_search("cached once")
+assert n[0] == 2  # another chat fetches again
+with history.db() as c:  # backdated 15 days: a miss, so c1 fetches again
+    c.execute("UPDATE cache SET created = strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now', '-15 days') WHERE chat = 'c1'")
+assert history.cached("c1", "web_search", "cached once") is None and history.cached("c2", "web_search", "cached once") is not None
+config.RUN.set({"web": False, "checkpointed": set(), "chat": "c1"})
+tools.web.web_search("cached once")
+assert n[0] == 3
+history.delete_chat("c1")  # deleting a chat removes its cache rows only
+assert history.cached("c1", "web_search", "cached once") is None and history.cached("c2", "web_search", "cached once") is not None
+with history.db() as c:
+    c.execute("UPDATE cache SET created = '2000-01-01T00:00:00+00:00' WHERE chat = 'c2'")
+history.conn.close(), setattr(history, "conn", None)  # reopening the DB purges stale rows
+assert history.db().execute("SELECT count(*) FROM cache").fetchone()[0] == 0
+# fetch_page: plain GET + article extraction; not full = the 4 best 600-char chunks by BM25 (fewer matches: earliest fill up), in document order; the text is cached per chat by URL
+paras = "".join(f"<p>Paragraph {i} " + ("is about the quokka habitat and its diet. " if i in (3, 6) else f"covers unrelated topic{i}. ") + "lorem ipsum dolor sit amet " * 14 + "</p>" for i in range(8))
+pages, fetched = {"https://x.test/q": f"<html><head><title>Quokka Notes</title></head><body><article><h1>Quokka Notes</h1>{paras}</article></body></html>".encode(), "https://x.test/js": b"<html><head><title>App</title></head><body><div id='root'></div></body></html>"}, []
+def fake_get(req, timeout=0):
+    fetched.append(req.full_url)
+    if req.full_url not in pages: raise URLError("404")
+    return type("R", (), {"read": lambda s, n: pages[req.full_url][:n]})()
+saved_urlopen, tools.web.urlopen = tools.web.urlopen, fake_get
+config.RUN.set({"web": False, "checkpointed": set(), "chat": None})
+for url, msg in [("file:///etc/passwd", "not an http(s) URL"), ("https://x.test/js", "use browser_navigate"), ("https://x.test/gone", "cannot fetch https://x.test/gone (<urlopen error 404>)")]:
+    try:
+        tools.web.fetch_page(url, "q")
+        raise SystemExit(f"fetch_page accepted {url}")
+    except AssertionError as e:
+        assert msg in str(e), e
+assert "file:///etc/passwd" not in fetched and config.is_web("fetch_page") and tools.TOOLS["fetch_page"].schema["function"]["parameters"]["required"] == ["url", "query"]
+config.RUN.set({"web": False, "checkpointed": set(), "chat": "fp1"})
+out = tools.web.fetch_page("https://x.test/q", "quokka habitats")  # "habitats" matches "habitat" (porter stemming)
+assert out.startswith("https://x.test/q\n\n# Quokka Notes\n\nParagraph 0 ") and out.count("Paragraph ") == 4 and out.endswith("\n[4 more chunks: call fetch_page with full=true for the whole text]")
+assert [f"Paragraph {i} " in out for i in range(8)] == [True, True, False, True, False, False, True, False] and out.index("Paragraph 3 ") < out.index("Paragraph 6 ")  # both matches plus the 2 earliest chunks, in document order
+assert tools.web.fetch_page("https://x.test/q", "diet").count("Paragraph ") == 4 and fetched.count("https://x.test/q") == 1  # same chat, same URL: cached
+assert "[showing chars 0-1000 of" in tools.web.fetch_page("https://x.test/q", "q", full=True) and "[end of page:" in tools.web.fetch_page("https://x.test/q", "q", full=True, start=3000)
+tools.web.urlopen = saved_urlopen
+history.delete_chat("fp1")
+# /api/compact refuses a busy chat and a too-short history before any model call
+main.RUNS["busy"] = {"done": False}
+assert asyncio.run(main.api_compact(chat="busy"))["error"].startswith("a run is active")
+main.RUNS.pop("busy")
+assert asyncio.run(main.api_compact(chat="no-such-chat-xyz"))["error"].startswith("not enough")
+# rating: rate a turn, verify in turns() and search(), invalid ratings assert, boost changes ordering
+history.conn.close(), setattr(history, "conn", None)
+config.DB = config.OUT / "rate.db"
+history.add_to_history("ra", "alpha topic unique", "good answer", [], {}), history.add_to_history("ra", "beta topic unique", "bad answer", [], {})
+t_ids = [r[0] for r in history.db().execute("SELECT id FROM turns WHERE chat = 'ra' ORDER BY ord")]
+history.rate_turn(t_ids[0], 1)
+assert history.turns("ra")[0]["rating"] == 1
+history.rate_turn(t_ids[1], -1)
+assert [h for h in history.search("alpha") if h["chat"] == "ra"][0]["rating"] == 1
+assert [h for h in history.search("beta") if h["chat"] == "ra"][0]["rating"] == -1
+for bad in [2, "x"]:
+    try:
+        history.rate_turn(t_ids[0], bad)
+        raise SystemExit(f"bad rating not caught: {bad}")
+    except AssertionError:
+        pass
+try:
+    history.rate_turn(999999, 1)
+    raise SystemExit("unknown turn not caught")
+except AssertionError:
+    pass
+# boost: two turns with same keyword, one rated +1 one -1; +1 should score higher in hybrid()
+history.add_to_history("rb", "unique xylophone review", "xylophone sounds great", [], {}), history.add_to_history("rc", "unique xylophone review", "xylophone sounds great", [], {})
+rb_id = history.db().execute("SELECT id FROM turns WHERE chat = 'rb' ORDER BY ord").fetchone()[0]
+rc_id = history.db().execute("SELECT id FROM turns WHERE chat = 'rc' ORDER BY ord").fetchone()[0]
+history.rate_turn(rb_id, 1), history.rate_turn(rc_id, -1)
+hits = history.search("xylophone")
+rb_hit = [h for h in hits if h["chat"] == "rb"][0]
+rc_hit = [h for h in hits if h["chat"] == "rc"][0]
+assert rb_hit["rating"] == 1 and rc_hit["rating"] == -1
+# /api/clear: deletes the chat's turns+cache, resets CHAT if it was current
+history.add_to_history("cl", "clearme question", "clearme answer", [], {})
+history.cache_put("cl", "web_search", "k", "cached")
+history.CHAT = "cl"
+res = main.api_clear(chat="cl")
+assert res["ok"] and res["chat"] != "cl" and history.CHAT == res["chat"]  # CHAT reset to a new id
+assert history.turns("cl") == [] and history.search("clearme") == [] and history.cached("cl", "web_search", "k") is None
+history.add_to_history("cl2", "stay question", "stay answer", [], {})
+history.CHAT = "other"
+res2 = main.api_clear(chat="cl2")
+assert res2["chat"] == "other" and history.CHAT == "other"  # CHAT unchanged when clearing a different chat
+main.RUNS["busy2"] = {"done": False}
+try:
+    main.api_clear(chat="busy2")
+    raise SystemExit("clear of running chat not caught")
+except AssertionError:
+    pass
+main.RUNS.pop("busy2")
+req = lambda p: type("Q", (), {"url": type("U", (), {"path": p})()})()  # agent-made files are sandboxed, the app itself is not
+hdr = lambda p: asyncio.run(main.sandbox_files(req(p), lambda r: asyncio.sleep(0, main.Response()))).headers.get("Content-Security-Policy", "")
+assert hdr("/out/a.html").startswith("sandbox") and "allow-same-origin" not in hdr("/local/p/a.html") and hdr("/") == hdr("/api/status") == ""
+# chat menu: meta merges, "" / False unset, bad keys or types refused; fork copies turns under a new id; delete drops the meta
+history.add_to_history("m1", "menu question", "menu answer", [], {})
+history.set_meta("m1", pinned=True, title=" Renamed ", project="C:/p/x")
+history.set_meta("m1", unread=True, project="")
+row = lambda i: next(c for c in history.chats() if c["id"] == i)
+assert {k: row("m1").get(k) for k in ("title", "pinned", "unread", "project")} == {"title": "Renamed", "pinned": True, "unread": True, "project": None}
+history.set_meta("m1", project="C:/p/x")
+for bad in [{"color": "red"}, {"pinned": "yes"}]:
+    try:
+        history.set_meta("m1", **bad)
+        raise SystemExit(f"bad meta not caught: {bad}")
+    except AssertionError:
+        pass
+f = main.api_chat_fork(id="m1")["chat"]
+assert [t["question"] for t in history.turns(f)] == ["menu question"] and row(f)["title"] == "Renamed (fork)" and history.turns("m1")
+assert row(f)["project"] == "C:/p/x"  # a fork inherits the project
+history.CHAT = str(int(f) + 5)  # an open unsaved chat with a higher id: a fork must not take it
+assert int(main.api_chat_fork(id="m1")["chat"]) == int(f) + 6
+history.delete_chat("m1")
+assert not history.db().execute("SELECT 1 FROM chat_meta WHERE chat = 'm1'").fetchone()
+# /api/open: Windows opens documents with their default app; programs are only shown in Explorer; nothing outside the agent's files
+opened, real = [], (main.os.startfile, main.subprocess.Popen)
+main.os.startfile, main.subprocess.Popen = (lambda p: opened.append(("open", p.name))), (lambda c: opened.append(("show", c)))
+(config.OUT / "doc.html").write_text("x"), (config.OUT / "s.py").write_text("x")
+main.api_open(url="/out/doc.html"), main.api_open(url="/out/s.py")
+assert opened[0] == ("open", "doc.html") and opened[1][0] == "show" and "s.py" in opened[1][1]
+for bad in ["/out/../config.py", "/local/ollama/config.py", "/api/status", "/out/nope.txt"]:
+    try:
+        main.api_open(url=bad)
+        raise SystemExit(f"bad open not caught: {bad}")
+    except AssertionError:
+        pass
+main.os.startfile, main.subprocess.Popen = real
+# web links open in the default browser; nothing but http(s) with a host
+urls, real_wb = [], main.webbrowser.open
+main.webbrowser.open = urls.append
+main.api_open(url="https://example.com/a?b=1")
+assert urls == ["https://example.com/a?b=1"]
+for bad in ["https://", "file:///C:/x", "ms-settings:"]:
+    try:
+        main.api_open(url=bad)
+        raise SystemExit(f"bad web link not caught: {bad}")
+    except AssertionError:
+        pass
+main.webbrowser.open = real_wb
+# a route's assert reaches the page as JSON {"error"} with status 400
+r = asyncio.run(main.refused(None, AssertionError("nope")))
+assert main.app.exception_handlers[AssertionError] is main.refused and r.status_code == 400 and json.loads(r.body) == {"error": "nope"}
+# clearing an unsaved chat (no turns, maybe cache rows) works; deleting an unknown chat is refused
+history.cache_put("unsaved", "web_search", "k", "cached")
+assert main.api_clear(chat="unsaved")["ok"] and history.cached("unsaved", "web_search", "k") is None
+try:
+    main.api_chat_delete(id="unsaved")
+    raise SystemExit("delete of unknown chat not caught")
+except AssertionError:
+    pass
+# Stop cancels only its own chat's run
+class FakeTask:
+    def __init__(self): self.cancelled = False
+    def cancel(self): self.cancelled = True
+main.TASKS.update(a=FakeTask(), b=FakeTask())
+assert asyncio.run(main.api_cancel(chat="a")) == {"cancelled": True} and main.TASKS["a"].cancelled and not main.TASKS["b"].cancelled
+assert asyncio.run(main.api_cancel(chat="gone")) == {"cancelled": False}  # finished as Stop was clicked
+main.TASKS.clear()
+# Answer now pressed while the model writes its 2nd tool call: generation stops, the listed call is skipped, the next step answers without tools
+import contextlib, os, urllib.error
+from types import SimpleNamespace as NS
+ctl, streams, choices, offered, caps, lasts = {"inject": [], "answer_now": False}, [], [], [], [], []
+call = lambda i, q: NS(index=i, id=f"c{i}", function=NS(name="web_search", arguments='{"query": "%s"}' % q))
+chunk = lambda tcs=None, text=None, finish=None: NS(choices=[NS(delta=NS(content=text, tool_calls=tcs), finish_reason=finish)])
+class Stream:
+    def __init__(self, chunks, press=None): self.chunks, self.press, self.closed = chunks, press, False
+    async def _gen(self):
+        for i, c in enumerate(self.chunks):
+            if i == self.press: ctl["answer_now"] = True
+            yield c
+    def __aiter__(self): return self._gen()
+    async def close(self): self.closed = True
+plan = [Stream([chunk([call(0, "a")]), chunk([call(1, "b")]), chunk([call(1, "")])], press=2), Stream([chunk(text="final")])]
+async def create(**kw):
+    choices.append(kw["tool_choice"]); caps.append(kw["max_tokens"]); offered.append({t["function"]["name"] for t in kw["tools"]}); lasts.append(kw["messages"][-1]); streams.append(plan[len(streams)]); return streams[-1]
+class Client:
+    def __init__(self, **kw): self.chat = NS(completions=NS(create=create))
+    async def __aenter__(self): return self
+    async def __aexit__(self, *a): pass
+class Session:
+    def __init__(self, *a): pass
+    async def __aenter__(self): return self
+    async def __aexit__(self, *a): pass
+    async def initialize(self): pass
+    async def list_tools(self): return NS(tools=[NS(name=n, description="", input_schema={}) for n in ("browser_navigate", "browser_take_screenshot")])
+saved = loop.urlopen, loop.AsyncOpenAI, loop.stdio_client, loop.ClientSession
+loop.AsyncOpenAI, loop.stdio_client, loop.ClientSession = Client, lambda p: contextlib.nullcontext((None, None)), Session
+ev = []
+answer, tr, _, _ = asyncio.run(loop.run("q", emit=ev.append, control=ctl, log=lambda s: None))
+assert caps == [config.defaults()["answer_tokens"]] * 2  # every reply is capped so a step can't run into the end of the context
+assert answer == "final" and choices == ["auto", "none"] and streams[0].closed  # stopped mid-step, closed so llama-server frees the slot
+assert "Not verified:" in lasts[-1]["content"] and not any(e["type"] == "warn" for e in ev + tr)  # every capped turn asks for the lists; an answer the user asked for is not flagged
+assert "browser_navigate" in offered[0] and "browser_take_screenshot" not in offered[0]  # only BROWSER_TOOLS reach the model
+assert len(loop.BROWSER_TOOLS) == 6 and not {"browser_resize", "browser_emulate_media"} & loop.BROWSER_TOOLS and "browser_resize" not in config.SYSTEM  # 3.1: the dropped tools are neither offered nor mentioned
+assert [(e["type"], e.get("step"), e["text"]) for e in ev if e["type"] in ("tool", "result")][:2] == [("tool", 1, 'web_search {"query": "a"}'), ("result", 1, "skipped: answer requested")]
+assert not any(e["type"] == "tool" and e.get("step") == 2 for e in ev)  # the half-written 2nd call was dropped, never listed
+# a prompt that can't fit even after trimming and compaction fails loudly, before any model call
+pad[0], streams[:] = 4 * 65536, []
+try:
+    asyncio.run(loop.run("q", emit=ev.append, control={"inject": [], "answer_now": False}, log=lambda s: None))
+    raise SystemExit("oversized prompt not caught")
+except AssertionError as e:
+    assert f"over the {65536 - config.defaults()["answer_tokens"]}-token limit" in str(e) and not streams
+pad[0] = 0
+# pressed while the step's calls run: the running one finishes, the rest are skipped
+ctl["answer_now"], streams[:], choices[:], ev[:] = False, [], [], []
+plan = [Stream([chunk([call(0, "a")]), chunk([call(1, "b")])]), Stream([chunk(text="final")])]
+real_ws = loop.TOOLS["web_search"]
+def fake_ws(query): return ctl.update(answer_now=True) or f"hits for {query}"
+fake_ws.schema = real_ws.schema
+loop.TOOLS["web_search"] = fake_ws
+answer, *_ = asyncio.run(loop.run("q", emit=ev.append, control=ctl, log=lambda s: None))
+loop.TOOLS["web_search"] = real_ws
+assert answer == "final" and choices == ["auto", "none"]
+assert [(e["step"], e["text"]) for e in ev if e["type"] == "result"] == [(1, "hits for a"), (2, "skipped: answer requested")]
+# the user's approval decision stays in the saved trace (with the call's step), the open card doesn't; MCP confirm_tools included
+tools.guard.approve = real_approve
+(config.OUT / "ap2").mkdir()
+ap2 = (config.OUT / "ap2").as_posix()
+def decide(name, args, choice):
+    ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([NS(index=0, id="c0", function=NS(name=name, arguments=json.dumps(args)))])]), Stream([chunk(text="final")])]
+    def em(e):
+        if e["type"] == "confirm": tools.guard.PENDING[e["id"]][0].set_result(choice)
+    return asyncio.run(loop.run("q", emit=em, control=ctl, log=lambda s: None, chat="cx"))[1]
+appr = lambda trace: [e for e in trace if e["type"] in ("approval", "confirm")]
+Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="ran")]))
+for choice, written in [("deny", False), ("once", True), ("always", True)]:
+    (config.OUT / "ap2/x.py").unlink(missing_ok=True)
+    [a] = appr(decide("write_file", {"path": ap2 + "/x.py", "content": "x"}, choice))
+    assert (config.OUT / "ap2/x.py").exists() == written and a == {"type": "approval", "id": a["id"], "text": a["text"], "choice": choice, "label": {"deny": "Deny", "once": "Allow once", "always": f"Always allow writing in {ap2}"}[choice], "at": a["at"], "step": 1}
+    assert len(a["at"]) == 19 and ap2 in a["text"]
+assert config.load_perms()[ap2]["meta"]["write"]["chat"] == "cx"  # the "always" run, recorded by chat
+config.save_perms(perms0)
+for choice in ("deny", "once"):
+    [a] = appr(decide("browser_run_code_unsafe", {"code": "1"}, choice))
+    assert (a["choice"], a["label"], a["step"]) == (choice, {"deny": "Deny", "once": "Allow"}[choice], 1)
+def mcp_err(self, name, args): raise loop.MCPError(-32001, "timed out")
+Session.call_tool = mcp_err  # an MCP protocol error is the model's tool result, not the end of the run
+[r] = [e for e in decide("browser_run_code_unsafe", {"code": "1"}, "once") if e["type"] == "tool"]
+assert r["out"] == "ERROR: timed out"
+# file:// in the browser: only under C.LOCAL, like read_file; other URLs pass through
+assert loop.file_outside("http://localhost:8080/x") is None and loop.file_outside((config.LOCAL / "a/x.html").as_uri()) is None
+assert loop.file_outside("FILE:///C:/Users/x/.ssh/id_rsa").startswith("ERROR") and loop.file_outside(config.LOCAL.as_uri() + "/../win.ini").startswith("ERROR")
+# loop guard: a 3rd identical call is refused, but a successful file change resets the count (re-opening the page is a fresh check)
+Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="ran")]))
+real_wf = loop.TOOLS["write_file"]
+def fake_wf(path, content): return "wrote"
+fake_wf.schema = real_wf.schema
+loop.TOOLS["write_file"] = fake_wf
+nav = lambda i: NS(index=i, id=f"c{i}", function=NS(name="browser_navigate", arguments='{"url": "http://localhost:8080/x.html"}'))
+wf = NS(index=2, id="c2", function=NS(name="write_file", arguments='{"path": "x.html", "content": "x"}'))
+ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([nav(0), nav(1), wf, nav(3), nav(4), nav(5)])]), Stream([chunk(text="final")])]
+trace = asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))[1]
+loop.TOOLS["write_file"] = real_wf
+outs = [e["out"] for e in trace if e["type"] == "tool"]
+nr = "ran\n### Page text\nran"  # navigate appends the page text (a non-evaluate fake result passes through)
+assert outs[:5] == [nr, nr, "wrote", nr, nr] and outs[5].startswith("ERROR: you already made this exact call 3 times"), outs
+def script(*sts, **kw):  # a scripted run: each Stream is one model reply; `choices` then tells which steps were capped, `ev` has the events
+    ctl["answer_now"], streams[:], plan[:], choices[:], ev[:], lasts[:] = False, [], list(sts), [], [], []
+    return asyncio.run(loop.run("q", emit=ev.append, control=ctl, log=lambda s: None, **kw))[1]
+def refusals(*calls):  # one step making these (name, arguments) calls: which of them the loop guard refused
+    trace = script(Stream([chunk([NS(index=i, id=f"c{i}", function=NS(name=n, arguments=a)) for i, (n, a) in enumerate(calls)])]), Stream([chunk(text="final")]))
+    return [e["out"].startswith("ERROR: you already made this exact call") for e in trace if e["type"] == "tool"]
+SNAP, CLICK = ("browser_snapshot", "{}"), ("browser_click", "{}")
+assert refusals(SNAP, CLICK, SNAP, CLICK, SNAP) == [False] * 5  # a page change makes looking again fresh
+assert refusals(SNAP, SNAP, SNAP) == [False, False, True] and refusals(CLICK, CLICK, CLICK) == [False, False, True]  # nothing in between: still a loop
+# Playwright reports errors as "### Error" results: 6 of them in a step force the answer, 6 good ones don't
+clicks = lambda: Stream([chunk([NS(index=i, id=f"c{i}", function=NS(name="browser_click", arguments=json.dumps({"ref": f"e{i}"}))) for i in range(6)])])
+Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="### Error\nref not found")]))
+script(clicks(), Stream([chunk(text="final")]))
+assert choices == ["auto", "none"], choices
+Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="ran")]))
+script(clicks(), Stream([chunk(text="final")]))
+assert choices == ["auto", "auto"], choices
+# a step's writes run the project's check once; its text ends the last write inside the project (not the one outside) and the page gets that call's result again
+notes.write_text("check: echo run >> n.txt; echo f.py:1 err; exit 1\n")
+config.save_perms(perms0 | {ck: {"allow": [], "trust": True}})
+wr = lambda i, p: NS(index=i, id=f"c{i}", function=NS(name="write_file", arguments=json.dumps({"path": p, "content": "x"})))
+loop.TOOLS["write_file"] = fake_wf
+ctl["answer_now"], streams[:], plan[:], ev[:] = False, [], [Stream([chunk([wr(0, "f.py"), wr(1, "g.py"), wr(2, str(config.OUT / "other.py"))])]), Stream([chunk(text="final")])], []
+trace, hist = asyncio.run(loop.run("q", project=ck, emit=ev.append, control=ctl, log=lambda s: None))[1::2]
+loop.TOOLS["write_file"] = real_wf
+CK = "wrote\nCHECK echo run >> n.txt; echo f.py:1 err; exit 1: exit code 1\nf.py:1 err"
+assert [m["content"] for m in hist if m["role"] == "tool"] == ["wrote", CK, "wrote"] and (config.OUT / "ck/n.txt").read_text() == "run\n"
+assert [e["text"] for e in ev if e["type"] == "result" and e["step"] == 2] == ["wrote", CK] and [i["out"] for i in trace if i["type"] == "tool"] == ["wrote", CK, "wrote"]
+# a failing check makes its step's writes no progress (+1 per step, not -1 per edit): 6 steps of one good edit and a failing check force the answer, a passing check does not
+for check_cmd, forced in [("exit 1", True), ("exit 0", False)]:
+    notes.write_text(f"check: {check_cmd}\n")
+    loop.TOOLS["write_file"] = fake_wf
+    trace = script(*[Stream([chunk([wr(0, "f.py")])]) for _ in range(6)], Stream([chunk(text="final")]), project=ck)
+    loop.TOOLS["write_file"] = real_wf
+    assert choices == ["auto"] * 6 + ["none" if forced else "auto"] and any(e.get("text", "").startswith("too many tool calls failed") for e in ev) == forced, (check_cmd, choices)
+    flagged = ["answered after too many tool calls failed: claims may be unverified"] * forced  # the failure-forced answer is flagged in the page and the trace, and its prompt asks for the two lists
+    assert [e["text"] for e in ev if e["type"] == "warn"] == flagged == [i["text"] for i in trace if i["type"] == "warn"]
+    assert not forced or ("Verified:" in lasts[-1]["content"] and "Not verified:" in lasts[-1]["content"])
+# a call cut off by the output cap, or with malformed JSON, is that call's ERROR; the run goes on
+bad = lambda args: NS(index=0, id="c0", function=NS(name="write_file", arguments=args))
+for args, finish, want in [('{"path": "x.html", "content": "<ht', "length", "cut off at the"), ('{"path": ', None, "not valid JSON")]:
+    ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([bad(args)]), chunk(finish=finish)]), Stream([chunk(text="final")])]
+    answer, trace, *_ = asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))
+    [r] = [e["out"] for e in trace if e["type"] == "tool"]
+    assert answer == "final" and r.startswith("ERROR") and want in r, r
+# a cut-off write_file saves its whole lines and says how to continue (not an ERROR); a cut-off edit_file only gets the skeleton advice
+cutf = (config.OUT / "app/cut.txt").as_posix()
+cut = lambda name, args: NS(index=0, id="c0", function=NS(name=name, arguments=args))
+ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([cut("write_file", '{"path": "%s", "content": "line1\nline2\nhalf' % cutf)]), chunk(finish="length")]), Stream([chunk(text="final")])]
+answer, trace, _, hist = asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))
+[r] = [e["out"] for e in trace if e["type"] == "tool"]
+assert answer == "final" and (config.OUT / "app/cut.txt").read_text() == "line1\nline2\n", r
+assert r.startswith("CUT OFF") and "append=true" in r and "line1\nline2\n" in r and f'path="{cutf}"' in r, r
+assert "half" not in json.dumps(hist) and "{}" in json.dumps(hist), hist
+ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([cut("edit_file", '{"path": "%s", "old": "line1", "new": "a\nb\nhalf' % cutf)]), chunk(finish="length")]), Stream([chunk(text="final")])]
+answer, trace, *_ = asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))
+[r] = [e["out"] for e in trace if e["type"] == "tool"]
+assert r.startswith("ERROR") and "SECTION: name" in r and (config.OUT / "app/cut.txt").read_text() == "line1\nline2\n", r
+# salvage reads the append flag only before content: a cut-off continuation keeps appending; the text "append": true inside content is not the flag
+assert loop.salvage('{"path": "a", "append": true, "content": "x\\ny')["append"] and not loop.salvage('{"path": "a", "content": "\\"append\\": true\\nz')["append"]
+# partial_str: the string value so far, up to its last complete char; None until the value starts
+ps = loop.partial_str
+assert ps('{"path": "a", "content": "x\\ny", "z": 1}', "content") == "x\ny" and ps(r'{"content": "ab\ncd', "content") == "ab\ncd"
+assert ps('{"content": "ab\\', "content") == "ab" and ps(r'{"content": "ab\u12', "content") == "ab" and ps(r'{"content": "a\u00e9\"b', "content") == 'a\u00e9"b'
+assert ps(r'{"content": "a\\u12', "content") == "a\\u12" and ps('{"content": "a\nb', "content") == "a\nb"  # escaped backslash, then plain u12; raw newline
+assert ps('{"path": "p"}', "content") is None and ps('{"content": ', "content") is None and ps('{"content": "', "content") == ""
+assert ps(r'{"path": "\"content\": \"x", "content": "y', "content") == "y" and ps(r'{"path": "\"content\": \"x', "content") is None
+# a write_file call streamed in pieces: its text shows live (full text, no trace item), listed once, and its trace text has the complete arguments
+loop.TOOLS["write_file"] = fake_wf
+piece = lambda s, first=False: NS(index=0, id="c0" if first else "", function=NS(name="write_file" if first else "", arguments=s))
+ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([piece('{"path": "x.html", "content": "<ht', True)]), chunk([piece("ml>\\n")]), chunk([piece('ok"}')])]), Stream([chunk(text="final")])]
+ev[:] = []
+trace = asyncio.run(loop.run("q", emit=lambda e: ev.append(dict(e)), control=ctl, log=lambda s: None))[1]  # copies: the trace item is updated after it was sent
+loop.TOOLS["write_file"] = real_wf
+drafts = [e for e in ev if e["type"] == "draft"]
+assert drafts and all(e["step"] == 1 and "<html>\nok".startswith(e["text"]) for e in drafts), drafts
+assert [(e["step"], e["text"]) for e in ev if e["type"] == "tool"] == [(1, "write_file x.html")] and not any(i["type"] == "draft" for i in trace)  # live header: the path, not half the arguments
+assert [i["text"] for i in trace if i["type"] == "tool"] == [r'write_file {"path": "x.html", "content": "<html>\nok"}']
+# at most 3 searches without reading: the 4th is refused; a good read_page or fetch_page resets the count
+real_rp, real_fp = loop.TOOLS["read_page"], loop.TOOLS["fetch_page"]
+def fake_rp(session, start=0, size=None): return "page text"
+fake_rp.schema = real_rp.schema
+def fake_fp(url, query): return "fetched"
+fake_fp.schema = real_fp.schema
+def fake_ws2(query): return f"hits for {query}"
+fake_ws2.schema = real_ws.schema
+loop.TOOLS["web_search"], loop.TOOLS["read_page"], loop.TOOLS["fetch_page"] = fake_ws2, fake_rp, fake_fp
+rp = NS(index=3, id="c3", function=NS(name="read_page", arguments="{}"))
+fp = NS(index=9, id="c9", function=NS(name="fetch_page", arguments='{"url": "http://x/p", "query": "q"}'))
+ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([call(0, "a"), call(1, "b"), call(2, "c"), call(4, "d"), rp, call(5, "e"), call(6, "f"), call(7, "g"), fp, call(8, "h")])]), Stream([chunk(text="final")])]
+trace = asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))[1]
+outs = [e["out"] for e in trace if e["type"] == "tool"]
+assert outs[:3] == ["hits for a", "hits for b", "hits for c"] and outs[3].startswith("ERROR: you searched 3 times") and outs[4:] == ["page text", "hits for e", "hits for f", "hits for g", "fetched", "hits for h"], outs
+loop.SEARCH_BUDGET, streams[:], plan[:] = 2, [], [Stream([chunk([call(0, "a"), call(1, "b"), rp, call(2, "c")])]), Stream([chunk(text="final")])]  # per run, reads don't refill it
+outs = [e["out"] for e in asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))[1] if e["type"] == "tool"]
+assert outs == ["hits for a", "hits for b", "page text", "ERROR: search budget used up (2): answer from what you have read"], outs
+loop.SEARCH_BUDGET = 8
+loop.TOOLS["web_search"], loop.TOOLS["read_page"], loop.TOOLS["fetch_page"] = real_ws, real_rp, real_fp
+# browser_navigate returns the page text (cut at NAV_TEXT_CHARS with the paging hint); a failed one gets none; it counts as reading for the search limit
+text = "w" * (loop.NAV_TEXT_CHARS + 5)
+loop.TRACE_CHARS = 10**6  # whole results in the trace
+def nav_call(self, name, args):
+    body = "### Error\nnet::ERR_CERT" if "bad" in args.get("url", "") else "### Page"
+    return asyncio.sleep(0, NS(content=[NS(type="text", text=body)]))
+def eval_call(self, name, args): return asyncio.sleep(0, NS(content=[NS(type="text", text='### Result\n"%s"\n### Ran' % text)]))
+Session.call_tool = lambda self, name, args: (eval_call if name == "browser_evaluate" else nav_call)(self, name, args)
+navu = lambda i, u: NS(index=i, id=f"c{i}", function=NS(name="browser_navigate", arguments=json.dumps({"url": u})))
+loop.TOOLS["web_search"] = fake_ws2
+ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([navu(0, "http://x/ok"), navu(1, "http://x/bad")])]), Stream([chunk(text="final")])]
+trace = asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))[1]
+outs = [e["out"] for e in trace if e["type"] == "tool"]
+assert outs[0] == "### Page\n### Page text\n" + "w" * 8000 + "\n[showing chars 0-8000 of 8005; call read_page with start=8000 for more]" and outs[1] == "### Error\nnet::ERR_CERT", outs
+ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([call(0, "a"), call(1, "b"), call(2, "c"), navu(3, "http://x/ok"), call(4, "d")])]), Stream([chunk(text="final")])]
+trace = asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))[1]
+outs = [e["out"] for e in trace if e["type"] == "tool"]
+assert outs[4] == "hits for d", outs
+loop.TOOLS["web_search"], loop.TRACE_CHARS = real_ws, 4000
+# source ledger: a URL in the answer must have been read in this chat (fetch_page / browser_navigate succeeded; search results don't count); a made-up one gets one corrective turn, then the answer is saved with a warn
+fargs = lambda u: json.dumps({"url": u, "query": "q"})
+fcall = lambda i, name, u: {"id": i, "type": "function", "function": {"name": name, "arguments": fargs(u)}}
+fres = lambda i, content: {"role": "tool", "tool_call_id": i, "content": content}
+prior = [{"role": "assistant", "content": None, "tool_calls": [fcall("a", "fetch_page", "https://ok.test/a/#x"), fcall("b", "fetch_page", "https://bad.test/b"), fcall("c", "browser_navigate", "https://nav.test/c"), fcall("d", "browser_navigate", "https://err.test/d"), fcall("e", "web_search", "https://search.test/e")]}, fres("a", "text"), fres("b", "ERROR: cannot fetch"), fres("c", "### Page\n### Page text\nx"), fres("d", "### Error\nnet::ERR"), fres("e", "hits")]
+assert loop.read_urls(prior) == {"https://ok.test/a", "https://nav.test/c"}  # failed calls and search results are not reads; fragment and trailing slash don't matter
+assert {loop.norm(u) for u in loop.URL.findall("[a](https://x.test/a) (see https://x.test/b#s). `https://x.test/c/`, **https://x.test/d** http://localhost:5173/ http://127.0.0.1:8000")} == {f"https://x.test/{c}" for c in "abcd"}
+def fake_fp3(url, query): return "text"
+fake_fp3.schema = real_fp.schema
+loop.TOOLS["fetch_page"] = fake_fp3
+def ledger(*steps, past=()):
+    ctl["answer_now"], streams[:], plan[:], lasts[:], ev[:] = False, [], list(steps), [], []
+    return asyncio.run(loop.run("q", past=past, emit=ev.append, control=ctl, log=lambda s: None))
+warns = lambda: [e["text"] for e in ev if e["type"] == "warn"]
+FAKE = "see https://fake.test/x."
+answer, trace, _, hist = ledger(Stream([chunk(text=FAKE)]), Stream([chunk(text=FAKE + " again")]))  # still there after the correction: saved, with a warn in the page and the trace
+assert answer == FAKE + " again" and len(streams) == 2 and lasts[1] == {"role": "user", "content": "These URLs were not read in this chat: https://fake.test/x. Remove them or fetch them."}
+assert warns() == ["unverified source: https://fake.test/x"] == [i["text"] for i in trace if i["type"] == "warn"] and not any(i["type"] == "content" for i in trace) and hist == []  # the rejected answer is in neither
+answer, trace, _, hist = ledger(Stream([chunk(text=FAKE)]), Stream([chunk(text="no links")]))  # fixed: no warn
+assert answer == "no links" and len(streams) == 2 and not warns() and not any(i["type"] == "warn" for i in trace)
+answer, trace, _, hist = ledger(Stream([chunk([NS(index=0, id="f0", function=NS(name="fetch_page", arguments=fargs("https://real.test/a")))])]), Stream([chunk(text="from https://real.test/a/ and [it](https://real.test/a#top).")]))  # read this turn: no correction
+assert len(streams) == 2 and lasts[1]["role"] == "tool" and not warns() and hist[-1]["content"] == "text"
+answer, *_ = ledger(Stream([chunk(text="from https://ok.test/a and http://localhost:5173/")]), past=[{"question": "p", "answer": "a", "msgs": prior}])  # read in an earlier turn of the chat
+assert len(streams) == 1 and not warns()
+loop.TOOLS["fetch_page"] = real_fp
+# a failing llama-server surfaces its reason, and is not reported as unreachable
+def err500(req, timeout=0): raise urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(b'{"error": "Failed to parse tool call arguments"}'))
+loop.urlopen = err500
+try:
+    loop.post("/apply-template", {})
+    raise SystemExit("500 not raised")
+except OSError as e:
+    assert "/apply-template: HTTP 500" in str(e) and "Failed to parse tool call arguments" in str(e), e
+loop.urlopen,loop.AsyncOpenAI, loop.stdio_client, loop.ClientSession = saved
+# slot cache: restore only when the file exists; save prunes to slots_keep newest; a failing server is logged, not raised
+saved_slots, saved_open, calls, logs = config.SLOTS, loop.urlopen, [], []
+with tempfile.TemporaryDirectory() as d:
+    config.SLOTS = Path(d)
+    loop.urlopen = lambda req, timeout=0: (calls.append((req.full_url, req.data)), io.BytesIO(b"{}"))[1]
+    loop.slot("restore", "m", "c1", logs.append)
+    assert not calls  # no file: skipped
+    (Path(d) / "m__c1.bin").write_bytes(b"x")
+    loop.slot("restore", "m", "c1", logs.append)
+    assert calls == [("http://127.0.0.1:9931/slots/0?action=restore", b'{"filename": "m__c1.bin"}')]
+    for i in range(config.cfg()["slots_keep"] + 2):
+        (Path(d) / f"o{i}.bin").write_bytes(b"x")
+        os.utime(Path(d) / f"o{i}.bin", (i, i))
+    loop.slot("save", "m", "c1", logs.append)
+    assert len(list(Path(d).glob("*.bin"))) == config.cfg()["slots_keep"] and (Path(d) / "m__c1.bin").exists()  # c1's file is the newest
+    def boom(req, timeout=0): raise urllib.error.URLError("no slots")
+    loop.urlopen = boom
+    loop.slot("save", "m", "c1", logs.append)
+    assert len(logs) == 1 and "no slots" in logs[0]
+config.SLOTS, loop.urlopen = saved_slots, saved_open
+async def confirm_api():  # /api/confirm refuses an unknown id and a choice that isn't an option; the answer is recorded
+    got = []
+    t = asyncio.create_task(real_approve(got.append, "t", {"once": "Allow"}))
+    await asyncio.sleep(0)
+    for i, c in [("nope", "once"), (got[0]["id"], "deny")]:
+        try:
+            await main.api_confirm(id=i, choice=c)
+            raise SystemExit(f"bad confirm not caught: {i} {c}")
+        except AssertionError:
+            pass
+    await main.api_confirm(id=got[0]["id"], choice="once")
+    assert await t == "once" and got[1] == {"type": "approval", "id": got[0]["id"], "text": "t", "choice": "once", "label": "Allow", "at": got[1]["at"]} and not tools.guard.PENDING
+asyncio.run(confirm_api())
+p = main.api_project(name="demo")["path"]  # "New project": a folder in LOCAL, listed, not writable until granted
+assert {"path": p, "writable": False, "trusted": False} in main.status()["projects"]
+for n in ("a.md", ".env", "node_modules/x.js"): (Path(p) / n).parent.mkdir(exist_ok=True); (Path(p) / n).write_text("x")
+assert [(f["name"], f["url"]) for f in main.api_files(p)] == [("a.md", "/out/" + Path(p).relative_to(config.OUT).as_posix() + "/a.md")]  # project files: no secrets, no pruned dirs
+for n in ["demo", "", "../x", ".x", "a/b", "x.", "C:"]:  # taken, or not a plain folder name
+    try:
+        main.api_project(name=n)
+        raise SystemExit(f"bad project name not refused: {n!r}")
+    except AssertionError:
+        pass
+print("ok")

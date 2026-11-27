@@ -1,0 +1,44 @@
+export const get = (url: string) => fetch(url).then(r => r.json());
+export const post = (url: string, body = {}) =>
+  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(async r => r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? `HTTP ${r.status}`)));  // a refused assert: {"error"}, 400
+
+// one step of a run: tool call, thinking, narration/content, approval card, ...
+export type Item = { type: string; text: string; out?: string; open?: boolean; id?: string; options?: Record<string, string>; chosen?: string; step?: number; choice?: string; label?: string; at?: string; draft?: string };  // draft: live text of a write_file/edit_file call still being written
+// one SSE event of a run: backend/config.py EVENTS lists the same names (emit refuses any other)
+export type Ev =
+  | { type: "meta"; model: string; n_ctx: number; steps: number }
+  | { type: "step" | "stopped" }
+  | { type: "reasoning" | "content" | "nar" | "diff" | "inject" | "warn"; text: string }  // nar, diff, inject, warn are kept as trace Items
+  | { type: "tool"; text: string; step?: number }  // a notice ("compacting context…") has no step
+  | { type: "confirm"; id: string; text: string; options: Record<string, string> }
+  | { type: "approval"; id: string; label: string }
+  | { type: "result" | "draft"; step: number; text: string }
+  | { type: "progress"; phase: "prompt"; ctx: number; n_ctx: number; frac: number }
+  | { type: "progress"; phase: "gen"; ctx: number; n_ctx: number; gen: number; tps: number }
+  | { type: "stats"; model: string; prompt_tps: number; gen_tps: number }
+  | ({ type: "budget" } & Budget)
+  | { type: "error"; error: string }
+  | { type: "done"; turn: number; answer: string; trace: Item[]; chat: string; stats: Stats };
+// the prompt of one step against the auto-compact limit (n_ctx - answer tokens); parts: tokens by source, summing to n
+export type Budget = { n: number; limit: number; n_ctx: number; parts: Record<string, number> };
+export type Stats = { model: string; prompt_tps: number; gen_tps: number; seconds: number; budget?: Budget };  // the turn's last budget is saved with it
+export type Pair = { id?: number; question: string; answer: string; rating?: number; trace?: Item[]; reasoning?: string; stats?: Stats };  // id: the turn, for /api/rate
+export type SearchHit = { chat: string; snippet: string };  // /api/search
+export type Metrics = { model: string; n_ctx: number; steps: number; step: number; ctx?: number; tps?: number; frac?: number; gen?: number; phase?: string; t0: number };
+export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segment
+export type FileItem = { name: string; path: string; url: string; adds?: number; dels?: number; diff?: string };  // a file of the chat's workspace (/api/files); the newest 10 changed since the last checkpoint carry their counts and patch
+export type Live = { chat: string; task: string; items: Item[]; budget?: Budget };
+export type Queued = { chat: string; text: string };
+export type Status = {
+  models: string[]; running: string | null; health: string; searxng: string; chat: string; shot: number; url: string;
+  chats: { id: string; title: string; count: number; pinned?: boolean; unread?: boolean; archived?: boolean; project?: string }[];
+  servers: { id: string; command: string; cwd: string; running: boolean }[];
+  projects: { path: string; writable: boolean; trusted: boolean }[];
+  roots: { out: string; local: string };
+  active?: { chat: string; task: string }[];
+  gpu: { util: number | null; vram_used: number | null; vram_total: number | null; model_vram: number | null; model_ram: number | null; spill: boolean; error: string | null };  // MiB / MB; the model_* are null while no llama-server runs
+};
+export const spillMsg = (s: Status) => `${(s.gpu.model_ram! / 1024).toFixed(1)} GB of the model is in system RAM: generation slows down. Lower the context size or use a smaller quant.`;
+// open a served file or web link with the OS default app; a refusal shows in the footer
+export const openOS = (url: string) => post("/api/open", { url }).catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })));

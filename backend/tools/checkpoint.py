@@ -1,0 +1,148 @@
+import asyncio, re, shutil, subprocess, tempfile, time
+from pathlib import Path
+import config as C
+from config import RUN, local_path, project_of
+from .search import PRUNE
+
+KEEP = 20  # checkpoints kept per project
+
+def git(
+    project, *a, index=None
+):  # git on a project's snapshots: in its own repo, or in one kept in C.CHECKPOINTS (nothing is added to the project)
+    env = C.SHELL_ENV | (
+        {"GIT_INDEX_FILE": str(index)} if index else {}
+    )  # a separate index: the user's stays as it is
+    if not (Path(project) / ".git").exists():
+        if not (d := C.CHECKPOINTS / Path(project).name).exists():
+            subprocess.run(
+                ["git", "init", "-q", "--bare", str(d)],
+                check=True,
+                capture_output=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            (d / "info/exclude").write_text(
+                "".join(f"{x}/\n" for x in sorted(PRUNE))
+            )  # no .gitignore to go by
+        env |= {"GIT_DIR": str(d), "GIT_WORK_TREE": project}
+    r = subprocess.run(
+        ["git", *a],
+        cwd=project,
+        env=env,
+        capture_output=True,
+        encoding="utf-8",  # not the ANSI codepage: a diff with "·" or "÷" made the reader thread die and stdout None
+        errors="replace",
+        timeout=60,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    assert r.returncode == 0, r.stderr.strip() or f"git {a[0]} exit code {r.returncode}"
+    return r.stdout.strip()
+
+
+def checkpoint(
+    project,
+):  # snapshot of the working tree as refs/agent/<ts>, without touching branch, HEAD or index. -> the trace line
+    ts, tmp = time.strftime("%Y%m%d-%H%M%S"), Path(tempfile.mkdtemp())
+    own = (idx := Path(project) / ".git/index").is_file()
+    index = (
+        tmp / "index" if (Path(project) / ".git").exists() else None
+    )  # a C.CHECKPOINTS repo has an index of its own to reuse
+    try:
+        if own:
+            shutil.copyfile(idx, index)  # a warm index: git doesn't rehash every file
+        git(project, "add", "-A", index=index)
+        commit = git(
+            project,
+            "-c",
+            "user.name=agent",
+            "-c",
+            "user.email=agent@localhost",
+            "commit-tree",
+            git(project, "write-tree", index=index),
+            "-m",
+            "agent checkpoint",
+        )
+        git(project, "update-ref", f"refs/agent/{ts}", commit)
+        for old in git(
+            project,
+            "for-each-ref",
+            "--format=%(refname)",
+            "--sort=-refname",
+            "refs/agent",
+        ).splitlines()[KEEP:]:
+            git(project, "update-ref", "-d", old)
+        return f"checkpoint refs/agent/{ts} in {project} (undo: python backend/main.py undo {project} refs/agent/{ts})"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def undo(
+    project, ref=None
+):  # the project's files back to a checkpoint (default: the newest): changes reverted, files created since removed
+    project = project_of(local_path(project))
+    ref = ref or git(
+        project,
+        "for-each-ref",
+        "--format=%(refname)",
+        "--sort=-refname",
+        "--count=1",
+        "refs/agent",
+    )
+    assert ref, f"no checkpoint in {project}"
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        git(project, "read-tree", ref, index=tmp / "index")
+        git(
+            project, "clean", "-fd", index=tmp / "index"
+        )  # with the checkpoint as index, "untracked" = created since; ignored files stay
+        git(
+            project, "checkout-index", "-a", "-f", index=tmp / "index"
+        )  # (git restore fails on a checkpoint of an empty folder)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return f"{project} restored to {ref}"
+
+
+def has_repo(project):  # its own .git or a snapshot repo already exists: asking git() then creates nothing
+    return (Path(project) / ".git").exists() or (C.CHECKPOINTS / Path(project).name).exists()
+
+
+def ignored(project):  # what git ignores there (.gitignore, the snapshot repo's PRUNE excludes; "dir/" for whole folders): not listed as its files, and `git add` refuses it
+    return frozenset(git(project, "-c", "core.quotepath=off", "ls-files", "--others", "--ignored", "--exclude-standard", "--directory").splitlines()) if has_repo(project) else frozenset()
+
+
+def changes(
+    project, rels
+):  # {rel: (adds, dels, patch)} of these files (none ignored) against the newest checkpoint = what undo would revert; {} without one. Creates no snapshot repo (git add only stores the files' blobs)
+    if not has_repo(project):
+        return {}
+    ref = git(project, "for-each-ref", "--sort=-refname", "--count=1", "--format=%(refname)", "refs/agent")
+    if not ref or not rels:
+        return {}
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        i = tmp / "index"
+        git(project, "read-tree", ref, index=i)
+        git(project, "add", "-A", "--", *rels, index=i)  # these files as they are now, new ones too
+        d = ["-c", "core.quotepath=off", "diff", "--cached", "--no-renames"]
+        stats = git(project, *d, "--numstat", ref, "--", *rels, index=i).splitlines()
+        patch = git(project, *d, ref, "--", *rels, index=i)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    parts = re.split(r"^(?=diff --git )", patch, flags=re.M)[1:]  # same order as numstat; only headers start a line with it (content lines start with " ", + or -)
+    assert len(parts) == len(stats), (stats, patch)
+    out = {}
+    for line, part in zip(stats, parts):
+        adds, dels, rel = line.split("\t", 2)
+        if adds != "-":  # binary
+            out[rel] = (int(adds), int(dels), part.rstrip("\n"))
+    return out
+
+
+async def checkpoint_once(
+    project, emit
+):  # before the first write or command of a project in a run; emit may be None
+    if project not in (done := RUN.get()["checkpointed"]):
+        text = Path(project).is_dir() and await asyncio.to_thread(checkpoint, project)  # a failure raises: the write/command doesn't happen, nor do later ones; a new folder has nothing to snapshot
+        done.add(project)
+        if emit and text:
+            emit({"type": "nar", "text": text})

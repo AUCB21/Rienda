@@ -1,0 +1,40 @@
+"""What every tool shares: asking the user (approve), the refusal text, secret-looking file names."""
+
+import asyncio, re
+from datetime import datetime
+
+# Reads are free and so is browsing: injected page text could make the model ship a file out. So secret-looking names ask first.
+# ponytail: by file name only; secrets inside ordinary source files still read freely. Upgrade: ask before browsing once a local file was read.
+SECRET = re.compile(
+    r"\.env.*|.*\.(pem|key|pfx|p12|kdbx)|id_(rsa|dsa|ecdsa|ed25519).*|\.(npmrc|pypirc|netrc|git-credentials)|.*(secret|credential).*",
+    re.I,
+)
+DENIED = "The user denied this call. Don't retry it: continue another way or answer."
+PENDING = {}  # approval id -> (future resolved by /api/confirm, its options)
+TOOLS = {}  # model tool name -> its function (each has .schema, the definition the model sees); filled by @tool
+WS_PATH = "relative to your current workspace (the selected project, or out/); use a plain filename - an absolute C:/Projects/... path reaches another project."
+STR = {"type": "string"}
+
+
+def tool(description, properties=None, required=(), name=None):  # registers a model tool; the run passes emit/session if the function names them
+    def reg(f):
+        params = {"type": "object", "properties": properties or {}} | ({"required": list(required)} if required else {})
+        f.schema = {"type": "function", "function": {"name": name or f.__name__, "description": description, "parameters": params}}
+        TOOLS[f.schema["function"]["name"]] = f
+        return f
+
+    return reg
+
+
+async def approve(
+    emit, text, options
+):  # options {choice: button label}; returns the clicked choice. Stopping the run cancels the wait
+    fut = asyncio.get_running_loop().create_future()
+    PENDING[key := str(id(fut))] = fut, options
+    emit({"type": "confirm", "id": key, "text": text, "options": options})
+    try:
+        choice = await fut
+    finally:
+        del PENDING[key]
+    emit({"type": "approval", "id": key, "text": text, "choice": choice, "label": options[choice], "at": datetime.now().isoformat(timespec="seconds")})  # the decision, kept in the trace
+    return choice

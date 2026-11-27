@@ -1,0 +1,128 @@
+import { IconButton } from "./ui";
+import { useEffect, useRef, useState } from "react";
+import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status } from "./api";
+import { esc } from "./md";
+import { DiffView } from "./Chat";
+import RunTab from "./RunTab";
+import Dialog, { Bolt, Chevron, File, Globe, Lock, OpenOut, Terminal, Trash } from "./Dialog";
+
+// llama.cpp tags lines with a level letter: " E " = error, " W " = warning
+const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="err">${esc(l)}</span>` : / W /.test(l) ? `<span class="warn">${esc(l)}</span>` : esc(l);
+
+const TABS = ["Run", "Files", "Machine"] as const;
+const gb = (mb: number) => (mb / 1024).toFixed(1);
+
+export default function RightPanel({ open, idle, s, files, pairs, live, onFile, refresh }: { open: boolean; idle: boolean; s: Status; files: FileItem[]; pairs: Pair[]; live: Live | null; onFile: (name: string, url: string) => void; refresh: () => void }) {
+  const [tab, setTab] = useState<typeof TABS[number]>(() => TABS.find(t => t === localStorage.getItem("railTab")) ?? "Run");
+  const pick = (t: typeof TABS[number]) => { setTab(t); localStorage.setItem("railTab", t); };
+  const tabKeys = (e: React.KeyboardEvent) => {  // Left/Right move between tabs (wrapping) and select them
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const t = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length];
+    pick(t); document.getElementById("rail-tab-" + t)!.focus();
+  };
+  const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
+  const g = s.gpu;
+  const [zoom, setZoom] = useState(false), [shown, setShown] = useState<string>();  // shown: the file whose changes are open
+  const term = useRef<HTMLPreElement>(null), next = useRef(0);
+  // model terminal: fetch only the bytes added to llama.log since last poll; follows the bottom unless you scrolled up
+  useEffect(() => {
+    const poll = async () => {
+      if (document.hidden || idle || tab !== "Machine") return;  // nobody can see it; the next visible tick (or reopening the drawer or the tab) catches up
+      const r = await get(`/api/log?from=${next.current}`), t = term.current!;
+      const atBottom = t.scrollTop + t.clientHeight >= t.scrollHeight - 5;
+      if (r.reset) t.innerHTML = "";
+      if (r.text) t.insertAdjacentHTML("beforeend", r.text.split("\n").map(paint).join("\n"));
+      next.current = r.next;
+      if (atBottom) t.scrollTop = t.scrollHeight;
+    };
+    poll();
+    const t = setInterval(poll, 1000);
+    return () => clearInterval(t);
+  }, [idle, tab]);
+  const shot = `/api/shot?v=${s.shot}`;
+  const state = s.health.split(" ")[0];
+  const [termState, termDot] = state === "ready" ? ["serving", "is-running"] : state === "loading" ? ["loading", "is-loading"] : ["idle", ""];
+  return (
+    <aside id="rail" aria-label="Activity" className={"rail" + (open ? " is-open" : "")} tabIndex={-1}>
+      <div className="tabs" role="tablist" aria-label="Activity" onKeyDown={tabKeys}>
+        {TABS.map(t => <button key={t} type="button" role="tab" id={"rail-tab-" + t} aria-controls={"rail-panel-" + t} aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} className="tab" onClick={() => pick(t)}>{t}</button>)}
+      </div>
+
+      <div {...panel("Run")}>{tab === "Run" && <RunTab s={s} pairs={pairs} live={live} onFile={onFile} />}</div>
+
+      <div {...panel("Machine")}>
+      <section className="card">
+        <div className="card-h"><Bolt />GPU{g.util != null && <span className="ml">{g.util}%</span>}</div>
+        {g.error && <p className="rp-note rp-bad" role="status">{g.error}</p>}
+        {g.vram_total != null && <>
+          <div className="kv"><span>VRAM</span><b>{gb(g.vram_used!)} / {gb(g.vram_total)} GB</b></div>
+          <div className="meter" role="meter" aria-label="VRAM used" aria-valuemin={0} aria-valuemax={g.vram_total} aria-valuenow={g.vram_used!}><i style={{ width: `${100 * g.vram_used! / g.vram_total}%` }} /></div>
+          <p className="rp-note">{g.model_vram == null ? "Model not running" : `Model in VRAM: ${gb(g.model_vram)} GB · in system RAM: ${gb(g.model_ram!)} GB`}</p>
+          {g.spill && <p className="rp-note rp-warn">{spillMsg(s)}</p>}  {/* not live: the composer line announces it */}
+        </>}
+      </section>
+
+      <section className="card">
+        <div className="card-h"><Terminal />Model terminal
+          <span className="live ml"><span className={termDot}><span className="dot" /></span>{termState}</span>
+          <IconButton label="Clear terminal" className="iconbtn-s" onClick={() => term.current!.innerHTML = ""}><Trash className="ic-s" /></IconButton>
+        </div>
+        <pre className="term" ref={term} />
+      </section>
+
+      <section className="card">
+        <div className="card-h"><Globe />Browser
+          {!!s.shot && <span className="live ml"><span className="is-running"><span className="dot" /></span>Playwright</span>}
+        </div>
+        {s.shot ? <div className="bframe">
+          <div className="urlbar"><Lock /><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a></div>
+          <button type="button" className="shot-btn" aria-label="Enlarge agent browser" onClick={() => setZoom(true)}><img className="shot" src={shot} alt="" /></button>
+        </div> : <div className="bempty">
+          <span className="ring"><Globe /></span><div><b>No browsing yet</b><span>A live preview opens here when the agent visits a page.</span></div>
+        </div>}
+        {!s.shot && s.url && <p className="vempty mono" style={{ overflowWrap: "anywhere" }}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a></p>}
+      </section>
+
+      {s.servers.length > 0 && <section className="card">
+        <div className="card-h"><Bolt />Servers</div>
+        <div className="files">
+          {s.servers.map(v => (
+            <div key={v.id} className={"model" + (v.running ? " is-running" : "")} title={`${v.cwd} · ${v.running ? "running" : "exited"}`}>
+              <span className="dot" aria-hidden="true" />
+              <span className="model-name">{v.command}<span className="muted" style={{ display: "block" }}>{base(v.cwd)} ·{v.running ? "running" : "exited"}</span></span>
+              <button className="btn-s stop" onClick={async () => { await post("/api/server/stop", { id: v.id }); refresh(); }}>Stop</button>
+            </div>
+          ))}
+        </div>
+      </section>}
+      </div>
+
+      <div {...panel("Files")}>
+      <section className="card">
+        <div className="card-h"><File />Recent files</div>
+        <div className="files">
+          {files.slice(0, 10).map(f => {
+            const o = shown === f.path;
+            return <div key={f.path} className={o ? "is-open" : ""}>
+              <div className="frow">
+                <button className="file" title={f.name} onClick={() => onFile(f.name, f.url)}><File /><span className="file-n">{base(f.name)}{f.name.includes("/") && <span className="file-d"> {f.name.slice(0, f.name.lastIndexOf("/"))}</span>}</span></button>
+                <IconButton label={`Open ${f.name} with the default app`} className="iconbtn-s" onClick={() => openOS(f.url)}><OpenOut className="ic-s" /></IconButton>
+                {f.diff != null && <>
+                  <span className="n-add">+{f.adds}</span><span className="n-del">-{f.dels}</span>
+                  <IconButton label={`Show changes in ${f.name}`} className="iconbtn-s" aria-expanded={o} onClick={() => setShown(o ? undefined : f.path)}><Chevron className="chev" /></IconButton>
+                </>}
+              </div>
+              {f.diff != null && <div className="acc"><div className="acc-in" inert={!o}><DiffView text={f.diff} path={f.name} /></div></div>}
+            </div>;
+          })}
+          {!files.length && <p className="vempty">No files in this folder yet.</p>}
+        </div>
+      </section>
+      </div>
+
+      {zoom && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}><img src={shot} alt="Agent browser" onClick={() => setZoom(false)} /></Dialog>}
+    </aside>
+  );
+}

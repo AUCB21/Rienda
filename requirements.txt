@@ -1,0 +1,7 @@
+fastapi
+mcp
+openai
+sqlite-vec==0.1.9
+trafilatura
+tree-sitter-language-pack
+uvicorn

@@ -1,0 +1,531 @@
+r"""Local LLM agent: web UI + API. Browses via Playwright MCP, works in C:/Projects, starts/stops model servers.
+usage: ./run.sh, or .venv\Scripts\python backend\main.py   ->   http://127.0.0.1:8000"""
+
+import asyncio, itertools, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, webbrowser
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, unquote, urlsplit
+from urllib.request import urlopen
+import uvicorn
+from fastapi import Body, FastAPI, Query
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+import config as C
+import history, loop, services
+from config import cfg, load_perms, memory_facts, save_memory, save_perms, save_settings
+from history import add_to_history, compact_chat, delete_chat, select_chat, turns
+from loop import run
+from services import health, script_for, searxng_health, searxng_stop, searxng_up, start_model, stop_model
+from tools import guard, shell
+from tools.checkpoint import changes, ignored, undo
+from tools.search import walk
+from tools.web import searx
+from tools.shell import stop_command
+
+WEB = (
+    C.HOME / "web" / "dist"
+)  # the built UI (cd web; npm run build); npm run dev serves it with hot reload instead
+
+
+def status():
+    with ThreadPoolExecutor() as ex:  # a closed port costs its whole timeout: probe both at once
+        h, searx = ex.map(lambda probe: probe(), (health, searxng_health))
+    scripts = list(map(str, services.MODEL_SCRIPTS()))
+    running = (
+        services.CURRENT
+        if h == "loading"
+        else script_for(
+            json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5))["model_path"],
+            scripts,
+        )
+        if h == "ready"
+        else None
+    )
+    perms = load_perms()
+    return {
+        "models": scripts,
+        "running": running,
+        "health": h,
+        "searxng": searx,
+        "chat": history.CHAT,
+        "active": [{"chat": c, "task": r["task"]} for c, r in RUNS.items() if not r["done"]],
+        "gpu": dict(services.GPU),
+        "shot": loop.LIVE["v"],
+        "url": loop.LIVE["url"],
+        "roots": {"out": C.OUT.as_posix(), "local": C.LOCAL.as_posix()},
+        "chats": history.chats(),
+        "servers": [
+            {
+                "id": k,
+                "command": v["command"],
+                "cwd": v["cwd"],
+                "running": v["proc"].poll() is None,
+            }
+            for k, v in shell.SERVERS.items()
+        ],
+        "projects": [
+            {
+                "path": d.as_posix(),
+                "writable": d.as_posix() in perms,
+                "trusted": bool(perms.get(d.as_posix(), {}).get("trust")),
+            }
+            for d in sorted(C.LOCAL.iterdir())
+            if d.is_dir() and d.name[0] != "."
+        ],
+    }
+
+
+app = FastAPI()  # blocking endpoints are plain def (threadpool); only /api/run is async
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"]
+)  # no DNS names pointing at 127.0.0.1 (see BLOCKED)
+app.mount(
+    "/out", StaticFiles(directory=C.OUT, check_dir=False)
+)  # generated files, for preview and download
+
+
+@app.exception_handler(AssertionError)
+async def refused(request, e):  # a route's assert reaches the page as {"error"} it can show, not a bare 500
+    return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.middleware("http")
+async def sandbox_files(request, call_next):  # agent-made pages open in a tab: an opaque origin, so their scripts can't call /api
+    r = await call_next(request)
+    if request.url.path.startswith(("/out/", "/local/")):
+        r.headers["Content-Security-Policy"] = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads"
+    return r
+
+
+def servable(p):
+    return p.is_file() and p.is_relative_to(C.LOCAL) and not guard.SECRET.fullmatch(p.name)
+
+
+@app.get("/local/{path:path}")
+def local_file(
+    path: str,
+):  # any non-secret file under C:/Projects (read_file reads those too)
+    p = (C.LOCAL / path).resolve()
+    assert servable(p), f"not a servable file: {path}"
+    return FileResponse(p)
+
+
+# opening these runs them: the agent wrote them, maybe from web text, so a click only shows them in Explorer
+# ponytail: a blocklist (the user wants HTML, PDF etc. in their default apps); an allowlist if odd handlers keep turning up
+RUNS_ON_OPEN = {".py", ".pyw", ".pyz", ".bat", ".cmd", ".ps1", ".psm1", ".ps1xml", ".sh", ".exe", ".com", ".pif", ".msi", ".msp", ".mst", ".scr", ".vbs", ".vbe",
+                ".js", ".jse", ".mjs", ".cjs", ".wsf", ".wsh", ".wsc", ".hta", ".lnk", ".url", ".reg", ".inf", ".jar", ".jnlp", ".cpl", ".msc", ".scf", ".chm",
+                ".application", ".appref-ms", ".diagcab", ".settingcontent-ms", ".library-ms", ".docm", ".xlsm", ".pptm", ".rb", ".pl", ".ahk"}
+
+
+@app.post("/api/open")
+def api_open(url: str = Body(embed=True)):  # a file or folder the UI links (/out/… or /local/…), opened by Windows with its default app
+    if url.startswith(("http://", "https://")):  # a web link in an answer: the default browser, not the Edge app window
+        assert urlsplit(url).netloc, f"not a web link: {url}"
+        webbrowser.open(url)
+        return {"ok": True}
+    kind, _, rel = url.removeprefix("/").partition("/")
+    assert kind in ("out", "local"), f"not a file link: {url}"
+    p = ((C.OUT if kind == "out" else C.LOCAL) / unquote(rel)).resolve()
+    root = (C.OUT if kind == "out" else C.LOCAL).resolve()
+    assert (p.is_dir() and p.is_relative_to(root)) or (p.is_file() and (p.is_relative_to(root) if kind == "out" else servable(p))), f"not a servable file or folder: {url}"  # a folder opens in Explorer
+    if p.suffix.lower() in RUNS_ON_OPEN:
+        subprocess.Popen(f'explorer /select,"{p}"')
+    else:
+        os.startfile(p)
+    return {"ok": True}
+
+
+@app.get("/api/files")
+def api_files(project: str = ""):  # the chat's workspace: its project folder, or out/
+    root = Path(project).resolve() if project else C.OUT
+    assert root.is_relative_to(C.LOCAL) and root.is_dir(), f"not a folder under {C.LOCAL}: {project!r}"
+    # ponytail: first 5000 files in walk order, newest 300 of those; an index if a project outgrows it
+    fs = [p for _, p in itertools.islice(walk(root.as_posix(), "*", ignored(root.as_posix())), 5000) if not guard.SECRET.fullmatch(p.name)]  # gitignored files are not the project's
+    fs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    items = [
+        {
+            "name": p.relative_to(root).as_posix(),
+            "path": p.as_posix(),
+            "url": "/out/" + quote(p.relative_to(C.OUT).as_posix()) if p.is_relative_to(C.OUT) else "/local/" + quote(p.relative_to(C.LOCAL).as_posix()),
+        }
+        for p in fs[:300]
+    ]
+    if project:  # the panel's top 10: +N -M and the patch against the newest checkpoint, as Undo would revert
+        ch = changes(root.as_posix(), [f["name"] for f in items[:10]])
+        for f in items[:10]:
+            if f["name"] in ch:
+                f["adds"], f["dels"], f["diff"] = ch[f["name"]]
+    return items
+
+
+@app.get("/api/status")
+def api_status():
+    services.SEEN[0] = time.monotonic()  # wakes the GPU sampler
+    return status()
+
+
+@app.post("/api/rate")
+def api_rate(turn: int = Body(embed=True), rating: int = Body(embed=True)):
+    history.rate_turn(turn, rating)
+    return {"ok": True}
+
+
+@app.get("/api/search")
+def api_search(q: str):
+    return history.search(q)
+
+
+@app.get("/api/shot")
+def api_shot():
+    assert loop.LIVE["img"], (
+        "no screenshot yet"
+    )  # ponytail: surfaces as 500; the UI only requests it after status reports shot > 0
+    return Response(loop.LIVE["img"], media_type=loop.LIVE["mime"])
+
+
+@app.get("/api/log")
+def api_log(
+    start: int = Query(alias="from"),
+):  # bytes of C.LOG after offset; offset past the end = log was restarted
+    data = C.LOG.read_bytes() if C.LOG.exists() else b""
+    start = 0 if start > len(data) else start
+    return {
+        "text": data[start:].decode("utf-8", "replace"),
+        "next": len(data),
+        "reset": start == 0,
+    }
+
+
+@app.post("/api/chat")
+def api_chat(id: str | None = Body(embed=True)):
+    return select_chat(id)
+
+
+def forget(chat):  # its turns and its saved prompt cache (loop.slot)
+    delete_chat(chat)
+    for f in C.SLOTS.glob(f"*__{chat}.bin"): f.unlink()
+
+
+@app.post("/api/chat/delete")
+def api_chat_delete(id: str = Body(embed=True)):
+    assert history._exists(id), f"unknown chat {id!r}"
+    forget(id)
+    return {"ok": True}
+
+
+@app.post("/api/chat/meta")
+def api_chat_meta(id: str = Body(), pinned: bool | None = Body(None), title: str | None = Body(None), unread: bool | None = Body(None),
+                  archived: bool | None = Body(None), project: str | None = Body(None)):  # the sidebar's per-chat menu and the composer's project chip; only the fields sent change
+    history.set_meta(id, **{k: v for k, v in dict(pinned=pinned, title=title, unread=unread, archived=archived, project=project).items() if v is not None})
+    return {"ok": True}
+
+
+@app.post("/api/project")
+def api_project(name: str = Body(embed=True)):  # the sidebar's "New project": a folder directly in LOCAL, which status() lists; not writable until the first "Always"
+    assert re.fullmatch(r"\w([\w.-]*\w)?", name), f"bad project name {name!r}: letters, digits, _ . - (starting and ending with a letter or digit)"
+    p = C.LOCAL / name
+    assert not p.exists(), f"{p.as_posix()} already exists"
+    p.mkdir()
+    return {"path": p.as_posix()}
+
+
+@app.post("/api/chat/fork")
+def api_chat_fork(id: str = Body(embed=True)):
+    return {"chat": history.fork_chat(id)}
+
+
+@app.post("/api/clear")
+def api_clear(chat: str = Body(embed=True)):
+    assert chat not in RUNS, "chat is running; stop it first"
+    forget(chat)
+    if history.CHAT == chat:
+        select_chat(None)
+    return {"ok": True, "chat": history.CHAT}
+
+
+@app.post("/api/undo")
+def api_undo(chat: str = Body(embed=True), project: str = Body(embed=True), ref: str = Body(embed=True)):  # the Undo button under a checkpoint line
+    assert chat not in RUNS, "chat is running; stop it first"
+    return {"ok": True, "text": undo(project, ref)}
+
+
+@app.post("/api/start")
+def api_start(script: str = Body(embed=True)):
+    start_model(script)
+    return {"ok": True}
+
+
+@app.post("/api/stop")
+def api_stop():
+    return {"output": stop_model()}
+
+
+@app.post("/api/searxng/start")
+def api_searxng_start():
+    return {"output": searxng_up()}
+
+
+@app.post("/api/searxng/stop")
+def api_searxng_stop():
+    return {"output": searxng_stop()}
+
+
+TASKS = {}  # chat id -> its run's task; strong refs: a run must finish and save even if the page disconnects
+STEER = {}  # chat id -> the active run's control dict (see /api/steer)
+RUNS = {}  # chat id -> active run: {"task", "events": replay buffer, "subs": live queues, "done"}
+TERMINAL = ("done", "error", "stopped")
+
+
+def emit(chat, e):
+    assert e["type"] in C.EVENTS, f"unknown event {e['type']}"
+    r = RUNS[chat]
+    if e["type"] in ("progress", "stats", "draft"):  # high-frequency: buffer only the latest of each
+        r["events"] = [x for x in r["events"] if x["type"] != e["type"]]
+    r["events"].append(e)
+    for q in r["subs"]:
+        q.put_nowait(e)
+
+
+def finish(chat, e):  # subscribers hold their queue, so they still drain e after the pop
+    if chat in RUNS:
+        RUNS[chat]["done"] = True
+        emit(chat, e)
+        del RUNS[chat]
+
+
+def stream(chat, replay):  # plain def: subscribe now, not when Starlette first iterates (a fast failure would be lost)
+    q = asyncio.Queue()
+    r = RUNS[chat]
+    for e in r["events"] if replay else ():
+        q.put_nowait(e)
+    r["subs"].add(q)
+
+    async def gen():
+        try:
+            while True:
+                yield f"data: {json.dumps(e := await q.get())}\n\n"
+                if e["type"] in TERMINAL:
+                    return
+        finally:
+            r["subs"].discard(q)
+
+    return gen()
+
+
+@app.post("/api/run")
+async def api_run(
+    task: str = Body(embed=True),
+    think: bool = Body(embed=True),
+    chat: str = Body(embed=True),
+    project: str | None = Body(None, embed=True),
+):
+    if chat in RUNS:  # already running: the page attaches instead
+        return JSONResponse({"active": True}, status_code=409)
+    RUNS[chat] = {"task": task, "events": [], "subs": set(), "done": False}
+
+    async def work():
+        STEER[chat] = control = {"inject": [], "answer_now": False}
+        try:
+            first = not turns(chat)
+            answer, trace, stats, msgs = await run(
+                task,
+                think,
+                turns(chat),
+                lambda e: emit(chat, e),
+                project,
+                chat=chat,
+                control=control,
+            )
+            turn = add_to_history(chat, task, answer, trace, stats, msgs)
+            if first and project:  # the project sticks to the chat from its first turn
+                history.set_meta(chat, project=project)
+            finish(
+                chat,
+                {
+                    "type": "done",
+                    "turn": turn,  # its id, for /api/rate
+                    "answer": answer,
+                    "trace": trace,
+                    "chat": chat,
+                    "stats": stats,
+                },
+            )
+        except (
+            Exception
+        ) as e:  # report the failure to the page instead of killing the server
+            while isinstance(
+                e, BaseExceptionGroup
+            ):  # anyio wraps the real error; show the innermost one
+                e = e.exceptions[0]
+            msg = f"{type(e).__name__}: {e}"
+            if (isinstance(e, URLError) and not isinstance(e, HTTPError)) or "Connection" in type(e).__name__:  # the model server is down or still loading
+                msg += " — can't reach the model server; is it running (and finished loading)?"
+            print(f"= ERROR: {msg}", file=sys.stderr)
+            finish(chat, {"type": "error", "error": msg})
+        finally:
+            STEER.pop(chat, None)
+
+    s = stream(chat, False)  # subscribe before work() can finish
+    t = TASKS[chat] = asyncio.create_task(work())
+    t.add_done_callback(lambda t: TASKS.pop(chat, None))
+    t.add_done_callback(
+        lambda t: t.cancelled() and finish(chat, {"type": "stopped"})
+    )  # also covers a cancel before work() starts
+    return StreamingResponse(s, media_type="text/event-stream")
+
+
+@app.post("/api/attach")
+async def api_attach(chat: str = Body(embed=True)):
+    if chat not in RUNS:
+        return Response(media_type="text/event-stream")  # no active run: the page falls back to the saved history
+    return StreamingResponse(stream(chat, True), media_type="text/event-stream")
+
+
+@app.post("/api/steer")
+async def api_steer(  # async: mutates the control dict on the event-loop thread, like the run
+    chat: str = Body(embed=True),
+    message: str | None = Body(None, embed=True),
+    answer_now: bool = Body(False, embed=True),
+):
+    c = STEER.get(chat)
+    if not c:
+        return {"ok": False, "error": "no active run for this chat"}
+    if message and message.strip():
+        c["inject"].append(message.strip())
+    if answer_now:
+        c["answer_now"] = True
+    return {"ok": True}
+
+
+@app.post("/api/compact")
+async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summarize older turns, keep the last 2 verbatim
+    keep = 2
+    if chat in RUNS:
+        return {"ok": False, "error": "a run is active; stop it first"}
+    past = turns(chat)
+    if len(past) <= keep + 1:
+        return {"ok": False, "error": "not enough history to compact"}
+    old = past[:-keep]
+    text = "\n\n".join(
+        f"Q: {t['question']}\nA: {t['answer']}"
+        + "\ntools: " + ", ".join(c["function"]["name"] for m in t.get("msgs", []) for c in m.get("tool_calls") or [])
+        for t in old
+    )
+    try:
+        summary = await loop.summarize(text)
+    except URLError:  # refused connection (HTTP errors are OSError, not URLError)
+        return {"ok": False, "error": "can't reach the model server; is it running (and finished loading)?"}
+    compact_chat(chat, "[Earlier conversation compacted]\n" + summary, keep)  # old turns stay searchable
+    tok = lambda ps: asyncio.to_thread(loop.tokens, "".join(p["question"] + p["answer"] for p in ps))
+    after = turns(chat)
+    return {"ok": True, "pairs": after, "before": await tok(past), "after": await tok(after)}
+
+
+@app.post("/api/upload")
+def api_upload(name: str = Body(embed=True), content: str = Body(embed=True)):
+    # text files only (the browser reads them as text); saved where the agent's read_file can reach them
+    p = C.OUT / "attachments" / Path(name).name
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(content, encoding="utf-8")
+    return {"path": p.as_posix()}
+
+
+@app.post("/api/confirm")
+async def api_confirm(
+    id: str = Body(embed=True), choice: str = Body(embed=True)
+):  # async: resolves a future on the event loop
+    assert id in guard.PENDING, "this approval is no longer pending"
+    fut, options = guard.PENDING[id]
+    assert choice in options, f"choice must be one of {list(options)}"
+    fut.set_result(choice)
+    return {"ok": True}
+
+
+@app.post("/api/server/stop")
+def api_server_stop(id: str = Body(embed=True)):
+    return {"output": stop_command(id)}
+
+
+@app.get("/api/settings")
+def api_settings():  # everything the Settings view edits
+    return {
+        "memory": memory_facts(),
+        "permissions": load_perms(),
+        "agent": cfg(),
+        "defaults": C.defaults(),
+        "paths": {"Chats, settings and logs": C.ETC.as_posix(), "Files of chats without a project": C.OUT.as_posix(), "Prompt cache": C.SLOTS.as_posix()},
+    }
+
+
+@app.post("/api/test")
+def api_test(what: str = Body(embed=True)):  # Settings' Test buttons: a one-line report, or the failure as {"error"}
+    assert what in ("model", "search"), "what must be model or search"
+    if what == "search":
+        t = time.monotonic()
+        data = searx("test")
+        ms = round((time.monotonic() - t) * 1000)
+        down = ", ".join(n for n, _ in data.get("unresponsive_engines", []))
+        return {"text": f"{len(data['results'])} results in {ms} ms" + (f"; failing: {down}" if down else "")}
+    assert health() == "ready", "Model server isn't running: start a model first"
+    assert not any(not r["done"] for r in RUNS.values()), "busy with a run: try again when it finishes"
+    props = json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5))
+    r = loop.post("/v1/chat/completions", {"messages": [{"role": "user", "content": "Say hi."}], "max_tokens": 16, "chat_template_kwargs": {"enable_thinking": False}})
+    return {"text": f"{Path(props['model_path']).name} · {props['default_generation_settings']['n_ctx']:,} context · {r['timings']['predicted_per_second']:.0f} tok/s"}
+
+
+@app.post("/api/settings")
+def api_settings_save(
+    memory: list[str] | None = Body(None),
+    permissions: dict | None = Body(None),
+    agent: dict | None = Body(None),
+):
+    if memory is not None:  # each part is optional: the page saves one section at a time
+        save_memory(memory)
+    if permissions is not None:
+        save_perms(permissions)
+    if agent is not None:
+        save_settings(agent)
+    return {"ok": True}
+
+
+@app.post("/api/cancel")
+async def api_cancel(chat: str = Body(embed=True)):  # async: Task.cancel must run on the event loop thread. Closing run()'s contexts aborts the llama-server stream
+    if t := TASKS.get(chat):  # missing: the run finished as Stop was clicked
+        t.cancel()
+    return {"cancelled": bool(t)}
+
+
+def life(msg):  # lifecycle line in etc/agent.log: when this process started, was asked to quit, stopped serving
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid {os.getpid()}: {msg}", file=sys.stderr, flush=True)
+
+
+@app.post("/api/quit")
+def api_quit():  # run.sh calls this when the app window closes: uvicorn's Ctrl+C path, so atexit cleanup (dev servers, embedder; SearXNG keeps running) runs
+    life(f"quit requested, {len(RUNS)} run(s) active")
+    signal.raise_signal(signal.SIGINT)
+    return {"ok": True}
+
+
+app.mount(
+    "/", StaticFiles(directory=WEB, html=True), name="web"
+)  # last: every route above wins over it
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["undo"]:  # backend/main.py undo <project> [ref]
+        sys.exit(undo(*sys.argv[2:4]))
+    C.ETC.mkdir(exist_ok=True)
+    C.OUT.mkdir(exist_ok=True)
+    shutil.rmtree(
+        Path(tempfile.gettempdir()) / "agent-playwright", ignore_errors=True
+    )  # last session's screenshots and logs
+    for old in Path(tempfile.gettempdir()).glob("agent-server-*.log"):
+        old.unlink(missing_ok=True)
+    history.CHAT = next((c["id"] for c in history.chats()), "1")  # resume the newest chat
+    threading.Thread(target=services.gpu_loop, daemon=True).start()
+    threading.Thread(target=history.index_vectors, daemon=True).start()  # embed turns stored before vector search (or while it was down)
+    life(f"start http://127.0.0.1:{C.PORT}")
+    uvicorn.run(
+        app, host="127.0.0.1", port=C.PORT, log_level="warning", timeout_graceful_shutdown=5
+    )  # warning: keep run()'s tool-call lines readable; 5 s: an open run stream can't keep the process alive after quit
+    life("stopped serving, exiting")

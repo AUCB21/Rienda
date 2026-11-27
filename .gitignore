@@ -1,0 +1,31 @@
+# local data: chats, generated files, grants, settings, logs
+etc/
+agent.db
+history.json
+history.json.bak
+out/
+checkpoints/
+*.tmp
+# searxng: track only our settings.yml; ignore files the container generates on first run
+searxng/*
+!searxng/settings.yml
+# tooling
+.venv/
+__pycache__/
+.playwright-mcp/
+.impeccable/hook.cache.json
+.claude/
+.edge-profile/
+# llama.cpp binaries, GGUF models, prompt-cache slots and launch scripts: local only, never published
+llama/
+# secrets and tool state: never published
+.env
+.env.*
+!.env.example
+.impeccable/
+.worktrees/
+# planning and handoff notes: local only
+project_v*.md
+v*_handoff.md
+HANDOFF.md
+docs/
