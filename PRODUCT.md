@@ -368,10 +368,11 @@ llama.cpp b12318. The UI lists every `llama/*.sh`; one runs at a time on port 99
 | Script | Model | Use | Ctx | VRAM projected / free |
 |---|---|---|---|---|
 | `run_qwen4b.sh` | Qwen3.5-4B Uncensored HauhauCS Aggressive Q6_K (3.3 GB) | agent default | 64K | 4813 / 5138 MiB |
-| `run_qwen4b_q8.sh` | official Qwen3.5-4B Q8_0 (`unsloth/Qwen3.5-4B-GGUF`, 4.2 GB) | frontend coding | 28K | 4992 / 5138 MiB |
+| `run_qwen4b_q8.sh` | official Qwen3.5-4B Q8_0 (`unsloth/Qwen3.5-4B-GGUF`, 4.2 GB) | frontend coding | 24K | 4904 / 5138 MiB |
 
 Shared flags and why:
 - `-ngl 99`: every layer on the GPU. A layer on the CPU (or `--fit-target` choosing that for you) costs 30-45% speed.
+- `--fit off`: `-ngl` and `-c` are set, so there's nothing for `--fit` to adjust; on, it only adds a misleading warning.
 - `-fa on --cache-type-k q8_0 --cache-type-v q8_0`: halves the KV cache vs f16; quantized V needs flash attention.
 - `--spec-type ngram-simple` (defaults n=12, m=48): drafts tokens by copying sequences already in context; the model
   verifies them in one pass, so output quality is unchanged. Editing a file: Q6 53.7 → 83.0 t/s, Q8 48.7 → 77.7 (+55-60%).
@@ -381,10 +382,15 @@ Shared flags and why:
 
 Context sizes: Qwen3.5 is hybrid (Gated DeltaNet + some full-attention layers), so its KV cache is small, ~22 MiB per 1K
 tokens at q8_0. Over budget, Windows silently backs VRAM with system RAM and generation collapses (to single-digit t/s).
-Check the fit by starting the server with `-lv 4` and reading `projected to use N MiB of device memory vs. M MiB`.
+Check the fit by starting the server with `--fit on -lv 4` and reading `projected to use N MiB of device memory vs. M MiB`.
 - Q6 at 64K fits with 325 MiB spare. Generation: 57 t/s empty, 52 @8K, 39.6 @32K, 29.4 @64K. Prompt reading ~230-260 t/s.
-- Q8 at 64K needs 5784 MiB (650 short); 32K leaves only 58 MiB; 28K leaves ~150. Measured @28K: 38 t/s generation,
-  132 t/s prompt. The agent scales to `n_ctx` by itself (prompt limit `n_ctx − 8192`, tool-call cap `n_ctx / 512` = 56 at 28K).
+- Q8 at 64K needs 5784 MiB (650 short); 32K leaves only 58 MiB; 28K leaves ~150; 24K leaves ~230. Measured @28K: 38 t/s
+  generation, 132 t/s prompt. It runs at 24K for the extra headroom: py-bugfix 4/4 (2026-11-27), 4993 MiB dedicated +
+  126 MiB shared (normal, no spill). The agent scales to `n_ctx` by itself (prompt limit `n_ctx − answer_tokens`,
+  tool-call cap `n_ctx / 512` = 48 at 24K).
+- Spill is measured with the driver's per-process counters (`\GPU Process Memory(*)\Shared Usage`, what Task Manager
+  shows), never with llama.cpp's "failed to fit params" warning: that one fires whenever the fit leaves under `--fit`'s
+  1 GiB margin, even with nothing spilled. Both scripts pass `--fit off`, so it no longer appears.
 
 Tried and rejected:
 - MTP (`--spec-type draft-mtp`): these GGUFs ship without the MTP layers; the server refuses to start.
