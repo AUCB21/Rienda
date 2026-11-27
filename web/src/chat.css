@@ -173,6 +173,7 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .sw.is-on .track{background:var(--accent)}
 .sw.is-on .knob{transform:translateX(.75rem);background:var(--on-accent)}
 .nomodel{display:inline-flex;align-items:center;gap:.375rem;font-size:.75rem;color:var(--warn);animation:pop .35s var(--eo) both}
+.nomodel.is-setup{color:var(--muted)}
 .nomodel button{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .run{margin-left:auto;display:inline-flex;align-items:center;gap:.5rem;min-height:2.5rem;padding:0 1rem 0 .875rem;border-radius:.6875rem;border:0;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:500;cursor:pointer;transition:transform .3s var(--eo),box-shadow .3s,background .25s,color .25s}
 .run:not(.stop):hover:not(:disabled){background:var(--accent-t)}

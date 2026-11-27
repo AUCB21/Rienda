@@ -382,12 +382,13 @@ export default function App() {
         onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closeSettings() : openSettings(); }} settingsOpen={!!route} refresh={refresh}
         projectOf={projectOf} onNewIn={pick(newChatIn)} ml={ml} onSaved={onSaved} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag to resize, double-click to reset" {...resizer("side", 14, 1)} />}
-      {route ? <Settings s={s} ml={ml} onSaved={onSaved} onSide={() => setCollapsed(!collapsed)} sideOpen={!collapsed} /> : <Chat s={s} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
+      {route && <Settings s={s} ml={ml} onSaved={onSaved} onSide={() => setCollapsed(!collapsed)} sideOpen={!collapsed} />}
+      <Chat s={s} hidden={!!route} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onStartModel={startModel} onFile={openFile}
           metrics={running && live?.chat === chat ? metrics : null} onClear={clear} busy={busy}
           onUndo={(project, ref) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message))}
-          sideOpen={!collapsed} onSide={() => setCollapsed(!collapsed)} railOpen={rail} onRail={() => setRail(!rail)} />}
+          sideOpen={!collapsed} onSide={() => setCollapsed(!collapsed)} railOpen={rail} onRail={() => setRail(!rail)} />
       <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag to resize, double-click to reset" {...resizer("rail", 16, -1)} />
       <RightPanel open={rail} idle={narrow && !rail} s={s} files={files} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
       {open && <div className="scrim" onClick={close} />}

@@ -67,12 +67,13 @@ export function Toggle({ p, k, title, desc }: { p: P; k: "use_memory" | "generat
     <input type="checkbox" role="switch" id={k} aria-describedby={k + "-d"} className="switch" checked={p.a[k]} onChange={ev => p.sa(k, ev.target.checked)} /></Row>;
 }
 
+const SETUP = /is not set|no model selected|no context window|is not in the models list/;  // the backend's messages for a setting still to be made (llm.active, llm.endpoint)
 // Test button with its result in a live region: running, then the server's text, or its error word for word
 export function TestRow({ what, title, desc }: { what: "model" | "search"; title: string; desc: string }) {
   const [t, setT] = useState<{ busy?: boolean; text: string; bad?: boolean }>();
   const run = async () => {
     setT({ busy: true, text: "Testing…" });
-    setT(await post("/api/test", { what }).then(x => ({ text: x.text as string }), (x: Error) => ({ text: x.message, bad: true })));
+    setT(await post("/api/test", { what }).then(x => ({ text: x.text as string }), (x: Error) => ({ text: x.message, bad: !SETUP.test(x.message) })));  // a missing setting is a step to do, not a failure: no error color
   };
   return <Row title={title} desc={desc}>
     <button disabled={t?.busy} onClick={run}>{t?.busy ? "Testing…" : "Test"}</button>

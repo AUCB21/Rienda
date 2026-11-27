@@ -1,5 +1,5 @@
 import "./chat.css";
-import { Fragment, ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, Paperclip, Shield, Sidebar, Lightbulb, OpenOut, Stop, Terminal, ThumbDown, ThumbUp, Trash, Undo, Upload, X } from "./Dialog";
 import { base, FileItem, post, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
 import { openSettings } from "./settings/route";
@@ -57,7 +57,7 @@ export const dur = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s
 const CMDS: Record<string, string> = { "/compact": "Summarize older turns to free context", "/clear": "Delete this chat's turns and start a new one" };
 
 type Props = {
-  s: Status; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
+  s: Status; hidden: boolean; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: () => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onStartModel: () => void; onFile: (name: string, url: string) => void;
   metrics: Metrics | null; onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), shown in the status line
@@ -251,7 +251,7 @@ function Ai({ items, running, retry, undo, link, choose }: { items: Item[]; runn
   }
 }
 
-export default function Chat({ s, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onStartModel, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default function Chat({ s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onStartModel, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const link = (l: string) => linkLine(l, s.roots, onFile);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
@@ -276,12 +276,17 @@ export default function Chat({ s, lanHost, files, chat, project, onProject, pair
   const stick = useRef(true);  // follow new content only while the user is already at the bottom; scrolling up frees them
   const [away, setAway] = useState(false), [unseen, setUnseen] = useState(false);
   const last = useRef({ top: 0, h: 0 });
+  // Settings hides this column instead of unmounting it; a hidden element loses its scroll offset, so the last one seen is put back on return
+  const pos = useRef(0);
+  useLayoutEffect(() => { if (!hidden) conv.current!.scrollTop = pos.current; }, [hidden]);
   const onScroll = () => {
     const el = conv.current!;
+    if (hidden) return;
     // any move up frees the view at once: a smooth wheel scroll's first event is still within 40px of the bottom, and the next
     // streamed update would yank it back. A shrinking page (a block collapsing) also lowers scrollTop, so that one doesn't count
     const up = el.scrollTop < last.current.top - 1 && el.scrollHeight >= last.current.h;
     last.current = { top: el.scrollTop, h: el.scrollHeight };
+    pos.current = el.scrollTop;
     if (up) stick.current = false;  // only a move up lets go: content growing between events must not, or a big chunk unsticks it
     else if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) stick.current = true;
     setAway(!stick.current);
@@ -296,7 +301,7 @@ export default function Chat({ s, lanHost, files, chat, project, onProject, pair
     onTouchMove: free,
     onPointerDown: (e: { target: EventTarget; currentTarget: EventTarget }) => { if (e.target === e.currentTarget) free(); },  // the scrollbar
   };
-  useEffect(() => { stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }, [chat]);  // switching chat jumps to bottom
+  useEffect(() => { pos.current = 1e9; stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }, [chat]);  // switching chat jumps to bottom
   useEffect(() => { if (stick.current) conv.current!.scrollTop = conv.current!.scrollHeight; else if (conv.current!.scrollHeight - conv.current!.scrollTop - conv.current!.clientHeight > 40) { setAway(true); setUnseen(true); } }, [pairs, live]);  // dot only when something new is below
 
   // files: text files are saved under out/attachments, the model reads them with read_file (drop and the paperclip share this)
@@ -346,7 +351,7 @@ export default function Chat({ s, lanHost, files, chat, project, onProject, pair
   ].filter(Boolean).join(" · ");
 
   return (
-    <main className="main" onDragEnter={() => { depth.current++; setDragging(true); }} onDragOver={e => e.preventDefault()}
+    <main className="main" hidden={hidden} onDragEnter={() => { depth.current++; setDragging(true); }} onDragOver={e => e.preventDefault()}
       onDragLeave={() => { if (--depth.current === 0) setDragging(false); }} onDrop={drop}>
       <header className="top">
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
@@ -449,7 +454,7 @@ export default function Chat({ s, lanHost, files, chat, project, onProject, pair
               title="Model reasons before each step: better on tricky tasks, much slower" onClick={() => onThink(!think)}>
               <span className="track" aria-hidden><span className="knob" /></span>Think
             </button>
-            {s.health !== "ready" && <span className="nomodel"><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
+            {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " is-setup" : "")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
               : s.health === "stopped" ? (s.mode === "local" ? <button type="button" onClick={onStartModel}>Start model</button> : "Can't reach the LAN server")
               : "Model " + s.health}</span>}
             {!metrics && <span className="muted foot-msg" title={msg}>{msg}</span>}  {/* the live metrics line above covers a running turn; msg only shows the final status */}

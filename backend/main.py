@@ -36,13 +36,11 @@ def status():
     scripts = list(map(str, services.MODEL_SCRIPTS()))
     c = cfg()
     mode = c["mode"]
+    props = json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5)) if mode == "local" and h == "ready" else None
     running = None if mode != "local" else (
         services.CURRENT
         if h == "loading"
-        else script_for(
-            json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5))["model_path"],
-            scripts,
-        )
+        else script_for(props["model_path"], scripts)
         if h == "ready"
         else None
     )
@@ -52,6 +50,7 @@ def status():
         "running": running,
         "health": h,
         "mode": mode,
+        "n_ctx": props and props["default_generation_settings"]["n_ctx"],  # Local with a model running, else null
         "model": c["model"] or None,  # the selected id outside Local (Local: whatever the launcher runs, see running) and its provider, for the mode indicator
         "provider": None if mode == "local" else "lan" if mode == "lan" else next((m["provider"] for m in c["models"] if m["id"] == c["model"]), None),
         "last_error": llm.LAST["error"],  # the newest provider error (Test or run), until the next success

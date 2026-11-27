@@ -750,6 +750,7 @@ assert "browser_navigate" in offered[0] and "browser_take_screenshot" not in off
 assert len(loop.BROWSER_TOOLS) == 6 and not {"browser_resize", "browser_emulate_media"} & loop.BROWSER_TOOLS and "browser_resize" not in config.SYSTEM  # 3.1: the dropped tools are neither offered nor mentioned
 assert [(e["type"], e.get("step"), e["text"]) for e in ev if e["type"] in ("tool", "result")][:2] == [("tool", 1, 'web_search {"query": "a"}'), ("result", 1, "skipped: answer requested")]
 assert not any(e["type"] == "tool" and e.get("step") == 2 for e in ev)  # the half-written 2nd call was dropped, never listed
+assert [e["exact"] for e in ev if e["type"] == "budget"] and all(e["exact"] is True for e in ev if e["type"] == "budget")  # Local counts exactly
 # a prompt that can't fit even after trimming and compaction fails loudly, before any model call
 pad[0], streams[:] = 4 * 65536, []
 try:
@@ -1134,7 +1135,7 @@ env_saved, settings_saved = dict(config.ENV), config.SETTINGS
 config.SETTINGS = tmpd / "s21.json"
 config.ENV.clear()
 config.save_settings({"mode": "lan"})
-refuses(llm.active, "no model selected: choose one in Settings (model)")
+refuses(llm.active, "no model selected: choose one in Settings › Model")
 config.save_settings({"model": "q", "models": [{"id": "q", "context": 8192}]})
 refuses(llm.active, "LAN_URL is not set")
 config.ENV["LAN_URL"] = "http://h:1/v1"
@@ -1144,7 +1145,7 @@ assert llm.active()["key"] == "k1" and llm.active(config.cfg())["context"] == 81
 config.save_settings({"model": "zz"})
 refuses(llm.active, "'zz' is not in the models list")
 config.save_json(config.SETTINGS, config.read_json(config.SETTINGS) | {"lan": {"model": "q", "models": [{"id": "q"}]}})  # edited by hand: no context
-refuses(llm.active, "no context window for 'q': set it in Settings (models)")
+refuses(llm.active, "no context window for 'q': set it in Settings › Model")
 config.save_settings({"mode": "remote"})  # the default list: Gemini
 refuses(llm.active, "GEMINI_API_KEY is not set")
 config.ENV["GEMINI_API_KEY"] = "g1"
@@ -1282,7 +1283,7 @@ assert [e for e in ev if e["type"] == "meta"] == [{"type": "meta", "model": "fak
 assert [e["phase"] for e in ev if e["type"] == "progress"] and {e["phase"] for e in ev if e["type"] == "progress"} == {"gen"}  # progress from the text written: no prompt-reading phase
 b1, b2 = [e for e in ev if e["type"] == "budget"]
 s1, s2 = llm.size(r1["body"]["messages"], r1["body"]["tools"]), llm.size(r2["body"]["messages"], r1["body"]["tools"])
-assert b1["n"] == math.ceil(s1 / 3.5) and b1["n_ctx"] == 20000  # the first call: the start ratio
+assert b1["n"] == math.ceil(s1 / 3.5) and b1["n_ctx"] == 20000 and b1["exact"] is False and b2["exact"] is False  # the first call: the start ratio; an estimate outside Local
 assert b2["n"] == math.ceil(s2 * 1000 / s1)  # the second: recalibrated by the first call's usage.prompt_tokens
 assert llm.RATIO == {"fake": 2000 / llm.size(r2["body"]["messages"], None)}  # and again after the second, on what that one really sent (no tools)
 assert (st["model"], st["prompt_tokens"], st["completion_tokens"], st["cached_tokens"], st["prompt_tps"]) == ("fake", 3000, 15, 5, None) and st["gen_tps"] > 0 and not any(k in st for k in ("prompt_n", "timings"))
@@ -1407,6 +1408,17 @@ s = main.api_settings()
 assert s["lan_url"] == config.ENV["LAN_URL"] and not any(v in json.dumps(s) + json.dumps(main.status()) for v in ("g-secret", "lan-secret", KEY))
 config.ENV["LAN_API_KEY"] = KEY
 config.save_settings({"mode": "remote", "model": "gemini-3.8-flash"})
+# status n_ctx: the running model's context in Local (from /props), null with no model running or outside Local
+so, mo = services.urlopen, main.urlopen
+services.urlopen = lambda req, **kw: io.BytesIO(b"{}") if getattr(req, "full_url", req).endswith("/health") else so(req, **kw)
+main.urlopen = fake_llm
+config.save_settings({"mode": "local"})
+assert main.status()["n_ctx"] == 65536
+services.urlopen = so
+assert main.status()["n_ctx"] is None  # stopped
+config.save_settings({"mode": "remote"})
+assert main.status()["n_ctx"] is None
+services.urlopen, main.urlopen = so, mo
 FakeOpenAI.models, FakeOpenAI.gets[:], before = ["models/gemini-3.8-flash", "gemini-x"], [], config.read_json(config.SETTINGS)
 llm.PROVIDERS["gemini"]["url"] = config.ENV["LAN_URL"]
 f = main.api_models_fetch(provider="gemini")

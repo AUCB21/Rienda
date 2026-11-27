@@ -65,10 +65,10 @@ def active(c=None):  # the mode's model, resolved once per run: provider, format
     if c["mode"] == "local":  # whatever launcher runs, however it was started
         props = json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5))
         return {"provider": "local", "format": "llama", "url": C.LLM_URL, "key": "none", "model": Path(props["model_path"]).stem, "context": props["default_generation_settings"]["n_ctx"]}
-    assert c["model"], "no model selected: choose one in Settings (model)"
+    assert c["model"], "no model selected: choose one in Settings › Model"
     m = next((m for m in c["models"] if m["id"] == c["model"]), None)
-    assert m, f"model {c['model']!r} is not in the models list: add it in Settings (models)"
-    assert isinstance(m.get("context"), int) and m["context"] >= 1, f"no context window for {c['model']!r}: set it in Settings (models)"
+    assert m, f"model {c['model']!r} is not in the models list: add it in Settings › Model"
+    assert isinstance(m.get("context"), int) and m["context"] >= 1, f"no context window for {c['model']!r}: set it in Settings › Model"
     return endpoint(m["provider"] if c["mode"] == "remote" else "lan") | {"model": m["id"], "context": m["context"]}
 
 
@@ -76,9 +76,9 @@ def endpoint(provider):  # where and how to call a provider: format, URL, key ("
     p = PROVIDERS[provider]
     assert p["format"] != "anthropic", "the anthropic format isn't implemented yet: pick a gemini or openai model"
     url = C.ENV.get("LAN_URL") if provider == "lan" else p["url"]
-    assert url, "LAN_URL is not set: add the server's URL in Settings (keys)"
+    assert url, "LAN_URL is not set: add the server's URL in Settings › Providers"
     key = C.ENV.get(p["key"], "")
-    assert key or provider == "lan", f"{p['key']} is not set: add it in Settings (keys)"
+    assert key or provider == "lan", f"{p['key']} is not set: add it in Settings › Providers"
     return {"provider": provider, "format": p["format"], "url": url, "key": key or "none"}
 
 

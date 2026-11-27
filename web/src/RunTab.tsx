@@ -22,7 +22,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
   }
   const done = pairs.filter(p => p.stats?.model), st = done[done.length - 1]?.stats, b = live?.budget ?? [...pairs].reverse().find(p => p.stats?.budget)?.stats?.budget;
   if (!b && !tools.length && !urls.length && !queries.length && !files.size && !st) return <p className="vempty">Nothing yet: context use, tools, sources and files show up here once the agent works in this chat.</p>;
-  const est = s.mode === "local" ? "" : "≈";  // outside Local the prompt size is an estimate, calibrated by the provider's count
+  const est = b?.exact === false ? "≈" : "";  // the turn was measured by an estimate (outside Local), whatever the mode is now
   const frac = b ? b.n / b.limit : 0, level = frac >= .9 ? " is-bad" : frac >= .7 ? " is-warn" : "";  // reddens as auto-compact (and a failing run) nears
   const last = done.length ? trace(done[done.length - 1]).filter(isStep).length : 0;
   return <>

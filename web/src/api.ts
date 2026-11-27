@@ -21,7 +21,7 @@ export type Ev =
   | { type: "error"; error: string }
   | { type: "done"; turn: number; answer: string; trace: Item[]; chat: string; stats: Stats };
 // the prompt of one step against the auto-compact limit (n_ctx - answer tokens); parts: tokens by source, summing to n
-export type Budget = { n: number; limit: number; n_ctx: number; parts: Record<string, number> };
+export type Budget = { n: number; limit: number; n_ctx: number; exact?: boolean; parts: Record<string, number> };  // exact: counted by llama-server; false: an estimate; old saved turns have none (exact)
 export type Stats = { model: string; prompt_tps: number | null; gen_tps: number; seconds: number; budget?: Budget };  // the turn's last budget is saved with it
 export type Pair = { id?: number; question: string; answer: string; rating?: number; trace?: Item[]; reasoning?: string; stats?: Stats };  // id: the turn, for /api/rate
 export type SearchHit = { chat: string; snippet: string };  // /api/search
@@ -36,7 +36,7 @@ export const PROVIDER = { gemini: { name: "Gemini", key: "GEMINI_API_KEY", live:
 export type ModelEntry = { id: string; context?: number | null; provider?: keyof typeof PROVIDER; key_missing?: boolean };
 export type ModelList = { mode: Mode; model: string | null; models: ModelEntry[]; error?: string };
 export type Status = {
-  models: string[]; running: string | null; health: string; mode: Mode; model: string | null; provider: keyof typeof PROVIDER | "lan" | null; last_error: string | null; searxng: string; chat: string; shot: number; url: string;
+  models: string[]; running: string | null; health: string; mode: Mode; n_ctx: number | null; model: string | null; provider: keyof typeof PROVIDER | "lan" | null; last_error: string | null; searxng: string; chat: string; shot: number; url: string;
   chats: { id: string; title: string; count: number; pinned?: boolean; unread?: boolean; archived?: boolean; project?: string }[];
   servers: { id: string; command: string; cwd: string; running: boolean }[];
   projects: { path: string; writable: boolean; trusted: boolean }[];

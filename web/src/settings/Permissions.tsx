@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { setUnsaved } from "./route";
 import { Add, Grant, List, P, Prov, Row, Sec } from "./ui";
 
 // the project list is edited here and saved as a whole; Cancel puts the saved one back
 export default function Permissions({ p }: { p: P }) {
   const [perms, setPerms] = useState<Record<string, Grant>>(p.d.permissions);
   const dirty = JSON.stringify(perms) !== JSON.stringify(p.d.permissions);
+  useEffect(() => { setUnsaved(dirty); return () => setUnsaved(false); }, [dirty]);  // leaving with edits asks "Discard changes?"
   return <Sec name="Projects and commands">
     <div className="muted">Folders the agent may write to, and commands it may run there without asking.</div>
     {Object.entries({ "*": { allow: [] }, ...perms } as Record<string, Grant>).map(([path, { allow, trust, meta }]) => (

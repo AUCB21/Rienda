@@ -60,6 +60,7 @@ function Lan({ p }: { p: P }) {
     <div className="muted">Pick the model to run. The context window is what the server was started with: the agent can't read it.</div>
     <div role="status">
       {!ml || ml.mode !== "lan" ? <p className="muted">Loading the server's models…</p>
+        : ml.error?.startsWith("LAN_URL is not set") ? <p className="muted">No server URL yet. <SLink to="providers">Set it in Providers.</SLink></p>  // a setup step, not a failure
         : ml.error ? <p className="error">{ml.error} <SLink to="providers">Open Providers</SLink> <button type="button" className="reset" onClick={p.reload}>Try again</button></p>
         : !ml.models.length && <p className="muted">The server lists no models.</p>}
     </div>
@@ -116,14 +117,14 @@ export default function Model({ p }: { p: P }) {
   return <>
     <Sec name="Mode"><ModeSwitch p={p} /></Sec>
     {a.mode === "local" && <Sec name="Running model">
-      <Row title="Model" desc="Started from the sidebar. The context window is whatever its launch script sets.">
-        <span className="mono" role="status">{s.running ? base(s.running) : "None running"}</span></Row>
+      <Row title="Model" desc="Started from the sidebar; its launch script sets the context window.">
+        <span className="mono" role="status">{s.running ? base(s.running) + (s.n_ctx ? ` · ${s.n_ctx.toLocaleString()} context` : "") : "None running"}</span></Row>
     </Sec>}
     {a.mode === "lan" && <Lan p={p} />}
     {a.mode === "remote" && <Remote p={p} />}
     <Sec name="Sampling and answer length">
       <div className="grid2">{SAMPLING.map(sp => <Num key={sp[0]} p={p} spec={sp} nullable />)}<Num p={p} spec={ANSWER} /></div>
     </Sec>
-    <Sec name="Test"><TestRow what="model" title="Test connection" desc={a.mode === "local" ? "Send a tiny message to the running model and measure its speed." : `Send a tiny message to ${a.model || "the selected model"} and measure its speed.`} /></Sec>
+    <Sec name="Test">{a.mode === "local" && !s.running ? <p className="muted">Start a model from the sidebar to test it.</p> : <TestRow what="model" title="Test connection" desc={a.mode === "local" ? "Send a tiny message to the running model and measure its speed." : `Send a tiny message to ${a.model || "the selected model"} and measure its speed.`} />}</Sec>
   </>;
 }
