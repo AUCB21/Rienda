@@ -468,6 +468,19 @@ def api_settings():  # everything the Settings view edits
     }
 
 
+async def test_model():  # LAN and Remote: a 16-token reply through the client; model, context, latency and tok/s from the reported usage (left out when the server reports none)
+    a, usage, t = llm.active(), {}, time.monotonic()
+    try:
+        async with llm.client(a) as cl:
+            await llm.complete(cl, a, [{"role": "user", "content": "Say hi."}], usage=usage, max_tokens=16)
+    except APIConnectionError:
+        raise AssertionError(f"can't reach {a['url']}") from None
+    except llm.ProviderError as e:  # the provider's message, shown as the page's {"error"}
+        raise AssertionError(str(e)) from None
+    dt = time.monotonic() - t
+    return f"{a['model']} · {a['context']:,} context · {round(dt * 1000)} ms" + (f" · {usage['completion'] / dt:.0f} tok/s" if usage.get("completion") else "")
+
+
 @app.post("/api/test")
 def api_test(what: str = Body(embed=True)):  # Settings' Test buttons: a one-line report, or the failure as {"error"}
     assert what in ("model", "search"), "what must be model or search"
@@ -477,8 +490,11 @@ def api_test(what: str = Body(embed=True)):  # Settings' Test buttons: a one-lin
         ms = round((time.monotonic() - t) * 1000)
         down = ", ".join(n for n, _ in data.get("unresponsive_engines", []))
         return {"text": f"{len(data['results'])} results in {ms} ms" + (f"; failing: {down}" if down else "")}
-    assert health() == "ready", "Model server isn't running: start a model first"
+    local = cfg()["mode"] == "local"
+    assert not local or health() == "ready", "Model server isn't running: start a model first"
     assert not any(not r["done"] for r in RUNS.values()), "busy with a run: try again when it finishes"
+    if not local:
+        return {"text": asyncio.run(test_model())}
     props = json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5))
     r = loop.post("/v1/chat/completions", {"messages": [{"role": "user", "content": "Say hi."}], "max_tokens": 16, "chat_template_kwargs": {"enable_thinking": False}})
     return {"text": f"{Path(props['model_path']).name} · {props['default_generation_settings']['n_ctx']:,} context · {r['timings']['predicted_per_second']:.0f} tok/s"}

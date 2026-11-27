@@ -1353,6 +1353,31 @@ assert services.health() == "not set up"  # a format that isn't built yet
 config.ENV.pop("GEMINI_API_KEY")
 services.urlopen, llm.urlopen, main.urlopen, llm.AsyncOpenAI = saved_open
 seen.append(json.dumps(st))
+# 2.4 Test per mode: LAN and Remote send a 16-token reply through the client and report model, context, latency and tok/s from usage
+config.save_settings({"mode": "lan"})
+FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [reply("hi")]
+r = main.api_test(what="model")["text"]
+assert r.startswith("fake · 20,000 context · ") and " ms · " in r and r.endswith(" tok/s"), r
+assert (FakeOpenAI.reqs[0]["auth"], FakeOpenAI.reqs[0]["body"]["max_tokens"], FakeOpenAI.reqs[0]["body"]["messages"]) == ("Bearer " + KEY, 16, [{"role": "user", "content": "Say hi."}])
+no_usage = reply("hi"); del no_usage[1]["usage"]
+FakeOpenAI.replies[:] = [no_usage]
+assert main.api_test(what="model")["text"].endswith(" ms")  # nothing reported: no made-up tok/s
+FakeOpenAI.replies[:] = [(429, {"error": {"message": "quota exceeded for today"}})]
+refuses(lambda: main.api_test(what="model"), "quota exceeded for today")
+assert main.status()["last_error"] == "quota exceeded for today"
+config.ENV["LAN_URL"] = "http://127.0.0.1:1/v1"
+refuses(lambda: main.api_test(what="model"), "can't reach http://127.0.0.1:1/v1")
+config.ENV["LAN_URL"] = f"http://127.0.0.1:{srv.server_port}/v1"
+config.save_settings({"mode": "remote", "model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini", "context": 1048576}]})
+config.ENV["GEMINI_API_KEY"] = "g-secret"
+real_gemini, llm.PROVIDERS["gemini"]["url"] = llm.PROVIDERS["gemini"]["url"], config.ENV["LAN_URL"]  # the fake server stands in for Google
+FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [reply("hi")]
+r = main.api_test(what="model")["text"]
+assert r.startswith("gemini-3.8-flash · 1,048,576 context · ") and FakeOpenAI.reqs[0]["auth"] == "Bearer g-secret" and main.status()["last_error"] is None
+seen.append(r + json.dumps(main.status()))
+llm.PROVIDERS["gemini"]["url"] = real_gemini
+config.ENV.pop("GEMINI_API_KEY")
+refuses(lambda: main.api_test(what="model"), "GEMINI_API_KEY is not set")
 assert not any(KEY in x or "g-secret" in x for x in seen), "a key leaked"
 srv.shutdown()
 loop.TOOLS["web_search"] = ws_real
