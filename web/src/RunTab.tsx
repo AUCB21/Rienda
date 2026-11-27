@@ -57,7 +57,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
     </section>}
     {st && <section className="card">
       <div className="card-h"><Check />Last turn</div>
-      <div className="kvs">{([["Model", st.model], ["Tool calls", last], ["Prompt", `${st.prompt_tps} t/s`], ["Generation", `${st.gen_tps} t/s`], ["Duration", dur(st.seconds)]] as const).map(([k, v]) =>
+      <div className="kvs">{([["Model", st.model], ["Tool calls", last], ["Prompt", st.prompt_tps != null && `${st.prompt_tps} t/s`], ["Generation", `${st.gen_tps} t/s`], ["Duration", dur(st.seconds)]] as const).filter(([, v]) => v !== false).map(([k, v]) =>  // no prompt speed outside Local
         <div key={k} className="kv"><span>{k}</span><b>{v}</b></div>)}</div>
     </section>}
   </>;

@@ -4,6 +4,13 @@
 .top-t{flex:1 1 16rem;min-width:0}
 .ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub{font-size:.78125rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mode{display:inline-flex;align-items:center;gap:.5rem;flex:0 1 auto;min-width:0;max-width:100%;padding:.3125rem .625rem;border:1px solid var(--edge);border-radius:.5rem;background:var(--fill);color:var(--ink2);font:500 .75rem/1.3 var(--mono);text-align:left;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.mode:hover{border-color:var(--edge-hi);background:var(--fill-2);color:var(--ink-hi)}
+.mode .ic-s{flex:none}
+.mode-t{display:flex;flex-direction:column;min-width:0}
+.mode-t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mode small{font:.6875rem/1.3 var(--sans);color:var(--muted)}
+.mode-err{flex:0 1 auto;min-width:0;max-width:24rem;font-size:.75rem;color:var(--bad-t);overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .activity{position:absolute;left:0;right:0;bottom:-1px;height:2px;overflow:hidden;background:var(--accent-s)}
 .activity::after{content:'';position:absolute;top:0;bottom:0;left:0;width:35%;background:var(--accent-t);animation:sweep 1.2s var(--eio) infinite}
 .msgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2rem var(--pad) 1.5rem}

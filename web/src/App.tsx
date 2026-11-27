@@ -106,6 +106,10 @@ export default function App() {
     get("/api/models").then((r: ModelList) => live && setMl(r.error ? { mode, model: null, models: [], error: r.error } : r), (e: Error) => live && setMl({ mode, model: null, models: [], error: e.message }));  // a refusal (URL not set, unreachable) is {"error"}
     return () => { live = false; };
   }, [mode, s?.model, s?.health, tick]);
+  const [lanHost, setLanHost] = useState("");  // the LAN server's host:port, for the mode indicator (only /api/settings has the URL)
+  useEffect(() => {
+    if (mode === "lan") get("/api/settings").then(r => { try { setLanHost(new URL(r.lan_url).host); } catch { setLanHost(""); } });
+  }, [mode, tick]);
   const onSaved = () => { refresh(); setTick(t => t + 1); };
 
   const setProject = (id: string, path: string | null) => {  // saved chats store it on the server; an unsaved one keeps it locally until its first answer
@@ -378,7 +382,7 @@ export default function App() {
         onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closeSettings() : openSettings(); }} settingsOpen={!!route} refresh={refresh}
         projectOf={projectOf} onNewIn={pick(newChatIn)} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag to resize, double-click to reset" {...resizer("side", 14, 1)} />}
-      {route ? <Settings s={s} ml={ml} onSaved={onSaved} onSide={() => setCollapsed(!collapsed)} sideOpen={!collapsed} /> : <Chat s={s} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
+      {route ? <Settings s={s} ml={ml} onSaved={onSaved} onSide={() => setCollapsed(!collapsed)} sideOpen={!collapsed} /> : <Chat s={s} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onStartModel={startModel} onFile={openFile}
           metrics={running && live?.chat === chat ? metrics : null} onClear={clear} busy={busy}

@@ -1,7 +1,8 @@
 import "./chat.css";
 import { Fragment, ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Bolt, Check, Chevron, CopyBtn, File, Folder, Paperclip, Shield, Sidebar, Lightbulb, OpenOut, Stop, Terminal, ThumbDown, ThumbUp, Trash, Undo, Upload, X } from "./Dialog";
-import { base, FileItem, post, Item, Live, Metrics, Pair, Queued, spillMsg, Status } from "./api";
+import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, Paperclip, Shield, Sidebar, Lightbulb, OpenOut, Stop, Terminal, ThumbDown, ThumbUp, Trash, Undo, Upload, X } from "./Dialog";
+import { base, FileItem, post, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
+import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
 import { IconButton } from "./ui";
 
@@ -56,7 +57,7 @@ export const dur = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s
 const CMDS: Record<string, string> = { "/compact": "Summarize older turns to free context", "/clear": "Delete this chat's turns and start a new one" };
 
 type Props = {
-  s: Status; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
+  s: Status; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: () => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onStartModel: () => void; onFile: (name: string, url: string) => void;
   metrics: Metrics | null; onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), shown in the status line
@@ -250,7 +251,7 @@ function Ai({ items, running, retry, undo, link, choose }: { items: Item[]; runn
   }
 }
 
-export default function Chat({ s, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onStartModel, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default function Chat({ s, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onStartModel, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const link = (l: string) => linkLine(l, s.roots, onFile);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
@@ -331,12 +332,16 @@ export default function Chat({ s, files, chat, project, onProject, pairs, live, 
   const popOpen = list.length > 0;  // no items, no popup: Enter then sends as usual
   const PopIcon = at ? File : Terminal;
 
+  const modeLabel = [  // "Local · qwen4b", "LAN · host · model", "Remote · Gemini · model"; what isn't known yet is left out
+    ...s.mode === "local" ? ["Local", s.running?.split(/[\\/]/).pop()!.replace(/^run_|\.sh$/g, "")]
+      : s.mode === "lan" ? ["LAN", lanHost, s.model] : ["Remote", s.provider && s.provider !== "lan" && PROVIDER[s.provider].name, s.model],
+  ].filter(Boolean).join(" · ");
   const metricsHead = metrics && [
     dur(Math.round((Date.now() - metrics.t0) / 1000)), `${(metrics.gen ?? 0).toLocaleString()} tokens`, metrics.phase,
   ].join(" · ");
   const metricsTail = metrics && [
-    metrics.model, `step ${metrics.step}${metrics.steps != null ? `/${metrics.steps}` : ""}`,
-    metrics.ctx != null && `${metrics.ctx.toLocaleString()} / ${metrics.n_ctx.toLocaleString()} ctx`,
+    metrics.model, !!metrics.steps && `step ${metrics.step}/${metrics.steps}`,  // no cap (null) or 0: no step item at all
+    metrics.ctx != null && `${s.mode === "local" ? "" : "≈"}${metrics.ctx.toLocaleString()} / ${metrics.n_ctx.toLocaleString()} ctx`,  // estimated outside Local
     metrics.tps != null && `${metrics.tps} t/s`,
   ].filter(Boolean).join(" · ");
 
@@ -349,6 +354,12 @@ export default function Chat({ s, files, chat, project, onProject, pairs, live, 
           <h1 className="ttl">{s.chats.find(c => c.id === chat)?.title ?? "New chat"}</h1>
           <div className="sub"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
         </div>
+        <button className="mode" type="button" title="Open model settings" onClick={() => openSettings("model")}>
+          <span className={s.health === "ready" ? "is-running" : s.health === "loading" ? "is-loading" : ""}><span className="dot" aria-hidden /></span>
+          {s.mode === "remote" && <Cloud className="ic-s" />}
+          <span className="mode-t"><span>{modeLabel}</span>{s.mode === "remote" && <small>Code and files you send leave this PC</small>}</span>
+        </button>
+        {s.last_error && <span className="mode-err" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
         {running && <span className="activity" aria-hidden />}
         {!!pairs.length && !running && <Arm Icon={Trash} label="Clear" ask="Clear chat?" title="Delete every turn of this chat and start a new one" onGo={onClear} />}
         <IconButton label="Activity" className="top-act" aria-expanded={railOpen} aria-controls="rail" onClick={onRail}><Terminal /></IconButton>
@@ -393,7 +404,7 @@ export default function Chat({ s, files, chat, project, onProject, pairs, live, 
         </button>
         <span className="sr" role="status">{running ? "Working…" : msg}</span>  {/* announces transitions only, not the per-second ticker */}
         {metrics && <div className="status"><span className="spin" aria-hidden />{metricsHead}<span className="dim"> · {metricsTail}</span></div>}
-        {s.gpu.spill && <div className="status is-warn" role="status">{spillMsg(s)}</div>}
+        {s.mode === "local" && s.gpu.spill && <div className="status is-warn" role="status">{spillMsg(s)}</div>}
         {!metrics && busy && <div className="status" role="status"><span className="spin" aria-hidden />{busy}</div>}
         <div className="box">
           {popOpen &&<div className="pop" id="composer-pop" role="listbox" aria-label={at ? "Files" : "Commands"}>

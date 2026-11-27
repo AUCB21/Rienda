@@ -308,6 +308,8 @@ dialog.preview { width:min(1100px,92dvw); height:88dvh } .preview > div { flex:1
 @media (max-width:40em) {
   .iconbtn { width:2.75rem; height:2.75rem }
   .top-menu { display:grid }
+  .top { flex-wrap:wrap }
+  .mode, .mode-err { order:9; flex:1 1 100%; max-width:none }  /* the mode indicator takes a row of its own */
   .sbody { flex-direction:column }
   .snav { display:none }
   .snav-sel { display:block; max-width:none; min-height:2.5rem; margin:.75rem var(--pad) 0; font-size:.9375rem }
