@@ -244,6 +244,37 @@ a.btn { display:inline-block; text-decoration:none; color:inherit } a.btn[aria-d
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:.75rem 1.25rem; padding:.75rem 0; border-top:1px solid var(--line) } @media (max-width:40rem) { .grid2 { grid-template-columns:1fr } }
 .nf { display:flex; flex-direction:column; gap:.25rem; min-width:0 } .nf input { flex:none; width:100%; max-width:10rem } .nf .muted { font-size:.75rem } .nf .reset { margin-left:.5rem }
 .ctl [role=status] { max-width:100%; font-size:.75rem; text-align:right; overflow-wrap:anywhere }
+/* settings page: the left nav and the page, in the chat column; at <=40em the nav is a select */
+.spage .top { flex-wrap:nowrap }
+.back { display:inline-flex; align-items:center; gap:.375rem; padding:.3rem .75rem .3rem .5rem }
+.sbody { flex:1; min-height:0; display:flex }
+.snav { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:.125rem; padding:1rem .625rem; border-right:1px solid var(--line2); overflow-y:auto }
+.snav a { display:flex; align-items:center; min-height:2.25rem; padding:0 .75rem; border-radius:.5rem; color:var(--ink2); font-size:.875rem; text-decoration:none }
+.snav a:hover { background:var(--fill); color:var(--ink-hi) }
+.snav a[aria-current=page] { background:var(--fill-2); color:var(--ink-hi) }
+.snav a:focus-visible { outline-offset:-2px }
+.snav-sel { display:none }
+.spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) 3rem }
+.spane-in { max-width:46rem; margin-inline:auto }
+.spane-in > .fset:first-child { margin-top:1rem }
+.spane .tabs { max-width:24rem }
+.ctl .mono { white-space:nowrap }
+.item > :first-child { min-width:0 } .ctl .row { margin-top:0 } .ctl .row input:not([type=checkbox]) { flex:none; width:11rem; max-width:100% } .ctl > input:not([type=checkbox]) { flex:none; width:14rem; max-width:100% }
+input[type=radio] { flex:none; width:1rem; height:1rem; margin:0; padding:0; accent-color:var(--accent) }
+.mrow { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem .75rem; padding:.5rem 0; border-top:1px solid var(--line) }
+.mrow > label { flex:1; min-width:8rem; font-size:.8125rem; overflow-wrap:anywhere }
+.mrow > input[type=number] { flex:none; width:8.5rem }
+.mrow-n { flex-basis:100%; padding-left:1.75rem; font-size:.75rem }
+.mrow-p { font-size:.75rem }
+.addm { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.75rem }
+.addm input:not([type=number]) { flex:1 1 12rem }
+.addm input[type=number] { flex:none; width:8.5rem }
+.addm select { max-width:none }
+.ttab { width:100%; border-collapse:collapse; font-size:.8125rem }
+.ttab th, .ttab td { padding:.5rem .75rem .5rem 0; text-align:left; font-weight:400; border-top:1px solid var(--line) }
+.ttab thead th { border-top:0; font:500 .75rem var(--mono); color:var(--muted) }
+.ttab td, .ttab tbody th { font-family:var(--mono); font-weight:500; font-variant-numeric:tabular-nums }
+.tune { padding:.75rem 0; border-top:1px solid var(--line) } .tune:focus { outline:0; background:var(--accent-s) } .tune:focus-visible { outline:2px solid var(--accent-t); outline-offset:-2px }
 .paths { display:flex; flex-direction:column; gap:.125rem; margin-top:1.25rem; padding-top:.75rem; border-top:1px solid var(--line) } .paths .muted { font-size:.75rem; overflow-wrap:anywhere }
 
 dialog.lightbox { background:none; border:0; box-shadow:none; width:auto; max-height:none; cursor:zoom-out } dialog.lightbox::backdrop { background:var(--scrim) }
@@ -277,6 +308,11 @@ dialog.preview { width:min(1100px,92dvw); height:88dvh } .preview > div { flex:1
 @media (max-width:40em) {
   .iconbtn { width:2.75rem; height:2.75rem }
   .top-menu { display:grid }
+  .sbody { flex-direction:column }
+  .snav { display:none }
+  .snav-sel { display:block; max-width:none; min-height:2.5rem; margin:.75rem var(--pad) 0; font-size:.9375rem }
+  .item { flex-direction:column; align-items:stretch }
+  .ctl { max-width:none; align-items:flex-start }
   /* the sidebar is a left drawer: collapsed = gone */
   .side.collapsed { display:none }
   .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:1rem 0 2rem -1rem var(--shadow); animation:drawer .3s var(--eo) }
@@ -292,7 +328,7 @@ dialog.preview { width:min(1100px,92dvw); height:88dvh } .preview > div { flex:1
 .tabs { display:flex; gap:.25rem; padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:.75rem }
 .tab { flex:1; min-height:2rem; padding:0 .5rem; border:0; border-radius:.5625rem; background:none; color:var(--muted); font:500 .75rem/1 var(--mono); transition:background .2s, color .2s }
 .tab:hover { color:var(--ink) }
-.tab[aria-selected=true] { background:var(--raised); color:var(--ink-hi) }
+.tab[aria-selected=true], .tab[aria-pressed=true] { background:var(--raised); color:var(--ink-hi) }
 .rail-panel:not([hidden]) { display:flex; flex-direction:column; gap:.75rem }
 .ctx { --c:var(--accent) } .ctx.is-warn { --c:var(--warn) } .ctx.is-bad { --c:var(--bad) }
 .meter { display:flex; height:.5rem; margin:.25rem .875rem .5rem; overflow:hidden; border-radius:1rem; background:var(--sunken); border:1px solid var(--line3) }

@@ -34,7 +34,8 @@ def status():
     with ThreadPoolExecutor() as ex:  # a closed port costs its whole timeout: probe both at once
         h, searx = ex.map(lambda probe: probe(), (health, searxng_health))
     scripts = list(map(str, services.MODEL_SCRIPTS()))
-    mode = cfg()["mode"]
+    c = cfg()
+    mode = c["mode"]
     running = None if mode != "local" else (
         services.CURRENT
         if h == "loading"
@@ -51,6 +52,8 @@ def status():
         "running": running,
         "health": h,
         "mode": mode,
+        "model": c["model"] or None,  # the selected id outside Local (Local: whatever the launcher runs, see running) and its provider, for the mode indicator
+        "provider": None if mode == "local" else "lan" if mode == "lan" else next((m["provider"] for m in c["models"] if m["id"] == c["model"]), None),
         "last_error": llm.LAST["error"],  # the newest provider error (Test or run), until the next success
         "searxng": searx,
         "chat": history.CHAT,
@@ -464,6 +467,7 @@ def api_settings():  # everything the Settings view edits
         "agent": cfg(),
         "defaults": C.defaults(cfg()["mode"]),
         "keys": {k: bool(C.ENV.get(k)) for k in C.KEYS},  # set or not, never the value
+        "lan_url": C.ENV.get("LAN_URL", ""),  # a URL, not a secret: shown and editable. LAN_API_KEY and the API keys are never returned
         "paths": {"Chats, settings and logs": C.ETC.as_posix(), "Files of chats without a project": C.OUT.as_posix(), "Prompt cache": C.SLOTS.as_posix()},
     }
 

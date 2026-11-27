@@ -1,0 +1,75 @@
+import { useEffect, useRef, useState } from "react";
+import { get, ModelList, post, Status } from "../api";
+import { IconButton } from "../ui";
+import { ArrowLeft, Sidebar as SidebarIcon } from "../Dialog";
+import { closeSettings, go, settingsRoute, useHash } from "./route";
+import { Data, P } from "./ui";
+import Advanced from "./Advanced";
+import General from "./General";
+import Limits from "./Limits";
+import Model from "./Model";
+import Permissions from "./Permissions";
+import Providers from "./Providers";
+import Search from "./Search";
+import Tuning from "./Tuning";
+
+const PAGES = [["general", "General"], ["model", "Model"], ["providers", "Providers"], ["search", "Search"], ["permissions", "Permissions"], ["limits", "Agent limits"], ["tuning", "Tuning guide"], ["advanced", "Advanced"]] as const;
+
+// the full page that replaces the chat column at #settings/<page>[/<anchor>]; the sidebar stays
+export default function Settings({ s, ml, onSaved, onSide, sideOpen }: { s: Status; ml?: ModelList; onSaved: () => void; onSide: () => void; sideOpen: boolean }) {
+  const [id, at] = settingsRoute(useHash()) ?? [];
+  const [d, setD] = useState<Data>();
+  const [err, setErr] = useState({ k: "", m: "" });  // the last error and the control (key) that caused it
+  const [note, setNote] = useState("");  // "Saved", for screen readers
+  const h1 = useRef<HTMLHeadingElement>(null);
+  const load = () => get("/api/settings").then((x: Data) => setD(x));
+  useEffect(() => {  // focus moves to the heading on open and back to the Settings button on close; Esc closes unless it belongs to a field, dialog, menu or drawer
+    load();
+    h1.current!.focus();
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !(e.target as Element).closest("input,textarea,select") && !document.querySelector("dialog[open],.menu:popover-open,.scrim")) closeSettings();
+    };
+    addEventListener("keydown", esc);
+    return () => { removeEventListener("keydown", esc); document.querySelector<HTMLElement>("button.settings")?.focus(); };
+  }, []);
+  const mode = d?.agent.mode ?? s.mode;
+  const pages = PAGES.filter(([k]) => mode !== "remote" || (k !== "limits" && k !== "tuning"));  // the small-model limits don't apply to Remote
+  const cur = pages.find(([k]) => k === id)?.[0] ?? pages[0][0];
+  useEffect(() => { if (cur !== id) go(cur); }, [cur, id]);  // an unknown or hidden page (reload in Remote at #settings/limits)
+
+  const save = async (k: string, body: object) => {  // the server answers {ok} or {error}; true when saved
+    const r = await post("/api/settings", body).catch((x: Error) => ({ ok: false, error: x.message }));  // a refused value (400) shows inline
+    setErr({ k, m: r.error ?? "" });
+    if (r.ok) { await load(); onSaved(); setNote(n => n === "Saved" ? "Saved." : "Saved"); }
+    return !!r.ok;
+  };
+  const sa = (k: string, v: unknown) => save(k, { agent: { [k]: v } });
+  const p: P | undefined = d && {
+    d, a: d.agent, df: d.defaults, s, ml, save, sa,
+    e: k => err.k === k ? err.m || undefined : undefined,
+    reset: k => JSON.stringify(d.agent[k]) !== JSON.stringify(d.defaults[k]) ? () => sa(k, d.defaults[k]) : undefined,
+    clear: () => setErr({ k: "", m: "" }),
+    reload: async () => { await load(); onSaved(); },
+  };
+  const page = p && { general: <General p={p} />, model: <Model p={p} />, providers: <Providers p={p} />, search: <Search p={p} />, permissions: <Permissions p={p} />,
+    limits: <Limits p={p} />, tuning: <Tuning p={p} at={at} />, advanced: <Advanced p={p} /> }[cur];
+  return (
+    <main className="main spage">
+      <header className="top">
+        <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><SidebarIcon /></IconButton>
+        <button className="back" onClick={closeSettings}><ArrowLeft className="ic-s" />Back to chat</button>
+        <h1 ref={h1} tabIndex={-1} className="ttl">Settings</h1>
+      </header>
+      <div className="sbody">
+        <nav className="snav" aria-label="Settings pages">
+          {pages.map(([k, label]) => <a key={k} href={"#settings/" + k} aria-current={k === cur ? "page" : undefined} onClick={e => { e.preventDefault(); go(k); }}>{label}</a>)}
+        </nav>
+        <select className="snav-sel" aria-label="Settings page" value={cur} onChange={e => go(e.target.value)}>
+          {pages.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+        <div className="spane" key={cur}><div className="spane-in">{page}</div></div>
+      </div>
+      <span className="sr" role="status">{note}</span>
+    </main>
+  );
+}

@@ -1396,6 +1396,17 @@ m = main.api_models()
 assert m == {"mode": "remote", "model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini", "context": 1048576, "key_missing": True}, {"id": "gpt-x", "provider": "openai", "context": 400000, "key_missing": True}]}
 config.ENV["GEMINI_API_KEY"] = "g-secret"
 assert [x["key_missing"] for x in main.api_models()["models"]] == [False, True]
+# 3.2 status says the selected model and its provider outside Local; settings return the LAN URL and no key value
+st = main.status()
+assert (st["mode"], st["model"], st["provider"]) == ("remote", "gemini-3.8-flash", "gemini")
+config.save_settings({"model": "gpt-x"}); assert (main.status()["model"], main.status()["provider"]) == ("gpt-x", "openai")
+config.save_settings({"mode": "lan"}); assert (main.status()["model"], main.status()["provider"]) == ("fake", "lan")
+config.save_settings({"mode": "local"}); assert (main.status()["model"], main.status()["provider"]) == (None, None)
+config.ENV["LAN_API_KEY"] = "lan-secret"
+s = main.api_settings()
+assert s["lan_url"] == config.ENV["LAN_URL"] and not any(v in json.dumps(s) + json.dumps(main.status()) for v in ("g-secret", "lan-secret", KEY))
+config.ENV["LAN_API_KEY"] = KEY
+config.save_settings({"mode": "remote", "model": "gemini-3.8-flash"})
 FakeOpenAI.models, FakeOpenAI.gets[:], before = ["models/gemini-3.8-flash", "gemini-x"], [], config.read_json(config.SETTINGS)
 llm.PROVIDERS["gemini"]["url"] = config.ENV["LAN_URL"]
 f = main.api_models_fetch(provider="gemini")

@@ -16,13 +16,13 @@ export type Ev =
   | { type: "result" | "draft"; step: number; text: string }
   | { type: "progress"; phase: "prompt"; ctx: number; n_ctx: number; frac: number }
   | { type: "progress"; phase: "gen"; ctx: number; n_ctx: number; gen: number; tps: number }
-  | { type: "stats"; model: string; prompt_tps: number; gen_tps: number }
+  | { type: "stats"; model: string; prompt_tps: number | null; gen_tps: number }  // prompt_tps: null outside Local
   | ({ type: "budget" } & Budget)
   | { type: "error"; error: string }
   | { type: "done"; turn: number; answer: string; trace: Item[]; chat: string; stats: Stats };
 // the prompt of one step against the auto-compact limit (n_ctx - answer tokens); parts: tokens by source, summing to n
 export type Budget = { n: number; limit: number; n_ctx: number; parts: Record<string, number> };
-export type Stats = { model: string; prompt_tps: number; gen_tps: number; seconds: number; budget?: Budget };  // the turn's last budget is saved with it
+export type Stats = { model: string; prompt_tps: number | null; gen_tps: number; seconds: number; budget?: Budget };  // the turn's last budget is saved with it
 export type Pair = { id?: number; question: string; answer: string; rating?: number; trace?: Item[]; reasoning?: string; stats?: Stats };  // id: the turn, for /api/rate
 export type SearchHit = { chat: string; snippet: string };  // /api/search
 export type Metrics = { model: string; n_ctx: number; steps: number | null; step: number; ctx?: number; tps?: number; frac?: number; gen?: number; phase?: string; t0: number };
@@ -30,8 +30,13 @@ export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segmen
 export type FileItem = { name: string; path: string; url: string; adds?: number; dels?: number; diff?: string };  // a file of the chat's workspace (/api/files); the newest 10 changed since the last checkpoint carry their counts and patch
 export type Live = { chat: string; task: string; items: Item[]; budget?: Budget };
 export type Queued = { chat: string; text: string };
+export type Mode = "local" | "lan" | "remote";
+export const PROVIDER = { gemini: { name: "Gemini", key: "GEMINI_API_KEY", live: true }, anthropic: { name: "Anthropic", key: "ANTHROPIC_API_KEY", live: false }, openai: { name: "OpenAI", key: "OPENAI_API_KEY", live: false } } as const;  // Remote's providers; live: has an adapter yet
+// /api/models: Local lists the scripts in status; LAN {id, context|null} from the server; Remote {id, provider, context, key_missing}. error: the server refused (URL not set, unreachable...)
+export type ModelEntry = { id: string; context?: number | null; provider?: keyof typeof PROVIDER; key_missing?: boolean };
+export type ModelList = { mode: Mode; model: string | null; models: ModelEntry[]; error?: string };
 export type Status = {
-  models: string[]; running: string | null; health: string; searxng: string; chat: string; shot: number; url: string;
+  models: string[]; running: string | null; health: string; mode: Mode; model: string | null; provider: keyof typeof PROVIDER | "lan" | null; last_error: string | null; searxng: string; chat: string; shot: number; url: string;
   chats: { id: string; title: string; count: number; pinned?: boolean; unread?: boolean; archived?: boolean; project?: string }[];
   servers: { id: string; command: string; cwd: string; running: boolean }[];
   projects: { path: string; writable: boolean; trusted: boolean }[];

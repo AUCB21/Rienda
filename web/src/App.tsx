@@ -1,9 +1,10 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import { get, Budget, FileItem, post, Ev, Item, Live, Metrics, Pair, Queued, Status } from "./api";
+import { get, Budget, FileItem, post, Ev, Item, Live, Metrics, ModelList, Pair, Queued, Status } from "./api";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
-import Settings from "./Settings";
+import Settings from "./settings/Settings";
+import { closeSettings, openSettings, settingsRoute, useHash } from "./settings/route";
 import Preview, { IMG } from "./Preview";
 
 const REM = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -33,7 +34,9 @@ export default function App() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState<string | null>(null);  // /compact in progress: its status line
   const [metrics, setMetrics] = useState<Metrics | null>(null);
-  const [settings, setSettings] = useState(false);
+  const route = settingsRoute(useHash());  // #settings/<page>: Settings replaces the chat column
+  const [tick, setTick] = useState(0);  // bumped when Settings saves: the model list and the LAN host are read again
+  const [ml, setMl] = useState<ModelList>();  // the active mode's models outside Local (/api/models is a network call in LAN, so not on the 2 s poll)
   const [preview, setPreview] = useState<{ name: string; url: string; text: string | null } | null>(null);
   const [collapsed, setCollapsed] = useState<boolean>(() => NARROW.matches || pref());
   const [rail, setRail] = useState(false);  // activity drawer (narrow windows)
@@ -94,6 +97,16 @@ export default function App() {
       else if (id !== L.current.chat && !streaming.current.has(id)) localStorage.removeItem(k);  // a running unsaved chat keeps its project
     }
   }, [s]);
+
+  // outside Local: the mode's models (reloaded when the mode, the selected model or the server's health changes, and after Settings saves)
+  const mode = s?.mode;
+  useEffect(() => {
+    if (!mode || mode === "local") return setMl(undefined);
+    let live = true;
+    get("/api/models").then((r: ModelList) => live && setMl(r.error ? { mode, model: null, models: [], error: r.error } : r), (e: Error) => live && setMl({ mode, model: null, models: [], error: e.message }));  // a refusal (URL not set, unreachable) is {"error"}
+    return () => { live = false; };
+  }, [mode, s?.model, s?.health, tick]);
+  const onSaved = () => { refresh(); setTick(t => t + 1); };
 
   const setProject = (id: string, path: string | null) => {  // saved chats store it on the server; an unsaved one keeps it locally until its first answer
     if (s?.chats.some(c => c.id === id)) return post("/api/chat/meta", { id, project: path ?? "" }).then(refresh);
@@ -180,7 +193,7 @@ export default function App() {
     addEventListener("keydown", esc);
     return () => { removeEventListener("keydown", esc); back.focus(); };
   }, [open]);
-  const pick = <F extends (...a: any[]) => any>(f: F) => (...a: Parameters<F>) => { if (phone) setCollapsed(true); return f(...a); };
+  const pick = <F extends (...a: any[]) => any>(f: F) => (...a: Parameters<F>) => { if (phone) setCollapsed(true); if (route) closeSettings(); return f(...a); };  // a sidebar action on a chat also leaves Settings
   const armed = useRef(0);  // typed /clear: the first Enter arms it (timer id), a second within 3 s clears; any edit disarms
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };
@@ -270,7 +283,7 @@ export default function App() {
           : { ...m, ctx: e.ctx, n_ctx: e.n_ctx, gen: e.gen, tps: e.tps, frac: undefined })); break;
         case "draft": call(e).draft = e.text; break;
         case "budget": bud = e; break;
-        case "stats": st = ` · ${e.model} · prompt ${e.prompt_tps} t/s · gen ${e.gen_tps} t/s`; break;
+        case "stats": st = ` · ${e.model}${e.prompt_tps != null ? ` · prompt ${e.prompt_tps} t/s` : ""} · gen ${e.gen_tps} t/s`; break;  // no prompt speed outside Local
         case "error": push({ type: "error", text: e.error }); setMsg("failed"); notify("✗ ", "Run failed: " + e.error); break;
         case "stopped": push({ type: "stopped", text: "" }); setMsg("stopped"); notify("", "Run stopped"); break;
         case "done":  // the saved answer replaces the live one
@@ -362,16 +375,15 @@ export default function App() {
       style={{ "--side": sideW && sideW + "rem", "--rail": railW && railW + "rem" } as CSSProperties}>
       <div className="glow" ref={glow} aria-hidden />
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed}
-        onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => setSettings(true)} settingsOpen={settings} refresh={refresh}
+        onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closeSettings() : openSettings(); }} settingsOpen={!!route} refresh={refresh}
         projectOf={projectOf} onNewIn={pick(newChatIn)} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag to resize, double-click to reset" {...resizer("side", 14, 1)} />}
-      <Chat s={s} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
+      {route ? <Settings s={s} ml={ml} onSaved={onSaved} onSide={() => setCollapsed(!collapsed)} sideOpen={!collapsed} /> : <Chat s={s} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onStartModel={startModel} onFile={openFile}
           metrics={running && live?.chat === chat ? metrics : null} onClear={clear} busy={busy}
           onUndo={(project, ref) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message))}
-          sideOpen={!collapsed} onSide={() => setCollapsed(!collapsed)} railOpen={rail} onRail={() => setRail(!rail)} />
-      {settings && <Settings projects={s.projects} onClose={() => setSettings(false)} />}
+          sideOpen={!collapsed} onSide={() => setCollapsed(!collapsed)} railOpen={rail} onRail={() => setRail(!rail)} />}
       <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag to resize, double-click to reset" {...resizer("rail", 16, -1)} />
       <RightPanel open={rail} idle={narrow && !rail} s={s} files={files} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
       {open && <div className="scrim" onClick={close} />}

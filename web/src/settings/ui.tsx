@@ -1,0 +1,109 @@
+import { ReactNode, useState } from "react";
+import { IconButton } from "../ui";
+import { Mode, ModelList, post, Status } from "../api";
+import Dialog, { X } from "../Dialog";
+import { go } from "./route";
+
+export type Entry = { id: string; context: number; provider?: string };  // a saved model: LAN {id, context}, Remote adds provider
+// the active mode's settings (cfg()); the four sampling keys are null = not sent, the provider's default
+export type Agent = {
+  mode: Mode; instructions: string; use_memory: boolean; generate_memory: boolean; system_prompt: string; confirm_tools: string[]; model: string; models: Entry[];
+  temperature: number | null; temperature_think: number | null; top_p: number | null; top_p_think: number | null;
+  answer_tokens: number; search_results: number; cmd_timeout: number; cache_days: number; slots_keep: number;
+  tokens_per_call: number; fail_limit: number; search_budget: number; search_unread: number; result_chars: number; past_result_chars: number; page_chars: number;
+  all_browser_tools: boolean; verified_ending: boolean;
+};
+export type Meta = { at: string; chat?: string; title?: string };
+export type Grant = { allow: string[]; trust?: boolean; meta?: Record<string, Meta> };  // "*" = machine-wide prefixes
+export type Data = { memory: string[]; permissions: Record<string, Grant>; agent: Agent; defaults: Agent; keys: Record<string, boolean>; lan_url: string; paths: Record<string, string> };
+// what every page gets: the loaded settings and the helpers that save them (Settings.tsx)
+export type P = {
+  d: Data; a: Agent; df: Agent; s: Status; ml?: ModelList;
+  e: (k: string) => string | undefined;  // the error of the field that caused the last failed save
+  save: (k: string, body: object) => Promise<boolean>;  // k names the field that shows a refusal
+  sa: (k: keyof Agent, v: unknown) => Promise<boolean>;
+  reset: (k: keyof Agent) => (() => void) | undefined;
+  clear: () => void;  // drop the shown error
+  reload: () => Promise<void>;  // after a change made outside save(): settings, status and the model list again
+};
+// number settings: [key, label, help, min, max, step]; the server enforces the same bounds (config.RANGES) and words the errors
+export type Spec = readonly [keyof Agent, string, ReactNode, number | undefined, number | undefined, number];
+
+// a link to another settings page (replaces the history entry: Back still leaves Settings)
+export const SLink = ({ to, children }: { to: string; children: ReactNode }) =>
+  <a href={"#settings/" + to} onClick={e => { e.preventDefault(); go(to); }}>{children}</a>;
+
+export function Modal({ title, small, onClose, children }: { title: string; small?: boolean; onClose: () => void; children: ReactNode }) {
+  return <Dialog label={title} head className={small ? "small" : ""} onClose={onClose}><div className="mbody">{children}</div></Dialog>;
+}
+
+// title, grey description, the control on the right; "Reset" shows only when given; id: the control's id, which names it (title) and is described by desc
+export function Row({ id, title, desc, err, reset, children }: { id?: string; title: string; desc: ReactNode; err?: string; reset?: () => void; children?: ReactNode }) {
+  return (
+    <div className="item">
+      <div><b>{id ? <label htmlFor={id}>{title}</label> : title}</b>{reset && <button type="button" className="reset" onClick={reset}>Reset</button>}
+        <div className="muted" id={id && id + "-d"}>{desc}</div>{err && <div className="error" role="alert">{err}</div>}</div>
+      {children && <div className="ctl">{children}</div>}
+    </div>
+  );
+}
+
+export function Sec({ name, children }: { name: string; children: ReactNode }) {
+  return <fieldset className="fset"><legend>{name}</legend>{children}</fieldset>;
+}
+
+// a number saved on blur; nullable: empty means null (not sent), shown as the placeholder
+export function Num({ p, spec: [k, label, help, min, max, step], nullable }: { p: P; spec: Spec; nullable?: boolean }) {
+  const v = p.a[k] as number | null, err = p.e(k);
+  return <div className="nf">
+    <div><b><label htmlFor={k}>{label}</label></b>{p.reset(k) && <button type="button" className="reset" onClick={p.reset(k)}>Reset</button>}</div>
+    <input type="number" id={k} aria-describedby={k + "-d"} aria-invalid={!!err || undefined} min={min} max={max} step={step} key={String(v)} defaultValue={v ?? ""} placeholder={nullable ? "Provider default" : undefined}
+      onBlur={ev => { const n = nullable && ev.target.value === "" ? null : ev.target.valueAsNumber; n === v ? p.clear() : p.sa(k, n); }} />
+    <div className="muted" id={k + "-d"}>{help}</div>{err && <div className="error" role="alert">{err}</div>}</div>;
+}
+
+export function Toggle({ p, k, title, desc }: { p: P; k: "use_memory" | "generate_memory" | "all_browser_tools" | "verified_ending"; title: string; desc: ReactNode }) {
+  return <Row id={k} title={title} desc={desc} err={p.e(k)} reset={p.reset(k)}>
+    <input type="checkbox" role="switch" id={k} aria-describedby={k + "-d"} className="switch" checked={p.a[k]} onChange={ev => p.sa(k, ev.target.checked)} /></Row>;
+}
+
+// Test button with its result in a live region: running, then the server's text, or its error word for word
+export function TestRow({ what, title, desc }: { what: "model" | "search"; title: string; desc: string }) {
+  const [t, setT] = useState<{ busy?: boolean; text: string; bad?: boolean }>();
+  const run = async () => {
+    setT({ busy: true, text: "Testing…" });
+    setT(await post("/api/test", { what }).then(x => ({ text: x.text as string }), (x: Error) => ({ text: x.message, bad: true })));
+  };
+  return <Row title={title} desc={desc}>
+    <button disabled={t?.busy} onClick={run}>{t?.busy ? "Testing…" : "Test"}</button>
+    <div role="status" className={t?.bad ? "error" : "muted"}>{t?.text}</div></Row>;
+}
+
+export function Add({ ph, onAdd, list }: { ph: string; onAdd: (v: string) => void; list?: string }) {
+  const [v, setV] = useState("");
+  const add = () => { if (v.trim()) { onAdd(v.trim()); setV(""); } };
+  return (
+    <div className="row"><input aria-label={ph} value={v} placeholder={ph} list={list} onChange={e => setV(e.target.value)} onKeyDown={e => e.key === "Enter" && add()} />
+      <button onClick={add}>Add</button></div>
+  );
+}
+
+// editable list of strings: edit inline, X removes, the last row adds
+export function List({ items, set, ph, note }: { items: string[]; set: (a: string[]) => void; ph: string; note?: (x: string) => ReactNode }) {
+  return (
+    <div className="list">
+      {items.map((x, i) => (
+        <div className="row" key={i}>
+          <input aria-label={ph} value={x} onChange={e => set(items.map((y, j) => j === i ? e.target.value : y))} />
+          {note?.(x)}
+          <IconButton label="Revoke" onClick={() => set(items.filter((_, j) => j !== i))}><X /></IconButton>
+        </div>
+      ))}
+      <Add ph={ph} onAdd={v => set([...items, v])} />
+    </div>
+  );
+}
+
+// "granted 17 Nov, 15:04 · title", the full time and chat id as tooltip; nothing for old grants
+export const Prov = ({ m }: { m?: Meta }) => m && <span className="muted" title={`${m.at}${m.chat ? " · chat " + m.chat : ""}`}>
+  granted {new Date(m.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{m.title && " · " + m.title}</span>;
