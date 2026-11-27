@@ -26,13 +26,13 @@ def fake_llm(req, **kw):  # the model server: props, /apply-template = message c
     elif "/slots/" in u: out = {}
     else: out = {"tokens": [0] * (len(json.loads(req.data)["content"]) // 4)}
     return io.BytesIO(json.dumps(out).encode())
-loop.urlopen = llm.urlopen = fake_llm
+llm.urlopen = fake_llm
 real_urlopen = services.urlopen
 def probe_urlopen(req, **kw):  # status() probes the model server and SearXNG: never the real ones; the embedder (recall) stays real
     if getattr(req, "full_url", req).startswith((config.LLM_URL.removesuffix("/v1"), config.SEARX)): raise URLError("test")
     return real_urlopen(req, **kw)
 services.urlopen = probe_urlopen
-assert loop.tokens("a" * 40) == 10 and loop.prompt_tokens([{"role": "user", "content": "a" * 40}], [], False) == 10
+assert loop.tokens("a" * 40) == 10 and llm.prompt_tokens([{"role": "user", "content": "a" * 40}], [], False) == 10
 loop.trim_history(msgs, 20)  # each elision saves 13 tokens: two oldest go, then under
 assert [m["content"].startswith("[ELIDED") for m in msgs[1:]] == [True, True, False, False], msgs
 raw = '### Result\n"' + "a\\nb" * 10 + '"\n### Ran Playwright code\n```js\n```'  # page text "a\nb" x10 = 30 chars
@@ -739,8 +739,8 @@ class Session:
     async def __aexit__(self, *a): pass
     async def initialize(self): pass
     async def list_tools(self): return NS(tools=[NS(name=n, description="", input_schema={}) for n in ("browser_navigate", "browser_take_screenshot")])
-saved = loop.urlopen, loop.AsyncOpenAI, loop.stdio_client, loop.ClientSession
-loop.AsyncOpenAI, loop.stdio_client, loop.ClientSession = Client, lambda p: contextlib.nullcontext((None, None)), Session
+saved = llm.urlopen, llm.AsyncOpenAI, loop.stdio_client, loop.ClientSession
+llm.AsyncOpenAI, loop.stdio_client, loop.ClientSession = Client, lambda p: contextlib.nullcontext((None, None)), Session
 ev = []
 answer, tr, _, _ = asyncio.run(loop.run("q", emit=ev.append, control=ctl, log=lambda s: None))
 assert caps == [config.defaults()["answer_tokens"]] * 2  # every reply is capped so a step can't run into the end of the context
@@ -1006,18 +1006,18 @@ assert [dloc[k] for k in config.LIMITS] == [512, 6, 8, 3, 24_000, 2000, 8000, Fa
 assert [drem[k] for k in config.LIMITS] == [0, 0, 0, 0, 0, 0, 0, True, False] and set(config.LIMITS) <= config.MODE_KEYS
 # a failing llama-server surfaces its reason, and is not reported as unreachable
 def err500(req, timeout=0): raise urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(b'{"error": "Failed to parse tool call arguments"}'))
-loop.urlopen = err500
+llm.urlopen = err500
 try:
     loop.post("/apply-template", {})
     raise SystemExit("500 not raised")
 except OSError as e:
     assert "/apply-template: HTTP 500" in str(e) and "Failed to parse tool call arguments" in str(e), e
-loop.urlopen,loop.AsyncOpenAI, loop.stdio_client, loop.ClientSession = saved
+llm.urlopen,llm.AsyncOpenAI, loop.stdio_client, loop.ClientSession = saved
 # slot cache: restore only when the file exists; save prunes to slots_keep newest; a failing server is logged, not raised
-saved_slots, saved_open, calls, logs = config.SLOTS, loop.urlopen, [], []
+saved_slots, saved_open, calls, logs = config.SLOTS, llm.urlopen, [], []
 with tempfile.TemporaryDirectory() as d:
     config.SLOTS = Path(d)
-    loop.urlopen = lambda req, timeout=0: (calls.append((req.full_url, req.data)), io.BytesIO(b"{}"))[1]
+    llm.urlopen = lambda req, timeout=0: (calls.append((req.full_url, req.data)), io.BytesIO(b"{}"))[1]
     loop.slot("restore", "m", "c1", logs.append)
     assert not calls  # no file: skipped
     (Path(d) / "m__c1.bin").write_bytes(b"x")
@@ -1029,10 +1029,10 @@ with tempfile.TemporaryDirectory() as d:
     loop.slot("save", "m", "c1", logs.append)
     assert len(list(Path(d).glob("*.bin"))) == config.cfg()["slots_keep"] and (Path(d) / "m__c1.bin").exists()  # c1's file is the newest
     def boom(req, timeout=0): raise urllib.error.URLError("no slots")
-    loop.urlopen = boom
+    llm.urlopen = boom
     loop.slot("save", "m", "c1", logs.append)
     assert len(logs) == 1 and "no slots" in logs[0]
-config.SLOTS, loop.urlopen = saved_slots, saved_open
+config.SLOTS, llm.urlopen = saved_slots, saved_open
 async def confirm_api():  # /api/confirm refuses an unknown id and a choice that isn't an option; the answer is recorded
     got = []
     t = asyncio.create_task(real_approve(got.append, "t", {"once": "Allow"}))
@@ -1208,5 +1208,112 @@ for bad, msg in [({"models": "x"}, "must be a list"), ({"models": ["a"]}, "each 
     assert config.read_json(config.SETTINGS) == before, bad  # nothing half-saved
 config.save_settings({"mode": "remote", "models": [{"id": "c", "provider": "anthropic", "context": 200000}, {"id": "d", "provider": "openai", "context": 1}]})
 assert [m["id"] for m in config.cfg()["models"]] == ["c", "d"]
+config.ENV.clear(); config.ENV.update(env_saved); config.SETTINGS = settings_saved
+# 2.2 the loop on llm.py: a full task in LAN mode against a fake OpenAI-format server (stdlib http.server in a thread, port 0)
+import http.server, threading, traceback
+KEY = "sk-FAKE-LEAK-9f3a"
+ALLOWED = {"model", "messages", "tools", "stream", "stream_options", "max_tokens", "temperature", "top_p"}  # nothing llama-only: no top_k, min_p, timings_per_token, return_progress, chat_template_kwargs, tool_choice
+class FakeOpenAI(http.server.BaseHTTPRequestHandler):
+    reqs, replies, bad = [], [], []  # what arrived; the scripted replies (a list of chunks, or (status, body)); what the server found wrong
+    def log_message(self, *a): pass
+    def do_POST(self):
+        b = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        FakeOpenAI.reqs.append({"auth": self.headers["Authorization"], "path": self.path, "body": b})
+        FakeOpenAI.bad += [f"field {k}" for k in b if k not in ALLOWED] + ([] if b["stream_options"] == {"include_usage": True} else ["stream_options"])
+        ids = set()
+        for m in b["messages"]:  # strict servers: no llama field on a message, every tool message answers a call made before it
+            ids |= {c["id"] for c in m.get("tool_calls", [])}
+            FakeOpenAI.bad += (["reasoning_content"] if "reasoning_content" in m else []) + ([f"orphan {m['tool_call_id']}"] if m["role"] == "tool" and m["tool_call_id"] not in ids else [])
+        r = FakeOpenAI.replies.pop(0)
+        if isinstance(r, tuple):
+            raw = json.dumps(r[1]).encode()
+            self.send_response(r[0]); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
+            return
+        self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.end_headers()
+        for c in r + ["[DONE]"]:
+            self.wfile.write(b"data: " + (c if c == "[DONE]" else json.dumps(c)).encode() + b"\n\n"); self.wfile.flush()
+ck = lambda delta=None, finish=None, usage=None: {"id": "c", "object": "chat.completion.chunk", "created": 0, "model": "fake", "choices": [] if delta is None else [{"index": 0, "delta": delta, "finish_reason": finish}]} | ({"usage": usage} if usage else {})
+SIG = {"google": {"thought_signature": "sig-1"}}
+first = [ck({"role": "assistant", "reasoning_content": "think "}), ck({"reasoning_content": "hard"}), ck({"content": "Look"}), ck({"content": "ing."}),
+         ck({"tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "web_search", "arguments": ""}, "extra_content": SIG}]}),
+         ck({"tool_calls": [{"index": 0, "function": {"arguments": '{"query": '}}]}), ck({"tool_calls": [{"index": 0, "function": {"arguments": '"zz"}'}}]}), ck({}, "tool_calls"),
+         ck(usage={"prompt_tokens": 1000, "completion_tokens": 12, "total_tokens": 1012, "prompt_tokens_details": {"cached_tokens": 5}})]
+second = [ck({"role": "assistant", "reasoning": "alt "}), ck({"content": "all done"}), ck({}, "stop"), ck(usage={"prompt_tokens": 2000, "completion_tokens": 3, "total_tokens": 2003})]
+third = [ck({"content": "again"}), ck({}, "stop"), ck(usage={"prompt_tokens": 500, "completion_tokens": 1, "total_tokens": 501})]
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeOpenAI)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+real_openai, ws_real = llm.AsyncOpenAI, loop.TOOLS["web_search"]
+def ws21(query): return f"hits for {query}"
+ws21.schema = ws_real.schema
+loop.TOOLS["web_search"] = ws21
+saved_run = loop.stdio_client, loop.ClientSession
+loop.stdio_client, loop.ClientSession = lambda p: contextlib.nullcontext((None, None)), Session
+config.SETTINGS = tmpd / "s22.json"
+config.save_settings({"mode": "local"})  # a chat saved in Local mode: a tool call with its id, then the answer
+llm.urlopen, llm.AsyncOpenAI = fake_llm, Client
+ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([call(0, "loc")])]), Stream([chunk(text="local answer")])]
+answer, _, _, saved_loc = asyncio.run(loop.run("q-local", emit=lambda e: None, control=ctl, log=lambda s: None))
+assert answer == "local answer" and saved_loc[0]["tool_calls"][0]["id"] == "c0"
+past = [{"question": "q-local", "answer": answer, "msgs": saved_loc}]
+def boom_open(*a, **kw): raise AssertionError("a Local-only call (/props, /tokenize, slots) outside Local mode")
+llm.urlopen, llm.AsyncOpenAI = boom_open, real_openai
+config.ENV.clear(); config.ENV.update({"LAN_URL": f"http://127.0.0.1:{srv.server_port}/v1", "LAN_API_KEY": KEY})
+config.save_settings({"mode": "lan", "model": "fake", "models": [{"id": "fake", "context": 20000}], "tokens_per_call": 20000, "answer_tokens": 256})  # one tool call, then the capped turn
+llm.RATIO.clear()
+ev, logs, err = [], [], io.StringIO()
+FakeOpenAI.replies[:] = [first, second]
+with contextlib.redirect_stderr(err):
+    answer, trace, st, saved = asyncio.run(loop.run("q-lan", past=past, emit=ev.append, control=ctl, log=logs.append, chat="lanchat"))
+r1, r2 = FakeOpenAI.reqs
+assert FakeOpenAI.bad == [] and answer == "all done" and r1["path"] == "/v1/chat/completions" and r1["auth"] == r2["auth"] == "Bearer " + KEY
+assert "tools" in r1["body"] and "tools" not in r2["body"] and not {"tool_choice", "extra_body", "top_k"} & (set(r1["body"]) | set(r2["body"])), (r1["body"].keys(), r2["body"].keys())  # the capped turn: no tools (and no tool_choice at all)
+assert r1["body"]["model"] == "fake" and (r1["body"]["temperature"], r1["body"]["top_p"]) == (0.4, 0.8) and r1["body"]["max_tokens"] == 256  # LAN keeps today's sampling numbers
+assert "Tool call limit reached" in r2["body"]["messages"][-1]["content"]
+sent = [c for m in r2["body"]["messages"] for c in m.get("tool_calls", [])]
+assert sent[0]["id"] == "c0" and sent[1] == {"id": "call_1", "type": "function", "function": {"name": "web_search", "arguments": '{"query": "zz"}'}, "extra_content": SIG}  # the Local turn replayed as saved; the opaque field back unchanged
+assert saved[0]["tool_calls"][0]["extra_content"] == SIG and "reasoning_content" not in saved[0]  # kept by compact(), no llama field on a message outside Local
+assert "".join(e["text"] for e in ev if e["type"] == "reasoning") == "think hardalt " and "".join(e["text"] for e in ev if e["type"] == "content") == "Looking.all done"  # reasoning_content or reasoning
+assert [e for e in ev if e["type"] == "meta"] == [{"type": "meta", "model": "fake", "n_ctx": 20000, "steps": 1}]
+assert [e["phase"] for e in ev if e["type"] == "progress"] and {e["phase"] for e in ev if e["type"] == "progress"} == {"gen"}  # progress from the text written: no prompt-reading phase
+b1, b2 = [e for e in ev if e["type"] == "budget"]
+s1, s2 = llm.size(r1["body"]["messages"], r1["body"]["tools"]), llm.size(r2["body"]["messages"], r1["body"]["tools"])
+assert b1["n"] == math.ceil(s1 / 3.5) and b1["n_ctx"] == 20000  # the first call: the start ratio
+assert b2["n"] == math.ceil(s2 * 1000 / s1)  # the second: recalibrated by the first call's usage.prompt_tokens
+assert llm.RATIO == {"fake": 2000 / llm.size(r2["body"]["messages"], None)}  # and again after the second, on what that one really sent (no tools)
+assert (st["model"], st["prompt_tokens"], st["completion_tokens"], st["cached_tokens"], st["prompt_tps"]) == ("fake", 3000, 15, 5, 0) and st["gen_tps"] > 0 and not any(k in st for k in ("prompt_n", "timings"))
+# the chat continues in LAN mode (its history now has the opaque field), keyless: "Bearer none", never the environment's key
+config.ENV.pop("LAN_API_KEY")
+os.environ["OPENAI_API_KEY"] = "sk-from-environment"
+FakeOpenAI.replies[:] = [third]
+past2 = past + [{"question": "q-lan", "answer": answer, "msgs": saved}]
+asyncio.run(loop.run("again?", past=past2, emit=ev.append, control=ctl, log=logs.append, chat="lanchat"))
+del os.environ["OPENAI_API_KEY"]
+r3 = FakeOpenAI.reqs[2]
+assert r3["auth"] == "Bearer none" and FakeOpenAI.bad == [] and [c for m in r3["body"]["messages"] for c in m.get("tool_calls", [])][1]["extra_content"] == SIG
+# a provider error ends the run with its message verbatim; no retry (the SDK's default would retry a 429)
+config.ENV["LAN_API_KEY"] = KEY
+fails = []
+for status, msg in [(400, "This model's maximum context length is 4 tokens, you sent 9."), (429, "Rate limit reached: try again in 20s")]:
+    FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [(status, {"error": {"message": msg, "type": "invalid_request_error", "code": "x"}})]
+    try:
+        with contextlib.redirect_stderr(err):
+            asyncio.run(loop.run("boom", emit=ev.append, control=ctl, log=logs.append, chat="lanchat"))
+        raise SystemExit("provider error not raised")
+    except llm.ProviderError as e:
+        assert str(e) == msg and len(FakeOpenAI.reqs) == 1, (str(e), len(FakeOpenAI.reqs))
+        fails.append("".join(traceback.format_exception(e)))
+FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [(500, {"detail": "plain"})]  # no error.message: the body as it came
+try:
+    asyncio.run(loop.run("boom", emit=ev.append, control=ctl, log=logs.append, chat="lanchat"))
+except llm.ProviderError as e:
+    assert str(e) == '{"detail": "plain"}'
+# the key reaches the provider and nothing else: no event, log line, trace, error, stderr, /api/settings or /api/status output
+assert config.ENV["LAN_API_KEY"] == KEY and "sk-from-environment" not in json.dumps(ev)
+leak = json.dumps([ev, trace, st, saved]) + "\n".join(logs) + err.getvalue() + "\n".join(fails) + json.dumps(main.api_settings()) + json.dumps(main.status())
+assert KEY not in leak and main.api_settings()["keys"]["LAN_API_KEY"] is True
+srv.shutdown()
+loop.TOOLS["web_search"] = ws_real
+loop.stdio_client, loop.ClientSession = saved_run
+llm.urlopen = fake_llm
 config.ENV.clear(); config.ENV.update(env_saved); config.SETTINGS = settings_saved
 print("ok")

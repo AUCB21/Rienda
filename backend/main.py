@@ -13,7 +13,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import config as C
-import history, loop, services
+import history, llm, loop, services
+from openai import APIConnectionError
 from config import cfg, load_perms, memory_facts, save_memory, save_perms, save_settings
 from history import add_to_history, compact_chat, delete_chat, select_chat, turns
 from loop import run
@@ -414,11 +415,13 @@ async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summari
         for t in old
     )
     try:
-        summary = await loop.summarize(text)
-    except URLError:  # refused connection (HTTP errors are OSError, not URLError)
+        a = llm.active()
+        async with llm.client(a) as cl:
+            summary = await loop.summarize(cl, a, text)
+    except (URLError, APIConnectionError):  # refused connection (HTTP errors are OSError, not URLError)
         return {"ok": False, "error": "can't reach the model server; is it running (and finished loading)?"}
     compact_chat(chat, "[Earlier conversation compacted]\n" + summary, keep)  # old turns stay searchable
-    tok = lambda ps: asyncio.to_thread(loop.tokens, "".join(p["question"] + p["answer"] for p in ps))
+    tok = lambda ps: asyncio.to_thread(llm.text_tokens, a, "".join(p["question"] + p["answer"] for p in ps))
     after = turns(chat)
     return {"ok": True, "pairs": after, "before": await tok(past), "after": await tok(after)}
 

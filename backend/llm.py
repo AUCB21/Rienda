@@ -14,8 +14,15 @@ PROVIDERS = {  # provider -> base URL, request format, key name in ENV. url None
     "lan": {"url": None, "format": "openai", "key": "LAN_API_KEY"},  # the key is optional
     "local": {"url": None, "format": "llama", "key": None},
 }
-class ProviderError(Exception):
+
+
+class ProviderError(Exception):  # a provider's error answer (400 context length, 429, 5xx...): its own message, nothing added
     pass
+
+
+def verbatim(e):  # the provider's message: a JSON body's error.message, else the response text (the SDK's e.message adds "Error code: N - ")
+    b = e.body.get("error", e.body) if isinstance(e.body, dict) else e.body
+    return b["message"] if isinstance(b, dict) and isinstance(b.get("message"), str) and b["message"] else e.response.text
 
 
 START_RATIO = 1 / 3.5  # tokens per char before a model's first call has been measured
@@ -133,7 +140,7 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped):
         finally:
             await s.close()  # also when the caller stops early: frees llama-server's slot
     except APIStatusError as e:  # 400 context length, 429, 5xx...: the provider's own message, no retry
-        raise ProviderError(e.message) from None
+        raise ProviderError(verbatim(e)) from None
 
 
 async def complete(cl, a, msgs, **kw):  # one plain reply (summaries): text; Local with thinking off
@@ -142,4 +149,4 @@ async def complete(cl, a, msgs, **kw):  # one plain reply (summaries): text; Loc
     try:
         return (await cl.chat.completions.create(model=model_id(a), messages=msgs, **kw)).choices[0].message.content
     except APIStatusError as e:
-        raise ProviderError(e.message) from None
+        raise ProviderError(verbatim(e)) from None

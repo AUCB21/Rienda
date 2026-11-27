@@ -2,14 +2,14 @@
 
 import asyncio, base64, datetime, inspect, json, re, sys, tempfile, time
 from pathlib import Path
-from urllib.error import HTTPError
 from urllib.parse import urlparse
-from urllib.request import Request, url2pathname, urlopen
+from urllib.request import url2pathname
 from mcp import ClientSession, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from openai import AsyncOpenAI
 import config as C
 import history
+import llm
+from llm import post, tokens
 from config import RUN, WORKDIR, cfg, clip, local_path
 from tools import TOOLS, guard, shell
 from config import is_web, tainted
@@ -93,23 +93,6 @@ def system_prompt(
     return s
 
 
-def post(path, body, timeout=60):  # JSON POST to llama-server's root (not /v1), parsed reply
-    req = Request(
-        C.LLM_URL.removesuffix("/v1") + path,
-        json.dumps(body).encode(),
-        {"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        return json.load(urlopen(req, timeout=timeout))
-    except HTTPError as e:  # keep the server's reason; OSError so slot() still treats it as a miss
-        raise OSError(f"llama-server {path}: HTTP {e.code}: {e.read().decode(errors='replace')[:500]}") from None
-
-
-def tokens(text):  # exact token count, special tokens parsed
-    return len(post("/tokenize", {"content": text})["tokens"])
-
-
 def budget_parts(msgs, start, tools, n):  # n split by each part's share of characters; start: where this turn's messages begin (after its task)
     size = lambda ms: sum(len(json.dumps(m, ensure_ascii=False)) for m in ms)
     mine = msgs[start - 1 :]  # the task, then everything this turn added
@@ -120,13 +103,7 @@ def budget_parts(msgs, start, tools, n):  # n split by each part's share of char
     return parts
 
 
-def prompt_tokens(msgs, tools, think):  # exactly what the next model call sends: messages + tool schemas, rendered by the chat template
-    return tokens(
-        post("/apply-template", {"messages": msgs, "tools": tools, "chat_template_kwargs": {"enable_thinking": think}})["prompt"]
-    )
-
-
-def trim_history(msgs, over):  # oldest tool results get replaced by a marker until `over` tokens are saved
+def trim_history(msgs, over, tokens=tokens):  # oldest tool results get replaced by a marker until `over` tokens are saved (tokens: how a text is counted)
     calls = {
         c["id"]: c["function"] for m in msgs for c in m.get("tool_calls", [])
     }  # the marker names the call whose output goes
@@ -252,12 +229,11 @@ def compaction_span(msgs, lo, keep_tail):  # (lo, hi) of msgs to summarize, befo
 SUMMARIZE_PROMPT = "Summarize the assistant's work so far: what was searched/read/run, key findings WITH source URLs, decisions, current state, and what is left. Keep the list of steps already done and the files written so far (with paths). Be concise and factual; no preamble."
 
 
-async def summarize(text, **kw):  # one non-streaming summary call (a long one: generation ~38 t/s, so a generous timeout)
-    body = {"model": "local", "messages": [{"role": "system", "content": SUMMARIZE_PROMPT}, {"role": "user", "content": text}], "chat_template_kwargs": {"enable_thinking": False}}
-    return (await asyncio.to_thread(post, "/v1/chat/completions", body | kw, 600))["choices"][0]["message"]["content"]
+async def summarize(cl, a, text, **kw):  # one non-streaming summary call through the run's client (the SDK's 600 s timeout covers a long one: generation ~38 t/s)
+    return await llm.complete(cl, a, [{"role": "system", "content": SUMMARIZE_PROMPT}, {"role": "user", "content": text}], **kw)
 
 
-async def compact_context(msgs, emit, lo):  # summarize msgs[lo:hi] (this turn's older work) into one message, like auto-compact
+async def compact_context(cl, a, msgs, emit, lo):  # summarize msgs[lo:hi] (this turn's older work) into one message, like auto-compact
     if (span := compaction_span(msgs, lo, KEEP_TAIL)) is None:
         return msgs
     lo, hi = span
@@ -270,7 +246,7 @@ async def compact_context(msgs, emit, lo):  # summarize msgs[lo:hi] (this turn's
     msgs[lo:hi] = [
         {
             "role": "user",
-            "content": "[Earlier work was compacted to save context]\n" + await summarize(text, max_tokens=cfg()["answer_tokens"]),
+            "content": "[Earlier work was compacted to save context]\n" + await summarize(cl, a, text, max_tokens=cfg()["answer_tokens"]),
         }
     ]
     return msgs
@@ -305,17 +281,14 @@ async def run(
         dict.fromkeys(("prompt_n", "prompt_ms", "predicted_n", "predicted_ms"), 0),
         [],
     )
-    props = json.load(
-        urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5)
-    )  # the running model, however it was started
-    n_ctx = props["default_generation_settings"]["n_ctx"]
     lim = cfg()  # per run: the limits (settings of the active mode)
+    a = llm.active(lim)  # per run too: the provider, the model and its context window (Local: asks llama-server)
+    local = a["format"] == "llama"  # slots, /props and exact counting are Local's
+    n_ctx, model = a["context"], a["model"]
     answer_tokens = lim["answer_tokens"]  # the cap on one reply and the room kept free in n_ctx for it
     assert n_ctx > answer_tokens, f"n_ctx {n_ctx} leaves no room for a prompt (need > {answer_tokens})"
-    model, max_calls = (
-        Path(props["model_path"]).stem,
-        n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else 0,  # 0 = no cap on tool calls
-    )
+    max_calls = n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else 0  # 0 = no cap on tool calls
+    used = dict.fromkeys(("prompt_tokens", "completion_tokens", "cached_tokens"), 0)  # outside Local: what the provider's usage reported, summed over the run
     budget = None  # the newest context-budget event, saved in stats
     stats = lambda: {
         "model": model,
@@ -323,19 +296,19 @@ async def run(
         "gen_tps": round(1000 * tm["predicted_n"] / (tm["predicted_ms"] or 1), 1),
         "seconds": round(time.monotonic() - t0),
         "budget": budget,
-    }
+    } | ({} if local else used)
     assert task.strip(), "empty task"
     assert project is None or local_path(project).is_dir(), (
         f"no such project folder: {project}"
     )
     # client per run: closed with the run
     async with (
-        AsyncOpenAI(base_url=C.LLM_URL, api_key="none") as llm,
+        llm.client(a) as cl,
         stdio_client(MCP) as (r, w),
         ClientSession(r, w) as s,
     ):
         await s.initialize()
-        if chat:
+        if chat and local:
             await asyncio.to_thread(slot, "restore", model, chat, log)
         tools = [
             {
@@ -408,33 +381,18 @@ async def run(
                 )
             step_tools = tools + [f.schema for n, f in TOOLS.items() if n != "remember" or cfg()["generate_memory"]]
             limit = n_ctx - answer_tokens
-            n = await asyncio.to_thread(prompt_tokens, msgs, step_tools, think)
+            n = await asyncio.to_thread(llm.count, a, msgs, step_tools, think)
             if n > limit:
-                await asyncio.to_thread(trim_history, msgs, n - limit)
-                n = await asyncio.to_thread(prompt_tokens, msgs, step_tools, think)
+                await asyncio.to_thread(trim_history, msgs, n - limit, lambda t: llm.text_tokens(a, t))
+                n = await asyncio.to_thread(llm.count, a, msgs, step_tools, think)
             if n > limit:
-                msgs[:] = await compact_context(msgs, emit, start)
-                n = await asyncio.to_thread(prompt_tokens, msgs, step_tools, think)
+                msgs[:] = await compact_context(cl, a, msgs, emit, start)
+                n = await asyncio.to_thread(llm.count, a, msgs, step_tools, think)
             assert n <= limit, f"prompt is {n} tokens, over the {limit}-token limit (n_ctx {n_ctx}) even after eliding old tool results and compacting"
             emit(budget := {"type": "budget", "n": n, "limit": limit, "n_ctx": n_ctx, "parts": budget_parts(msgs, start, step_tools, n)})  # n/limit: how close to auto-compact; the last one is saved with the turn's stats
             emit({"type": "step"})
-            stream = await llm.chat.completions.create(
-                model="local",
-                messages=msgs,
-                tools=step_tools,
-                tool_choice="none" if capped else "auto",
-                stream=True,
-                max_tokens=answer_tokens,
-                temperature=cfg()["temperature_think" if think else "temperature"],  # sampling per mode, overrides the launch script's --temp; lower than Qwen3's recommended for coding (deterministic code, reliable tool-call JSON)
-                top_p=cfg()["top_p_think" if think else "top_p"],
-                extra_body={
-                    "top_k": 20,
-                    "min_p": 0.0,
-                    "timings_per_token": True,  # live timings in every chunk, not only the last
-                    "return_progress": True,  # a prompt_progress object while it is still reading the prompt
-                    "chat_template_kwargs": {"enable_thinking": think},
-                },
-            )
+            deltas = llm.stream(cl, a, msgs, step_tools, think, answer_tokens, capped)  # sampling per mode, overrides the launch script's --temp (lower than Qwen3's recommended for coding: deterministic code, reliable tool-call JSON)
+            t_call, last_tg, usage = time.monotonic(), None, None  # last_tg: llama-server's timings of its last chunk; usage: what other providers report
             content, reasoning, items, parts = (
                 "",
                 "",
@@ -455,45 +413,43 @@ async def run(
 
             finish = None  # the step's finish_reason: "length" = stopped by the answer_tokens cap
             cut = False  # Answer now stopped this step mid-generation (a step that finished on its own is kept)
-            async for chunk in stream:
+            async for d in deltas:
                 if control["answer_now"] and not capped:  # pressed mid-step: stop generating at once
                     cut = True
                     break
                 now = time.monotonic()
-                if (pp := getattr(chunk, "prompt_progress", None)) is not None:  # still reading the prompt
-                    tot = (pp.get("total") or pp.get("n_prompt_tokens")) if isinstance(pp, dict) else None
-                    if tot and now - last_prog > 0.25:
+                last_tg = d.get("timings")
+                usage = d.get("usage") or usage
+                if pp := d.get("progress"):  # still reading the prompt
+                    if now - last_prog > 0.25:
                         last_prog = now
-                        emit({"type": "progress", "phase": "prompt", "ctx": tot, "frac": pp.get("processed", 0) / tot, "n_ctx": n_ctx})
-                    continue  # a progress-only chunk carries no choices
-                if not chunk.choices:
+                        emit({"type": "progress", "phase": "prompt", "ctx": pp["total"], "frac": pp["processed"] / pp["total"], "n_ctx": n_ctx})
+                if "tools" not in d:  # a chunk without choices: progress, usage
                     continue
-                d = chunk.choices[0].delta
-                finish = chunk.choices[0].finish_reason or finish
-                if text := getattr(
-                    d, "reasoning_content", None
-                ):  # llama-server's extra field, not in the SDK's types
+                finish = d["finish"] or finish
+                if text := d["reasoning"]:
                     reasoning += text
                     add(items, "reasoning", text)
                     emit({"type": "reasoning", "text": text})
-                if d.content:
-                    content += d.content
-                    add(items, "content", d.content)
-                    emit({"type": "content", "text": d.content})
-                for t in d.tool_calls or []:
-                    if t.index not in parts:
+                if d["content"]:
+                    content += d["content"]
+                    add(items, "content", d["content"])
+                    emit({"type": "content", "text": d["content"]})
+                for t in d["tools"]:
+                    if t["index"] not in parts:
                         show(list(parts))  # a new call starts: the earlier ones are complete
                     f = parts.setdefault(
-                        t.index,
+                        t["index"],
                         {
                             "id": "",
                             "type": "function",
                             "function": {"name": "", "arguments": ""},
                         },
                     )
-                    f["id"] += t.id or ""
-                    f["function"]["name"] += t.function.name or ""
-                    f["function"]["arguments"] += t.function.arguments or ""
+                    f["id"] += t["id"]
+                    f["function"]["name"] += t["name"]
+                    f["function"]["arguments"] += t["args"]
+                    f |= t["extra"]  # the provider's opaque fields (Gemini's extra_content: a thought signature) ride on the call: saved, replayed unchanged
                 if parts and now - last_draft > 0.25:  # live text of the call being written (the newest)
                     i = max(parts)
                     f = parts[i]["function"]
@@ -501,21 +457,31 @@ async def run(
                         last_draft = now
                         show([i], f"{f['name']} {partial_str(f['arguments'], 'path') or ''}")  # listed early: gets its step number now; header "write_file x.html" (the arguments are still partial)
                         emit({"type": "draft", "step": shown[i]["step"], "text": text})
-                if (tg := getattr(chunk, "timings", None)) and now - last_prog > 0.25:  # generating: live context use and speed
+                if (tg := last_tg) and now - last_prog > 0.25:  # generating: live context use and speed
                     last_prog = now
                     emit({"type": "progress", "phase": "gen", "n_ctx": n_ctx,
                           "ctx": tg["cache_n"] + tg["prompt_n"] + tg["predicted_n"],
                           "gen": tm["predicted_n"] + tg["predicted_n"],  # tokens generated so far this run (cumulative)
                           "tps": round(1000 * tg["predicted_n"] / (tg["predicted_ms"] or 1), 1)})
+                elif not local and now - last_prog > 0.25:  # no timings: the estimate of what has been written so far
+                    last_prog = now
+                    g = llm.estimate(a, len(content) + len(reasoning) + sum(len(p["function"]["arguments"]) for p in parts.values()))
+                    emit({"type": "progress", "phase": "gen", "n_ctx": n_ctx, "ctx": n + g, "gen": tm["predicted_n"] + g, "tps": round(g / (now - t_call or 1), 1)})
             if cut:  # drop the half-written step (closing frees llama-server's slot); the next step answers
-                await stream.close()
+                await deltas.aclose()
                 for item in shown.values():  # calls already listed on the page never ran
                     result(item, "skipped: answer requested")
                 trace += items + list(shown.values())
                 continue
-            if (tg := getattr(chunk, "timings", None)) is not None:
+            if last_tg is not None:
                 for k in tm:
-                    tm[k] += tg[k]  # llama-server's last chunk
+                    tm[k] += last_tg[k]  # llama-server's last chunk
+            if usage:  # the provider's count; tok/s from the wall time of the call (it includes reading the prompt)
+                used["prompt_tokens"] += usage["prompt"]
+                used["completion_tokens"] += usage["completion"]
+                used["cached_tokens"] += usage["cached"]
+                tm["predicted_n"] += usage["completion"]
+                tm["predicted_ms"] += 1000 * (time.monotonic() - t_call)
             emit({"type": "stats", **stats()})
             tool_calls = list(parts.values())
             msgs.append(
@@ -523,9 +489,9 @@ async def run(
                     "role": "assistant",
                     "content": content or None,
                     **({"tool_calls": tool_calls} if tool_calls else {}),
-                    **({"reasoning_content": reasoning} if reasoning else {}),
+                    **({"reasoning_content": reasoning} if reasoning and local else {}),
                 }
-            )  # llama's template keeps reasoning
+            )  # llama's template keeps reasoning; other servers may reject the field
             if not tool_calls:
                 trace += [i for i in items if i["type"] != "content"]  # the answer itself is returned, not traced
                 unread = ", ".join(sorted({norm(u) for u in URL.findall(content)} - read))  # a small model invents plausible URLs
@@ -538,7 +504,7 @@ async def run(
                     note({"type": "warn", "text": f"unverified source: {unread}"})
                 if capped and not asked:  # the cap or the failure score ended the run, not the user
                     note({"type": "warn", "text": f"answered after {why}: claims may be unverified"})
-                if chat:
+                if chat and local:
                     await asyncio.to_thread(slot, "save", model, chat, log)
                 return (
                     content,
