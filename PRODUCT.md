@@ -238,12 +238,12 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 
 | File | Lines | What it does |
 |---|---|---|
-| `App.tsx` | 397 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings replaces `Chat`); the mode's model list (`/api/models`, outside Local) |
+| `App.tsx` | 397 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings takes the chat column; `Chat` stays mounted and hidden, so scroll and live state survive); the mode's model list (`/api/models`, outside Local) |
 | `Chat.tsx` | 470 | Thread (trace, step folding, approval card), composer (gate: Start model in Local, Set up a model elsewhere), mode indicator in the header, metrics line, scroll-stick, `@file` / `/command` popup, working-folder chip (full path + Open folder), spill warning (Local) |
 | `Sidebar.tsx` | 363 | Chats grouped by project, search, chat menu (fork/pin/unread/archive/rename/delete), Models (Local: start/stop; LAN/Remote: pick), SearXNG start/stop, theme toggle |
 | `settings/` | 13-129 each | Settings as a full page at `#settings/<page>`: `Settings.tsx` (route, nav, Esc, focus), `route.ts`, `ui.tsx` (`Row`, `Num`, `Toggle`, `TestRow`, `SLink`), one file per page: General, Model (mode switch, per-mode models, sampling, Test), Providers (write-only keys, LAN URL), Search, Permissions, Limits (Local and LAN), Tuning (guide, Local and LAN), Advanced. Numbers save on blur; range errors show under the field |
 | `RightPanel.tsx` | 130 | Activity rail, tabs Run / Files / Machine. Files: the 10 newest files with +N −M, their diff and Open (OS default app). Machine: GPU and model terminal (Local only), browser, dev servers |
-| `RunTab.tsx` | 65 | Run tab: context bar (`budget`, "≈" outside Local), tools used, sources, files touched, last turn stats, for the chat on screen |
+| `RunTab.tsx` | 65 | Run tab: context bar (`budget`, "≈" when `budget.exact` is false: the turn was estimated, not measured), tools used, sources, files touched, last turn stats, for the chat on screen |
 | `md.tsx` | 102 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
 | `Dialog.tsx` | 69 | Icons, native `<dialog>` wrapper, `CopyBtn` |
 | `Preview.tsx`, `api.ts`, `ui.tsx` | 27, 44, 5 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types; `IconButton` |
@@ -296,6 +296,12 @@ white panels, `--ink` `#1B1F29`, `--link` `#1A5DC2`) and `color-scheme:light`. I
 Sun/Moon button picks one (`localStorage.theme`); an inline script in `index.html` sets it before first paint.
 
 Rules:
+- **Display rule (owner's call, 2026-11-27):** what doesn't apply isn't rendered. There's no step count without a
+  cap and no context count when it's unknown, never "0/x", "n/0" or "null". In Remote, Agent limits, Tuning guide and
+  the GPU and model terminal panels disappear. A setting still to be made is a neutral note, never error red; red is
+  for real failures (unreachable server, HTTP errors, provider messages).
+- **Mode indicator:** the chat header chip "Local · model", "LAN · host · model" or "Remote · Gemini · model". Remote
+  adds the cloud icon and "Code and files you send leave this PC". It opens Settings › Model.
 - **Signature: the status LED.** A steady 6px amber dot (`.is-running .dot`) means "live": model running, SearXNG up,
   Playwright active, a chat whose run is streaming. Never pulses, never glows. Loading / approval-waiting dots blink.
 - **No glows, gradients or shimmer.** No accent box-shadows, gradient text, sparkles or radial washes. Depth comes
