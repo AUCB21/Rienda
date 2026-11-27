@@ -245,7 +245,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
       <div className="brand">
         <IconButton label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={onToggle}><SidebarIcon /></IconButton>
         <span className="mark hc"><Terminal /></span>
-        <span className="brand-name hc">Local agent</span>
+        <span className="brand-name hc">Rienda</span>
       </div>
 
       <nav className="nav">

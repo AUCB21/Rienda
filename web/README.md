@@ -1,4 +1,4 @@
-# Local agent web UI
+# Rienda web UI
 
 Vite + React + TypeScript frontend for `main.py`.
 
