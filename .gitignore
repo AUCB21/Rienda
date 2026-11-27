@@ -21,7 +21,6 @@ llama/
 # secrets and tool state: never published
 .env
 .env.*
-!.env.example
 .impeccable/
 .worktrees/
 # planning and handoff notes: local only
@@ -29,3 +28,5 @@ project_v*.md
 v*_handoff.md
 HANDOFF.md
 docs/
+# benchmark harness: local only (you run it against your own model)
+bench/

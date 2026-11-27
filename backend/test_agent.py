@@ -9,7 +9,7 @@ config.CHECKPOINTS = Path(tempfile.mkdtemp())  # snapshots of git-less test proj
 config.SETTINGS = config.OUT / "settings.json"  # never the real settings.json: defaults apply until a test saves some
 p = config.OUT / "sub/r.md"; p.parent.mkdir(parents=True, exist_ok=True); p.write_text("hi"); assert p.read_text() == "hi"
 
-setrc = lambda n: config.save_json(config.SETTINGS, config.read_json(config.SETTINGS) | {"result_chars": n})  # below the validated range: written directly
+setrc = lambda n: config.save_json(config.SETTINGS, (s := config.read_json(config.SETTINGS)) | {"local": s.get("local", {}) | {"result_chars": n}})  # below the validated range: written directly (a mode-scoped key lives under its mode)
 setrc(10)
 assert config.clip("a" * 5) == "a" * 5 and "TRUNCATED: showing 10 of 30" in config.clip("a" * 30)
 msgs = [{"role": "user", "content": "q"}] + [{"role": "tool", "content": "x" * 100} for _ in range(4)]
@@ -241,7 +241,8 @@ config.save_settings({"instructions": "", "use_memory": True})
 assert loop.system_prompt().endswith("- likes green\n- lives in BA\n")
 config.save_settings({"temperature": 1}); assert config.cfg()["temperature"] == 1  # an int is fine for a float setting
 config.save_settings({"result_chars": 1000}); assert config.clip("a" * 1001).endswith("showing 1000 of 1001 chars]")
-for bad in [lambda: config.save_settings({"temperature": 3}), lambda: config.save_settings({"search_results": 0}), lambda: config.save_settings({"top_p": True}), lambda: config.save_settings({"cache_days": 1.5}),
+config.save_settings({"page_chars": 10**9}); assert config.cfg()["page_chars"] == 10**9; config.save_settings({"page_chars": 8000})  # the limits have no max
+for bad in [lambda: config.save_settings({"page_chars": -1}), lambda: config.save_settings({"temperature": 3}), lambda: config.save_settings({"search_results": 0}), lambda: config.save_settings({"top_p": True}), lambda: config.save_settings({"cache_days": 1.5}),
             lambda: config.save_settings({"cmd_timeout": 0}), lambda: config.save_settings({"use_memory": 1}), lambda: config.save_settings({"nope": 1}), lambda: config.save_memory(["a\nb"]),
             lambda: config.save_perms({(config.OUT / "app/sub").as_posix(): {"allow": []}}), lambda: config.save_perms({(config.OUT / "app").as_posix(): {"allow": [""]}})]:
     try:
@@ -903,13 +904,19 @@ ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([call(0, "a")
 trace = asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))[1]
 outs = [e["out"] for e in trace if e["type"] == "tool"]
 assert outs[:3] == ["hits for a", "hits for b", "hits for c"] and outs[3].startswith("ERROR: you searched 3 times") and outs[4:] == ["page text", "hits for e", "hits for f", "hits for g", "fetched", "hits for h"], outs
-loop.SEARCH_BUDGET, streams[:], plan[:] = 2, [], [Stream([chunk([call(0, "a"), call(1, "b"), rp, call(2, "c")])]), Stream([chunk(text="final")])]  # per run, reads don't refill it
-outs = [e["out"] for e in asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))[1] if e["type"] == "tool"]
-assert outs == ["hits for a", "hits for b", "page text", "ERROR: search budget used up (2): answer from what you have read"], outs
-loop.SEARCH_BUDGET = 8
+config.save_settings({"search_budget": 2}); streams[:], plan[:] = [], [Stream([chunk([call(0, "a"), call(1, "b"), rp, call(2, "c")])]), Stream([chunk(text="final")])]  # per run, reads don't refill it
+sbud = lambda: [e["out"] for e in asyncio.run(loop.run("q", emit=lambda e: None, control=ctl, log=lambda s: None))[1] if e["type"] == "tool"]
+assert sbud() == ["hits for a", "hits for b", "page text", "ERROR: search budget used up (2): answer from what you have read"]
+config.save_settings({"search_budget": 0}); streams[:], plan[:] = [], [Stream([chunk([call(0, "a"), call(1, "b"), rp, call(2, "c")])]), Stream([chunk(text="final")])]  # 0 = off
+assert sbud()[3] == "hits for c"
+config.save_settings({"search_budget": 8, "search_unread": 2}); streams[:], plan[:] = [], [Stream([chunk([call(0, "a"), call(1, "b"), call(2, "c")])]), Stream([chunk(text="final")])]  # N respected: the 3rd search in a row is refused
+assert sbud()[2].startswith("ERROR: you searched 2 times")
+config.save_settings({"search_unread": 0}); streams[:], plan[:] = [], [Stream([chunk([call(i, str(i)) for i in range(5)])]), Stream([chunk(text="final")])]  # 0 = off
+assert sbud() == [f"hits for {i}" for i in range(5)]
+config.save_settings({"search_unread": 3})
 loop.TOOLS["web_search"], loop.TOOLS["read_page"], loop.TOOLS["fetch_page"] = real_ws, real_rp, real_fp
 # browser_navigate returns the page text (cut at NAV_TEXT_CHARS with the paging hint); a failed one gets none; it counts as reading for the search limit
-text = "w" * (loop.NAV_TEXT_CHARS + 5)
+text = "w" * 8005
 loop.TRACE_CHARS = 10**6  # whole results in the trace
 def nav_call(self, name, args):
     body = "### Error\nnet::ERR_CERT" if "bad" in args.get("url", "") else "### Page"
@@ -952,6 +959,51 @@ assert len(streams) == 2 and lasts[1]["role"] == "tool" and not warns() and hist
 answer, *_ = ledger(Stream([chunk(text="from https://ok.test/a and http://localhost:5173/")]), past=[{"question": "p", "answer": "a", "msgs": prior}])  # read in an earlier turn of the chat
 assert len(streams) == 1 and not warns()
 loop.TOOLS["fetch_page"] = real_fp
+# 1.3 limits: each is off at its off value and respected at N (search_budget and search_unread are tested with the searches above)
+Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="ran")]))
+clickn = lambda n: Stream([chunk([NS(index=i, id=f"c{i}", function=NS(name="browser_click", arguments=json.dumps({"ref": f"e{i}"}))) for i in range(n)])])
+for tpc, n, hit in [(8192, 8, True), (8192, 7, False), (0, 8, False)]:  # 64K context // 8192 = 8 tool calls; 0 = no cap (the meta event says steps 0)
+    config.save_settings({"tokens_per_call": tpc})
+    script(clickn(n), Stream([chunk(text="final")]))
+    assert choices == ["auto", "none" if hit else "auto"] and [e["steps"] for e in ev if e["type"] == "meta"] == [65536 // tpc if tpc else 0], (tpc, n, choices)
+config.save_settings({"tokens_per_call": 512})
+Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="### Error\nref not found")]))
+for fl, n, hit in [(3, 3, True), (3, 2, False), (0, 6, False)]:  # failure score forces the answer at fail_limit; 0 = never
+    config.save_settings({"fail_limit": fl})
+    script(clickn(n), Stream([chunk(text="final")]))
+    assert choices == ["auto", "none" if hit else "auto"], (fl, n, choices)
+config.save_settings({"fail_limit": 3})
+for ve in (True, False):  # the forced answer's "Verified:" / "Not verified:" ask
+    config.save_settings({"verified_ending": ve})
+    script(clickn(3), Stream([chunk(text="final")]))
+    assert choices == ["auto", "none"] and ("Not verified:" in lasts[-1]["content"]) == ve and lasts[-1]["content"].endswith("in plain text.") != ve
+config.save_settings({"fail_limit": 6, "verified_ending": True})
+for ab in (False, True):  # the 6 browser tools, or every tool the MCP server lists
+    config.save_settings({"all_browser_tools": ab})
+    script(Stream([chunk(text="final")]))
+    assert ("browser_take_screenshot" in offered[-1]) == ab and "browser_navigate" in offered[-1]
+config.save_settings({"all_browser_tools": False})
+Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="x" * 3000)]))
+for rc, want in [(1000, 1000 + len("\n[TRUNCATED: showing 1000 of 3000 chars]")), (0, 3000)]:  # a tool result is cut at result_chars; 0 = whole
+    config.save_settings({"result_chars": rc})
+    [r] = [e["out"] for e in script(clickn(1), Stream([chunk(text="final")])) if e["type"] == "tool"]
+    assert len(r) == want, (rc, len(r))
+assert config.clip("a" * 100_000) == "a" * 100_000 and config.text_slice("a" * 20, 0, "read_file") == "a" * 20 + "\n[end of file: 20 chars, 1 lines]"  # result_chars is still 0: read_file's chunk is the whole file too
+config.save_settings({"result_chars": 1000})
+longt = [{"role": "tool", "tool_call_id": "c", "content": "y" * 2500}]  # what a finished turn keeps of a tool result
+for pc, want in [(100, "y" * 100 + "\n[CUT: showing 100 of 2500 chars]"), (0, "y" * 2500)]:
+    config.save_settings({"past_result_chars": pc})
+    assert loop.compact(longt)[0]["content"] == want, pc
+config.save_settings({"past_result_chars": 2000})
+Session.call_tool, loop.TRACE_CHARS = (lambda self, name, args: (eval_call if name == "browser_evaluate" else nav_call)(self, name, args)), 10**6
+for pc, tail in [(100, "\n[showing chars 0-100 of 8005; call read_page with start=100 for more]"), (0, "\n[end of page: 8005 chars]")]:  # browser_navigate's page text: page_chars of it; 0 = whole page
+    config.save_settings({"page_chars": pc})
+    [r, *_] = [e["out"] for e in script(Stream([chunk([navu(0, "http://x/ok")])]), Stream([chunk(text="final")])) if e["type"] == "tool"]
+    assert r == "### Page\n### Page text\n" + "w" * (pc or 8005) + tail, (pc, r[-90:])
+config.save_settings({"page_chars": 8000}); loop.TRACE_CHARS = 4000
+dloc, drem = config.defaults(), config.defaults("remote")  # Local and LAN keep today's limits; Remote has every one off
+assert [dloc[k] for k in config.LIMITS] == [512, 6, 8, 3, 24_000, 2000, 8000, False, True] and config.defaults("lan") == dloc
+assert [drem[k] for k in config.LIMITS] == [0, 0, 0, 0, 0, 0, 0, True, False] and set(config.LIMITS) <= config.MODE_KEYS
 # a failing llama-server surfaces its reason, and is not reported as unreachable
 def err500(req, timeout=0): raise urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(b'{"error": "Failed to parse tool call arguments"}'))
 loop.urlopen = err500
@@ -1004,4 +1056,73 @@ for n in ["demo", "", "../x", ".x", "a/b", "x.", "C:"]:  # taken, or not a plain
         raise SystemExit(f"bad project name not refused: {n!r}")
     except AssertionError:
         pass
+# 1.1 .env outside the workspace: parsed by hand into config.ENV, never into os.environ or the commands' environment; never echoed by the API (a temp file stands in for %APPDATA%\Rienda\.env)
+import sys
+tmpd = Path(tempfile.mkdtemp()).resolve()
+config.ENV_FILE = tmpd / "new/Rienda/.env"
+def refuses(f, msg):
+    try:
+        f()
+    except AssertionError as e:
+        assert msg in str(e), e
+    else:
+        raise SystemExit(f"not refused: {msg}")
+assert config.parse_env("# c\n\nGEMINI_API_KEY = g1\r\n  # x=y\nLAN_URL=http://h:1/v1  \nX=a=b\n") == {"GEMINI_API_KEY": "g1", "LAN_URL": "http://h:1/v1", "X": "a=b"}
+refuses(lambda: config.parse_env("# c\nAIzaSECRETVALUE"), "line 2 of")
+try: config.parse_env("AIzaSECRETVALUE")
+except AssertionError as e: assert "AIza" not in str(e), e  # the error never quotes the line: it may hold a key
+config.load_env()
+assert config.ENV == {} and main.api_settings()["keys"] == dict.fromkeys(config.KEYS, False)  # a missing file = no keys yet
+assert main.api_keys(name="LAN_URL", value="http://h/v1") == {"LAN_URL": True} and config.ENV_FILE.read_text() == "LAN_URL=http://h/v1\n"  # creates the folder
+config.ENV_FILE = tmpd / "Rienda/.env"
+config.ENV_FILE.parent.mkdir()
+config.ENV_FILE.write_text("# keys\nGEMINI_API_KEY=secret-g\nOPENAI_API_KEY=secret-o\n")
+env_before = dict(os.environ)
+config.load_env()
+assert config.ENV == {"GEMINI_API_KEY": "secret-g", "OPENAI_API_KEY": "secret-o"} and dict(os.environ) == env_before and not {"secret-g", "secret-o"} & set(config.SHELL_ENV.values())
+refuses(lambda: tools.read.read_file(str(config.ENV_FILE)), "outside")  # outside LOCAL: read_file can't reach it
+for u in [config.ENV_FILE.as_uri(), (config.LOCAL / "p/.env").as_uri(), (config.LOCAL / "p/.env.local").as_uri(), (config.LOCAL / "client_secret.json").as_uri()]:
+    assert loop.file_outside(u).startswith("ERROR"), u  # the browser refuses it outside LOCAL and a secret-looking name inside
+assert loop.file_outside((config.LOCAL / "p/a.html").as_uri()) is None
+s = main.api_settings()
+assert s["keys"] == {"GEMINI_API_KEY": True, "ANTHROPIC_API_KEY": False, "OPENAI_API_KEY": True, "LAN_URL": False, "LAN_API_KEY": False} and not any(v in json.dumps(s) for v in ("secret-g", "secret-o"))
+assert main.api_keys(name="GEMINI_API_KEY", value="new-g") == {"GEMINI_API_KEY": True}  # replaced where it was
+assert config.ENV_FILE.read_text().splitlines() == ["# keys", "GEMINI_API_KEY=new-g", "OPENAI_API_KEY=secret-o"]
+assert main.api_keys(name="LAN_API_KEY", value="k") == {"LAN_API_KEY": True} and config.ENV_FILE.read_text().splitlines()[-1] == "LAN_API_KEY=k"  # added at the end
+assert main.api_keys(name="OPENAI_API_KEY", value="") == {"OPENAI_API_KEY": False} and "OPENAI_API_KEY" not in config.ENV  # removed
+assert main.api_keys(name="ANTHROPIC_API_KEY", value="") == {"ANTHROPIC_API_KEY": False}  # removing what isn't there is fine
+assert config.ENV_FILE.read_text().splitlines() == ["# keys", "GEMINI_API_KEY=new-g", "LAN_API_KEY=k"] and dict(os.environ) == env_before
+refuses(lambda: main.api_keys(name="PATH", value="x"), "unknown key")
+refuses(lambda: main.api_keys(name="LAN_URL", value="a\nGEMINI_API_KEY=b"), "one line")
+# 1.2 settings keyed by mode: migrating a flat file (on a copy, with the .bak), switching, saving per mode
+config.SETTINGS = tmpd / "settings.json"
+flat = {"instructions": "hi", "cmd_timeout": 7, "temperature": 0.9, "top_p": 0.5, "result_chars": 5000, "tokens_per_call": 256}
+config.save_json(config.SETTINGS, flat)
+assert config.migrate_settings() == ["result_chars", "temperature", "tokens_per_call", "top_p"] and json.loads((tmpd / "settings.json.bak").read_text()) == flat
+moved = {"instructions": "hi", "cmd_timeout": 7, "local": {"temperature": 0.9, "top_p": 0.5, "result_chars": 5000, "tokens_per_call": 256}}
+assert config.read_json(config.SETTINGS) == moved and config.migrate_settings() == [] and config.read_json(config.SETTINGS) == moved  # once
+assert {k: config.cfg()[k] for k in ("temperature", "result_chars", "tokens_per_call", "cmd_timeout", "answer_tokens")} == {"temperature": 0.9, "result_chars": 5000, "tokens_per_call": 256, "cmd_timeout": 7, "answer_tokens": 6144}
+config.save_settings({"mode": "remote"})  # switching mode changes cfg(): the shared keys stay, the saved Local ones and Local's limits don't apply
+c = config.cfg()
+assert (c["mode"], c["instructions"], c["temperature"], c["tokens_per_call"], c["fail_limit"], c["all_browser_tools"]) == ("remote", "hi", 0.4, 0, 0, True)
+config.save_settings({"temperature": 1.2, "fail_limit": 5})  # saved under the active mode only
+saved = config.read_json(config.SETTINGS)
+assert saved["remote"] == {"temperature": 1.2, "fail_limit": 5} and saved["local"] == moved["local"] and "lan" not in saved and saved["mode"] == "remote" and "temperature" not in saved
+config.save_settings({"mode": "local"})
+assert (config.cfg()["temperature"], config.cfg()["fail_limit"]) == (0.9, 6)
+config.save_settings({"mode": "lan", "top_p": 0.3, "cmd_timeout": 9})  # one call: the mode switches first, MODE_KEYS go under it, the rest stays shared
+saved = config.read_json(config.SETTINGS)
+assert saved["lan"] == {"top_p": 0.3} and saved["local"] == moved["local"] and saved["remote"] == {"temperature": 1.2, "fail_limit": 5} and saved["cmd_timeout"] == 9
+before = config.read_json(config.SETTINGS)
+for bad in [{"mode": "cloud"}, {"mode": 3}, {"mode": "remote", "temperature": 3}, {"mode": "remote", "fail_limit": -1}]:
+    refuses(lambda: config.save_settings(bad), "")
+assert config.read_json(config.SETTINGS) == before  # nothing half-saved
+config.save_settings({"mode": "remote", "fail_limit": 0, "result_chars": 0}); assert config.cfg()["result_chars"] == 0  # the off values are in range
+# 1.4 RIENDA_ETC / RIENDA_PORT: the data folder and its derived paths, and the port, follow
+probe = lambda **env: subprocess.run([sys.executable, "-c", "import config; print(config.ETC.as_posix(), config.DB.as_posix(), config.SETTINGS.as_posix(), config.PERMS.as_posix(), config.LOG.as_posix(), config.PORT, sep='\\n')"], cwd=Path(__file__).resolve().parent,
+                                      env={k: v for k, v in os.environ.items() if not k.startswith("RIENDA_")} | env, capture_output=True, text=True, check=True).stdout.splitlines()
+dev = (tmpd / "dev-etc").as_posix()
+assert probe(RIENDA_ETC=str(tmpd / "dev-etc"), RIENDA_PORT="8001") == [dev, f"{dev}/agent.db", f"{dev}/settings.json", f"{dev}/permissions.json", f"{dev}/llama.log", "8001"]
+home = Path(__file__).resolve().parent.parent.as_posix()
+assert probe() == [f"{home}/etc", f"{home}/etc/agent.db", f"{home}/etc/settings.json", f"{home}/etc/permissions.json", f"{home}/etc/llama.log", "8000"]
 print("ok")

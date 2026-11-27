@@ -7,18 +7,20 @@ from pathlib import Path
 LLM_URL = os.environ.get("LLM_URL", "http://127.0.0.1:9931/v1")
 if sys.flags.optimize:
     raise SystemExit("run without -O: every guard in this file is an assert")
-PORT = 8000
+PORT = int(os.environ.get("RIENDA_PORT") or 8000)  # RIENDA_PORT / RIENDA_ETC: a dev instance beside the running app, with a copy of etc/
 HOME = (
     Path(__file__).resolve().parent.parent
 )  # the project root (this file is in backend/): write_file never writes backend/ or state (permissions, settings, history)
-ETC = HOME / "etc"  # runtime data: db, logs, settings, permissions (gitignored, created on first use)
+ETC = Path(os.environ.get("RIENDA_ETC") or HOME / "etc")  # runtime data: db, logs, settings, permissions (gitignored, created on first use)
 OUT = (
     HOME / "out"
 )  # data files live in the project root, whatever folder it is started from
 BASH = r"C:\Program Files\Git\usr\bin\bash.exe"  # Git Bash; a plain "bash" resolves to WSL on Windows
 LOG = ETC / "llama.log"  # output of the model server started from the UI
 DB = ETC / "agent.db"  # chats: SQLite, see history.py
-TOKENS_PER_CALL = 512  # tool-call cap per task = n_ctx // this (64K ctx: 128, 128K: 256); stops loops. Not told to the model, so it doesn't stop early
+ENV_FILE = Path(os.environ["APPDATA"]) / "Rienda" / ".env"  # API keys and the LAN URL: outside every workspace, so no file tool reaches it
+KEYS = ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "LAN_URL", "LAN_API_KEY")
+ENV = {}  # ENV_FILE parsed (load_env). Never copied into os.environ: SHELL_ENV hands that to every command
 LOCAL = Path(
     "C:/Projects"
 ).resolve()  # list_dir/read_file read anything under here; projects (C:/Projects/<name>) can be written
@@ -94,13 +96,30 @@ EMBED_DIM = 768
 EMBED_CHARS = 6000  # input cut, well inside the window even for dense text (8000 random symbols fit); prose ~2.5 s on CPU
 
 
-def defaults():
+MODES = ("local", "lan", "remote")  # one at a time: settings.json = shared keys + "mode" + one dict of MODE_KEYS per mode
+MODE_KEYS = {"temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens", "tokens_per_call", "fail_limit", "search_budget", "search_unread",
+             "result_chars", "past_result_chars", "page_chars", "all_browser_tools", "verified_ending"}
+LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remote): 0 = off; all_browser_tools and verified_ending are on/off
+    "tokens_per_call": (512, 0),  # tool-call cap per task = n_ctx // this (64K ctx: 128, 128K: 256); stops loops. Not told to the model, so it doesn't stop early
+    "fail_limit": (6, 0),  # failure score that forces the final answer
+    "search_budget": (8, 0),  # web_searches per run (usage data: 12 of 25 searching turns went over 8, max 28)
+    "search_unread": (3, 0),  # web_searches in a row without reading a page
+    "result_chars": (24_000, 0),  # per tool result, cut with a visible marker (~60 s of prompt processing each)
+    "past_result_chars": (2000, 0),  # what a finished turn keeps of each tool result in history
+    "page_chars": (8000, 0),  # page text browser_navigate returns: ~2K tokens, so 3-4 pages fit the Q8 context
+    "all_browser_tools": (False, True),  # False: only loop.BROWSER_TOOLS reach the model
+    "verified_ending": (True, False),  # forced answers end with "Verified:" / "Not verified:" lists
+}
+
+
+def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all off)
+    assert mode in MODES, f"mode must be one of {MODES}: {mode!r}"
     return {
+        "mode": "local",
         "instructions": "",
         "use_memory": True,
         "generate_memory": True,
         "system_prompt": SYSTEM,
-        "tokens_per_call": TOKENS_PER_CALL,
         "cmd_timeout": CMD_TIMEOUT,
         "temperature": 0.4,  # sampling per mode, overrides the launch script's --temp; lower than Qwen3's recommended for coding (deterministic code, reliable tool-call JSON)
         "temperature_think": 0.5,
@@ -108,39 +127,87 @@ def defaults():
         "top_p_think": 0.95,
         "answer_tokens": 6144,  # cap on one model reply (max_tokens), the room kept free in n_ctx for it, and the compact summary
         "search_results": 10,  # web_search hits returned
-        "result_chars": 24_000,  # per tool result, cut with a visible marker (~60 s of prompt processing each)
         "cache_days": 14,  # tool results cached per chat (history.cached) are reused this long, then purged when the DB opens
         "slots_keep": 5,  # newest prompt-cache files kept (~700 MB each at 31K tokens)
         "confirm_tools": sorted(CONFIRM),
-    }
+    } | {k: v[mode == "remote"] for k, v in LIMITS.items()}
 
 
-def cfg():  # read per use: changes saved in the page apply to the next question or command
-    return defaults() | read_json(SETTINGS)
+def cfg():  # read per use: changes saved in the page apply to the next question or command. Defaults | the file's shared keys | the active mode's saved keys
+    s = read_json(SETTINGS)
+    mode = s.get("mode", "local")
+    return defaults(mode) | {k: v for k, v in s.items() if k not in MODE_KEYS and k not in MODES} | s.get(mode, {})
 
 
-RANGES = {  # inclusive (min, max) per number setting
-    "tokens_per_call": (16, 8192), "cmd_timeout": (1, 3600), "temperature": (0, 2), "temperature_think": (0, 2),
+RANGES = {  # inclusive (min, max) per number setting; max None = none (the limits: 0 is their off, the right value depends on the GPU)
+    "tokens_per_call": (0, None), "cmd_timeout": (1, 3600), "temperature": (0, 2), "temperature_think": (0, 2),
     "top_p": (0.01, 1), "top_p_think": (0.01, 1), "answer_tokens": (256, 32768), "search_results": (1, 20),
-    "result_chars": (1000, 200000), "cache_days": (0, 365), "slots_keep": (1, 50),
+    "result_chars": (0, None), "cache_days": (0, 365), "slots_keep": (1, 50), "fail_limit": (0, None), "search_budget": (0, None),
+    "search_unread": (0, None), "past_result_chars": (0, None), "page_chars": (0, None),
 }
 def save_settings(
     changes,
-):  # any subset of the settings, merged into the saved ones; asserts give the page a readable error
-    d = defaults()
+):  # any subset of the settings: shared ones at the top level, MODE_KEYS under the active mode ("mode" in the same call switches first), merged into the saved ones; asserts give the page a readable error
+    s = read_json(SETTINGS)
+    mode = changes.get("mode", s.get("mode", "local"))
+    d = defaults(mode)  # refuses an unknown mode
     for k, v in changes.items():
         assert k in d, f"unknown setting: {k}"
         if k in RANGES:  # a float setting takes an int from JSON, never a bool
             assert type(v) in ((int, float) if type(d[k]) is float else (int,)), f"{k} must be a number"
             lo, hi = RANGES[k]
-            assert lo <= v <= hi, f"must be between {lo} and {hi}"  # shown under the field, which names it
+            assert lo <= v and (hi is None or v <= hi), f"must be at least {lo}" if hi is None else f"must be between {lo} and {hi}"  # shown under the field, which names it
         else:
             assert type(v) is type(d[k]), f"{k} must be a {type(d[k]).__name__}"
     assert changes.get("system_prompt", "x").strip(), "system prompt can't be empty"
     assert all(isinstance(t, str) and t for t in changes.get("confirm_tools", [])), (
         "confirm_tools must be tool names"
     )
-    save_json(SETTINGS, read_json(SETTINGS) | changes)
+    own = {k: v for k, v in changes.items() if k in MODE_KEYS}
+    save_json(SETTINGS, s | {k: v for k, v in changes.items() if k not in MODE_KEYS} | ({mode: s.get(mode, {}) | own} if own else {}))
+
+
+def migrate_settings():  # V3 shape: MODE_KEYS found at the top level of settings.json move under "local"; the old file is kept as settings.json.bak. Returns the moved keys
+    s = read_json(SETTINGS)
+    old = {k: v for k, v in s.items() if k in MODE_KEYS}
+    if old:
+        SETTINGS.with_name(SETTINGS.name + ".bak").write_bytes(SETTINGS.read_bytes())
+        save_json(SETTINGS, {k: v for k, v in s.items() if k not in old} | {"local": old | s.get("local", {})})
+    return sorted(old)
+
+
+def parse_env(text):  # KEY=VALUE lines; blank lines and # comments skipped
+    env = {}
+    for i, l in enumerate(text.splitlines(), 1):
+        if l.strip() and not l.lstrip().startswith("#"):
+            assert "=" in l, f"line {i} of {ENV_FILE} has no '='"  # never its text: it may hold a key
+            k, v = l.split("=", 1)
+            env[k.strip()] = v.strip()
+    return env
+
+
+def load_env():  # ENV_FILE -> ENV, in place; a missing file = no keys yet
+    ENV.clear()
+    ENV.update(parse_env(ENV_FILE.read_text("utf-8")) if ENV_FILE.exists() else {})
+
+
+def set_key(name, value):  # set, replace (same line) or, with "", remove one key of ENV_FILE; other lines and comments stay
+    assert name in KEYS, f"unknown key: {name}"
+    assert isinstance(value, str) and "\n" not in value and "\r" not in value, "a key is one line of text"
+    out, hit = [], False
+    for l in ENV_FILE.read_text("utf-8").splitlines() if ENV_FILE.exists() else []:
+        if l.partition("=")[0].strip() == name:
+            out += [f"{name}={value}"] * (bool(value) and not hit)  # a duplicate line collapses
+            hit = True
+        else:
+            out.append(l)
+    out += [f"{name}={value}"] * (bool(value) and not hit)
+    ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
+    ENV_FILE.write_text("".join(l + "\n" for l in out), "utf-8")
+    load_env()
+
+
+load_env()
 
 
 def memory_facts():
@@ -280,7 +347,7 @@ def clip(text):
     n, cap = len(text), cfg()["result_chars"]
     return (
         text
-        if n <= cap
+        if not cap or n <= cap  # 0 = no cut
         else text[:cap]
         + f"\n[TRUNCATED: showing {cap} of {n} chars]"
     )
@@ -288,8 +355,9 @@ def clip(text):
 
 def text_slice(
     text, start, tool, size=None
-):  # one chunk (default result_chars), telling the model how to get the next
-    end = start + (size or cfg()["result_chars"])
+):  # one chunk (default result_chars; 0 = the rest), telling the model how to get the next
+    cap = cfg()["result_chars"] if size is None else size
+    end = start + cap if cap else len(text)
     if end < len(text):
         tail = f"\n[showing chars {start}-{end} of {len(text)}; call {tool} with start={end} for more]"
     elif tool == "read_file":

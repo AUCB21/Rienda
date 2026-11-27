@@ -109,8 +109,8 @@ def command_output(id):
         else f"exited with code {s['proc'].returncode}"
     )
     return (
-        f"{state}; output (latest {cfg()['result_chars']} chars):\n"
-        + s["log"].read_text("utf-8", errors="replace")[-cfg()["result_chars"]:]
+        f"{state}; output" + (f" (latest {cap} chars)" if (cap := cfg()["result_chars"]) else "") + ":\n"
+        + s["log"].read_text("utf-8", errors="replace")[-cap:]  # cap 0 = all
     )
 
 

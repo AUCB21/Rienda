@@ -454,7 +454,8 @@ def api_settings():  # everything the Settings view edits
         "memory": memory_facts(),
         "permissions": load_perms(),
         "agent": cfg(),
-        "defaults": C.defaults(),
+        "defaults": C.defaults(cfg()["mode"]),
+        "keys": {k: bool(C.ENV.get(k)) for k in C.KEYS},  # set or not, never the value
         "paths": {"Chats, settings and logs": C.ETC.as_posix(), "Files of chats without a project": C.OUT.as_posix(), "Prompt cache": C.SLOTS.as_posix()},
     }
 
@@ -490,6 +491,12 @@ def api_settings_save(
     return {"ok": True}
 
 
+@app.post("/api/keys")
+def api_keys(name: str = Body(embed=True), value: str = Body(embed=True)):  # set, replace or ("") remove one key of .env; answers set-or-not only
+    C.set_key(name, value)
+    return {name: bool(C.ENV.get(name))}
+
+
 @app.post("/api/cancel")
 async def api_cancel(chat: str = Body(embed=True)):  # async: Task.cancel must run on the event loop thread. Closing run()'s contexts aborts the llama-server stream
     if t := TASKS.get(chat):  # missing: the run finished as Stop was clicked
@@ -516,6 +523,8 @@ if __name__ == "__main__":
         sys.exit(undo(*sys.argv[2:4]))
     C.ETC.mkdir(exist_ok=True)
     C.OUT.mkdir(exist_ok=True)
+    if moved := C.migrate_settings():
+        life(f"settings.json: moved {', '.join(moved)} under local; the old file is settings.json.bak")
     shutil.rmtree(
         Path(tempfile.gettempdir()) / "agent-playwright", ignore_errors=True
     )  # last session's screenshots and logs

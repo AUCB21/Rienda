@@ -14,9 +14,9 @@ const MODEL = [
 ] as const;
 const SEARCH = [["search_results", "Results per search", "How many hits a web search gives the agent.", 1, 20, 1]] as const;
 const ADVANCED = [
-  ["tokens_per_call", "Context tokens per tool call", "A run may make context size ÷ this many tool calls (64K ÷ 512 = 128 calls).", 16, 8192, 16],
+  ["tokens_per_call", "Context tokens per tool call", "A run may make context size ÷ this many tool calls (64K ÷ 512 = 128 calls).", 16, undefined, 16],
   ["cmd_timeout", "Command timeout (s)", "Seconds a command may run before it is stopped.", 1, 3600, 10],
-  ["result_chars", "Tool result size (chars)", "Longer tool results are cut with a marker. The model reads roughly 400 characters a second.", 1000, 200000, 1000],
+  ["result_chars", "Tool result size (chars)", "Longer tool results are cut with a marker. The model reads roughly 400 characters a second.", 1000, undefined, 1000],
   ["cache_days", "Tool cache (days)", "How long a chat reuses identical searches and pages before refetching.", 0, 365, 1],
   ["slots_keep", "Prompt-cache files kept", "Saved prompt caches (~700 MB each) kept on disk for fast chat switching.", 1, 50, 1],
 ] as const;

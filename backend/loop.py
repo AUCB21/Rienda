@@ -53,16 +53,11 @@ def file_outside(url):  # the browser reads file:// only where read_file can (C.
     if not url.lower().startswith("file:"):
         return None
     p = Path(url2pathname(urlparse(url).path)).resolve()
-    return None if p.is_relative_to(C.LOCAL) else f"ERROR: file:// can only open files under {C.LOCAL.as_posix()}: {url}"
+    return None if p.is_relative_to(C.LOCAL) and not guard.SECRET.fullmatch(p.name) else f"ERROR: file:// can only open non-secret files under {C.LOCAL.as_posix()}: {url}"
 
 
 TRACE_CHARS = 4000  # of each tool result, shown under its call in the page and kept in the chat's trace
-NAV_TEXT_CHARS = 8000  # page text browser_navigate returns: ~2K tokens, so 3-4 pages fit the Q8 context
-SEARCH_BUDGET = 8  # web_searches per run (usage data: 12 of 25 searching turns went over 8, max 28)
-PAST_RESULT_CHARS, PAST_ARG_CHARS = (
-    2000,
-    500,
-)  # what a finished turn keeps in history: tool results and string arguments are cut to this
+PAST_ARG_CHARS = 500  # a finished turn keeps string arguments cut to this (tool results: cfg()["past_result_chars"])
 # Context knobs. Prompt size is counted exactly by llama-server (/apply-template + /tokenize); the prompt may use n_ctx - cfg()['answer_tokens'].
 # Over that: old tool results are elided first, then the older middle of the chat is summarized.
 KEEP_TAIL = 6  # recent messages kept verbatim by compaction
@@ -191,13 +186,13 @@ def short_args(
 def compact(
     msgs,
 ):  # a turn's assistant/tool messages as kept in history: new dicts, no reasoning, long results and arguments cut
-    out = []
+    out, cap = [], cfg()["past_result_chars"]  # 0 = keep whole
     for m in msgs:
         m = {k: v for k, v in m.items() if k != "reasoning_content"}
-        if m["role"] == "tool" and len(m["content"]) > PAST_RESULT_CHARS:
+        if m["role"] == "tool" and cap and len(m["content"]) > cap:
             m["content"] = (
-                m["content"][:PAST_RESULT_CHARS]
-                + f"\n[CUT: showing {PAST_RESULT_CHARS} of {len(m['content'])} chars]"
+                m["content"][:cap]
+                + f"\n[CUT: showing {cap} of {len(m['content'])} chars]"
             )
         if m.get("tool_calls"):
             m["tool_calls"] = [
@@ -314,11 +309,12 @@ async def run(
         urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5)
     )  # the running model, however it was started
     n_ctx = props["default_generation_settings"]["n_ctx"]
-    answer_tokens = cfg()["answer_tokens"]  # per run: the cap on one reply and the room kept free in n_ctx for it
+    lim = cfg()  # per run: the limits (settings of the active mode)
+    answer_tokens = lim["answer_tokens"]  # the cap on one reply and the room kept free in n_ctx for it
     assert n_ctx > answer_tokens, f"n_ctx {n_ctx} leaves no room for a prompt (need > {answer_tokens})"
     model, max_calls = (
         Path(props["model_path"]).stem,
-        n_ctx // cfg()["tokens_per_call"],
+        n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else 0,  # 0 = no cap on tool calls
     )
     budget = None  # the newest context-budget event, saved in stats
     stats = lambda: {
@@ -351,7 +347,7 @@ async def run(
                 },
             }
             for t in (await s.list_tools()).tools
-            if t.name in BROWSER_TOOLS
+            if lim["all_browser_tools"] or t.name in BROWSER_TOOLS
         ]
         assert tools, "MCP server exposed no tools"
         msgs = [{"role": "system", "content": system_prompt(project)}]
@@ -392,7 +388,7 @@ async def run(
                 note({"type": "inject", "text": m})
             asked = control["answer_now"]
             capped = (
-                calls >= max_calls or forced or asked
+                0 < max_calls <= calls or forced or asked
             )  # cap reached, too many failures or answer-now: one last turn without tools, so the run ends with an answer
             if capped:
                 why = "answer requested" if asked else "too many tool calls failed" if forced else f"cap of {max_calls} tool calls reached"
@@ -407,7 +403,7 @@ async def run(
                 msgs.append(
                     {
                         "role": "user",
-                        "content": ("You were asked to answer now" if asked else "Too many tool calls failed in a row" if forced else "Tool call limit reached") + ": you cannot call tools anymore. Write your final answer now in plain text. End it with two short lists: 'Verified:' (only what a tool result in this run showed working) and 'Not verified:' (everything else you did or claim).",
+                        "content": ("You were asked to answer now" if asked else "Too many tool calls failed in a row" if forced else "Tool call limit reached") + ": you cannot call tools anymore. Write your final answer now in plain text." + (" End it with two short lists: 'Verified:' (only what a tool result in this run showed working) and 'Not verified:' (everything else you did or claim)." if lim["verified_ending"] else ""),
                     }
                 )
             step_tools = tools + [f.schema for n, f in TOOLS.items() if n != "remember" or cfg()["generate_memory"]]
@@ -581,10 +577,10 @@ async def run(
                     out = "skipped: answer requested"
                 elif bad:
                     out = bad
-                elif name == "web_search" and searched >= SEARCH_BUDGET:  # engines rate-limit a run that keeps searching
-                    out = f"ERROR: search budget used up ({SEARCH_BUDGET}): answer from what you have read"
-                elif name == "web_search" and searches >= 3:
-                    out = "ERROR: you searched 3 times without reading a page. Open 2-3 of the results you already have with fetch_page before searching again."
+                elif name == "web_search" and (sb := lim["search_budget"]) and searched >= sb:  # engines rate-limit a run that keeps searching
+                    out = f"ERROR: search budget used up ({sb}): answer from what you have read"
+                elif name == "web_search" and (su := lim["search_unread"]) and searches >= su:
+                    out = f"ERROR: you searched {su} times without reading a page. Open 2-3 of the results you already have with fetch_page before searching again."
                 elif (
                     seen[key] >= 3 and name != "command_output"
                 ):  # not executed, but it still needs its tool message (polling a server is fine)
@@ -626,7 +622,7 @@ async def run(
                         ):
                             await update_live(s, out)
                         if name == "browser_navigate" and "### Error" not in out:  # navigate alone returns no content: the model would never read
-                            out += "\n### Page text\n" + await TOOLS["read_page"](s, size=NAV_TEXT_CHARS)
+                            out += "\n### Page text\n" + await TOOLS["read_page"](s, size=lim["page_chars"])
                 if salvaged and out.startswith(("wrote", "appended")):
                     tail = "\n".join(args["content"].splitlines()[-15:])
                     out = f'CUT OFF at the {answer_tokens}-token output limit, but saved: {out}. Its last lines are:\n{tail}\nDo not re-read the file: its last lines are above. Continue exactly after the last line: write_file(path="{args["path"]}", append=true, content=<the rest>), at most about 400 lines per call.'
@@ -638,7 +634,7 @@ async def run(
                     wrote.append((local_path(args["path"]), item, len(msgs)))  # the tool message below lands at len(msgs); scored after the step's check
                 else:
                     fails = fails + 1 if failed else max(fails - 1, 0)
-                    forced |= fails >= 6
+                    forced |= 0 < lim["fail_limit"] <= fails
                 if name in BROWSER_ACTIONS and not failed:
                     seen = {k: v for k, v in seen.items() if k[0] not in BROWSER_LOOKS}
                 result(item, out)  # the page puts it under the call with that step
@@ -651,7 +647,7 @@ async def run(
                 result(item, msgs[k]["content"])
             # writes are scored only now: a step whose check fails made no progress however many edits it had (+1 once), and undoing their -1s afterwards would break on the floor at 0
             fails = fails + 1 if checked and not checked.endswith(": exit 0") else max(fails - len(wrote), 0)
-            forced |= fails >= 6
+            forced |= 0 < lim["fail_limit"] <= fails
 
 
 async def update_live(
