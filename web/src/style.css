@@ -268,14 +268,24 @@ a.btn { display:inline-block; text-decoration:none; color:inherit } a.btn[aria-d
 .ctl .mono { white-space:nowrap }
 .item > :first-child { min-width:0 } .ctl .row { margin-top:0 } .ctl .row input:not([type=checkbox]) { flex:none; width:11rem; max-width:100% } .ctl > input:not([type=checkbox]) { flex:none; width:14rem; max-width:100% }
 input[type=radio] { flex:none; width:1rem; height:1rem; margin:0; padding:0; accent-color:var(--accent) }
-.mrow { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem .75rem; padding:.5rem 0; border-top:1px solid var(--line) }
-.mrow > label { flex:1; min-width:8rem; font-size:.8125rem; overflow-wrap:anywhere }
-.mrow > input[type=number] { flex:none; width:8.5rem }
-.mrow-n { flex-basis:100%; padding-left:1.75rem; font-size:.75rem }
-.mrow-p { font-size:.75rem }
+.is-lan { --cols:1fr 11rem } .is-remote { --cols:1fr 11rem 9rem 1.75rem }
+.mhdr, .mrow { display:grid; grid-template-columns:var(--cols); align-items:center; gap:.375rem .75rem }
+.mhdr { padding:.25rem 0; font:500 .75rem var(--mono); color:var(--muted) } .mhdr > :first-child { padding-left:1.75rem }
+.mrow { padding:.5rem 0; border-top:1px solid var(--line) }
+.mcell { display:flex; align-items:center; gap:.5rem; min-width:0; font-size:.8125rem }
+.mmodel { gap:.75rem } .mmodel > label { flex:1; min-width:0; overflow-wrap:anywhere }
+.mlab { display:none }
+.mcell input[type=number] { flex:none; width:8.5rem }
+.mrow-n { grid-column:1/-1; padding-left:1.75rem; font-size:.75rem }
+@media (max-width:40em) {
+  .mhdr { display:none }
+  .mrow { display:flex; flex-wrap:wrap }
+  .mmodel { flex:1 1 100% }
+  .mlab { display:inline; font:500 .75rem var(--mono); color:var(--muted) }
+  .mrow-n { flex-basis:100% }
+}
 .addm { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.75rem }
 .addm input:not([type=number]) { flex:1 1 12rem }
-.addm input[type=number] { flex:none; width:8.5rem }
 .addm select { max-width:none }
 .ttab { width:100%; border-collapse:collapse; font-size:.8125rem }
 .ttab th, .ttab td { padding:.5rem .75rem .5rem 0; text-align:left; font-weight:400; border-top:1px solid var(--line) }

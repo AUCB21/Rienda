@@ -298,7 +298,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         {!local ? <div className="list model-list">  {/* LAN and Remote: the mode's list; a click selects. Nothing to start or stop */}
           {ml?.mode !== s.mode ? <p className="side-empty">Loading…</p> : ml.error ? <p className="side-empty">{ml.error.startsWith("LAN_URL is not set") ? "No server URL yet" : ml.error}</p>
             : ml.models.map(m => {
-              const on = m.id === s.model, need = m.context == null;  // a LAN model needs its context window first (Settings > Model)
+              const on = m.id === s.model, need = s.mode === "lan" && m.context == null;  // a LAN model needs its context window first (Settings > Model); Remote reads it from the provider
               return <button key={m.id} type="button" className={"model pick" + (on && s.health === "ready" ? " is-running" : "")} aria-pressed={on}
                 onClick={() => need ? openSettings("model") : choose(m.id)}>
                 <span className="dot" aria-hidden="true" /><span className="model-name" title={m.id}>{m.id}</span>

@@ -4,7 +4,7 @@ import { Mode, ModelList, post, Status } from "../api";
 import Dialog, { X } from "../Dialog";
 import { go } from "./route";
 
-export type Entry = { id: string; context: number; provider?: string };  // a saved model: LAN {id, context}, Remote adds provider
+export type Entry = { id: string; context?: number; provider?: string };  // a saved model: LAN {id, context}, Remote {id, provider} (the provider fixes the context)
 // the active mode's settings (cfg()); the four sampling keys are null = not sent, the provider's default
 export type Agent = {
   mode: Mode; instructions: string; use_memory: boolean; generate_memory: boolean; system_prompt: string; confirm_tools: string[]; model: string; models: Entry[];
@@ -69,11 +69,12 @@ export function Toggle({ p, k, title, desc }: { p: P; k: "use_memory" | "generat
 
 const SETUP = /is not set|no model selected|no context window|is not in the models list/;  // the backend's messages for a setting still to be made (llm.active, llm.endpoint)
 // Test button with its result in a live region: running, then the server's text, or its error word for word
-export function TestRow({ what, title, desc }: { what: "model" | "search"; title: string; desc: string }) {
+export function TestRow({ what, title, desc, done }: { what: "model" | "search"; title: string; desc: string; done?: () => void }) {  // done: after the answer (a model Test may have read its context window)
   const [t, setT] = useState<{ busy?: boolean; text: string; bad?: boolean }>();
   const run = async () => {
     setT({ busy: true, text: "Testing…" });
     setT(await post("/api/test", { what }).then(x => ({ text: x.text as string }), (x: Error) => ({ text: x.message, bad: !SETUP.test(x.message) })));  // a missing setting is a step to do, not a failure: no error color
+    done?.();
   };
   return <Row title={title} desc={desc}>
     <button disabled={t?.busy} onClick={run}>{t?.busy ? "Testing…" : "Test"}</button>
