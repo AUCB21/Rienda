@@ -1,4 +1,4 @@
-# Product — local LLM agent (C:/Projects/ollama)
+# Product — Rienda
 
 What the product is, how it works, and how to work on it ("Working on it", at the end).
 
@@ -10,23 +10,39 @@ web
 
 ## What this is
 
-Single-user autonomous coding+research agent. FastAPI backend (`backend/main.py`, uvicorn on `127.0.0.1:8000`) serves a
-React/Vite UI (`web/`, built to `web/dist`). Drives a local `llama-server` (OpenAI-compatible API at `127.0.0.1:9931`).
-Model is **text-only** (no vision), up to 64K ctx, on a 6 GB GTX 1660 Super. One model, one slot, one run per chat.
+Rienda: a single-user autonomous coding+research agent, open source (MIT, github.com/AUCB21/Rienda). FastAPI backend
+(`backend/main.py`, uvicorn on `127.0.0.1:8000`) serves a React/Vite UI (`web/`, built to `web/dist`). The model runs in
+one of three modes, one at a time, with no fallback between them (`settings.json` `mode`, `backend/llm.py`):
+- **Local:** a `llama-server` this PC starts (`llama/run_*.sh`, OpenAI-compatible API at `127.0.0.1:9931`).
+- **LAN:** an OpenAI-format server on your network (llama-server, Ollama, vLLM or LM Studio) at `LAN_URL`.
+- **Remote:** a cloud provider called directly: Gemini now, Anthropic and OpenAI in later versions.
+
+The reference setup is text-only Qwen3.5-4B, up to 64K ctx, on a 6 GB GTX 1660 Super. One model, one slot, one run per chat.
 SearXNG in Docker (`localhost:8888`, one shared `ollama-searxng` container) for web search; Playwright MCP
 (`npx @playwright/mcp@0.0.86 --headless --isolated`, pinned, spawned per run) for the browser. Windows only (Git Bash, `taskkill`).
 
 ## Users
 
-One person, the owner, on this Windows PC. Personal tool: no other users, never shared or packaged.
+Each install serves one person on their own Windows PC. Two kinds of user:
+- someone with a small GPU (4-8 GB) who wants a private agent that runs entirely on their machine;
+- someone with a provider API key (Gemini's free tier first) or a stronger model on a LAN server.
+
+The owner's setup above is the reference and the benchmark.
 
 ## Positioning
 
-- Fully local and private: model, search (SearXNG), browser and memory run on this PC; no cloud account, no data leaves.
-- Built for a 6 GB GPU: every choice serves prompt-token economy for a 4B-9B model reading prompts at ~250 t/s (exact
-  token counting, compaction, cache slots).
-- Tuned to its one user: permissions, memory, AGENT.md notes and UI fit one person's workflow; nothing is generalised.
-- Free to run: no per-token cost, so long research runs and retries cost only time.
+- **Privacy, stated per mode:**
+  - Local: nothing leaves the PC.
+  - LAN: prompts, code and files go to the server on your network, nowhere else.
+  - Remote: what you send goes to the provider. On Gemini's free tier, Google may use it to improve its products and
+    human reviewers may read it.
+  - Search (SearXNG), the browser and memory stay on the PC in every mode.
+- **Small models first:** every choice serves prompt-token economy for a 4B-9B model reading prompts at ~250 t/s (exact
+  token counting, compaction, cache slots). The small-model limits are tunable in Local and LAN and off in Remote.
+- **No middlemen:** each provider is called directly, with no proxy, gateway or extra package. Keys live in
+  `%APPDATA%\Rienda\.env` and never reach the shell environment, logs, events or the UI.
+- **Free to run locally:** no per-token cost, so long research runs and retries cost only time. Remote costs what the
+  provider charges (Gemini's free tier: nothing, within its limits).
 
 ## Operating Context
 
@@ -85,8 +101,9 @@ imports stay flat (`import config as C`, `from tools import ...`). `config.HOME`
 | File | Lines | What it does |
 |---|---|---|
 | `main.py` | 531 | FastAPI routes, SSE streaming, run orchestration (`RUNS`, `STEER`, `TASKS`), startup, `undo` CLI |
-| `config.py` | 298 | Paths (`C.NAME`), knobs, settings, permissions, web taint, memory facts/notes |
-| `loop.py` | 667 | `run()`, system prompt, context budget (`budget` events), compaction, MCP spawn, tool dispatch, prompt-cache slots |
+| `config.py` | 382 | Paths (`C.NAME`), knobs, settings keyed by mode, `.env` keys (`ENV`, never `os.environ`), permissions, web taint, memory facts/notes |
+| `llm.py` | 183 | The model call: `PROVIDERS`, `active()` (provider, model, context, resolved once per run), `client()`, `stream()` (normalized deltas), `complete()`, token counts (Local exact, others estimated and calibrated from usage), `get_models()` |
+| `loop.py` | 629 | `run()`, system prompt, context budget (`budget` events), compaction, MCP spawn, tool dispatch, prompt-cache slots (Local) |
 | `history.py` | 251 | SQLite chat store, FTS5 search, vector search, hybrid recall, cache, rating, chat meta |
 | `services.py` | 166 | SearXNG start/stop, llama-server start/stop, embedding server, GPU sampler (`GPU`, see "GPU and spill") |
 | `tools/__init__.py` | | Imports all tool modules; exports `TOOLS` dict |
@@ -106,8 +123,10 @@ Shared paths/knobs: `import config as C`, tests repoint them (`config.OUT = ...`
 
 1. `POST /api/run` (`main.api_run`): 409 if the chat already runs. Creates `RUNS[chat]`, starts `work()` as a task,
    streams events to the caller over SSE. Other tabs/reloads join with `POST /api/attach` (replays the run's events).
-2. `loop.run()`: reads `/props` (n_ctx, model), spawns Playwright MCP, restores the chat's prompt-cache slot, builds the
-   system prompt (memory facts, project, tools), emits `meta`.
+2. `loop.run()`: resolves the model once (`llm.active()`: Local reads `/props`; LAN and Remote take the model and its
+   context window from settings), spawns Playwright MCP, restores the chat's prompt-cache slot (Local), builds the
+   system prompt (memory facts, project, tools), emits `meta` (`steps` is null when there's no tool-call cap).
+   Outside Local a provider error ends the run with the provider's own message: no retry, no fallback.
 3. Each step: drain steering messages (`inject`), check the tool-call cap / answer-now, compact if needed, trim old tool
    results to the budget, stream the model call (`reasoning`, `content`, `progress` throttled to 0.25 s).
 4. Tool calls: loop guard (same call 3 times; see "Stop signals" below), direct tools from `TOOLS`, approval via `guard.approve` (emits `confirm`,
@@ -115,7 +134,8 @@ Shared paths/knobs: `import config as C`, tests repoint them (`config.OUT = ...`
    changed files in the selected project, its AGENT.md `check: <command>` runs once (run_command's approvals); the
    result (`CHECK <cmd>: exit 0`, or the output with the changed files' lines first, ≤3000 chars) is appended to the
    step's last write result and `result` is emitted again. Research guards: 3 `web_search`es without a good
-   `fetch_page`/`read_page`/navigate are refused, and `SEARCH_BUDGET` = 8 searches per run.
+   `fetch_page`/`read_page`/navigate are refused (`search_unread`, 3), and `search_budget` = 8 searches per run; both are
+   per-mode settings, 0 = off (Remote's default).
 5. No tool calls → source ledger check: answer URLs (not localhost) that no successful `fetch_page`/`browser_navigate`
    in this chat read get one corrective user message and the loop goes on; still there on the next answer → a `warn`
    event (in the trace, "unverified source"). The ledger comes from the chat's messages (`loop.read_urls`), no table.
@@ -177,12 +197,13 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/api/status` | Health, models, chats list, active runs, servers (model and SearXNG probed concurrently: ~2 s when both are down), the latest GPU reading; each call keeps the GPU sampler awake |
+| GET | `/api/status` | Health, mode, `last_error` (the newest provider error, until the next success), models, chats list, active runs, servers (model and SearXNG probed concurrently: ~2 s when both are down), the latest GPU reading; each call keeps the GPU sampler awake. Health per mode: Local probes llama-server, LAN `GET {LAN_URL}/models`, Remote never touches the network (`ready` when the key is set, else `not set up`) |
+| GET | `/api/models` | The active mode's models: Local the launch scripts, LAN the server's ids with their context from settings (null until set), Remote the saved list with `key_missing` |
 | GET | `/api/files?project=` | The chat's workspace (its project folder, or `out/`): newest 300 of the first 5000 files, gitignored and secret-looking ones left out. In a project the top 10 carry `adds`/`dels`/`diff` against the newest checkpoint |
 | GET | `/api/search?q=` | FTS5 keyword search over past turns |
 | GET | `/api/shot` | Latest screenshot |
 | GET | `/api/log` | Background command logs |
-| GET | `/api/settings` | Memory, permissions, agent config |
+| GET | `/api/settings` | Memory, permissions, agent config (the active mode's), its defaults, and each `.env` key as set or not (never its value) |
 | GET | `/local/{path}` | Serve project files (sandboxed) |
 | POST | `/api/run` | Start a run (SSE stream) |
 | POST | `/api/attach` | Attach to an active run's stream |
@@ -201,7 +222,9 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 | POST | `/api/searxng/stop` | Stop SearXNG container |
 | POST | `/api/cancel` | Cancel one chat's run (`{chat}`) |
 | POST | `/api/settings` | Save memory / permissions / agent config (unknown keys, wrong types and out-of-range numbers are refused) |
-| POST | `/api/test` | Settings' Test buttons: `model` (file, n_ctx, tok/s from a 16-token reply; refused while a run is active) or `search` (results, ms, failing engines) |
+| POST | `/api/test` | Settings' Test buttons: `model` (a 16-token reply: model, context, latency and tok/s, or the provider's message; refused while a run is active) or `search` (results, ms, failing engines) |
+| POST | `/api/keys` | Set, replace or remove one `.env` key (`{name, value}`; `""` removes it). Returns only `{name: set or not}` |
+| POST | `/api/models/fetch` | "Fetch from provider": the ids one provider lists (`{provider}`). Never writes settings |
 | POST | `/api/project` | Sidebar "New project": a new folder directly in `C:/Projects` |
 | POST | `/api/server/stop` | Stop a background dev server |
 | POST | `/api/upload` | Upload a text file attachment |
