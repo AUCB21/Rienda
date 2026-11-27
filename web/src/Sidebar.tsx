@@ -1,6 +1,7 @@
 import { IconButton } from "./ui";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { base, get, post, Queued, SearchHit, Status } from "./api";
+import { base, get, ModelList, post, Queued, SearchHit, Status } from "./api";
+import { openSettings } from "./settings/route";
 import Dialog, { Check, Chevron, Folder, Moon, More, Play, Plus, Search, Sidebar as SidebarIcon, Sliders, Stop, Sun, Terminal, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
@@ -10,6 +11,7 @@ type Props = {
   onToggle: () => void; onOpen: (id: string | null) => void; onDelete: (id: string) => void;
   onSettings: () => void; settingsOpen: boolean; refresh: () => void;
   projectOf: (id: string) => string | null; onNewIn: (path: string | null) => void;
+  ml?: ModelList; onSaved: () => void;  // the model list outside Local; a selection is a settings save
 };
 
 type Project = Status["projects"][0];
@@ -156,7 +158,7 @@ function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: st
   </Dialog>;
 }
 
-export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, onToggle, onOpen, onDelete, onSettings, settingsOpen, refresh, projectOf, onNewIn }: Props) {
+export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, onToggle, onOpen, onDelete, onSettings, settingsOpen, refresh, projectOf, onNewIn, ml, onSaved }: Props) {
   const [newProj, setNewProj] = useState(false);  // the "New project" modal is open
   const [modelMsg, setModelMsg] = useState("");
   const [loadSince, setLoadSince] = useState<number | null>(null);
@@ -228,7 +230,13 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
       meta={h ? <>{h.snippet.split(/\[(.*?)\]/).map((p, i) => i % 2 ? <mark key={i}>{p}</mark> : p)}</> : meta}
       onOpen={() => open(c)} onMenu={saved ? (x, y) => openMenu(c.id, x, y) : undefined} onRename={v => rename(c, v)} />;
   };
-  const state = s.health.split(" ")[0];
+  const state = s.health.split(" ")[0], local = s.mode === "local";
+  const choose = async (id: string) => {  // LAN and Remote: the selected model is a setting of the mode
+    setModelMsg("");
+    const r = await post("/api/settings", { agent: { model: id } }).catch((e: Error) => ({ error: e.message }));
+    if (r.error) setModelMsg(r.error);
+    onSaved();
+  };
   const stop = () => act("stop", "/api/stop");
   const openSearch = () => { onToggle(); setTimeout(() => search.current?.focus()); };
 
@@ -286,8 +294,21 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         <div className="list">{archived.map(rowOf)}</div>
       </Section>}
 
-      <Section id="models" title="Models" right={state} {...sec("models")} extra={<div id="model-tip" className="tip" popover="manual">Pick a model to start</div>}>
-        <div className="list model-list">
+      <Section id="models" title="Models" right={s.health === "not set up" ? s.health : state} {...sec("models")} extra={local && <div id="model-tip" className="tip" popover="manual">Pick a model to start</div>}>
+        {!local ? <div className="list model-list">  {/* LAN and Remote: the mode's list; a click selects. Nothing to start or stop */}
+          {ml?.mode !== s.mode ? <p className="side-empty">Loading…</p> : ml.error ? <p className="side-empty">{ml.error}</p>
+            : ml.models.map(m => {
+              const on = m.id === s.model, need = m.context == null;  // a LAN model needs its context window first (Settings > Model)
+              return <button key={m.id} type="button" className={"model pick" + (on && s.health === "ready" ? " is-running" : "")} aria-pressed={on}
+                onClick={() => need ? openSettings("model") : choose(m.id)}>
+                <span className="dot" aria-hidden="true" /><span className="model-name" title={m.id}>{m.id}</span>
+                {m.key_missing && <small className="flag">key missing</small>}{need && <small className="flag">needs context</small>}
+              </button>;
+            })}
+          {ml?.mode === s.mode && !ml.error && !ml.models.length && <p className="side-empty">{s.mode === "lan" ? "The server lists no models" : "No models in your list"}</p>}
+          {modelMsg && <p className="side-empty">{modelMsg}</p>}
+          <button type="button" className="cm-i" onClick={() => openSettings("model")}><span>Manage models</span></button>
+        </div> : <div className="list model-list">
           {s.models.map(m => {
             const file = base(m), on = m === s.running, starting = pend?.key === "start:" + m, stopping = on && pend?.key === "stop";
             const ready = on && s.health === "ready" && !stopping, loading = (on && state === "loading") || starting;
@@ -308,7 +329,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
           {s.health !== "stopped" && !s.running && <div className="row"><button className="btn-s stop" onClick={stop}>Stop model</button>
             <span className="side-empty">not started from this list</span></div>}
           {modelMsg && <p className="side-empty">{modelMsg}</p>}
-        </div>
+        </div>}
       </Section>
 
       <Section title="Search engine" {...sec("engine")}>

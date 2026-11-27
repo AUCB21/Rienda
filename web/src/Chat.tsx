@@ -449,7 +449,9 @@ export default function Chat({ s, lanHost, files, chat, project, onProject, pair
               title="Model reasons before each step: better on tricky tasks, much slower" onClick={() => onThink(!think)}>
               <span className="track" aria-hidden><span className="knob" /></span>Think
             </button>
-            {s.health !== "ready" && <span className="nomodel"><span className="dot" aria-hidden />{s.health === "stopped" ? <button type="button" onClick={onStartModel}>Start model</button> : "Model " + s.health}</span>}
+            {s.health !== "ready" && <span className="nomodel"><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
+              : s.health === "stopped" ? (s.mode === "local" ? <button type="button" onClick={onStartModel}>Start model</button> : "Can't reach the LAN server")
+              : "Model " + s.health}</span>}
             {!metrics && <span className="muted foot-msg" title={msg}>{msg}</span>}  {/* the live metrics line above covers a running turn; msg only shows the final status */}
             {running && <button className="ask-btn" type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
               title="Stop calling tools and write the final answer now">{asked ? "Answering…" : "Answer now"}</button>}
