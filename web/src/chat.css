@@ -138,7 +138,6 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .empty h2{margin:.375rem 0 0;font-size:1.625rem;font-weight:500}
 .empty h2 .ic{width:1.5rem;height:1.5rem;margin-right:.625rem;vertical-align:-.2em;color:var(--accent-t)}  /* the app's prompt glyph inline with the text, not boxed above it: on a phone it stays on the first line when the heading wraps */
 .empty p{margin:0;max-width:30rem;color:var(--muted);text-wrap:pretty}
-.empty kbd{font:500 .75rem/1 var(--mono);padding:.2rem .4rem;border-radius:.3125rem;border:1px solid var(--edge);border-bottom-width:2px;background:var(--raised);color:var(--ink)}
 
 /* ---------- composer ---------- */
 .composer{position:relative;padding:.625rem var(--pad) 1.25rem}

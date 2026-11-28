@@ -256,9 +256,9 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         </>}
         <div className="nav-i nav-search hc">
           <Search />
-          <input ref={search} type="search" placeholder="Search (Ctrl+K)" title="Search (Ctrl+K)" aria-label="Search chats" autoComplete="off" value={q}
+          <input ref={search} type="search" placeholder="Search" aria-keyshortcuts="Control+K" title="Search (Ctrl+K)" aria-label="Search chats" autoComplete="off" value={q}
             onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === "Escape" && setQ("")} />
-          {q && <IconButton label="Clear search" className="iconbtn-s" onClick={() => setQ("")}><X className="ic-s" /></IconButton>}
+          {q ? <IconButton label="Clear search" className="iconbtn-s" onClick={() => setQ("")}><X className="ic-s" /></IconButton> : <kbd aria-hidden="true">Ctrl K</kbd>}
         </div>
       </nav>
 

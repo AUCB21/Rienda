@@ -302,6 +302,8 @@ Rules:
   for real failures (unreachable server, HTTP errors, provider messages).
 - **Context meter:** the largest part takes the card's status color (`--c`: amber, warn from 70%, bad from 90%); the
   others are `--ink2` at stepped opacity, so the main consumer leads.
+- **Key caps:** `kbd` in the empty state and the sidebar search is a small cap (mono, `--edge` border with a 2px
+  bottom, `--raised` fill); the sidebar's is 11px `--muted`. Context-menu keys stay plain muted mono.
 - **Mode indicator:** the chat header chip "Local · model", "LAN · host · model" or "Remote · Gemini · model". Remote
   adds the cloud icon and "Code and files you send leave this PC". It opens Settings › Model.
 - **Signature: the status LED.** A steady 6px amber dot (`.is-running .dot`) means "live": model running, SearXNG up,
