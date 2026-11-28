@@ -20,7 +20,7 @@ export default function Permissions({ p }: { p: P }) {
         <div className="rules">{allow.map((x, i) => (
           <div className="rule" key={i}><code title={[x, provText(meta?.["cmd:" + x])].filter(Boolean).join("\n")}>{x}</code>
             <IconButton label={"Revoke " + x} className="iconbtn-s" onClick={() => setPerms({ ...perms, [path]: { ...perms[path], allow: allow.filter((_, j) => j !== i) } })}><X /></IconButton></div>))}</div>
-        <Add ph="Add command prefix" onAdd={x => setPerms({ ...perms, [path]: { ...perms[path], allow: [...allow, x] } })} />
+        <Add ph="Add command prefix" onAdd={x => !allow.includes(x) && setPerms({ ...perms, [path]: { ...perms[path], allow: [...allow, x] } })} />
       </div>
     ))}
     <datalist id="projects">{p.s.projects.filter(x => x.path !== "*").map(x => <option key={x.path} value={x.path} />)}</datalist>
