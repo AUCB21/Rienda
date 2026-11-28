@@ -288,6 +288,7 @@ night (terminal logs, instrument readouts, a status LED). Chrome stays quiet; co
 | `--ok-t` `--warn-t` `--bad-t` | ok + 30% white, warn + 30% white, `#FF9393` | Lighter text forms of the status colors (diff counts, errors, Stop, denied approvals) |
 | `--scrim` `--shadow` | `rgba(3,4,7,.7)` `rgba(0,0,0,.6)` | Dialog backdrop; neutral black shadow of floating menus/dialogs |
 | `--eo` `--eio` | `cubic-bezier(.22,1,.36,1)` `cubic-bezier(.65,0,.35,1)` | `--eo` is the one easing for UI motion; `--eio` only for the activity sweep, sidebar width and list spotlight |
+| `--d-press` `--d-hover` `--d-close` `--d-open` `--d-enter` | `.1s` `.15s` `.15s` `.25s` `.3s` | Press, hover feedback, closing, opening/expanding, entering content |
 | `--pad` `--col` | `clamp(1rem,3vw,2.5rem)` `min(100%,56rem)` | Chat side gutter; thread/composer column width |
 | `--sans` `--mono` | Geist, Geist Mono (self-hosted variable woff2 in `web/public/fonts`) | Mono for labels, tool names, figures, logs |
 
