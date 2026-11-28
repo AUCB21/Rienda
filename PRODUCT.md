@@ -334,7 +334,7 @@ Rules:
   visible `.main` only while it runs, snapshots pinned top-left/top-right/top-center so they don't stretch and the page
   shows only its new snapshot. No width transition; a drag-resize stays instant; the phone drawers keep their slide;
   streaming updates stay outside transitions; all off under `prefers-reduced-motion`.
-- **Motion library (`motion`, `LazyMotion` + `domMax`, `m.*`, `<MotionConfig reducedMotion="user">` in `main.tsx`):**
+- **Motion library (`motion`, `LazyMotion` + `domMax` loaded lazily from `motion-features.ts` (-32 kB gzip in the main chunk), `m.*`, `<MotionConfig reducedMotion="user">` in `main.tsx`):**
   only for what CSS can't do: the composer popup's exit (`AnimatePresence`), the sliding tab highlight (`TabHl`, one
   `layoutId` per control: rail tabs, Settings mode switch) and sidebar chat reordering (`layout="position"` with
   `layoutDependency` = the row's index, so only a reorder animates, never a resize, a collapse or the first load; off
