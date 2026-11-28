@@ -176,7 +176,6 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 @media (hover: hover) { .pg-new:hover { opacity:1 } }
 .label { display:flex; align-items:center; justify-content:space-between; gap:.5rem; width:100%; min-height:2.25rem; margin-top:.75rem; padding:0 .625rem; border:0; border-radius:var(--r-md); background:none; font:500 .75rem/1 var(--mono); color:var(--muted); white-space:nowrap; cursor:pointer; transition:color var(--d-hover) var(--eo) }
 @media (hover: hover) { .label:hover { color:var(--ink2) } }
-.label-r { display:inline-flex; align-items:center; gap:.375rem }
 .side-empty { margin:0; padding:.25rem .625rem; font-size:.8125rem; color:var(--muted) }
 .chat { position:relative; min-width:0; border-radius:var(--r-md); transition:background var(--d-hover) var(--eo) }
 @media (hover: hover) { .chat:hover { background:var(--fill) } }
@@ -217,36 +216,12 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .cm-i small { color:var(--muted); font-size:.6875rem }
 .model { position:relative; overflow:hidden; display:flex; align-items:center; gap:.625rem; min-width:0; min-height:2.5rem; padding:.25rem .3125rem .25rem .625rem; border-radius:var(--r-md); transition:background var(--d-hover) var(--eo) }
 @media (hover: hover) { .model:hover { background:var(--fill) } }
-/* "Start model" spotlight: glow the list, label it, and light up every Start button */
-.list.is-spot { border-radius:var(--r-lg); animation:spot 1.1s var(--eio) infinite alternate }
-/* its label: a tooltip in the top layer (popover), anchored right of the list so the sidebar's overflow can't clip it */
-.model-list { anchor-name:--models }
-.tip { position:fixed; position-anchor:--models; inset:auto; left:anchor(right); top:anchor(top); margin:0 0 0 .75rem; padding:.375rem .75rem; border:0; border-radius:var(--r-sm); overflow:visible; background:var(--accent); color:var(--on-accent); font:500 .75rem/1rem var(--sans); white-space:nowrap; transition:opacity var(--d-close) var(--eo), translate var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
-.tip:not(:popover-open) { opacity:0; translate:-.25rem 0 }
-.tip:popover-open { transition:opacity var(--d-open) var(--eo), translate var(--d-spring) var(--spring), display var(--d-open) allow-discrete, overlay var(--d-open) allow-discrete }
-@starting-style { .tip:popover-open { opacity:0; translate:-.25rem 0 } }
-.tip::before { content:''; position:absolute; left:-.25rem; top:.625rem; width:.5rem; height:.5rem; background:inherit; transform:rotate(45deg) }
-.list.is-spot .btn-s:not(.btn-ic):not(:disabled) { border-color:var(--accent-t); background:var(--accent-s); color:var(--ink-hi) }
-.list.is-spot .btn-ic:not(:disabled) { background:var(--accent-s) }
-@keyframes spot { from { box-shadow:0 0 0 1px transparent } to { box-shadow:0 0 0 1px var(--accent) } }
 .model.is-running { background:color-mix(in srgb,var(--accent) 5%,transparent) }
-button.pick { width:100%; border-radius:var(--r-md); color:inherit; font:inherit; text-align:left }
-@media (hover: hover) { button.pick:hover { background:var(--fill) } }
-.pick[aria-pressed=true] .model-name { color:var(--ink-hi) }
-.model .flag { flex:1 0 100%; padding-left:.875rem; margin-top:-.375rem; font:.6875rem var(--sans); color:var(--muted) }  /* setup steps, not failures: neutral */
-.model.pick { flex-wrap:wrap; align-content:center; padding-block:.375rem }
 .model-name { flex:1; min-width:0; font:500 .8125rem/1.3 var(--mono); color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color var(--d-hover) var(--eo) }
 .is-running .model-name { color:var(--ink-hi) }
-.model.is-blocked .model-name, .model.is-blocked .dot { opacity:.45 }
 /* every Stop button (models, search engine, dev servers, the composer): --bad-t on a 12% red tint, sizes stay per button */
 button.stop:not(.btn-ic) { background:color-mix(in srgb,var(--bad) 12%,transparent); color:var(--bad-t) }
 @media (hover: hover) { button.stop:not(.btn-ic):hover:not(:disabled) { background:color-mix(in srgb,var(--bad) 20%,transparent); color:var(--bad-t) } }
-.btn-s.btn-ic { width:var(--h-s); padding:0; display:grid; place-items:center; color:var(--ok) }  /* status icon (play/stop in sidebar rows): no box, no tint; hover brightens its own color */
-.btn-s.btn-ic.stop { color:var(--bad) }
-@media (hover: hover) { .btn-s.btn-ic:hover:not(:disabled) { filter:brightness(1.3) } }
-.btn-ic .ic { width:.875rem; height:.875rem }
-.loadbar { position:absolute; left:0; right:0; bottom:0; height:2px; overflow:hidden; background:color-mix(in srgb,var(--warn) 12%,transparent) }
-.loadbar::after { content:''; position:absolute; top:0; bottom:0; left:0; width:40%; background:var(--warn); animation:sweep 1.1s var(--eio) infinite }
 .side-dot { display:grid; place-items:center; height:2.25rem }
 .side-foot { display:flex; gap:.25rem; width:100%; margin-top:auto; padding-top:.75rem }
 .side-foot .iconbtn { width:2.75rem; height:2.5rem }
@@ -395,8 +370,8 @@ dialog.preview { width:min(1100px,92dvw); height:88dvh } .preview > div { flex:1
 /* things that appear from nothing grow from height 0 (Chromium; elsewhere they just show). Not the .acc accordions: grid rows already animate everywhere */
 :root { interpolate-size:allow-keywords }
 .test-out:empty { display:none }
-.test-out, .spane .error, .model .flag { overflow:clip; transition:height var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
-@starting-style { .test-out, .spane .error, .model .flag { height:0; opacity:0 } }
+.test-out, .spane .error { overflow:clip; transition:height var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
+@starting-style { .test-out, .spane .error { height:0; opacity:0 } }
 /* tooltips (Chromium interest invokers, see tip() in ui.tsx): opens after .5s, closes quickly; anchored above its button, flips below at the viewport edge */
 [interestfor] { interest-delay:.5s .1s }
 body:has(#tip:popover-open) [interestfor] { interest-delay-start:0s }  /* while a tip is up, the neighbour's tip comes at once (and slides there: Tip in ui.tsx) */
@@ -457,12 +432,10 @@ html.vt-swap::view-transition-new(root), ::view-transition-new(.vt-swap) { anima
 /* reduced motion: the loading bar stays visible but still (the seconds counter shows progress), nothing slides */
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important }
-  .loadbar::after { width:100%; opacity:.5 }
   .glow { display:none }
   .swt-out { display:none }
   :is(button, a.btn, .iconbtn, .btn-s, .ask-btn, .run, .jump):active { scale:none !important }
   @supports (animation-timeline: scroll()) { .side, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
-  .list.is-spot { box-shadow:0 0 0 1px var(--accent-t) }
 }
 /* right panel: tabs, meters, key-value rows */
 .tabs { display:flex; gap:.25rem; padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }

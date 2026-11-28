@@ -224,21 +224,6 @@ export default function App() {
     it.chosen = it.options![v];
     setLive(l => l && { ...l });
   };
-  const startModel = () => {  // expand the sidebar and Models section, focus the first Start button
-    if (!narrow) localStorage.setItem("sidebar", "false");
-    setCollapsed(false);
-    setTimeout(() => {
-      const sec = document.getElementById("models")!, label = sec.querySelector<HTMLElement>(".label")!;
-      if (label.getAttribute("aria-expanded") === "false") label.click();
-      setTimeout(() => {  // after the section un-inerts; focusVisible so a mouse click still shows the ring
-        sec.scrollIntoView({ block: "nearest" });
-        const list = sec.querySelector(".list")!, tip = document.getElementById("model-tip")!;
-        const off = () => { list.classList.remove("is-spot"); tip.hidePopover(); removeEventListener("pointerdown", off, true); };
-        list.classList.add("is-spot"); tip.showPopover(); addEventListener("pointerdown", off, true); setTimeout(off, 8000);  // spotlight until the next click
-        sec.querySelector<HTMLElement>(".btn-s:not(:disabled)")?.focus({ focusVisible: true } as FocusOptions);
-      });
-    });
-  };
   // text only for small non-binary files (content-type is unreliable: .ts maps to video/mp2t); images and html render from the url
   const openFile = async (name: string, url: string) => {
     let text: string | null = null;
@@ -382,12 +367,12 @@ export default function App() {
       <div className="glow" ref={glow} aria-hidden />
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed}
         onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closeSettings() : openSettings(); }} settingsOpen={!!route} refresh={refresh}
-        projectOf={projectOf} onNewIn={pick(newChatIn)} ml={ml} onSaved={onSaved} />
+        projectOf={projectOf} onNewIn={pick(newChatIn)} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag to resize, double-click to reset" {...resizer("side", 14, 1)} />}
       {route && <Settings s={s} ml={ml} onSaved={onSaved} onSide={flip} sideOpen={!collapsed} />}
       <ViewTransition default="vt-swap"><Chat ml={ml} onSaved={onSaved} s={s} hidden={!!route} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
-          queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onStartModel={startModel} onFile={openFile}
+          queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onFile={openFile}
           metrics={running && live?.chat === chat ? metrics : null} onClear={clear} busy={busy}
           onUndo={(project, ref) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message))}
           sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} /></ViewTransition>

@@ -2,9 +2,8 @@ import { IconButton, IconSwap, SwapText, tip, vt } from "./ui";
 import { m } from "motion/react";
 import { OPEN } from "./motion";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { base, get, ModelList, pickModel, post, Queued, SearchHit, Status } from "./api";
-import { openSettings } from "./settings/route";
-import Dialog, { Check, Chevron, Folder, Moon, More, Play, Plus, Search, Sidebar as SidebarIcon, Sliders, Stop, Sun, Terminal, X } from "./Dialog";
+import { base, get, post, Queued, SearchHit, Status } from "./api";
+import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as SidebarIcon, Sliders, Sun, Terminal, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
 
@@ -13,7 +12,6 @@ type Props = {
   onToggle: () => void; onOpen: (id: string | null) => void; onDelete: (id: string) => void;
   onSettings: () => void; settingsOpen: boolean; refresh: () => void;
   projectOf: (id: string) => string | null; onNewIn: (path: string | null) => void;
-  ml?: ModelList; onSaved: () => void;  // the model list outside Local; a selection is a settings save
 };
 
 type Project = Status["projects"][0];
@@ -33,11 +31,10 @@ function ThemeBtn() {
   return <IconButton label={label} onClick={() => { localStorage.theme = light ? "dark" : "light"; apply(!light); }}><IconSwap on={light} a={<Sun />} b={<Moon />} /></IconButton>;
 }
 
-function Section({ id, title, right, open, onToggle, extra, children }: { id?: string; title: string; right?: string; open: boolean; onToggle: () => void; extra?: ReactNode; children: ReactNode }) {
+function Section({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   const chev = <Chevron className="sec-chev" />;
-  return <div id={id} className={"sec hc" + (open ? " is-open" : "")}>
-    <button className="label" aria-expanded={open} onClick={onToggle}><span>{title}</span>{right ? <span className="label-r">{right}{chev}</span> : chev}</button>
-    {extra}
+  return <div className={"sec hc" + (open ? " is-open" : "")}>
+    <button className="label" aria-expanded={open} onClick={onToggle}><span>{title}</span>{chev}</button>
     <div className="acc"><div className="acc-in" inert={!open}>{children}</div></div>
   </div>;
 }
@@ -163,30 +160,15 @@ function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: st
   </Dialog>;
 }
 
-export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, onToggle, onOpen, onDelete, onSettings, settingsOpen, refresh, projectOf, onNewIn, ml, onSaved }: Props) {
+export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, onToggle, onOpen, onDelete, onSettings, settingsOpen, refresh, projectOf, onNewIn }: Props) {
   const [newProj, setNewProj] = useState(false);  // the "New project" modal is open
-  const [modelMsg, setModelMsg] = useState("");
-  const [loadSince, setLoadSince] = useState<number | null>(null);
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem("folded") ?? "[]"));  // project paths ("" = No project) collapsed by the user
-  const [secs, setSecs] = useState<Record<string, boolean>>({ models: true, engine: true });  // open Section flags; kept here so a section that comes and goes (archived) keeps its state
+  const [secs, setSecs] = useState<Record<string, boolean>>({});  // open Section flags; kept here so a section that comes and goes (archived) keeps its state
   const sec = (k: string, force = false) => ({ open: force || !!secs[k], onToggle: () => setSecs({ ...secs, [k]: !secs[k] }) });  // force: open regardless (searching)
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);  // only one chat menu open at a time
   const [renaming, setRenaming] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
-  if (s.health === "loading" && !loadSince) setLoadSince(Date.now());
-  if (s.health !== "loading" && loadSince) setLoadSince(null);
-  // a clicked start/stop shows at once and holds until the polled status catches up (the server takes a moment to bind its port; docker is slow)
-  const [pend, setPend] = useState<{ key: string; at: number } | null>(null);
-  const settled = pend && ({ stop: s.health === "stopped", "sx:up": s.searxng === "up", "sx:down": s.searxng === "down" }[pend.key] ?? s.health !== "stopped");
-  if (pend && (settled || Date.now() - pend.at > 200_000)) setPend(null);  // a cold Docker Desktop start can take up to 180 s
-  const act = async (key: string, url: string, body?: object) => {
-    setPend({ key, at: Date.now() }); setModelMsg("");
-    const r = await post(url, body).catch((e: Error) => ({ error: e.message }));
-    const err = r.error || (/ERROR/.test(r.output ?? "") ? r.output : "");  // taskkill's SUCCESS lines are noise; only a failure is worth showing
-    if (err) { setPend(null); setModelMsg(err); }
-    refresh();
-  };
   // the open chat is highlighted (an unsaved new one gets its own row)
   // unsaved chats (no answer yet) aren't on the server's list: show the open one and a running one, so a run you switched away from stays reachable
   const unsaved = [...new Set([chat, liveChat])].filter((id): id is string => !!id && !s.chats.some(c => c.id === id));
@@ -235,14 +217,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
       meta={h ? <>{h.snippet.split(/\[(.*?)\]/).map((p, i) => i % 2 ? <mark key={i}>{p}</mark> : p)}</> : meta}
       onOpen={() => open(c)} onMenu={saved ? (x, y) => openMenu(c.id, x, y) : undefined} onRename={v => rename(c, v)} />;
   };
-  const state = s.health.split(" ")[0], local = s.mode === "local";
-  const choose = async (id: string) => {  // LAN and Remote: the selected model is a setting of the mode
-    setModelMsg("");
-    const r = await pickModel(id).catch((e: Error) => ({ error: e.message }));
-    if (r.error) setModelMsg(r.error);
-    onSaved();
-  };
-  const stop = () => act("stop", "/api/stop");
+  const state = s.health.split(" ")[0];
   const openSearch = () => { onToggle(); setTimeout(() => search.current?.focus()); };
 
   return (
@@ -298,60 +273,6 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
       {archived.length > 0 && <Section title={`Archived (${archived.length})`} {...sec("arch", !!q)}>
         <div className="list">{archived.map(rowOf)}</div>
       </Section>}
-
-      <Section id="models" title="Models" right={s.health === "not set up" ? s.health : state} {...sec("models")} extra={local && <div id="model-tip" className="tip" popover="manual">Pick a model to start</div>}>
-        {!local ? <div className="list model-list">  {/* LAN and Remote: the mode's list; a click selects. Nothing to start or stop */}
-          {ml?.mode !== s.mode ? <p className="side-empty">Loading…</p> : ml.error ? <p className="side-empty">{ml.error.startsWith("LAN_URL is not set") ? "No server URL yet" : ml.error}</p>
-            : ml.models.map(m => {
-              const on = m.id === s.model, need = s.mode === "lan" && m.context == null;  // a LAN model needs its context window first (Settings > Model); Remote reads it from the provider
-              return <button key={m.id} type="button" className={"model pick" + (on && s.health === "ready" ? " is-running" : "")} aria-pressed={on}
-                onClick={() => need ? openSettings("model") : choose(m.id)}>
-                <span className="dot" aria-hidden="true" /><span className="model-name" title={m.id}>{m.id}</span>
-                {m.key_missing && <small className="flag">key missing</small>}{need && <small className="flag">needs context</small>}
-              </button>;
-            })}
-          {ml?.mode === s.mode && !ml.error && !ml.models.length && <p className="side-empty">{s.mode === "lan" ? "The server lists no models" : "No models in your list"}</p>}
-          {modelMsg && <p className="side-empty">{modelMsg}</p>}
-          <button type="button" className="cm-i" onClick={() => openSettings("model")}><span>Manage models</span></button>
-        </div> : <div className="list model-list">
-          {s.models.map(m => {
-            const file = base(m), on = m === s.running, starting = pend?.key === "start:" + m, stopping = on && pend?.key === "stop";
-            const ready = on && s.health === "ready" && !stopping, loading = (on && state === "loading") || starting;
-            const blocked = !on && !starting && (s.health !== "stopped" || !!pend);
-            return (
-              <div key={m} className={"model" + (ready ? " is-running" : "") + (loading ? " is-loading" : "") + (blocked ? " is-blocked" : "")}
-                title={loading && loadSince ? `loading… ${Math.round((Date.now() - loadSince) / 1000)} s` : undefined}>
-                <span className="dot" aria-hidden="true" />
-                <span className="model-name" title={m}>{file}</span>
-                {on && !starting ? <button className="btn-s btn-ic stop" aria-label={(stopping ? "Stopping " : "Stop ") + file} {...tip(stopping ? "Stopping…" : "Stop", stopping)} disabled={stopping} onClick={stop}><Stop /></button>
-                  : <button className="btn-s btn-ic" aria-label={(starting ? "Starting " : "Start ") + file} {...tip(starting ? "Starting…" : "Start", s.health !== "stopped" || !!pend)} disabled={s.health !== "stopped" || !!pend}
-                      onClick={() => act("start:" + m, "/api/start", { script: m })}><Play /></button>}
-                {(loading || stopping) && <span className="loadbar" aria-hidden="true" />}
-              </div>
-            );
-          })}
-          {!s.models.length && <p className="side-empty">No .sh launchers found in llama/</p>}
-          {s.health !== "stopped" && !s.running && <div className="row"><button className="btn-s stop" onClick={stop}>Stop model</button>
-            <span className="side-empty">not started from this list</span></div>}
-          {modelMsg && <p className="side-empty">{modelMsg}</p>}
-        </div>}
-      </Section>
-
-      <Section title="Search engine" {...sec("engine")}>
-        <div className="list">
-          {(() => {
-            const sx = pend?.key.startsWith("sx:") ? pend.key : null, up = s.searxng === "up";
-            return <div className={"model" + (up && !sx ? " is-running" : "") + (sx ? " is-loading" : "")}>
-              <span className="dot" aria-hidden="true" />
-              <span className="model-name" title={s.searxng}>searxng</span>
-              {(() => { const label = sx === "sx:up" ? "Starting…" : sx === "sx:down" ? "Stopping…" : up ? "Stop" : "Start"; return (
-              <button className={"btn-s btn-ic" + (up ? " stop" : "")} aria-label={label + " search engine"} {...tip(label, !!sx)} disabled={!!sx}
-                onClick={() => up ? act("sx:down", "/api/searxng/stop") : act("sx:up", "/api/searxng/start")}><IconSwap on={!up} a={<Stop />} b={<Play />} /></button>); })()}
-              {sx && <span className="loadbar" aria-hidden="true" />}
-            </div>;
-          })()}
-        </div>
-      </Section>
 
       {newProj && <NewProject root={s.roots.local} onClose={() => setNewProj(false)} onDone={p => { setNewProj(false); onNewIn(p); }} />}
       {menuChat && menu && <ChatMenu key={menu.id} c={menuChat} x={menu.x} y={menu.y} canDelete={!!menuChat.count && menuChat.id !== liveChat}
