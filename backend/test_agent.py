@@ -1168,11 +1168,11 @@ assert [r.full_url for r in wreqs] == ["https://generativelanguage.googleapis.co
 assert llm.active()["context"] == llm.window("gemini", "gemini-3.8-flash") == 1048576 and len(wreqs) == 1  # cached per process
 wanswer[0] = {"inputTokenLimit": 32768}
 assert llm.window("gemini", "gemini-x") == 32768 and len(wreqs) == 2 and llm.WINDOWS == {("gemini", "gemini-3.8-flash"): 1048576, ("gemini", "gemini-x"): 32768}  # per (provider, id)
-for ans, msg in [(urllib.error.HTTPError("u", 403, "x", {}, io.BytesIO(b"permission denied")), "gemini model gemini-y: HTTP 403: permission denied"), (urllib.error.URLError("down"), "can't reach gemini to read the context window of gemini-y"),
+for ans, msg in [(urllib.error.HTTPError("u", 403, "x", {}, io.BytesIO(b"permission denied")), "permission denied"), (urllib.error.URLError("down"), "can't reach gemini to read the context window of gemini-y"),
                  ({"name": "models/gemini-y"}, "gemini gave no context window for gemini-y"), ({"inputTokenLimit": "8"}, "gave no context window"), ({"inputTokenLimit": 0}, "gave no context window")]:
     wanswer[0] = ans
     try: llm.window("gemini", "gemini-y")
-    except AssertionError as e: assert msg in str(e) and "g1" not in str(e), str(e)
+    except (AssertionError, llm.ProviderError) as e: assert msg in str(e) and "g1" not in str(e), str(e)
     else: raise SystemExit(f"no error for {ans}")
 assert ("gemini", "gemini-y") not in llm.WINDOWS  # a failure isn't cached
 for p in ("anthropic", "openai"): refuses(lambda: llm.window(p, "m"), f"no context-window source for {p} yet")
@@ -1434,9 +1434,26 @@ FakeOpenAI.replies[:] = [(429, {"error": {"message": "free tier exhausted"}})]
 refuses(lambda: main.api_test(what="model"), "free tier exhausted")
 seen.append(llm.LAST["error"])
 llm.WINDOWS.clear(); wanswer[0] = urllib.error.HTTPError("u", 403, "x", {}, io.BytesIO(b"permission denied"))
-refuses(lambda: main.api_test(what="model"), "gemini model gemini-3.8-flash: HTTP 403: permission denied")
+refuses(lambda: main.api_test(what="model"), "permission denied")
 try: main.api_test(what="model")
 except AssertionError as e: seen.append(str(e))
+NOPE = "Model is not found: models/gemini-nope for api version v1beta"  # a bad model id: Gemini's 404 shows its message only, in Test, status and a run's error event
+nf = {"error": {"code": 404, "message": NOPE, "status": "NOT_FOUND"}}
+config.save_settings({"model": "gemini-nope", "models": [{"id": "gemini-nope", "provider": "gemini"}]})
+llm.WINDOWS.clear(); llm.LAST["error"] = None
+wanswer[0] = urllib.error.HTTPError("u", 404, "x", {}, io.BytesIO(json.dumps(nf, indent=2).encode()))
+try: main.api_test(what="model")
+except AssertionError as e: assert str(e) == NOPE, str(e)
+else: raise SystemExit("no error")
+assert main.status()["last_error"] == NOPE and not llm.WINDOWS
+wanswer[0] = urllib.error.HTTPError("u", 404, "x", {}, io.BytesIO(json.dumps(nf).encode()))
+out = asyncio.run(run_events())
+assert json.dumps(NOPE)[1:-1] in out and "AssertionError" not in out and "HTTP 404" not in out and "g-secret" not in out and not llm.WINDOWS, out
+wanswer[0] = urllib.error.HTTPError("u", 400, "x", {}, io.BytesIO(b"<html>bad gateway</html>"))
+try: llm.window("gemini", "gemini-nope")
+except llm.ProviderError as e: assert str(e) == "<html>bad gateway</html>" == llm.LAST["error"]
+else: raise SystemExit("no error")
+config.save_settings({"model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini"}]})
 llm.urlopen = lu
 llm.PROVIDERS["gemini"]["url"] = real_gemini
 config.ENV.pop("GEMINI_API_KEY")

@@ -21,18 +21,26 @@ class ProviderError(Exception):  # a provider's error answer (400 context length
     pass
 
 
-def verbatim(e):  # the provider's message: a JSON body's error.message, else the response text (the SDK's e.message adds "Error code: N - "). Gemini's body is a list: [{"error": {...}}]
-    b = e.body[0] if isinstance(e.body, list) and e.body else e.body
+def message(body, text):  # the provider's message: a JSON body's error.message, else the response text (the SDK's e.message adds "Error code: N - "). Gemini's body is a list: [{"error": {...}}]
+    b = body[0] if isinstance(body, list) and body else body
     b = b.get("error", b) if isinstance(b, dict) else b
-    return b["message"] if isinstance(b, dict) and isinstance(b.get("message"), str) and b["message"] else e.response.text
+    return b["message"] if isinstance(b, dict) and isinstance(b.get("message"), str) and b["message"] else text
+
+
+def verbatim(e):
+    return message(e.body, e.response.text)
 
 
 LAST = {"error": None}  # the newest provider error, until the next success: status shows it beside the mode
 
 
 def fail(e):
-    LAST["error"] = verbatim(e)
-    return ProviderError(LAST["error"])
+    return report(verbatim(e))
+
+
+def report(msg):  # show a provider's message beside the mode chip and return it as the error to raise
+    LAST["error"] = msg
+    return ProviderError(msg)
 
 
 START_RATIO = 1 / 3.5  # tokens per char before a model's first call has been measured
@@ -90,7 +98,10 @@ def window(provider, model_id):  # a Remote model's context window, fixed by its
             with urlopen(req, timeout=5) as r:
                 n = json.load(r).get("inputTokenLimit")
         except HTTPError as x:
-            raise AssertionError(f"{provider} model {model_id}: HTTP {x.code}: {x.read().decode(errors='replace')[:300]}") from None
+            text = x.read().decode(errors="replace")
+            try: body = json.loads(text)
+            except ValueError: body = None
+            raise report(message(body, text)) from None  # the provider's answer, as a chat call's error is
         except OSError:
             raise AssertionError(f"can't reach {provider} to read the context window of {model_id}") from None
         assert type(n) is int and n >= 1, f"{provider} gave no context window for {model_id}"

@@ -491,8 +491,9 @@ def api_models_fetch(provider: str = Body(embed=True)):  # "Fetch from provider"
 
 
 async def test_model():  # LAN and Remote: a 16-token reply through the client; model, context, latency and tok/s from the reported usage (left out when the server reports none)
-    a, usage, t = llm.active(), {}, time.monotonic()
+    usage, t = {}, time.monotonic()
     try:
+        a = llm.active()  # inside: its window lookup can raise the provider's own error
         async with llm.client(a) as cl:
             await llm.complete(cl, a, [{"role": "user", "content": "Say hi."}], usage=usage, max_tokens=16)
     except APIConnectionError:
