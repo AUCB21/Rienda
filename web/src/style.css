@@ -362,6 +362,9 @@ dialog.preview { width:min(1100px,92dvw); height:88dvh } .preview > div { flex:1
   .side.collapsed { display:none }
   .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:1rem 0 2rem -1rem var(--shadow); animation:drawer .3s var(--eo) }
 }
+/* view transitions (theme, Settings routes, chat switch): the root crossfade uses the shared duration and easing */
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration:var(--d-open); animation-timing-function:var(--eo) }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important } }
 /* reduced motion: the loading bar stays visible but still (the seconds counter shows progress), nothing slides */
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important }

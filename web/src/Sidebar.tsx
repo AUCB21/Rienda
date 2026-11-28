@@ -1,4 +1,4 @@
-import { IconButton } from "./ui";
+import { IconButton, vt } from "./ui";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { base, get, ModelList, post, Queued, SearchHit, Status } from "./api";
 import { openSettings } from "./settings/route";
@@ -21,7 +21,7 @@ const tagOf = (i?: Project) => i?.trusted ? "trusted" : i?.writable ? "writable"
 // follows the OS light/dark setting until the user picks one (kept in localStorage.theme); index.html sets the first paint
 function ThemeBtn() {
   const [light, setLight] = useState(() => document.documentElement.dataset.theme === "light");
-  const apply = (l: boolean) => { document.documentElement.dataset.theme = l ? "light" : "dark"; setLight(l); };
+  const apply = (l: boolean) => vt(() => { document.documentElement.dataset.theme = l ? "light" : "dark"; setLight(l); });
   useEffect(() => {
     const q = matchMedia("(prefers-color-scheme: light)"), f = () => localStorage.theme || apply(q.matches);
     q.addEventListener("change", f);
