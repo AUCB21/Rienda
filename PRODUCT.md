@@ -345,7 +345,7 @@ Rules:
 - **Tooltips:** where the browser has interest invokers (Chromium: `interestForElement` in `HTMLButtonElement`), buttons
   that used `title` as a tooltip get `interestfor="tip"` + `data-tip` (`tip()` in `ui.tsx`; `IconButton` does it) and one
   `#tip` popover (`<Tip />` in `App.tsx`) shows it above the button (`position-area: top`, flips below), `--raised` +
-  `--line`, sans 12, fade + 2px rise at `--d-hover`, open delay .5 s / close .1 s (`interest-delay`). Elsewhere the native
+  `--line`, sans 12, fade + 2px rise at `--d-hover`, open delay .5 s / close .1 s (`interest-delay`). Elsewhere, and on disabled buttons (`tip(text, off)`), the native
   `title` stays; inputs, truncated-text and path titles keep `title`. Buttons keep their `aria-label` as the accessible name.
 - **Exits:** dialogs, menus and the model tip fade/scale out on close (`--d-close`) and in on open (`--d-open`) via
   `@starting-style` + `allow-discrete`; `Dialog` and the sidebar menu wait for the exit before unmounting.

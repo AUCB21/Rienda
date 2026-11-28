@@ -323,8 +323,8 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
                 title={loading && loadSince ? `loading… ${Math.round((Date.now() - loadSince) / 1000)} s` : undefined}>
                 <span className="dot" aria-hidden="true" />
                 <span className="model-name" title={m}>{file}</span>
-                {on && !starting ? <button className="btn-s btn-ic stop" aria-label={(stopping ? "Stopping " : "Stop ") + file} {...tip(stopping ? "Stopping…" : "Stop")} disabled={stopping} onClick={stop}><Stop /></button>
-                  : <button className="btn-s btn-ic" aria-label={(starting ? "Starting " : "Start ") + file} {...tip(starting ? "Starting…" : "Start")} disabled={s.health !== "stopped" || !!pend}
+                {on && !starting ? <button className="btn-s btn-ic stop" aria-label={(stopping ? "Stopping " : "Stop ") + file} {...tip(stopping ? "Stopping…" : "Stop", stopping)} disabled={stopping} onClick={stop}><Stop /></button>
+                  : <button className="btn-s btn-ic" aria-label={(starting ? "Starting " : "Start ") + file} {...tip(starting ? "Starting…" : "Start", s.health !== "stopped" || !!pend)} disabled={s.health !== "stopped" || !!pend}
                       onClick={() => act("start:" + m, "/api/start", { script: m })}><Play /></button>}
                 {(loading || stopping) && <span className="loadbar" aria-hidden="true" />}
               </div>
@@ -345,7 +345,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
               <span className="dot" aria-hidden="true" />
               <span className="model-name" title={s.searxng}>searxng</span>
               {(() => { const label = sx === "sx:up" ? "Starting…" : sx === "sx:down" ? "Stopping…" : up ? "Stop" : "Start"; return (
-              <button className={"btn-s btn-ic" + (up ? " stop" : "")} aria-label={label + " search engine"} {...tip(label)} disabled={!!sx}
+              <button className={"btn-s btn-ic" + (up ? " stop" : "")} aria-label={label + " search engine"} {...tip(label, !!sx)} disabled={!!sx}
                 onClick={() => up ? act("sx:down", "/api/searxng/stop") : act("sx:up", "/api/searxng/start")}>{up ? <Stop /> : <Play />}</button>); })()}
               {sx && <span className="loadbar" aria-hidden="true" />}
             </div>;

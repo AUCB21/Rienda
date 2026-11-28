@@ -13,7 +13,8 @@ export const vt = (f: () => void, cls?: string) => vtRaw(() => flushSync(f), cls
 // styled tooltips: Chromium's interest invokers (a button with interestfor shows the shared #tip popover on hover/focus, after a delay); elsewhere the native title
 const HAS_INTEREST = "interestForElement" in HTMLButtonElement.prototype;
 // returned as a loose record because React's types don't know interestfor; the button keeps its aria-label or visible text as its name, so the tip adds nothing for screen readers
-export const tip = (text?: string): Record<string, string> => text == null ? {} : HAS_INTEREST ? { interestfor: "tip", "data-tip": text } : { title: text };
+// off = the button is disabled: interest invokers don't fire on disabled buttons, so they keep the native title
+export const tip = (text?: string, off?: boolean): Record<string, string> => text == null ? {} : HAS_INTEREST && !off ? { interestfor: "tip", "data-tip": text } : { title: text };
 // the one tooltip element (mounted once, in App); the interest event says which button asked, its data-tip is the text
 export function Tip() {
   const ref = useRef<HTMLDivElement>(null);
@@ -29,4 +30,4 @@ export function Tip() {
 
 // icon-only button: label doubles as aria-label and tooltip unless a separate title is given
 export const IconButton = ({ label, title = label, className = "", ...p }: { label: string; title?: string; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) =>
-  <button {...p} {...tip(title)} className={"iconbtn" + (className && " " + className)} aria-label={label} />;
+  <button {...p} {...tip(title, p.disabled)} className={"iconbtn" + (className && " " + className)} aria-label={label} />;

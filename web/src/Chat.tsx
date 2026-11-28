@@ -462,8 +462,8 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
               : "Model " + s.health}</span>}
             {!metrics && <span className="muted foot-msg" title={msg}>{msg}</span>}  {/* the live metrics line above covers a running turn; msg only shows the final status */}
             {running && <button className="ask-btn" type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
-              {...tip("Stop calling tools and write the final answer now")}>{asked ? "Answering…" : "Answer now"}</button>}
-            <button className={"run" + (running ? " stop" : "")} type="button" {...tip(running ? "Stop (Esc)" : undefined)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
+              {...tip("Stop calling tools and write the final answer now", asked)}>{asked ? "Answering…" : "Answer now"}</button>}
+            <button className={"run" + (running ? " stop" : "")} type="button" {...tip(running ? "Stop (Esc)" : undefined, !chat)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
               {running ? <Stop className="ic-s" /> : <ArrowUp className="ic-s" />}{running ? "Stop" : "Run"}
             </button>
           </div>
