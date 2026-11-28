@@ -180,6 +180,8 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .nomodel button{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .run{margin-left:auto;display:inline-flex;align-items:center;gap:.5rem;min-height:2.5rem;padding:0 1rem 0 .875rem;border-radius:max(var(--r-xs),calc(var(--r-xl) - .6875rem));border:0;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:500;cursor:pointer;transition:scale var(--rel),box-shadow var(--d-hover) var(--eo),background var(--d-hover) var(--eo),color var(--d-hover) var(--eo)}
 @media (hover:hover){.run:not(.stop):hover:not(:disabled){background:var(--accent-t)}}
+.run .ic-s{transition:translate var(--d-hover) var(--eo)}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){.run:not(.stop):hover:not(:disabled) .ic-s{translate:0 -2px}}
 .run:active:not(:disabled){scale:.97;--rel:var(--d-press) var(--eo)}
 .run:disabled{background:var(--fill-3);color:var(--muted);cursor:not-allowed}
 

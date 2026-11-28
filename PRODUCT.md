@@ -304,6 +304,7 @@ of the text color (`color-mix(in oklch, var(--ink) N%, transparent)`) so they si
 `--line-ui` stays opaque.
 
 Rules:
+- **Run arrow:** the composer Run arrow lifts 2px on hover (`--d-hover` `--eo`), not when disabled or in the Stop state.
 - **Faded scroll edges:** the sidebar (`.side`), the right panel (`.rail`), the composer popup (`.pop`) and `pre.code`
   fade 24px (16px, horizontal for code) where more content is out of view: a mask whose `--fade-s` / `--fade-e` are
   driven by `animation-timeline: scroll(self)`, so a fade shows only on a side that can still scroll. Without support, no
@@ -365,7 +366,7 @@ Rules:
 - **Tooltips:** where the browser has interest invokers (Chromium: `interestForElement` in `HTMLButtonElement`), buttons
   that used `title` as a tooltip get `interestfor="tip"` + `data-tip` (`tip()` in `ui.tsx`; `IconButton` does it) and one
   `#tip` popover (`<Tip />` in `App.tsx`) shows it above the button (`position-area: top`, flips below), `--raised` +
-  `--line`, sans 12, fade + 2px rise at `--d-hover`, open delay .5 s / close .1 s (`interest-delay`). Elsewhere, and on disabled buttons (`tip(text, off)`), the native
+  `--line`, sans 12, fade + 2px rise at `--d-hover`, open delay .5 s / close .1 s (`interest-delay`); while a tip is open the start delay is 0 and the tip slides to the next button (`Tip` FLIPs its position on the `interest` event, `--d-open` `--eo`; first show keeps the fade). Elsewhere, and on disabled buttons (`tip(text, off)`), the native
   `title` stays; inputs, truncated-text and path titles keep `title`. Buttons keep their `aria-label` as the accessible name.
 - **Exits:** dialogs, menus and the model tip fade/scale out on close (`--d-close`) and in on open (`--d-open`) via
   `@starting-style` + `allow-discrete`; `Dialog` and the sidebar menu wait for the exit before unmounting.

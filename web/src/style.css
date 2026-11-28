@@ -361,6 +361,7 @@ dialog.preview { width:min(1100px,92dvw); height:88dvh } .preview > div { flex:1
 @starting-style { .test-out, .spane .error, .model .flag { height:0; opacity:0 } }
 /* tooltips (Chromium interest invokers, see tip() in ui.tsx): opens after .5s, closes quickly; anchored above its button, flips below at the viewport edge */
 [interestfor] { interest-delay:.5s .1s }
+body:has(#tip:popover-open) [interestfor] { interest-delay-start:0s }  /* while a tip is up, the neighbour's tip comes at once (and slides there: Tip in ui.tsx) */
 #tip { position:fixed; inset:auto; position-area:top; position-try-fallbacks:flip-block; margin:6px 0; width:max-content; max-width:18rem; padding:.25rem .5rem; overflow:visible; pointer-events:none; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--raised); color:var(--ink); font:400 .75rem/1.35 var(--sans); box-shadow:0 .5rem 1rem -.5rem var(--shadow);
   transition:opacity var(--d-hover) var(--eo), translate var(--d-hover) var(--eo), display var(--d-hover) allow-discrete, overlay var(--d-hover) allow-discrete }
 #tip:not(:popover-open) { opacity:0; translate:0 2px }

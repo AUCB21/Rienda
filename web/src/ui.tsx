@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type Ref } from "react";
 import { flushSync } from "react-dom";
+import { EASE, OPEN } from "./motion";
 
 // runs a change inside a view transition. cls goes on <html> for the transition's length, so CSS can name elements or restyle the snapshots only then. Without support: just runs it
 export const vtRaw = (f: () => void | Promise<void>, cls?: string) => {
@@ -21,7 +22,15 @@ export function Tip() {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const f = (e: Event) => { el.textContent = (e as Event & { source: HTMLElement }).source.dataset.tip ?? ""; };
+    // already open when the pointer hops to a neighbour: FLIP the tip from where it was (measure, let it re-anchor and resize, animate the difference). First show keeps the CSS fade
+    const f = (e: Event) => {
+      const was = el.matches(":popover-open") && !matchMedia("(prefers-reduced-motion: reduce)").matches ? el.getBoundingClientRect() : null;
+      el.textContent = (e as Event & { source: HTMLElement }).source.dataset.tip ?? "";
+      if (was) requestAnimationFrame(() => {
+        const now = el.getBoundingClientRect();
+        el.animate({ translate: [`${was.left - now.left}px ${was.top - now.top}px`, "0 0"] }, { duration: OPEN.duration * 1000, easing: `cubic-bezier(${EASE})` });
+      });
+    };
     el.addEventListener("interest", f);
     return () => el.removeEventListener("interest", f);
   }, []);
