@@ -182,12 +182,12 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
   }, [q]);
   const hitOf = (id: string) => hits.find(h => h.chat === id);
   const shown = rows.filter(c => c.title.toLowerCase().includes(q.toLowerCase()) || hitOf(c.id));
-  // project groups (and "No project", null) that hold chats, ordered by their newest chat (rows is newest first); projects without chats
+  // project groups that hold chats, ordered by their newest chat (rows is newest first), then "No project" (null) last; projects without chats
   // fold into "Other projects". Archived chats stay in their own group at the bottom.
   const projs = [...new Set([...s.projects.map(p => p.path), ...rows.map(c => projectOf(c.id)).filter((p): p is string => !!p)])];
   const members = (p: string | null) => shown.filter(c => !c.archived && projectOf(c.id) === p);
   const newest = (p: string | null) => rows.findIndex(c => !c.archived && projectOf(c.id) === p);
-  const groups = [null, ...projs].filter(p => newest(p) >= 0).sort((a, b) => newest(a) - newest(b))
+  const groups = [null, ...projs].filter(p => newest(p) >= 0).sort((a, b) => +(a === null) - +(b === null) || newest(a) - newest(b))
     .map(p => ({ key: p, cs: members(p) })).filter(g => !q || g.cs.length);  // searching hides groups with no match
   const empty = q ? [] : projs.filter(p => newest(p) < 0).sort((a, b) => a.localeCompare(b));
   const archived = shown.filter(c => c.archived);
