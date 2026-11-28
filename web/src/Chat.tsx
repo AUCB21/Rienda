@@ -419,7 +419,7 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
               <PopIcon className="ic-s" /><span className="pop-l">{it.label}</span><span className="pop-d">{it.desc}</span>
             </button>)}
           </div>}
-          <textarea ref={ta} aria-label="Message" rows={3} value={draft} placeholder="Ask or give a task · Enter to send, Shift+Enter for a new line"
+          <textarea ref={ta} aria-label="Message" rows={3} value={draft} placeholder="Ask or give a task"
             role="combobox" aria-autocomplete="list" aria-expanded={popOpen} aria-controls={popOpen ? "composer-pop" : undefined} aria-activedescendant={popOpen ? "pop-" + hi : undefined}
             onChange={e => { onDraft(e.target.value); setCaret(e.target.selectionStart); setHi(0); setOff(false); }} onSelect={e => setCaret(e.currentTarget.selectionStart)}
             onKeyDown={e => {
