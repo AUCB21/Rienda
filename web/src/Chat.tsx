@@ -3,7 +3,7 @@ import { AnimatePresence, m } from "motion/react";
 import { OPEN, CLOSE } from "./motion";
 import { Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, Paperclip, Shield, Sidebar, Lightbulb, OpenOut, Stop, Terminal, ThumbDown, ThumbUp, Trash, Undo, Upload, X } from "./Dialog";
-import { base, FileItem, ModelList, pickModel, post, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
+import { base, FileItem, ModelList, pickModel, post, useLaunch, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
 import { IconButton, IconSwap, SwapText, Switch, tip } from "./ui";
@@ -59,7 +59,7 @@ export const dur = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s
 const CMDS: Record<string, string> = { "/compact": "Summarize older turns to free context", "/clear": "Delete this chat's turns and start a new one" };
 
 type Props = {
-  ml?: ModelList; onSaved: () => void;  // the model list outside Local (the header chip switches it); a selection is a settings save
+  ml?: ModelList; onSaved: () => void; refresh: () => void;  // the model list outside Local (the header chip switches it); a selection is a settings save
   s: Status; hidden: boolean; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: () => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
@@ -254,7 +254,7 @@ function Ai({ items, running, retry, undo, link, choose }: { items: Item[]; runn
   }
 }
 
-export default function Chat({ ml, onSaved, s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
   const link = (l: string) => linkLine(l, s.roots, onFile);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
@@ -262,6 +262,7 @@ export default function Chat({ ml, onSaved, s, hidden, lanHost, files, chat, pro
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
   const dir = project ?? s.roots.out;  // where the agent works: the project, else out/
   const pickRef = useRef<HTMLDivElement>(null), chipRef = useRef<HTMLButtonElement>(null);
+  const launch = useLaunch(s, refresh);
   const [modelOpen, setModelOpen] = useState(false), modelRef = useRef<HTMLDivElement>(null), modeRef = useRef<HTMLButtonElement>(null);  // the header chip's model menu (LAN and Remote)
   const items = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)")];
   const menuKeys = (e: React.KeyboardEvent<HTMLElement>) => {  // arrows, Home/End move between items
@@ -369,16 +370,25 @@ export default function Chat({ ml, onSaved, s, hidden, lanHost, files, chat, pro
           <h1 className="ttl">{s.chats.find(c => c.id === chat)?.title ?? "New chat"}</h1>
           <div className="sub"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
         </div>
-        <button ref={modeRef} className="mode" type="button" {...tip(local ? "Open model settings" : "Switch model")} disabled={!local && running}
-          {...local ? { onClick: () => openSettings("model") } : { popoverTarget: "model-menu", "aria-haspopup": "menu", "aria-expanded": modelOpen }}>
+        <button ref={modeRef} className="mode" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
+          popoverTarget="model-menu" aria-haspopup="menu" aria-expanded={modelOpen}>
           <span className={s.health === "ready" ? "is-running" : s.health === "loading" ? "is-loading" : ""}><span className="dot" aria-hidden /></span>
           {s.mode === "remote" && <Cloud className="ic-s" />}
           <span className="mode-t"><span>{modeLabel}</span>{s.mode === "remote" && <small>Code and files you send leave this PC</small>}</span>
         </button>
-        {!local && <div ref={modelRef} id="model-menu" popover="auto" className="menu mode-menu" role="menu" aria-label="Model" onKeyDown={menuKeys}
+        <div ref={modelRef} id="model-menu" popover="auto" className="menu mode-menu" role="menu" aria-label="Model" onKeyDown={menuKeys}
           onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== modeRef.current) e.currentTarget.hidePopover(); }}
           onToggle={e => { setModelOpen(e.newState === "open"); if (e.newState === "open") (e.currentTarget.querySelector<HTMLElement>("[aria-checked=true]") ?? items(e.currentTarget)[0])?.focus(); }}>
-          {ml?.mode !== s.mode ? <button type="button" role="menuitem" className="cm-i" disabled>Loading…</button> : ml.error ? <p className="menu-note">{ml.error.startsWith("LAN_URL is not set") ? "No server URL yet" : ml.error}</p>
+          {local ? <>
+            {s.models.map(m => {
+              const on = m === s.running, busy = launch.pend === (on ? "stop" : "start:" + m);
+              return <button key={m} type="button" role="menuitem" className="cm-i" title={m} disabled={busy || (!on && (s.health !== "stopped" || !!launch.pend))} onClick={() => on ? launch.stop() : launch.start(m)}>
+                <span>{base(m)}</span><span className={on ? "cm-bad" : "cm-ok"}><SwapText text={busy ? (on ? "Stopping…" : "Starting…") : on ? "Stop" : "Start"} /></span></button>;
+            })}
+            {!s.models.length && <p className="menu-note">No .sh launchers found in llama/</p>}
+            {launch.stray && <button type="button" role="menuitem" className="cm-i" disabled={launch.pend === "stop"} onClick={launch.stop}><span>Model not from this list</span><span className="cm-bad">Stop</span></button>}
+            {launch.err && <p className="menu-note error" role="alert">{launch.err}</p>}
+          </> : ml?.mode !== s.mode ? <button type="button" role="menuitem" className="cm-i" disabled>Loading…</button> : ml.error ? <p className="menu-note">{ml.error.startsWith("LAN_URL is not set") ? "No server URL yet" : ml.error}</p>
             : ml.models.map(m => {
               const need = s.mode === "lan" && m.context == null;  // a LAN model needs its context window first (Settings > Model)
               return <button key={m.id} type="button" role="menuitemradio" aria-checked={m.id === s.model} className="cm-i" onClick={() => need ? (modelRef.current!.hidePopover(), openSettings("model")) : pickModelId(m.id)}>
@@ -388,7 +398,7 @@ export default function Chat({ ml, onSaved, s, hidden, lanHost, files, chat, pro
           {ml?.mode === s.mode && !ml.error && !ml.models.length && <p className="menu-note">{s.mode === "lan" ? "The server lists no models" : "No models in your list"}</p>}
           <hr className="cm-sep" />
           <button type="button" role="menuitem" className="cm-i" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
-        </div>}
+        </div>
         {s.last_error && <span className="mode-err" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
         {running && <span className="activity" aria-hidden />}
         {!!pairs.length && !running && <Arm Icon={Trash} label="Clear" ask="Clear chat?" title="Delete every turn of this chat and start a new one" onGo={onClear} />}
@@ -479,6 +489,7 @@ export default function Chat({ ml, onSaved, s, hidden, lanHost, files, chat, pro
             <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
             {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " is-setup" : "")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
               : s.health === "stopped" && s.mode !== "local" ? "Can't reach the LAN server"
+              : s.health === "stopped" ? <button type="button" onClick={() => modeRef.current!.click()}>Start model</button>
               : "Model " + s.health}</span>}
             {!metrics && <span className="muted foot-msg" title={msg}>{msg}</span>}  {/* the live metrics line above covers a running turn; msg only shows the final status */}
             {running && <button className="ask-btn" type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}

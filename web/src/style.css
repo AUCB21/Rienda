@@ -117,6 +117,9 @@ button.primary, .run, .ask-btn.is-primary { background:var(--accent); color:var(
 .iconbtn { flex:none; width:2.25rem; height:2.25rem; display:grid; place-items:center; border-radius:var(--r-md); color:var(--t-3); padding:0; transition:color var(--d-hover) var(--eo), scale var(--rel) }
 @media (hover: hover) { .iconbtn:hover { color:var(--t-hi) } }
 .iconbtn-s { width:1.75rem; height:1.75rem; border-radius:var(--r-sm) }
+.iconbtn.sic { color:var(--ok) } .iconbtn.sic.is-stop { color:var(--bad) }  /* Status icon: no box, hover brightens its own color */
+@media (hover: hover) { .iconbtn.sic:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.sic.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
+.sic .spin { border-color:var(--line-ui); border-top-color:var(--t-2) }
 .iconbtn-s .ic { width:.875rem; height:.875rem }
 .btn-s { flex:none; min-height:var(--h-s); padding-inline:.5rem; border-radius:var(--r-sm); font-size:.75rem }
 input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:var(--r-md); padding:.4rem .6rem; background:var(--bg) }
@@ -210,6 +213,7 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .cm-i:focus-visible { background:var(--fill-3); color:var(--ink-hi); outline:0 }
 @media (hover: hover) { .cm-i:hover { background:var(--fill-3); color:var(--ink-hi) } }
 .cm-i.is-bad { color:var(--bad) }
+.cm-ok { color:var(--ok) } .cm-bad { color:var(--bad) }  /* a menu item's Start / Stop word */
 .cm-i kbd { font:.6875rem var(--mono); color:var(--muted) }
 .cm-i .ic { color:var(--accent-t) }
 .cm-sep { height:1px; margin:.25rem 0; border:0; background:var(--line2) }

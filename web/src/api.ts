@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 export const get = (url: string) => fetch(url).then(r => r.json());
 export const post = (url: string, body = {}) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -49,3 +51,25 @@ export type Status = {
 export const spillMsg = (s: Status) => `${(s.gpu.model_ram! / 1024).toFixed(1)} GB of the model is in system RAM: generation slows down. Lower the context size or use a smaller quant.`;
 // open a served file or web link with the OS default app; a refusal shows in the footer
 export const openOS = (url: string) => post("/api/open", { url }).catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })));
+
+// start/stop of the local model and SearXNG. A click shows at once (pend) and holds until the polled status catches up, or 200 s (a cold Docker start is slow).
+// err/errKey: the failure and the pend key it belongs to. refresh: re-reads /api/status
+export function useLaunch(s: Status, refresh: () => void) {
+  const [pend, setPend] = useState<{ key: string; at: number } | null>(null), [err, setErr] = useState({ key: "", m: "" });
+  const settled = pend && ({ stop: s.health === "stopped", "sx:up": s.searxng === "up", "sx:down": s.searxng === "down" }[pend.key] ?? s.health !== "stopped");
+  if (pend && (settled || Date.now() - pend.at > 200_000)) setPend(null);
+  const act = async (key: string, url: string, body?: object) => {
+    setPend({ key, at: Date.now() }); setErr({ key: "", m: "" });
+    const r = await post(url, body).catch((e: Error) => ({ error: e.message }));
+    const m = r.error || (/ERROR/.test(r.output ?? "") ? r.output : "");  // taskkill's SUCCESS lines are noise; only a failure is worth showing
+    if (m) { setPend(null); setErr({ key, m }); }
+    refresh();
+  };
+  return {
+    pend: pend?.key, err: err.m, errKey: err.key,
+    start: (m: string) => act("start:" + m, "/api/start", { script: m }), stop: () => act("stop", "/api/stop"),
+    searx: (up: boolean) => act(up ? "sx:up" : "sx:down", up ? "/api/searxng/start" : "/api/searxng/stop"),
+    stray: s.health !== "stopped" && !s.running,  // a model is up that isn't from the launcher list: only Stop applies
+  };
+}
+export type Launch = ReturnType<typeof useLaunch>;

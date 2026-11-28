@@ -1,7 +1,7 @@
 import { ReactNode, useState } from "react";
 import { IconButton, SwapText, Switch } from "../ui";
-import { Mode, ModelList, post, Status } from "../api";
-import Dialog, { X } from "../Dialog";
+import { Launch, Mode, ModelList, post, Status } from "../api";
+import Dialog, { Play, Stop, X } from "../Dialog";
 import { go } from "./route";
 
 export type Entry = { id: string; context?: number; provider?: string };  // a saved model: LAN {id, context}, Remote {id, provider} (the provider fixes the context)
@@ -18,7 +18,7 @@ export type Grant = { allow: string[]; trust?: boolean; meta?: Record<string, Me
 export type Data = { memory: string[]; permissions: Record<string, Grant>; agent: Agent; defaults: Agent; keys: Record<string, boolean>; lan_url: string; paths: Record<string, string> };
 // what every page gets: the loaded settings and the helpers that save them (Settings.tsx)
 export type P = {
-  d: Data; a: Agent; df: Agent; s: Status; ml?: ModelList;
+  d: Data; a: Agent; df: Agent; s: Status; ml?: ModelList; launch: Launch;  // launch: start/stop of the local model and SearXNG (useLaunch)
   e: (k: string) => string | undefined;  // the error of the field that caused the last failed save
   save: (k: string, body: object) => Promise<boolean>;  // k names the field that shows a refusal
   sa: (k: keyof Agent, v: unknown) => Promise<boolean>;
@@ -47,6 +47,11 @@ export function Row({ id, title, desc, err, reset, children }: { id?: string; ti
     </div>
   );
 }
+
+// Status icon: play (--ok) or stop (--bad), no box; a neutral spinner while busy
+export const LaunchBtn = ({ label, stop, busy, disabled, onClick }: { label: string; stop?: boolean; busy?: boolean; disabled?: boolean; onClick: () => void }) =>
+  <IconButton label={busy ? label.replace(/^Start/, "Starting").replace(/^Stop/, "Stopping") + "…" : label} className={"iconbtn-s sic" + (stop ? " is-stop" : "")} disabled={busy || disabled} onClick={onClick}>
+    {busy ? <span className="spin" aria-hidden="true" /> : stop ? <Stop className="ic" /> : <Play className="ic" />}</IconButton>;
 
 export function Sec({ name, children }: { name: string; children: ReactNode }) {
   return <fieldset className="fset"><legend>{name}</legend>{children}</fieldset>;

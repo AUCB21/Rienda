@@ -3,7 +3,7 @@ import { base, Mode, PROVIDER, post } from "../api";
 import Dialog, { Pencil, X } from "../Dialog";
 import { IconButton, SwapText } from "../ui";
 import { TabHl } from "../motion";
-import { Num, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
+import { LaunchBtn, Num, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
 
 const SAMPLING: Spec[] = [
   ["temperature", "Temperature", "Sampling randomness when Think is off. Lower keeps code and tool calls deterministic.", 0, 2, 0.05],
@@ -13,7 +13,7 @@ const SAMPLING: Spec[] = [
 ];
 const ANSWER: Spec = ["answer_tokens", "Answer token cap", "Longest single reply, and the room kept free in the context for it.", 256, 32768, 256];
 const MODES: [Mode, string, string][] = [
-  ["local", "Local", "llama-server on this PC, started from the sidebar."],
+  ["local", "Local", "llama-server on this PC. Start it below or from the chat header."],
   ["lan", "LAN", "A server on your network (llama-server, Ollama, vLLM or LM Studio). Its URL is set in Providers."],
   ["remote", "Remote", "A cloud provider. Code and files you send leave this PC."],
 ];
@@ -152,14 +152,23 @@ export default function Model({ p }: { p: P }) {
   return <>
     <Sec name="Mode"><ModeSwitch p={p} /></Sec>
     {a.mode === "local" && <Sec name="Running model">
-      <Row title="Model" desc="Started from the sidebar; its launch script sets the context window.">
+      <Row title="Model" desc="Its launch script sets the context window.">
         <span className="mono" role="status">{s.running ? base(s.running) + (s.n_ctx ? ` · ${s.n_ctx.toLocaleString()} context` : "") : "None running"}</span></Row>
+      {s.models.map(m => {
+        const on = m === s.running, l = p.launch;
+        return <Row key={m} title={base(m)} desc={on ? (s.health === "ready" ? "Running" : "Loading…") : "Stopped"} err={l.errKey === (on ? "stop" : "start:" + m) ? l.err : undefined}>
+          {on ? <LaunchBtn label={"Stop " + base(m)} stop busy={l.pend === "stop"} onClick={l.stop} />
+            : <LaunchBtn label={"Start " + base(m)} busy={l.pend === "start:" + m} disabled={s.health !== "stopped" || !!l.pend} onClick={() => l.start(m)} />}</Row>;
+      })}
+      {!s.models.length && <p className="muted">No .sh launchers found in llama/.</p>}
+      {p.launch.stray && <Row title="Stop model" desc="A model is up that wasn't started from this list." err={p.launch.errKey === "stop" ? p.launch.err : undefined}>
+        <LaunchBtn label="Stop model" stop busy={p.launch.pend === "stop"} onClick={p.launch.stop} /></Row>}
     </Sec>}
     {a.mode === "lan" && <Lan p={p} />}
     {a.mode === "remote" && <Remote p={p} />}
     <Sec name="Sampling and answer length">
       <div className="grid2">{SAMPLING.map(sp => <Num key={sp[0]} p={p} spec={sp} nullable />)}<Num p={p} spec={ANSWER} /></div>
     </Sec>
-    <Sec name="Test">{a.mode === "local" && !s.running ? <p className="muted">Start a model from the sidebar to test it.</p> : <TestRow what="model" done={p.reload} title="Test connection" desc={a.mode === "local" ? "Send a tiny message to the running model and measure its speed." : `Send a tiny message to ${a.model || "the selected model"} and measure its speed.`} />}</Sec>
+    <Sec name="Test">{a.mode === "local" && !s.running ? <p className="muted">Start a model above to test it.</p> : <TestRow what="model" done={p.reload} title="Test connection" desc={a.mode === "local" ? "Send a tiny message to the running model and measure its speed." : `Send a tiny message to ${a.model || "the selected model"} and measure its speed.`} />}</Sec>
   </>;
 }

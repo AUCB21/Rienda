@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { get, ModelList, post, Status } from "../api";
+import { get, ModelList, post, Status, useLaunch } from "../api";
 import { IconButton } from "../ui";
 import { ArrowLeft, Sidebar as SidebarIcon } from "../Dialog";
 import { closeSettings, go, settingsRoute, useHash } from "./route";
@@ -16,11 +16,12 @@ import Tuning from "./Tuning";
 const PAGES = [["general", "General"], ["model", "Model"], ["providers", "Providers"], ["search", "Search"], ["permissions", "Permissions"], ["limits", "Agent limits"], ["tuning", "Tuning guide"], ["advanced", "Advanced"]] as const;
 
 // the full page that replaces the chat column at #settings/<page>[/<anchor>]; the sidebar stays
-export default function Settings({ s, ml, onSaved, onSide, sideOpen }: { s: Status; ml?: ModelList; onSaved: () => void; onSide: () => void; sideOpen: boolean }) {
+export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: { s: Status; ml?: ModelList; onSaved: () => void; refresh: () => void; onSide: () => void; sideOpen: boolean }) {
   const [id, at] = settingsRoute(useHash()) ?? [];
   const [d, setD] = useState<Data>();
   const [err, setErr] = useState({ k: "", m: "" });  // the last error and the control (key) that caused it
   const [note, setNote] = useState("");  // "Saved", for screen readers
+  const launch = useLaunch(s, refresh);
   const h1 = useRef<HTMLHeadingElement>(null);
   const load = () => get("/api/settings").then((x: Data) => setD(x));
   useEffect(() => {  // focus moves to the heading on open and back to the Settings button on close; Esc closes unless it belongs to a field, dialog, menu or drawer
@@ -45,7 +46,7 @@ export default function Settings({ s, ml, onSaved, onSide, sideOpen }: { s: Stat
   };
   const sa = (k: string, v: unknown) => save(k, { agent: { [k]: v } });
   const p: P | undefined = d && {
-    d, a: d.agent, df: d.defaults, s, ml, save, sa,
+    d, a: d.agent, df: d.defaults, s, ml, launch, save, sa,
     e: k => err.k === k ? err.m || undefined : undefined,
     reset: k => JSON.stringify(d.agent[k]) !== JSON.stringify(d.defaults[k]) ? () => sa(k, d.defaults[k]) : undefined,
     clear: () => setErr({ k: "", m: "" }),
