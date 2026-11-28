@@ -1,5 +1,5 @@
 import { ReactNode, useState } from "react";
-import { IconButton, SwapText } from "../ui";
+import { IconButton, SwapText, Switch } from "../ui";
 import { Mode, ModelList, post, Status } from "../api";
 import Dialog, { X } from "../Dialog";
 import { go } from "./route";
@@ -64,7 +64,7 @@ export function Num({ p, spec: [k, label, help, min, max, step], nullable }: { p
 
 export function Toggle({ p, k, title, desc }: { p: P; k: "use_memory" | "generate_memory" | "all_browser_tools" | "verified_ending"; title: string; desc: ReactNode }) {
   return <Row id={k} title={title} desc={desc} err={p.e(k)} reset={p.reset(k)}>
-    <input type="checkbox" role="switch" id={k} aria-describedby={k + "-d"} className="switch" checked={p.a[k]} onChange={ev => p.sa(k, ev.target.checked)} /></Row>;
+    <Switch id={k} aria-describedby={k + "-d"} checked={p.a[k]} onChange={on => p.sa(k, on)} /></Row>;
 }
 
 const SETUP = /is not set|no model selected|no context window|is not in the models list/;  // the backend's messages for a setting still to be made (llm.active, llm.endpoint)

@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder,
 import { base, FileItem, ModelList, pickModel, post, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
-import { IconButton, IconSwap, SwapText, tip } from "./ui";
+import { IconButton, IconSwap, SwapText, Switch, tip } from "./ui";
 
 // timeline item: thinking (collapsible), tool call, narration, approval card...; live items also use content/error/stopped
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -476,10 +476,7 @@ export default function Chat({ ml, onSaved, s, hidden, lanHost, files, chat, pro
                 <span>{base(p.path)}{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
               </button>)}
             </div>
-            <button className={"sw" + (think ? " is-on" : "")} type="button" role="switch" aria-checked={think}
-              {...tip("Model reasons before each step: better on tricky tasks, much slower")} onClick={() => onThink(!think)}>
-              <span className="track" aria-hidden><span className="knob" /></span>Think
-            </button>
+            <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
             {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " is-setup" : "")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
               : s.health === "stopped" ? (s.mode === "local" ? <button type="button" onClick={onStartModel}>Start model</button> : "Can't reach the LAN server")
               : "Model " + s.health}</span>}

@@ -28,7 +28,7 @@
 @supports (corner-shape: squircle) {
   :root { --sq:1.4 }
   *, ::before, ::after { corner-shape:squircle }
-  .dot, .new-ic, .chat-pick::before, .unread-dot, .chip, .switch, .switch::after, .glow, .meter, .spin, .wait-chip, .jump, .jump-dot, .track, .knob, ::-webkit-scrollbar-thumb { corner-shape:round }
+  .dot, .new-ic, .chat-pick::before, .unread-dot, .chip, .sw, .sw *, .sw i::after, .glow, .meter, .spin, .wait-chip, .jump, .jump-dot, .track, .knob, ::-webkit-scrollbar-thumb { corner-shape:round }
 }
 /* optical alignment: single-line labels trim to cap height (text-box). --trim is the padding that gives back what the trim removes, so padding-sized elements keep their height; min-height ones need none */
 :root { --trim:0px }
@@ -119,7 +119,6 @@ button.primary, .run, .ask-btn.is-primary { background:var(--accent); color:var(
 .iconbtn-s .ic { width:.875rem; height:.875rem }
 .btn-s { flex:none; min-height:var(--h-s); padding-inline:.5rem; border-radius:var(--r-sm); font-size:.75rem }
 input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:var(--r-md); padding:.4rem .6rem; background:var(--bg) }
-input[type=checkbox] { padding:0 }
 ::placeholder { color:var(--ink3); opacity:1 }  /* the browser's #757575 is 4.3:1 on the light background; --ink3 is above 4.5:1 in both themes */
 .spane p, .spane .muted { text-wrap:pretty }
 input:not([type=checkbox]) { flex:1; min-width:0 }
@@ -321,9 +320,20 @@ a.btn[aria-disabled=true] { pointer-events:none }
 .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
 .chip button { min-width:1.5rem; min-height:1.5rem }
 .chip .iconbtn { width:1.5rem; height:1.5rem }
-.switch { appearance:none; margin:0; flex:none !important; width:36px; height:20px; padding:0; border-radius:var(--r-pill); background:var(--edge); position:relative; cursor:pointer; transition:background var(--d-open) var(--eo) }
-.switch::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--ink-hi); transition:transform var(--d-spring) var(--spring) }
-.switch:checked { background:var(--accent) } .switch:checked::after { transform:translateX(16px) }
+.sw { --on:var(--sw-on,var(--t-2)); --off:var(--line-ui); --p:0; --s:0px; --st:2px; --sa:1; --sp:.24s linear(0, .017, .062, .124, .197, .274, .352, .428, .5, .567, .628, .683, .732, .775, .813, .845, .873, .897, .917, .933, .947, .959, .968, .976, .982, .987, .991, .994, .996, .998, .999, 1, 1);  /* the spring: damping .9, 240ms */
+  position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); box-shadow:inset 0 1px 2px rgb(0 0 0/calc(.4*var(--sa))), inset 0 0 0 .5px rgb(0 0 0/calc(.3*var(--sa)));
+  transition:background var(--sp), box-shadow var(--sp) }
+:root[data-theme="light"] .sw { --sa:.45 }
+.sw[aria-checked=true] { --p:1; background:var(--on) }
+@media (hover: hover) { .sw:hover:not(:disabled) { background:color-mix(in srgb,var(--off),var(--t-hi) 16%) } .sw[aria-checked=true]:hover:not(:disabled) { background:color-mix(in srgb,var(--on),var(--t-hi) 14%) } }
+.sw:active:not(:disabled) { --s:var(--st) }
+.sw i { position:absolute; top:2px; left:2px; width:calc(16px + var(--s)); height:16px; border-radius:50%; pointer-events:none; background:linear-gradient(#fff,#e8e9ee); box-shadow:0 0 0 .5px rgb(0 0 0/calc(.45*var(--sa))), 0 1px 1px rgb(0 0 0/calc(.3*var(--sa))), 0 2px 5px rgb(0 0 0/calc(.4*var(--sa))), inset 0 1px 0 #fff;
+  translate:calc(var(--p) * (16px - var(--s))) 0; transition:translate var(--sp), width var(--sp) }
+.sw i::after { content:""; position:absolute; inset:3px; background:color-mix(in oklch,var(--on) 55%,black); opacity:0; scale:.4; transition:opacity var(--sp), scale var(--sp);
+  -webkit-mask:var(--ck) center/contain no-repeat; mask:var(--ck) center/contain no-repeat;
+  --ck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") }
+.sw[aria-checked=true] i::after { opacity:1; scale:1 }
+.sw-l { display:inline-flex; align-items:center; gap:.5rem; min-height:var(--h-s); font:500 .8125rem var(--sans); color:var(--t-2); cursor:pointer }
 .list { display:flex; flex-direction:column }
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:.75rem 1.25rem; padding:.75rem 0; border-top:1px solid var(--line) } @media (max-width:40rem) { .grid2 { grid-template-columns:1fr } }
 .nf { display:flex; flex-direction:column; gap:.25rem; min-width:0 } .nf input { flex:none; width:100%; max-width:10rem } .nf .muted { font-size:.75rem } .nf .reset { margin-left:.5rem }

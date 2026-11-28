@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { setUnsaved } from "./route";
-import { IconButton } from "../ui";
+import { IconButton, Switch } from "../ui";
 import { X } from "../Dialog";
 import { Add, Grant, P, provText, Row, Sec } from "./ui";
 
@@ -16,7 +16,7 @@ export default function Permissions({ p }: { p: P }) {
         <div className="row"><b className="rule-path" title={provText(meta?.write) || undefined}>{path === "*" ? "All projects" : path}</b>
           {path !== "*" && <button className="rm" onClick={() => setPerms(Object.fromEntries(Object.entries(perms).filter(([k]) => k !== path)))}>Remove project</button>}</div>
         {path !== "*" && <Row title="Trust" desc="Commands run without asking in this project until the chat has browsed the web. A git checkpoint is taken before the first change of each run.">
-          <input type="checkbox" role="switch" aria-label={"Trust " + path} className="switch" title={provText(meta?.trust) || undefined} checked={!!trust} onChange={ev => setPerms({ ...perms, [path]: { ...perms[path], trust: ev.target.checked } })} /></Row>}
+          <Switch aria-label={"Trust " + path} title={provText(meta?.trust) || undefined} checked={!!trust} onChange={on => setPerms({ ...perms, [path]: { ...perms[path], trust: on } })} /></Row>}
         <div className="rules">{allow.map((x, i) => (
           <div className="rule" key={i}><code title={[x, provText(meta?.["cmd:" + x])].filter(Boolean).join("\n")}>{x}</code>
             <IconButton label={"Revoke " + x} className="iconbtn-s" onClick={() => setPerms({ ...perms, [path]: { ...perms[path], allow: allow.filter((_, j) => j !== i) } })}><X /></IconButton></div>))}</div>
