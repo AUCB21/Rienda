@@ -347,7 +347,7 @@ Rules:
   answer text (`chat.css`); headings follow.
 - **Motion:** color/background/border/opacity/transform only (plus `filter` blur ≤ 4px, only for icon swaps: `IconSwap` in
   `ui.tsx` stacks the two icons, the hidden one is `opacity 0; scale .8; blur(4px)`, `--d-open` `--eo`; used by CopyBtn and
-  the code-block copy, theme Sun/Moon, Run/Stop, SearXNG Start/Stop; reduced motion = plain swap), `--eo`, overshoot only through `--spring`, on toggles, press release and opens, no hover lifts, no
+  the code-block copy, theme Sun/Moon, Run/Stop, SearXNG Start/Stop; reduced motion = plain swap), `--eo`, press = squash (x>1, y<1: `scale: 1.02 .94`), release springs, overshoot only through `--spring`, on toggles, press release and opens, no hover lifts, no
   looping animation on things that aren't live (spinner, caret, activity sweep are live). Entrances `--d-enter`
   with a 6px rise; rail cards stagger 40 ms via `sibling-index()` (Chromium); sidebar rows don't animate. View transitions
   (`vt(f, cls)` in `ui.tsx`, which puts `cls` on `<html>` for the transition's length; React `<ViewTransition>` around

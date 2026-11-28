@@ -95,15 +95,15 @@ button.rm:focus-visible { color:var(--bad-t); border-color:color-mix(in srgb,var
 button:disabled { opacity:.45; cursor:default }
 button:where(:not([class]), [class=""], .primary), a.btn { padding-block:calc(.3rem + var(--trim)); transition:background-color var(--d-hover) var(--eo), border-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
 @media (hover: hover) { button:where(:not([class]), [class=""]):hover:not(:disabled), a.btn:hover { background:var(--fill-2); border-color:var(--edge-hi); color:var(--ink) } button.primary:hover:not(:disabled) { background:var(--accent-t); border-color:var(--accent-t) } }
-button:where(:not([class]), [class=""], .primary):active:not(:disabled), a.btn:active { scale:.97; --rel:var(--d-press) var(--eo) }
+button:where(:not([class]), [class=""], .primary):active:not(:disabled), a.btn:active { scale:1.02 .94; --rel:var(--d-press) var(--eo) }
 .iconbtn { flex:none; width:2.25rem; height:2.25rem; display:grid; place-items:center; border-radius:var(--r-md); border:0; background:transparent; color:var(--muted); padding:0; cursor:pointer; transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
 @media (hover: hover) { .iconbtn:hover { background:var(--fill-2); color:var(--ink) } }
-.iconbtn:active { scale:.97; --rel:var(--d-press) var(--eo) }
+.iconbtn:active { scale:1.02 .94; --rel:var(--d-press) var(--eo) }
 .iconbtn-s { width:1.75rem; height:1.75rem; border-radius:var(--r-sm) }
 .iconbtn-s .ic { width:.875rem; height:.875rem }
 .btn-s { flex:none; min-width:4rem; min-height:1.875rem; padding:0 .75rem; border-radius:var(--r-md); border:1px solid var(--edge); background:var(--fill); color:var(--ink); font:500 .78125rem var(--sans); cursor:pointer; transition:scale var(--rel), border-color var(--d-hover) var(--eo), background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
 @media (hover: hover) { .btn-s:hover:not(:disabled) { border-color:var(--edge-hi); background:var(--fill-2) } }
-.btn-s:active:not(:disabled) { scale:.97; --rel:var(--d-press) var(--eo) }
+.btn-s:active:not(:disabled) { scale:1.02 .94; --rel:var(--d-press) var(--eo) }
 .btn-s:disabled { opacity:.55; cursor:progress }
 input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:var(--r-md); padding:.4rem .6rem; background:var(--bg) }
 input[type=checkbox] { padding:0 }
@@ -425,6 +425,7 @@ html.vt-swap::view-transition-new(root), ::view-transition-new(.vt-swap) { anima
   *, *::before, *::after { animation:none !important; transition:none !important }
   .loadbar::after { width:100%; opacity:.5 }
   .glow { display:none }
+  :is(button, a.btn, .iconbtn, .btn-s, .ask-btn, .run, .jump):active { scale:none !important }
   @supports (animation-timeline: scroll()) { .side, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
   .list.is-spot { box-shadow:0 0 0 1px var(--accent-t) }
 }
