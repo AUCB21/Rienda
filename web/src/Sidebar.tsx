@@ -28,7 +28,7 @@ function ThemeBtn() {
     return () => q.removeEventListener("change", f);
   }, []);
   const label = light ? "Switch to dark theme" : "Switch to light theme";
-  return <IconButton label={label} onClick={() => { localStorage.theme = light ? "dark" : "light"; apply(!light); }}><IconSwap on={light} a={<Sun />} b={<Moon />} /></IconButton>;
+  return <IconButton label={label} className="iconbtn-s" onClick={() => { localStorage.theme = light ? "dark" : "light"; apply(!light); }}><IconSwap on={light} a={<Sun />} b={<Moon />} /></IconButton>;
 }
 
 function Section({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
@@ -223,13 +223,13 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
   return (
     <aside className={"side" + (collapsed ? " collapsed" : "")} aria-label="Sidebar" tabIndex={-1}>
       <div className="brand">
-        <IconButton label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={onToggle}><SidebarIcon /></IconButton>
+        <IconButton label={collapsed ? "Expand sidebar" : "Collapse sidebar"} className="iconbtn-s" aria-expanded={!collapsed} onClick={onToggle}><SidebarIcon /></IconButton>
         <span className="mark hc"><Terminal /></span>
         <span className="brand-name hc">Rienda</span>
       </div>
 
       <nav className="nav">
-        <button className="nav-i nav-new" aria-label="New chat" onClick={() => onOpen(null)}><span className="new-ic"><Plus /></span><span className="nav-l hc">New chat</span></button>
+        <button className="nav-i nav-new" aria-label="New chat" onClick={() => onOpen(null)}><Plus /><span className="nav-l hc">New chat</span></button>
         <button className="nav-i" aria-label="New project" {...tip("New project: a folder in " + s.roots.local)} onClick={() => setNewProj(true)}><Folder /><span className="nav-l hc">New project</span></button>
         {collapsed && <>
           <button className="nav-i" aria-label="Search chats" {...tip("Search chats (Ctrl+K)")} onClick={openSearch}><Search /></button>
@@ -281,7 +281,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         onFork={() => fork(menuChat.id)} onDelete={() => onDelete(menuChat.id)} />}
 
       <div className="side-foot">
-        <button className={"settings" + (settingsOpen ? " is-active" : "")} aria-label="Settings" onClick={onSettings}><Sliders /><span className="hc">Settings</span></button>
+        <button className={"nav-i settings" + (settingsOpen ? " is-active" : "")} aria-label="Settings" onClick={onSettings}><Sliders /><span className="nav-l hc">Settings</span></button>
         <ThemeBtn />
       </div>
     </aside>
