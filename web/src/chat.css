@@ -181,7 +181,7 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .run:disabled{background:var(--fill-3);color:var(--muted);cursor:not-allowed}
 
 /* @ and / popup */
-.pop{position:absolute;left:0;right:0;bottom:calc(100% + .5rem);z-index:10;max-height:min(24rem,45dvh);overflow-y:auto;padding:.375rem;border-radius:.875rem;border:1px solid var(--edge);background:color-mix(in srgb,var(--surface) 97%,transparent);backdrop-filter:blur(.75rem);box-shadow:0 1.5rem 3rem -1rem var(--shadow);transform-origin:bottom left;animation:popup .22s var(--eo) both}
+.pop{position:absolute;left:0;right:0;bottom:calc(100% + .5rem);z-index:10;max-height:min(24rem,45dvh);overflow-y:auto;padding:.375rem;border-radius:.875rem;border:1px solid var(--edge);background:color-mix(in srgb,var(--surface) 97%,transparent);backdrop-filter:blur(.75rem);box-shadow:0 1.5rem 3rem -1rem var(--shadow);transform-origin:bottom left}  /* enters and exits via motion (Chat.tsx) */
 .pop-g{padding:.5rem .625rem .25rem;font:500 .75rem var(--mono);color:var(--muted)}
 .pop-i{display:flex;align-items:center;gap:.625rem;width:100%;min-width:0;min-height:2.5rem;padding:0 .625rem;border:0;border-radius:.5rem;background:none;color:var(--ink-soft);font:inherit;font-size:.84375rem;text-align:left;cursor:pointer;transition:background var(--d-hover) var(--eo)}
 .pop-i.is-hl{background:var(--fill-2);color:var(--ink-hi)}

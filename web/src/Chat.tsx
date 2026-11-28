@@ -1,4 +1,6 @@
 import "./chat.css";
+import { AnimatePresence, m } from "motion/react";
+import { OPEN, CLOSE } from "./motion";
 import { Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, Paperclip, Shield, Sidebar, Lightbulb, OpenOut, Stop, Terminal, ThumbDown, ThumbUp, Trash, Undo, Upload, X } from "./Dialog";
 import { base, FileItem, post, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
@@ -412,13 +414,14 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
         {s.mode === "local" && s.gpu.spill && <div className="status is-warn" role="status">{spillMsg(s)}</div>}
         {!metrics && busy && <div className="status" role="status"><span className="spin" aria-hidden />{busy}</div>}
         <div className="box">
-          {popOpen &&<div className="pop" id="composer-pop" role="listbox" aria-label={at ? "Files" : "Commands"}>
+          <AnimatePresence>{popOpen && <m.div className="pop" id="composer-pop" role="listbox" aria-label={at ? "Files" : "Commands"}
+            initial={{ opacity: 0, y: 6, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1, transition: OPEN }} exit={{ opacity: 0, scale: 0.985, transition: CLOSE }}>
             <div className="pop-g" aria-hidden>{at ? "Files" : "Commands"}</div>
             {list.map((it, i) => <button key={it.key} id={"pop-" + i} role="option" aria-selected={i === hi} tabIndex={-1} type="button" className={"pop-i" + (i === hi ? " is-hl" : "")}
               onMouseDown={e => { e.preventDefault(); it.pick(); }} onMouseEnter={() => setHi(i)}>
               <PopIcon className="ic-s" /><span className="pop-l">{it.label}</span><span className="pop-d">{it.desc}</span>
             </button>)}
-          </div>}
+          </m.div>}</AnimatePresence>
           <textarea ref={ta} aria-label="Message" rows={3} value={draft} placeholder="Ask or give a task"
             role="combobox" aria-autocomplete="list" aria-expanded={popOpen} aria-controls={popOpen ? "composer-pop" : undefined} aria-activedescendant={popOpen ? "pop-" + hi : undefined}
             onChange={e => { onDraft(e.target.value); setCaret(e.target.selectionStart); setHi(0); setOff(false); }} onSelect={e => setCaret(e.currentTarget.selectionStart)}

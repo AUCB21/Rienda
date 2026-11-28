@@ -1,4 +1,6 @@
 import { IconButton, vt } from "./ui";
+import { m } from "motion/react";
+import { OPEN } from "./motion";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { base, get, ModelList, post, Queued, SearchHit, Status } from "./api";
 import { openSettings } from "./settings/route";
@@ -55,9 +57,9 @@ function RenameInput({ title, onDone }: { title: string; onDone: (v: string | nu
     onKeyDown={e => { if (e.key === "Enter") finish(e.currentTarget.value); if (e.key === "Escape") finish(null); }} />;
 }
 
-function ChatRow({ c, q, active, answering, renaming, menuOpen, meta, onOpen, onMenu, onRename }: { c: Chat; q: string; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: ReactNode; onOpen: () => void; onMenu?: (x: number, y: number) => void; onRename: (v: string | null) => void }) {
+function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen, onMenu, onRename }: { i: number; c: Chat; q: string; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: ReactNode; onOpen: () => void; onMenu?: (x: number, y: number) => void; onRename: (v: string | null) => void }) {
   return (
-    <div className={"chat" + (active ? " is-active" : "") + (answering ? " is-wait" : "") + (c.unread ? " is-unread" : "") + (menuOpen ? " is-menu" : "")}
+    <m.div layout={q ? false : "position"} layoutDependency={i} transition={OPEN} className={"chat" + (active ? " is-active" : "") + (answering ? " is-wait" : "") + (c.unread ? " is-unread" : "") + (menuOpen ? " is-menu" : "")}
       onContextMenu={onMenu && (e => {
         e.preventDefault();
         (e.currentTarget.querySelector(".chat-pick") as HTMLElement | null)?.focus({ preventScroll: true });  // the menu returns focus here
@@ -69,7 +71,7 @@ function ChatRow({ c, q, active, answering, renaming, menuOpen, meta, onOpen, on
       </button>}
       {onMenu && !renaming && <button className="chat-more" aria-label={"Actions for " + c.title} title="Chat actions" aria-haspopup="menu" aria-expanded={menuOpen}
         onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(r.right, r.bottom); }}><More className="ic-s" /></button>}
-    </div>
+    </m.div>
   );
 }
 
@@ -223,13 +225,13 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
     localStorage.setItem("folded", JSON.stringify(f));
     setFolded(f);
   };
-  const rowOf = (c: Chat) => {
+  const rowOf = (c: Chat, i: number) => {
     const nq = queue.filter(x => x.chat === c.id).length, answering = c.id === liveChat;
     const draft = c.id !== chat && drafts[c.id]?.trim();
     const meta = [c.pinned && "pinned", `${c.count} ${c.count === 1 ? "question" : "questions"}`, answering && "answering", nq > 0 && `${nq} queued`, draft && "draft"].filter(Boolean).join(" · ");
     const h = q && hitOf(c.id);  // a content match shows where it matched; the search marks it with [ ]
     const saved = s.chats.some(x => x.id === c.id);  // the unsaved "New chat" row has no menu
-    return <ChatRow key={c.id} c={c} q={q} active={c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
+    return <ChatRow key={c.id} i={i} c={c} q={q} active={c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
       meta={h ? <>{h.snippet.split(/\[(.*?)\]/).map((p, i) => i % 2 ? <mark key={i}>{p}</mark> : p)}</> : meta}
       onOpen={() => open(c)} onMenu={saved ? (x, y) => openMenu(c.id, x, y) : undefined} onRename={v => rename(c, v)} />;
   };

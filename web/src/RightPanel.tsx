@@ -1,4 +1,5 @@
 import { IconButton } from "./ui";
+import { TabHl } from "./motion";
 import { useEffect, useRef, useState } from "react";
 import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status } from "./api";
 import { esc } from "./md";
@@ -49,7 +50,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
   return (
     <aside id="rail" aria-label="Activity" className={"rail" + (open ? " is-open" : "")} tabIndex={-1}>
       <div className="tabs" role="tablist" aria-label="Activity" onKeyDown={tabKeys}>
-        {TABS.map(t => <button key={t} type="button" role="tab" id={"rail-tab-" + t} aria-controls={"rail-panel-" + t} aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} className="tab" onClick={() => pick(t)}>{t}</button>)}
+        {TABS.map(t => <button key={t} type="button" role="tab" id={"rail-tab-" + t} aria-controls={"rail-panel-" + t} aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} className="tab" onClick={() => pick(t)}>{tab === t && <TabHl id="rail-tab" />}<span className="tab-l">{t}</span></button>)}
       </div>
 
       <div {...panel("Run")}>{tab === "Run" && <RunTab s={s} pairs={pairs} live={live} onFile={onFile} />}</div>

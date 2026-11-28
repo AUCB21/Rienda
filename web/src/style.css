@@ -39,7 +39,6 @@ code, kbd { font-family:var(--mono) }
 
 @keyframes rise { from { opacity:0; translate:0 .375rem } }
 @keyframes pop { from { opacity:0; transform:scale(.94) } to { opacity:1; transform:none } }
-@keyframes popup { from { opacity:0; transform:translateY(.375rem) scale(.985) } to { opacity:1; transform:none } }
 @keyframes sweep { from { transform:translateX(-100%) } to { transform:translateX(300%) } }  /* 300% of a 35%-wide bar clears the track (≥286%); 260% left its head stuck at the right edge */
 @keyframes blink { 50% { opacity:0 } }
 @keyframes spin { to { transform:rotate(360deg) } }
@@ -391,7 +390,10 @@ html.vt-swap::view-transition-new(root), ::view-transition-new(.vt-swap) { anima
 .tabs { display:flex; gap:.25rem; padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:.75rem }
 .tab { flex:1; min-height:2rem; padding:0 .5rem; border:0; border-radius:.5625rem; background:none; color:var(--muted); font:500 .75rem/1 var(--mono); transition:background var(--d-open) var(--eo), color var(--d-open) var(--eo) }
 @media (hover: hover) { .tab:hover { color:var(--ink) } }
-.tab[aria-selected=true], .tab[aria-pressed=true] { background:var(--raised); color:var(--ink-hi) }
+.tab[aria-selected=true], .tab[aria-pressed=true] { color:var(--ink-hi) }
+.tab { position:relative }
+.tab-hl { position:absolute; inset:0; border-radius:inherit; background:var(--raised) }  /* the selected tab's slide-along background (motion layoutId, motion.tsx) */
+.tab-l { position:relative }
 .rail-panel:not([hidden]) { display:flex; flex-direction:column; gap:.75rem }
 .ctx { --c:var(--accent) } .ctx.is-warn { --c:var(--warn) } .ctx.is-bad { --c:var(--bad) }
 .meter { display:flex; height:.5rem; margin:.25rem .875rem .5rem; overflow:hidden; border-radius:1rem; background:var(--sunken); border:1px solid var(--line3) }

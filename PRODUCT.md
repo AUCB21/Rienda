@@ -234,7 +234,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 
 A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post()` rejects with that message.
 
-## UI (`web/src`, React 19 + Vite, no UI library)
+## UI (`web/src`, React 19 + Vite, no UI library; `motion` for the few things CSS can't do)
 
 | File | Lines | What it does |
 |---|---|---|
@@ -334,6 +334,11 @@ Rules:
   visible `.main` only while it runs, snapshots pinned top-left/top-right/top-center so they don't stretch and the page
   shows only its new snapshot. No width transition; a drag-resize stays instant; the phone drawers keep their slide;
   streaming updates stay outside transitions; all off under `prefers-reduced-motion`.
+- **Motion library (`motion`, `LazyMotion` + `domMax`, `m.*`, `<MotionConfig reducedMotion="user">` in `main.tsx`):**
+  only for what CSS can't do: the composer popup's exit (`AnimatePresence`), the sliding tab highlight (`TabHl`, one
+  `layoutId` per control: rail tabs, Settings mode switch) and sidebar chat reordering (`layout="position"` with
+  `layoutDependency` = the row's index, so only a reorder animates, never a resize, a collapse or the first load; off
+  while searching). Its timings live in `motion.tsx` and mirror `--eo`, `--d-close`, `--d-open`. Everything else stays CSS.
 - **Exits:** dialogs, menus and the model tip fade/scale out on close (`--d-close`) and in on open (`--d-open`) via
   `@starting-style` + `allow-discrete`; `Dialog` and the sidebar menu wait for the exit before unmounting.
 - **Icons:** one stroke set in `Dialog.tsx` (`icon(...)` helper), colored by text role. Logo = `Terminal` glyph on a

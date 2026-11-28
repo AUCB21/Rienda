@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { base, Mode, PROVIDER, post } from "../api";
 import Dialog, { Pencil, X } from "../Dialog";
 import { IconButton } from "../ui";
+import { TabHl } from "../motion";
 import { Num, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
 
 const SAMPLING: Spec[] = [
@@ -23,7 +24,7 @@ function ModeSwitch({ p }: { p: P }) {
   const to = (m: Mode) => m !== p.a.mode && (m === "remote" && !localStorage.remoteNoticeOk ? setAsk(true) : p.sa("mode", m));
   return <>
     <div className="tabs" role="group" aria-label="Mode">
-      {MODES.map(([m, label]) => <button key={m} type="button" className="tab" aria-pressed={p.a.mode === m} onClick={() => to(m)}>{label}</button>)}
+      {MODES.map(([m, label]) => <button key={m} type="button" className="tab" aria-pressed={p.a.mode === m} onClick={() => to(m)}>{p.a.mode === m && <TabHl id="mode-tab" />}<span className="tab-l">{label}</span></button>)}
     </div>
     <p className="muted">{MODES.find(m => m[0] === p.a.mode)![2]}</p>
     {p.e("mode") && <div className="error" role="alert">{p.e("mode")}</div>}
