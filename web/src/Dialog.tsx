@@ -1,4 +1,4 @@
-import { IconButton, tip } from "./ui";
+import { IconButton, IconSwap, tip } from "./ui";
 import { ReactNode, useEffect, useRef, useState } from "react";
 
 const icon = (...d: string[]) => ({ className = "" }: { className?: string }) => (
@@ -65,8 +65,8 @@ export default function Dialog({ label, head, className = "", onClose, children 
 // copies text; the icon turns into a check for a moment
 export function CopyBtn({ text, label }: { text: string; label: string }) {
   const [ok, setOk] = useState(false);
-  return <button className="iconbtn iconbtn-s" type="button" aria-label={label} {...tip(label)}
+  return <button className="iconbtn iconbtn-s" type="button" aria-label={ok ? "Copied" : label} {...tip(label)}
     onClick={() => { navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1200); }}>
-    {ok ? <Check className="copied" /> : <Copy />}
+    <IconSwap on={ok} a={<Copy />} b={<Check className="copied" />} />
   </button>;
 }

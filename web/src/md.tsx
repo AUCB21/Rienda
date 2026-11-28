@@ -68,8 +68,9 @@ const text = (t: string) => {
 // same stroke icons as Dialog.tsx (Copy, Check), as strings: answers render through innerHTML
 const svg = (cls: string, ...d: string[]) => `<svg class="ic${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d.map(p => `<path d="${p}"/>`).join("")}</svg>`;
 const COPY = svg("", "M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z", "M5 15V6a2 2 0 0 1 2-2h9"), DONE = svg(" copied", "M5 12l5 5 9-10");
+const SWAP = `<span class="swap" data-on="false" aria-hidden="true"><span>${COPY}</span><span>${DONE}</span></span>`;  // the same stacked pair as IconSwap in ui.tsx; copyCode flips data-on
 const codeBlock = (lang: string, code: string) =>
-  `<div class="mcode"><div class="mcode-h"><span>${lang || "code"}</span><button class="copy iconbtn iconbtn-s" aria-label="Copy code" title="Copy code">${COPY}</button></div><pre><code>${code}</code></pre></div>`;
+  `<div class="mcode"><div class="mcode-h"><span>${lang || "code"}</span><button class="copy iconbtn iconbtn-s" aria-label="Copy code" title="Copy code">${SWAP}</button></div><pre><code>${code}</code></pre></div>`;
 // split with capture groups: every fenced block comes out as a (lang, code) pair after its preceding text
 const md = (s: string) => {
   const parts = esc(s).split(/^```([^\n]*)\n([\s\S]*?)\n?^```[ \t]*\n?/gm);
@@ -83,8 +84,9 @@ const copyCode = (e: MouseEvent<HTMLElement>) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>(".mcode .copy");  // the click lands on the icon inside
   if (!b) return;
   navigator.clipboard.writeText(b.closest(".mcode")!.querySelector("code")!.textContent!);
-  b.innerHTML = DONE;
-  setTimeout(() => b.innerHTML = COPY, 1200);
+  const sw = b.querySelector<HTMLElement>(".swap")!;
+  sw.dataset.on = "true"; b.ariaLabel = "Copied";
+  setTimeout(() => { sw.dataset.on = "false"; b.ariaLabel = "Copy code"; }, 1200);
 };
 
 // file: maps an inline-code span (escaped text) to the URL of a file the agent can serve, if it is one; it opens in a new tab

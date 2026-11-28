@@ -1,4 +1,4 @@
-import { IconButton, tip, vt } from "./ui";
+import { IconButton, IconSwap, tip, vt } from "./ui";
 import { m } from "motion/react";
 import { OPEN } from "./motion";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -30,7 +30,7 @@ function ThemeBtn() {
     return () => q.removeEventListener("change", f);
   }, []);
   const label = light ? "Switch to dark theme" : "Switch to light theme";
-  return <IconButton label={label} onClick={() => { localStorage.theme = light ? "dark" : "light"; apply(!light); }}>{light ? <Moon /> : <Sun />}</IconButton>;
+  return <IconButton label={label} onClick={() => { localStorage.theme = light ? "dark" : "light"; apply(!light); }}><IconSwap on={light} a={<Sun />} b={<Moon />} /></IconButton>;
 }
 
 function Section({ id, title, right, open, onToggle, extra, children }: { id?: string; title: string; right?: string; open: boolean; onToggle: () => void; extra?: ReactNode; children: ReactNode }) {
@@ -346,7 +346,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
               <span className="model-name" title={s.searxng}>searxng</span>
               {(() => { const label = sx === "sx:up" ? "Starting…" : sx === "sx:down" ? "Stopping…" : up ? "Stop" : "Start"; return (
               <button className={"btn-s btn-ic" + (up ? " stop" : "")} aria-label={label + " search engine"} {...tip(label, !!sx)} disabled={!!sx}
-                onClick={() => up ? act("sx:down", "/api/searxng/stop") : act("sx:up", "/api/searxng/start")}>{up ? <Stop /> : <Play />}</button>); })()}
+                onClick={() => up ? act("sx:down", "/api/searxng/stop") : act("sx:up", "/api/searxng/start")}><IconSwap on={!up} a={<Stop />} b={<Play />} /></button>); })()}
               {sx && <span className="loadbar" aria-hidden="true" />}
             </div>;
           })()}

@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder,
 import { base, FileItem, post, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
-import { IconButton, tip } from "./ui";
+import { IconButton, IconSwap, tip } from "./ui";
 
 // timeline item: thinking (collapsible), tool call, narration, approval card...; live items also use content/error/stopped
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -464,7 +464,7 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
             {running && <button className="ask-btn" type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
               {...tip("Stop calling tools and write the final answer now", asked)}>{asked ? "Answering…" : "Answer now"}</button>}
             <button className={"run" + (running ? " stop" : "")} type="button" {...tip(running ? "Stop (Esc)" : undefined, !chat)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
-              {running ? <Stop className="ic-s" /> : <ArrowUp className="ic-s" />}<span>{running ? "Stop" : "Run"}</span>
+              <IconSwap on={running} a={<ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} /><span>{running ? "Stop" : "Run"}</span>
             </button>
           </div>
         </div>

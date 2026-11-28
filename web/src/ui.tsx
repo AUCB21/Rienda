@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type Ref } from "react";
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { EASE, OPEN } from "./motion";
 
@@ -36,6 +36,10 @@ export function Tip() {
   }, []);
   return HAS_INTEREST ? <div ref={ref} id="tip" role="tooltip" {...{ popover: "hint" }} /> : null;
 }
+
+// two icons stacked in one box: `on` shows b, else a; the other fades out with scale and blur (.swap in style.css). Decorative: the button's name carries the meaning
+export const IconSwap = ({ on, a, b }: { on: boolean; a: ReactNode; b: ReactNode }) =>
+  <span className="swap" data-on={on} aria-hidden="true"><span>{a}</span><span>{b}</span></span>;
 
 // icon-only button: label doubles as aria-label and tooltip unless a separate title is given
 export const IconButton = ({ label, title = label, className = "", ...p }: { label: string; title?: string; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) =>

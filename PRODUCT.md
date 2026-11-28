@@ -345,7 +345,9 @@ Rules:
   Sidebar project names 13/500 sans (names, not labels); the drop overlay 18/500. `text-wrap: balance` on headings,
   `pretty` on answers, questions and empty notes. No negative letter-spacing on small text. ≥2000px screens get 16px
   answer text (`chat.css`); headings follow.
-- **Motion:** color/background/border/opacity/transform only, `--eo`, overshoot only through `--spring`, on toggles, press release and opens, no hover lifts, no
+- **Motion:** color/background/border/opacity/transform only (plus `filter` blur ≤ 4px, only for icon swaps: `IconSwap` in
+  `ui.tsx` stacks the two icons, the hidden one is `opacity 0; scale .8; blur(4px)`, `--d-open` `--eo`; used by CopyBtn and
+  the code-block copy, theme Sun/Moon, Run/Stop, SearXNG Start/Stop; reduced motion = plain swap), `--eo`, overshoot only through `--spring`, on toggles, press release and opens, no hover lifts, no
   looping animation on things that aren't live (spinner, caret, activity sweep are live). Entrances `--d-enter`
   with a 6px rise; rail cards stagger 40 ms via `sibling-index()` (Chromium); sidebar rows don't animate. View transitions
   (`vt(f, cls)` in `ui.tsx`, which puts `cls` on `<html>` for the transition's length; React `<ViewTransition>` around
