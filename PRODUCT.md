@@ -304,6 +304,12 @@ of the text color (`color-mix(in oklch, var(--ink) N%, transparent)`) so they si
 `--line-ui` stays opaque.
 
 Rules:
+- **Optical alignment:** single-line labels (plain buttons, `.btn-s`, `.ask-btn`, `.tab`, the Run label, chips, kbd in the
+  nav, the mode chip's one-line label) use `text-box: trim-both cap alphabetic`, so they center by cap height. Height stays:
+  min-height elements are unchanged, padding-sized ones add `var(--trim)` (= `(1lh - 1cap) / 2`, 0 without support) to
+  their vertical padding. Never on multi-line text. Pill chips (`.chip`, `.wait-chip`) give the round end its room per
+  child: `--edge` on the child at that end (label: `r * (1 - pi/4)`, icon: `py - px`, concentric), applied by
+  `:first-child` / `:last-child` margins; gap `max(py, px - (1lh - 1cap)/2)`; `--pill` = half the height.
 - **Nested corners are concentric:** inner = outer − inset (`max(var(--r-xs), calc(var(--r-lg) - inset))`, border
   included). Pairs: `.cm-i` in `.menu`, `.pop-i` in `.pop`, `.tab` in `.tabs`, `.chat-more` in `.chat`, `.term` /
   `.bframe` in `.card`, `.run` in the composer `.box`. Squircle corners (Chromium) apply to every box via one

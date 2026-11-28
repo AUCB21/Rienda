@@ -15,7 +15,7 @@ export default function Advanced({ p }: { p: P }) {
   return <>
     <Sec name="Advanced">
       <Row title="Approval required for" desc="Tools that always ask before running." err={p.e("confirm_tools")} reset={p.reset("confirm_tools")}>
-        <div className="chips">{a.confirm_tools.map(t => <span key={t} className="chip">{t}
+        <div className="chips">{a.confirm_tools.map(t => <span key={t} className="chip"><span>{t}</span>
           <IconButton label={"Remove " + t} title="Remove" onClick={() => p.sa("confirm_tools", a.confirm_tools.filter(x => x !== t))}><X /></IconButton></span>)}</div>
         <Add ph="Tool name" onAdd={t => p.sa("confirm_tools", [...a.confirm_tools, t])} />
       </Row>

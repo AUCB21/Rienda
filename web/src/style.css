@@ -25,6 +25,12 @@
   *, ::before, ::after { corner-shape:squircle }
   .dot, .new-ic, .chat-pick::before, .unread-dot, .chip, .switch, .switch::after, .glow, .meter, .spin, .wait-chip, .jump, .jump-dot, .track, .knob, ::-webkit-scrollbar-thumb { corner-shape:round }
 }
+/* optical alignment: single-line labels trim to cap height (text-box). --trim is the padding that gives back what the trim removes, so padding-sized elements keep their height; min-height ones need none */
+:root { --trim:0px }
+@supports (text-box: trim-both cap alphabetic) {
+  :root { --trim:calc((1lh - 1cap) / 2) }
+  button:where(:not([class]), [class=""], .primary), a.btn, .btn-s, .ask-btn, .tab, .nav-search kbd, .cm-i kbd, .chip > span, .wait-chip > span:not(.dot), .run > span, .mode-t > span:only-child { text-box:trim-both cap alphabetic }
+}
 /* light: the same tokens on cool slate neutrals; accent/ok/warn are darker so they read as text on white; the -t tints darken instead of lighten */
 :root[data-theme="light"] { color-scheme:light;
         --bg:oklch(.974 .0029 267); --panel:oklch(1 0 0); --surface:oklch(.987 .0017 267); --raised:oklch(1 0 0); --sunken:oklch(.957 .0058 267); --info-bg:oklch(.965 .0125 267);
@@ -74,7 +80,7 @@ button.rm { color:var(--muted); background:none; border-color:transparent }
 button.rm:focus-visible { color:var(--bad-t); border-color:color-mix(in srgb,var(--bad) 38%,transparent) }
 @media (hover: hover) { button.rm:hover { color:var(--bad-t); border-color:color-mix(in srgb,var(--bad) 38%,transparent) } }
 button:disabled { opacity:.45; cursor:default }
-button:where(:not([class]), [class=""], .primary), a.btn { transition:background-color var(--d-hover) var(--eo), border-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
+button:where(:not([class]), [class=""], .primary), a.btn { padding-block:calc(.3rem + var(--trim)); transition:background-color var(--d-hover) var(--eo), border-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
 @media (hover: hover) { button:where(:not([class]), [class=""]):hover:not(:disabled), a.btn:hover { background:var(--fill-2); border-color:var(--edge-hi); color:var(--ink) } button.primary:hover:not(:disabled) { background:var(--accent-t); border-color:var(--accent-t) } }
 button:where(:not([class]), [class=""], .primary):active:not(:disabled), a.btn:active { scale:.97; --rel:var(--d-press) var(--eo) }
 .iconbtn { flex:none; width:2.25rem; height:2.25rem; display:grid; place-items:center; border-radius:var(--r-md); border:0; background:transparent; color:var(--muted); padding:0; cursor:pointer; transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
@@ -123,7 +129,7 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .nav-search input::placeholder { color:var(--ink3) }
 .nav-search input::-webkit-search-cancel-button { display:none }
 .empty kbd, .nav-search kbd { font:500 .75rem/1 var(--mono); padding:.2rem .4rem; border-radius:var(--r-sm); border:1px solid var(--edge); border-bottom-width:2px; background:var(--raised); color:var(--ink) }
-.nav-search kbd { flex:none; font-size:.6875rem; color:var(--muted) }
+.nav-search kbd { flex:none; padding-block:calc(.2rem + var(--trim)); font-size:.6875rem; color:var(--muted) }
 .sec { width:100% }
 .sec-chev { flex:none; width:.875rem; height:.875rem; color:var(--muted); transition:transform var(--d-open) var(--eo) }
 .sec:not(.is-open) .sec-chev { transform:rotate(-90deg) }
@@ -272,7 +278,10 @@ legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem
 a.btn { display:inline-block; text-decoration:none; color:inherit } a.btn[aria-disabled=true] { opacity:.45; pointer-events:none }
 .field { margin-top:.875rem }
 .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.375rem }
-.chip { display:inline-flex; align-items:center; gap:.25rem; background:var(--accent-s); color:var(--ink-hi); border-radius:var(--r-pill); padding:.0625rem .25rem .0625rem .625rem; font-size:.75rem }
+/* pill padding: each end gives the round corner its room (--edge on the child at that end): the label gets radius * (1 - pi/4), the trailing button is pulled in to sit concentric with the end. --pill = half the height */
+.chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + .75rem); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--accent-s); color:var(--ink-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:.75rem }
+.chip > :first-child { --edge:calc(var(--r) * (1 - pi / 4) * var(--r) / var(--pill) + .25rem); margin-inline-start:var(--edge) }
+.chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
 .chip button { border:0; background:none; padding:0; min-width:1.5rem; min-height:1.5rem }
 .chip .iconbtn { width:1.5rem; height:1.5rem }
 .switch { appearance:none; margin:0; flex:none !important; width:36px; height:20px; padding:0; border-radius:var(--r-pill); background:var(--edge); position:relative; cursor:pointer; transition:background var(--d-open) var(--eo) }

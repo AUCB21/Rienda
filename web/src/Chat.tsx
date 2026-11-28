@@ -180,7 +180,7 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
           <span className="grp-n">{[...names].map(([k, c]) => c > 1 ? `${k} ×${c}` : k).join(" · ")}</span>
         </>}
       </span>
-      {pending && <span className="wait-chip"><span className="dot" aria-hidden />needs approval</span>}
+      {pending && <span className="wait-chip"><span className="dot" aria-hidden /><span>needs approval</span></span>}
       {!!adds && <span className="n-add">+{adds}</span>}
       {!!dels && <span className="n-del">-{dels}</span>}
       <Chevron className="chev" />
@@ -464,7 +464,7 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
             {running && <button className="ask-btn" type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
               {...tip("Stop calling tools and write the final answer now", asked)}>{asked ? "Answering…" : "Answer now"}</button>}
             <button className={"run" + (running ? " stop" : "")} type="button" {...tip(running ? "Stop (Esc)" : undefined, !chat)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
-              {running ? <Stop className="ic-s" /> : <ArrowUp className="ic-s" />}{running ? "Stop" : "Run"}
+              {running ? <Stop className="ic-s" /> : <ArrowUp className="ic-s" />}<span>{running ? "Stop" : "Run"}</span>
             </button>
           </div>
         </div>
