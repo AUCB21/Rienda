@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder,
 import { base, FileItem, post, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
-import { IconButton, IconSwap, tip } from "./ui";
+import { IconButton, IconSwap, SwapText, tip } from "./ui";
 
 // timeline item: thinking (collapsible), tool call, narration, approval card...; live items also use content/error/stopped
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -79,7 +79,7 @@ function Arm({ Icon, label, ask, title, onGo }: { Icon: typeof Trash; label: str
   const [armed, setArmed] = useState(false);
   return <button className={"clear" + (armed ? " is-armed" : "")} type="button" {...tip(title)}
     onBlur={() => setArmed(false)} onClick={() => armed ? (setArmed(false), onGo()) : (setArmed(true), setTimeout(() => setArmed(false), 3000))}>
-    <Icon className="ic-s" />{armed ? ask : label}</button>;
+    <Icon className="ic-s" /><SwapText text={armed ? ask : label} /></button>;
 }
 
 function Think({ it, busy }: { it: Item; busy: boolean }) {
@@ -462,9 +462,9 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
               : "Model " + s.health}</span>}
             {!metrics && <span className="muted foot-msg" title={msg}>{msg}</span>}  {/* the live metrics line above covers a running turn; msg only shows the final status */}
             {running && <button className="ask-btn" type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
-              {...tip("Stop calling tools and write the final answer now", asked)}>{asked ? "Answering…" : "Answer now"}</button>}
+              {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></button>}
             <button className={"run" + (running ? " stop" : "")} type="button" {...tip(running ? "Stop (Esc)" : undefined, !chat)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
-              <IconSwap on={running} a={<ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} /><span>{running ? "Stop" : "Run"}</span>
+              <IconSwap on={running} a={<ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} /><SwapText text={running ? "Stop" : "Run"} />
             </button>
           </div>
         </div>

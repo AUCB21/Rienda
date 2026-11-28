@@ -1,4 +1,4 @@
-import { IconButton, IconSwap, tip, vt } from "./ui";
+import { IconButton, IconSwap, SwapText, tip, vt } from "./ui";
 import { m } from "motion/react";
 import { OPEN } from "./motion";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -143,7 +143,7 @@ function ChatMenu({ c, x, y, canDelete, canMove, project, projects, onClose, onM
       <hr className="cm-sep" />
       {item(c.archived ? "Unarchive" : "Archive", "A", act(() => onMeta({ archived: !c.archived })))}
       {canDelete && <button role="menuitem" className="cm-i is-bad" data-key="D"
-        onClick={() => armed ? act(onDelete)() : setArmed(true)}><span>{armed ? "Click again to delete" : "Delete"}</span><kbd>D</kbd></button>}
+        onClick={() => armed ? act(onDelete)() : setArmed(true)}><SwapText text={armed ? "Click again to delete" : "Delete"} /><kbd>D</kbd></button>}
     </div>
   );
 }

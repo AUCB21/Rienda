@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { base, Mode, PROVIDER, post } from "../api";
 import Dialog, { Pencil, X } from "../Dialog";
-import { IconButton } from "../ui";
+import { IconButton, SwapText } from "../ui";
 import { TabHl } from "../motion";
 import { Num, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
 
@@ -137,7 +137,7 @@ function Remote({ p }: { p: P }) {
         {Object.entries(PROVIDER).map(([k, v]) => <option key={k} value={k} disabled={!v.live}>{v.name}{v.live ? "" : " (coming later)"}</option>)}
       </select>
       <button className="primary" disabled={!nid.trim()}>Add</button>
-      <button type="button" disabled={f.busy} onClick={fetchIds}>{f.busy ? "Fetching…" : "Fetch from provider"}</button>
+      <button type="button" disabled={f.busy} onClick={fetchIds}><SwapText text={f.busy ? "Fetching…" : "Fetch from provider"} /></button>
     </form>
     <datalist id="fetched-ids">{free.map(i => <option key={i} value={i} />)}</datalist>
     {p.e("add") && <div className="error" role="alert">{p.e("add")}</div>}

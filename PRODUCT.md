@@ -345,7 +345,10 @@ Rules:
   Sidebar project names 13/500 sans (names, not labels); the drop overlay 18/500. `text-wrap: balance` on headings,
   `pretty` on answers, questions and empty notes. No negative letter-spacing on small text. ≥2000px screens get 16px
   answer text (`chat.css`); headings follow.
-- **Motion:** color/background/border/opacity/transform only (plus `filter` blur ≤ 4px, only for icon swaps: `IconSwap` in
+- **Motion:** color/background/border/opacity/transform only (plus `filter` blur ≤ 4px, only for icon and label swaps; `SwapText` in `ui.tsx` renders a label as per-letter spans: old
+  letters blur/rise out in `--d-close`, new ones in over `--d-open`, 14 ms stagger, full text once in a hidden span, used by
+  the Run/Stop and Answer now labels, the armed Clear/Delete labels and Test/Fetch busy labels, never on body or streamed
+  text, reduced motion = instant swap; `IconSwap` in
   `ui.tsx` stacks the two icons, the hidden one is `opacity 0; scale .8; blur(4px)`, `--d-open` `--eo`; used by CopyBtn and
   the code-block copy, theme Sun/Moon, Run/Stop, SearXNG Start/Stop; reduced motion = plain swap), `--eo`, press = squash (x>1, y<1: `scale: 1.02 .94`), release springs, overshoot only through `--spring`, on toggles, press release and opens, no hover lifts, no
   looping animation on things that aren't live (spinner, caret, activity sweep are live). Entrances `--d-enter`

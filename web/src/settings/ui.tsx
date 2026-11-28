@@ -1,5 +1,5 @@
 import { ReactNode, useState } from "react";
-import { IconButton } from "../ui";
+import { IconButton, SwapText } from "../ui";
 import { Mode, ModelList, post, Status } from "../api";
 import Dialog, { X } from "../Dialog";
 import { go } from "./route";
@@ -77,7 +77,7 @@ export function TestRow({ what, title, desc, done }: { what: "model" | "search";
     done?.();
   };
   return <>
-    <Row title={title} desc={desc}><button disabled={t?.busy} onClick={run}>{t?.busy ? "Testing…" : "Test"}</button></Row>
+    <Row title={title} desc={desc}><button disabled={t?.busy} onClick={run}><SwapText text={t?.busy ? "Testing…" : "Test"} /></button></Row>
     <div role="status" className={"test-out " + (t?.bad ? "error" : "muted")}>{t?.text}</div>  {/* under the row, full width: a provider's message can be long */}
   </>;
 }

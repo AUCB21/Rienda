@@ -29,7 +29,7 @@
 :root { --trim:0px }
 @supports (text-box: trim-both cap alphabetic) {
   :root { --trim:calc((1lh - 1cap) / 2) }
-  button:where(:not([class]), [class=""], .primary), a.btn, .btn-s, .ask-btn, .tab, .nav-search kbd, .cm-i kbd, .chip > span, .wait-chip > span:not(.dot), .run > span:not(.swap), .mode-t > span:only-child { text-box:trim-both cap alphabetic }
+  :is(button:where(:not([class]), [class=""], .primary), a.btn, .btn-s, .ask-btn, .tab):not(:has(.swt)), .nav-search kbd, .cm-i kbd, .chip > span, .wait-chip > span:not(.dot), .swt-in, .swt-out, .mode-t > span:only-child { text-box:trim-both cap alphabetic }
 }
 /* faded scroll edges: a scroll-driven animation grows the mask's fade size from 0 at the start edge, and shrinks it to 0 at the end edge, so a fade only shows on a side with more content (none when it doesn't scroll). Not on the chat thread */
 @property --fade-s { syntax:"<length>"; inherits:false; initial-value:0px }
@@ -44,6 +44,15 @@
 .swap { display:inline-grid; place-items:center }
 .swap > * { grid-area:1 / 1; display:grid; transition:opacity var(--d-open) var(--eo), scale var(--d-open) var(--eo), filter var(--d-open) var(--eo) }
 .swap[data-on=false] > :last-child, .swap[data-on=true] > :first-child { opacity:0; scale:.8; filter:blur(4px) }
+/* label swaps (SwapText in ui.tsx): per-letter blur out (--d-close) then in (--d-open), 14ms stagger, the in-letters start as the out-letters are mostly gone. Reduced motion: no animation, the old layer is hidden */
+.swt { position:relative; display:inline-block }
+.swt-in, .swt-out { display:block; white-space:pre }
+.swt-out { position:absolute; inset:0 auto auto 0; pointer-events:none }
+.swt-in > span, .swt-out > span { display:inline-block }
+.swt-in.go > span { animation:swt-in var(--d-open) var(--eo) both; animation-delay:calc(var(--d-close) * .6 + var(--i) * 14ms) }
+.swt-out > span { animation:swt-out var(--d-close) var(--eo) both; animation-delay:calc(var(--i) * 14ms) }
+@keyframes swt-in { from { opacity:0; filter:blur(4px); translate:0 .15em } }
+@keyframes swt-out { to { opacity:0; filter:blur(4px); translate:0 -.15em } }
 /* light: the same tokens on cool slate neutrals; accent/ok/warn are darker so they read as text on white; the -t tints darken instead of lighten */
 :root[data-theme="light"] { color-scheme:light;
         --bg:oklch(.974 .0029 267); --panel:oklch(1 0 0); --surface:oklch(.987 .0017 267); --raised:oklch(1 0 0); --sunken:oklch(.957 .0058 267); --info-bg:oklch(.965 .0125 267);
@@ -425,6 +434,7 @@ html.vt-swap::view-transition-new(root), ::view-transition-new(.vt-swap) { anima
   *, *::before, *::after { animation:none !important; transition:none !important }
   .loadbar::after { width:100%; opacity:.5 }
   .glow { display:none }
+  .swt-out { display:none }
   :is(button, a.btn, .iconbtn, .btn-s, .ask-btn, .run, .jump):active { scale:none !important }
   @supports (animation-timeline: scroll()) { .side, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
   .list.is-spot { box-shadow:0 0 0 1px var(--accent-t) }
