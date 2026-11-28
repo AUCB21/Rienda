@@ -56,17 +56,18 @@ function RenameInput({ title, onDone }: { title: string; onDone: (v: string | nu
 
 function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen, onMenu, onRename }: { i: number; c: Chat; q: string; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: ReactNode; onOpen: () => void; onMenu?: (x: number, y: number) => void; onRename: (v: string | null) => void }) {
   return (
-    <m.div layout={q ? false : "position"} layoutDependency={i} transition={OPEN} className={"chat" + (active ? " is-active" : "") + (answering ? " is-wait" : "") + (c.unread ? " is-unread" : "") + (menuOpen ? " is-menu" : "")}
+    <m.div layout={q ? false : "position"} layoutDependency={i} transition={OPEN} className={"chat" + (active ? " is-active" : "") + (answering ? " is-wait" : "") + (menuOpen ? " is-menu" : "")}
       onContextMenu={onMenu && (e => {
         e.preventDefault();
         (e.currentTarget.querySelector(".chat-pick") as HTMLElement | null)?.focus({ preventScroll: true });  // the menu returns focus here
         onMenu(e.clientX, e.clientY);
       })}>
-      {renaming ? <RenameInput title={c.title} onDone={onRename} /> : <button className="chat-pick" aria-current={active || undefined} onClick={onOpen}>
+      {renaming ? <RenameInput title={c.title} onDone={onRename} /> : <button className="chat-pick" title={c.title} aria-current={active || undefined} onClick={onOpen}>
+        {c.unread && <i className="unread-dot" role="img" aria-label="unread" />}
         <span className="chat-title"><Hit text={c.title} q={q} /></span>
-        <span className="chat-meta">{c.unread && <i className="unread-dot" role="img" aria-label="unread" />}{meta}</span>
+        <span className="chat-meta">{meta}</span>
       </button>}
-      {onMenu && !renaming && <button className="chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
+      {onMenu && !renaming && <button className="iconbtn iconbtn-s chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
         onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(r.right, r.bottom); }}><More className="ic-s" /></button>}
     </m.div>
   );
