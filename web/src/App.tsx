@@ -6,7 +6,7 @@ import RightPanel from "./RightPanel";
 import Settings from "./settings/Settings";
 import { closeSettings, openSettings, settingsRoute, useHash } from "./settings/route";
 import Preview, { IMG } from "./Preview";
-import { vt } from "./ui";
+import { Tip, vt } from "./ui";
 
 const REM = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 const bound = (w: number, min: number) => Math.max(min, Math.min(w, innerWidth * 0.2 / REM()));  // rem; a panel never takes more than 20% of the window
@@ -393,6 +393,7 @@ export default function App() {
           sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} /></ViewTransition>
       <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag to resize, double-click to reset" {...resizer("rail", 16, -1)} />
       <RightPanel open={rail} idle={narrow && !rail} s={s} files={files} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
+      <Tip />
       {open && <div className="scrim" onClick={close} />}
       {preview && <Preview {...preview} onClose={() => setPreview(null)} />}
     </div>

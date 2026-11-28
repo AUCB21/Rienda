@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder,
 import { base, FileItem, post, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
-import { IconButton } from "./ui";
+import { IconButton, tip } from "./ui";
 
 // timeline item: thinking (collapsible), tool call, narration, approval card...; live items also use content/error/stopped
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -70,14 +70,14 @@ function Rate({ turn, rating }: { turn: number; rating?: number }) {
   const [r, setR] = useState(rating ?? 0);
   const set = (v: number) => { const n = r === v ? 0 : v; setR(n); post("/api/rate", { turn, rating: n }).catch(() => setR(r)); };
   return <>{([[1, "Good answer", ThumbUp], [-1, "Bad answer", ThumbDown]] as const).map(([v, label, Ic]) =>
-    <button key={v} className={"iconbtn iconbtn-s" + (r === v ? " is-on" : "")} type="button" aria-label={label} title={label} aria-pressed={r === v}
+    <button key={v} className={"iconbtn iconbtn-s" + (r === v ? " is-on" : "")} type="button" aria-label={label} {...tip(label)} aria-pressed={r === v}
       onClick={() => set(v)}><Ic className="ic" /></button>)}</>;
 }
 
 // two-click button (Clear, Undo): the first click arms it for 3 s and asks `ask`, the second runs onGo
 function Arm({ Icon, label, ask, title, onGo }: { Icon: typeof Trash; label: string; ask: string; title: string; onGo: () => void }) {
   const [armed, setArmed] = useState(false);
-  return <button className={"clear" + (armed ? " is-armed" : "")} type="button" title={title}
+  return <button className={"clear" + (armed ? " is-armed" : "")} type="button" {...tip(title)}
     onBlur={() => setArmed(false)} onClick={() => armed ? (setArmed(false), onGo()) : (setArmed(true), setTimeout(() => setArmed(false), 3000))}>
     <Icon className="ic-s" />{armed ? ask : label}</button>;
 }
@@ -361,7 +361,7 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
           <h1 className="ttl">{s.chats.find(c => c.id === chat)?.title ?? "New chat"}</h1>
           <div className="sub"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
         </div>
-        <button className="mode" type="button" title="Open model settings" onClick={() => openSettings("model")}>
+        <button className="mode" type="button" {...tip("Open model settings")} onClick={() => openSettings("model")}>
           <span className={s.health === "ready" ? "is-running" : s.health === "loading" ? "is-loading" : ""}><span className="dot" aria-hidden /></span>
           {s.mode === "remote" && <Cloud className="ic-s" />}
           <span className="mode-t"><span>{modeLabel}</span>{s.mode === "remote" && <small>Code and files you send leave this PC</small>}</span>
@@ -398,7 +398,7 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
 
           {queue.map((q, i) => <div key={i} className="u-wrap">
             <div className="u is-q"><span>{q.text}</span>
-              <button className="iconbtn iconbtn-s" type="button" aria-label="Remove from queue" title="Remove" onClick={() => onUnqueue(q)}><X /></button>
+              <button className="iconbtn iconbtn-s" type="button" aria-label="Remove from queue" {...tip("Remove")} onClick={() => onUnqueue(q)}><X /></button>
             </div>
           </div>)}
         </div>
@@ -454,7 +454,7 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
               </button>)}
             </div>
             <button className={"sw" + (think ? " is-on" : "")} type="button" role="switch" aria-checked={think}
-              title="Model reasons before each step: better on tricky tasks, much slower" onClick={() => onThink(!think)}>
+              {...tip("Model reasons before each step: better on tricky tasks, much slower")} onClick={() => onThink(!think)}>
               <span className="track" aria-hidden><span className="knob" /></span>Think
             </button>
             {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " is-setup" : "")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
@@ -462,8 +462,8 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
               : "Model " + s.health}</span>}
             {!metrics && <span className="muted foot-msg" title={msg}>{msg}</span>}  {/* the live metrics line above covers a running turn; msg only shows the final status */}
             {running && <button className="ask-btn" type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
-              title="Stop calling tools and write the final answer now">{asked ? "Answering…" : "Answer now"}</button>}
-            <button className={"run" + (running ? " stop" : "")} type="button" title={running ? "Stop (Esc)" : undefined} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
+              {...tip("Stop calling tools and write the final answer now")}>{asked ? "Answering…" : "Answer now"}</button>}
+            <button className={"run" + (running ? " stop" : "")} type="button" {...tip(running ? "Stop (Esc)" : undefined)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
               {running ? <Stop className="ic-s" /> : <ArrowUp className="ic-s" />}{running ? "Stop" : "Run"}
             </button>
           </div>

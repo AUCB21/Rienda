@@ -1,4 +1,4 @@
-import { IconButton, vt } from "./ui";
+import { IconButton, tip, vt } from "./ui";
 import { m } from "motion/react";
 import { OPEN } from "./motion";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -69,7 +69,7 @@ function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen,
         <span className="chat-title"><Hit text={c.title} q={q} /></span>
         <span className="chat-meta">{c.unread && <i className="unread-dot" role="img" aria-label="unread" />}{meta}</span>
       </button>}
-      {onMenu && !renaming && <button className="chat-more" aria-label={"Actions for " + c.title} title="Chat actions" aria-haspopup="menu" aria-expanded={menuOpen}
+      {onMenu && !renaming && <button className="chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
         onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(r.right, r.bottom); }}><More className="ic-s" /></button>}
     </m.div>
   );
@@ -255,9 +255,9 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
 
       <nav className="nav">
         <button className="nav-i nav-new" aria-label="New chat" onClick={() => onOpen(null)}><span className="new-ic"><Plus /></span><span className="nav-l hc">New chat</span></button>
-        <button className="nav-i" aria-label="New project" title={"New project: a folder in " + s.roots.local} onClick={() => setNewProj(true)}><Folder /><span className="nav-l hc">New project</span></button>
+        <button className="nav-i" aria-label="New project" {...tip("New project: a folder in " + s.roots.local)} onClick={() => setNewProj(true)}><Folder /><span className="nav-l hc">New project</span></button>
         {collapsed && <>
-          <button className="nav-i" aria-label="Search chats" title="Search chats (Ctrl+K)" onClick={openSearch}><Search /></button>
+          <button className="nav-i" aria-label="Search chats" {...tip("Search chats (Ctrl+K)")} onClick={openSearch}><Search /></button>
         </>}
         <div className="nav-i nav-search hc">
           <Search />
@@ -323,8 +323,8 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
                 title={loading && loadSince ? `loading… ${Math.round((Date.now() - loadSince) / 1000)} s` : undefined}>
                 <span className="dot" aria-hidden="true" />
                 <span className="model-name" title={m}>{file}</span>
-                {on && !starting ? <button className="btn-s btn-ic stop" aria-label={(stopping ? "Stopping " : "Stop ") + file} title={stopping ? "Stopping…" : "Stop"} disabled={stopping} onClick={stop}><Stop /></button>
-                  : <button className="btn-s btn-ic" aria-label={(starting ? "Starting " : "Start ") + file} title={starting ? "Starting…" : "Start"} disabled={s.health !== "stopped" || !!pend}
+                {on && !starting ? <button className="btn-s btn-ic stop" aria-label={(stopping ? "Stopping " : "Stop ") + file} {...tip(stopping ? "Stopping…" : "Stop")} disabled={stopping} onClick={stop}><Stop /></button>
+                  : <button className="btn-s btn-ic" aria-label={(starting ? "Starting " : "Start ") + file} {...tip(starting ? "Starting…" : "Start")} disabled={s.health !== "stopped" || !!pend}
                       onClick={() => act("start:" + m, "/api/start", { script: m })}><Play /></button>}
                 {(loading || stopping) && <span className="loadbar" aria-hidden="true" />}
               </div>
@@ -345,7 +345,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
               <span className="dot" aria-hidden="true" />
               <span className="model-name" title={s.searxng}>searxng</span>
               {(() => { const label = sx === "sx:up" ? "Starting…" : sx === "sx:down" ? "Stopping…" : up ? "Stop" : "Start"; return (
-              <button className={"btn-s btn-ic" + (up ? " stop" : "")} aria-label={label + " search engine"} title={label} disabled={!!sx}
+              <button className={"btn-s btn-ic" + (up ? " stop" : "")} aria-label={label + " search engine"} {...tip(label)} disabled={!!sx}
                 onClick={() => up ? act("sx:down", "/api/searxng/stop") : act("sx:up", "/api/searxng/start")}>{up ? <Stop /> : <Play />}</button>); })()}
               {sx && <span className="loadbar" aria-hidden="true" />}
             </div>;
