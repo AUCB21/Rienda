@@ -292,7 +292,7 @@ night (terminal logs, instrument readouts, a status LED). Chrome stays quiet; co
 | `--spring` `--d-spring` | `linear(0, .025, … 1.038 … 1)` (damped spring, ζ .72, 3.8% overshoot) `.4s` | Toggle knobs, press release (via `--rel`: spring released, `--d-press` `--eo` while `:active`), dialog/menu/tip open (scale/translate only) |
 | `--r-xs` `--r-sm` `--r-md` `--r-lg` `--r-xl` `--r-pill` | `4px` `6px` `8px` `12px` `16px` `999px`, each × `--sq` (1; 1.4 where `corner-shape: squircle` exists; pill not scaled) | xs: marks, legend swatches; sm: kbd, inline code, tooltips, small icon buttons; md: controls and rows (buttons, inputs, nav, chat rows); lg: menus, cards, dialogs, popups, code and quote blocks, tabs bar; xl: composer, drop zone, user bubble; pill: chips, switches, meters. Circles stay `50%` |
 | `--pad` `--col` | `clamp(1rem,3vw,2.5rem)` `min(100%,56rem)` | Chat side gutter; thread/composer column width |
-| `--sans` `--mono` | Geist, Geist Mono (self-hosted variable woff2 in `web/public/fonts`) | Mono for labels, tool names, figures, logs |
+| `--sans` `--mono` | IBM Plex Sans (variable), IBM Plex Mono 400/500/600 (self-hosted woff2 in `web/public/fonts`) | Mono for labels, tool names, figures, logs |
 
 Light theme (2026-11-27): `:root[data-theme="light"]` redefines every token above with the same roles (`--bg` `oklch(.974 .003 267)`,
 white panels, `--ink` `oklch(.24 .02 267)`, `--link` `oklch(.498 .172 259)`) and `color-scheme:light`. It follows Windows until the sidebar's
