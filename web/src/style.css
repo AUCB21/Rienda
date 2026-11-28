@@ -42,7 +42,7 @@
 @keyframes fade-y { 0% { --fade-s:0px; --fade-e:24px } 10%, 90% { --fade-s:24px; --fade-e:24px } 100% { --fade-s:24px; --fade-e:0px } }
 @keyframes fade-x { 0% { --fade-s:0px; --fade-e:16px } 10%, 90% { --fade-s:16px; --fade-e:16px } 100% { --fade-s:16px; --fade-e:0px } }
 @supports (animation-timeline: scroll()) {
-  .side, .rail, .pop { mask-image:linear-gradient(to bottom, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-y linear both; animation-timeline:scroll(self y) }
+  .side-mid, .rail, .pop { mask-image:linear-gradient(to bottom, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-y linear both; animation-timeline:scroll(self y) }
   pre.code { mask-image:linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-x linear both; animation-timeline:scroll(self x) }
 }
 /* icon swaps (IconSwap in ui.tsx): two icons stacked in one box; the one not shown fades out with scale and blur (blur only here, <= 4px). Reduced motion: the transition kill switch makes it a plain swap */
@@ -133,7 +133,7 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 
 /* ---------- layout: sidebar | chat (main, styled in chat.css) | rail ---------- */
 .app { display:flex; height:100dvh; overflow:hidden }
-.side { flex:0 0 auto; width:min(var(--side,clamp(15rem,13vw,19rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.125rem; padding:.875rem .625rem; background:var(--panel); border-right:1px solid var(--line2); overflow-y:auto; overflow-x:hidden }  /* collapsing runs as a view transition (vt in App.tsx), not a width transition: the chat column isn't re-laid-out every frame */
+.side { flex:0 0 auto; width:min(var(--side,clamp(15rem,13vw,19rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.125rem; padding:.875rem .625rem; background:var(--panel); border-right:1px solid var(--line2); overflow:hidden }  /* collapsing runs as a view transition (vt in App.tsx), not a width transition: the chat column isn't re-laid-out every frame */
 .side.collapsed { width:4rem }
 .side button:focus-visible { outline-offset:-2px }
 .side.collapsed .hc { display:none }
@@ -187,18 +187,20 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 @media (hover: hover) { .chat:hover { background:var(--fill) } .chat:hover .chat-title { color:var(--t-hi) } }
 .chat.is-active { background:var(--fill-2) }  /* its bar is shared with .settings.is-active above */
 .chat.is-active .chat-title { color:var(--t-hi) }
-.chat-pick { flex:1; align-self:stretch; display:grid; grid-template-columns:auto 1fr; align-content:center; min-width:0; min-height:0; padding:0; border-radius:var(--r-md); color:var(--t-2); font:400 .8125rem/1.3 var(--sans); text-align:left }
-.chat-pick > * { grid-column:2 }
-.chat-pick > .unread-dot, .chat.is-wait .chat-pick::before { grid-column:1; grid-row:1 / 3; align-self:center; flex:none; width:.375rem; height:.375rem; margin-right:.5rem; border-radius:50% }
+.chat-pick { flex:1; align-self:stretch; display:flex; flex-direction:column; align-items:stretch; justify-content:center; min-width:0; min-height:0; padding:0; border-radius:var(--r-md); color:var(--t-2); font:400 .8125rem/1.3 var(--sans); text-align:left }
+/* the LED and the unread dot sit in the gutter left of the row (inside the group's indent), so titles always start at the same x */
+.chat-pick > .unread-dot, .chat.is-wait .chat-pick::before { position:absolute; left:-.5rem; top:.6875rem; width:.375rem; height:.375rem; border-radius:50% }
 .chat.is-wait .chat-pick::before { content:''; background:var(--accent) }  /* the live LED */
 .chat.is-wait .unread-dot { display:none }
 .unread-dot { background:var(--t-hi) }
 .chat mark { padding:0 .0625rem; border-radius:var(--r-xs); background:var(--fill-3); color:var(--t-hi) }
 .chat-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color var(--d-hover) var(--eo) }
 .chat-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:.75rem/1.3 var(--mono); color:var(--t-3) }
-.chat-more { opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
+.chat-more { position:absolute; right:.25rem; top:50%; margin-top:-.875rem; opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
 .chat:is(:hover, :has(:focus-visible), .is-menu) .chat-more { opacity:1 }
-@media (hover: none) { .chat-more { opacity:1 } }  /* touch has no hover */
+/* the ⋯ overlays the row end: the title and meta fade under it, so nothing reflows */
+.chat:is(:hover, :has(:focus-visible), .is-menu) :is(.chat-title, .chat-meta) { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) }
+@media (hover: none) { .chat-more { opacity:1 } .chat-title, .chat-meta { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) } }  /* touch has no hover */
 .chat.is-menu .chat-more { color:var(--t-hi) }
 .chat-rename { flex:1; height:var(--h-m); margin-right:.25rem; padding:0 .5rem; font-size:.8125rem }
 .menu { position:fixed; inset:auto; margin:0; color:var(--ink); z-index:70; min-width:13rem; padding:.25rem; background:var(--raised); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 1rem 2rem -.5rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
@@ -223,7 +225,8 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 button.stop:not(.btn-ic) { background:color-mix(in srgb,var(--bad) 12%,transparent); color:var(--bad-t) }
 @media (hover: hover) { button.stop:not(.btn-ic):hover:not(:disabled) { background:color-mix(in srgb,var(--bad) 20%,transparent); color:var(--bad-t) } }
 .side-dot { display:grid; place-items:center; height:2.25rem }
-.side-foot { display:flex; align-items:center; gap:.25rem; width:100%; margin-top:auto; padding-top:.75rem }
+.side-mid { flex:1; min-height:0; width:calc(100% + 1.25rem); margin-inline:-.625rem; padding-inline:.625rem; display:flex; flex-direction:column; gap:.125rem; overflow-x:hidden; overflow-y:auto }  /* only the chat list scrolls; the brand, nav and footer stay put */
+.side-foot { display:flex; align-items:center; gap:.25rem; width:100%; padding-top:.75rem }
 .side.collapsed .side-foot { flex-direction:column }
 .settings.is-active { color:var(--t-hi) }
 .settings.is-active::before, .chat.is-active::before { content:''; position:absolute; left:0; top:6px; bottom:6px; width:2px; border-radius:1px; background:var(--accent) }  /* the current page: a bar, no fill (owner 11-28) */
@@ -430,7 +433,7 @@ html.vt-swap::view-transition-new(root), ::view-transition-new(.vt-swap) { anima
   .glow { display:none }
   .swt-out { display:none }
   :is(button, a.btn, .iconbtn, .btn-s, .ask-btn, .run, .jump):active { scale:none !important }
-  @supports (animation-timeline: scroll()) { .side, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
+  @supports (animation-timeline: scroll()) { .side-mid, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
 }
 /* right panel: tabs, meters, key-value rows */
 .tabs { display:flex; gap:.25rem; padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }

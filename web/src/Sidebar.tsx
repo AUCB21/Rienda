@@ -245,6 +245,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
 
       {collapsed && <span className={"side-dot " + (s.health === "ready" ? "is-running" : state === "loading" ? "is-loading" : "")} title={"model " + s.health}><span className="dot" /></span>}
 
+      <div className="side-mid">
       {groups.map(({ key, cs }) => {
         const k = key ?? "", name = key ? base(key) : "No project", info = key ? s.projects.find(p => p.path === key) : undefined;
         const tag = tagOf(info);
@@ -274,6 +275,8 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
       {archived.length > 0 && <Section title={`Archived (${archived.length})`} {...sec("arch", !!q)}>
         <div className="list">{archived.map(rowOf)}</div>
       </Section>}
+
+      </div>
 
       {newProj && <NewProject root={s.roots.local} onClose={() => setNewProj(false)} onDone={p => { setNewProj(false); onNewIn(p); }} />}
       {menuChat && menu && <ChatMenu key={menu.id} c={menuChat} x={menu.x} y={menu.y} canDelete={!!menuChat.count && menuChat.id !== liveChat}
