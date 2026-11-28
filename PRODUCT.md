@@ -274,18 +274,18 @@ night (terminal logs, instrument readouts, a status LED). Chrome stays quiet; co
 
 | Token (`style.css :root`) | Value | Use |
 |---|---|---|
-| `--bg` `--panel` `--surface` `--raised` | `#0A0C11` `#0D1016` `#10131A` `#151924` | Cool graphite ramp, page to raised rows/inputs |
-| `--sunken` `--info-bg` | `#07080C` `#0B1017` | Recessed wells: code blocks, tool I/O, terminal / the folded "Steps" block |
-| `--fill` `--fill-2` `--fill-3` | `#141822` `#1A1F2B` `#1C2130` | Control fills: base, hover, stronger hover / disabled Run |
-| `--line` `--line2` `--line3` | `#1F2433` `#1A1F2B` `#171B24` | Hairlines, strong to faint (`--line3` between steps and table rows) |
-| `--line-ui` `--edge` `--edge-hi` | `#5C6478` `#252B3A` `#3A4258` | Control borders: inputs and composer box, buttons and cards, their hover |
-| `--ink-hi` `--ink` `--ink-soft` `--ink2` `--ink3` `--muted` `--dim` | `#F3F4F8` `#E6E8EE` `#D7DBE6` `#BFC4D1` `#A9B0C2` `#8D95A8` `#5F6B80` | Text roles; icons take `--ink2`/`--muted`; `--ink-soft` answer body and code, `--dim` tool-call signature punctuation |
-| `--link` `--link-hi` | `#9CC7FF` `#CFE3FF` | Links and their hover |
-| `--accent` | `#F2A33A` amber | Primary action, selection, live LED, spinner, "Start model" tooltip. Only accent |
-| `--on-accent` | `#1A1206` | Text/icons on an amber fill (amber is light: never white on it) |
+| `--bg` `--panel` `--surface` `--raised` | L `.155` `.173` `.191` `.213`, all `oklch(L C 267)` | Cool graphite ramp, page to raised rows/inputs |
+| `--sunken` `--info-bg` | L `.137` `.173` | Recessed wells: code blocks, tool I/O, terminal / the folded "Steps" block |
+| `--fill` `--fill-2` `--fill-3` | L `.209` `.235` `.261` | Control fills: base, hover, stronger hover / disabled Run |
+| `--line` `--line2` `--line3` | `--ink` at 11% 9% 7% (light 8% 5% 2%) | Hairlines, strong to faint (`--line3` between steps and table rows) |
+| `--line-ui` `--edge` `--edge-hi` | `oklch(.504 .033 267)` (opaque, 3:1); `--ink` at 14% and 25% (light 14%, 30%) | Control borders: inputs and composer box, buttons and cards, their hover |
+| `--ink-hi` `--ink` `--ink-soft` `--ink2` `--ink3` `--muted` `--dim` | L `.968` `.932` `.896` `.825` `.755` `.670` `.525`, hue 267 | Text roles; icons take `--ink2`/`--muted`; `--ink-soft` answer body and code, `--dim` tool-call signature punctuation |
+| `--link` `--link-hi` | `oklch(.819 .092 255)` `oklch(.91 .044 257)` | Links and their hover |
+| `--accent` | `oklch(.776 .148 69)` amber | Primary action, selection, live LED, spinner, "Start model" tooltip. Only accent |
+| `--on-accent` | `oklch(.189 .026 78)` | Text/icons on an amber fill (amber is light: never white on it) |
 | `--accent-t` `--accent-s` | accent + 50% white / accent at 18% | Hover of amber buttons, focus outline / soft rings |
-| `--ok` `--warn` `--bad` `--info` | `#3EE6A0` `#E8833A` orange `#FF6B6B` `#6CB8FF` | Meaning only; warn is orange so caution never reads as the accent; `--info` only tints the Steps block and step/group hovers |
-| `--ok-t` `--warn-t` `--bad-t` | ok + 30% white, warn + 30% white, `#FF9393` | Lighter text forms of the status colors (diff counts, errors, Stop, denied approvals) |
+| `--ok` `--warn` `--bad` `--info` | `oklch(.824 .168 160)` `oklch(.708 .15 53)` orange `oklch(.712 .181 23)` `oklch(.762 .128 248)` | Meaning only; warn is orange so caution never reads as the accent; `--info` only tints the Steps block and step/group hovers |
+| `--ok-t` `--warn-t` `--bad-t` | ok + 30% white, warn + 30% white, `oklch(.777 .13 20)` | Lighter text forms of the status colors (diff counts, errors, Stop, denied approvals) |
 | `--scrim` `--shadow` | `rgba(3,4,7,.7)` `rgba(0,0,0,.6)` | Dialog backdrop; neutral black shadow of floating menus/dialogs |
 | `--eo` `--eio` | `cubic-bezier(.22,1,.36,1)` `cubic-bezier(.65,0,.35,1)` | `--eo` is the one easing for UI motion; `--eio` only for the activity sweep and list spotlight (the sidebar no longer animates width: it collapses via a view transition) |
 | `--d-press` `--d-hover` `--d-close` `--d-open` `--d-enter` | `.1s` `.15s` `.15s` `.25s` `.3s` | Press, hover feedback, closing, opening/expanding, entering content |
@@ -294,9 +294,14 @@ night (terminal logs, instrument readouts, a status LED). Chrome stays quiet; co
 | `--pad` `--col` | `clamp(1rem,3vw,2.5rem)` `min(100%,56rem)` | Chat side gutter; thread/composer column width |
 | `--sans` `--mono` | Geist, Geist Mono (self-hosted variable woff2 in `web/public/fonts`) | Mono for labels, tool names, figures, logs |
 
-Light theme (2026-11-27): `:root[data-theme="light"]` redefines every token above with the same roles (`--bg` `#F5F6F8`,
-white panels, `--ink` `#1B1F29`, `--link` `#1A5DC2`) and `color-scheme:light`. It follows Windows until the sidebar's
+Light theme (2026-11-27): `:root[data-theme="light"]` redefines every token above with the same roles (`--bg` `oklch(.974 .003 267)`,
+white panels, `--ink` `oklch(.24 .02 267)`, `--link` `oklch(.498 .172 259)`) and `color-scheme:light`. It follows Windows until the sidebar's
 Sun/Moon button picks one (`localStorage.theme`); an inline script in `index.html` sets it before first paint.
+
+All colors are OKLCH. The neutrals share one hue (267) with evenly spaced lightness (listed values are L; chroma per token
+in `style.css`); accents and status colors are exact conversions of the old hex. Hairlines and control borders are tints
+of the text color (`color-mix(in oklch, var(--ink) N%, transparent)`) so they sit right on every surface; only
+`--line-ui` stays opaque.
 
 Rules:
 - **Nested corners are concentric:** inner = outer − inset (`max(var(--r-xs), calc(var(--r-lg) - inset))`, border

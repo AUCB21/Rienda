@@ -3,14 +3,14 @@
 @font-face { font-family:"Geist"; font-weight:300 700; font-display:swap; src:url("/fonts/geist-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
 @font-face { font-family:"Geist Mono"; font-weight:400 600; font-display:swap; src:url("/fonts/geist-mono-latin.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD }
 @font-face { font-family:"Geist Mono"; font-weight:400 600; font-display:swap; src:url("/fonts/geist-mono-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
-:root { color-scheme:dark; --bg:#0A0C11; --panel:#0D1016; --surface:#10131A; --raised:#151924; --sunken:#07080C; --info-bg:#0B1017;
-        --fill:#141822; --fill-2:#1A1F2B; --fill-3:#1C2130;
-        --line:#1F2433; --line2:#1A1F2B; --line3:#171B24; --line-ui:#5C6478; --edge:#252B3A; --edge-hi:#3A4258;
-        --ink:#E6E8EE; --ink-hi:#F3F4F8; --ink-soft:#D7DBE6; --ink2:#BFC4D1; --ink3:#A9B0C2; --muted:#8D95A8; --dim:#5F6B80;
-        --link:#9CC7FF; --link-hi:#CFE3FF;
-        --accent:#F2A33A; --on-accent:#1A1206; --accent-t:color-mix(in oklch,var(--accent),white 50%); --accent-s:color-mix(in srgb,var(--accent) 18%,transparent);
-        --ok:#3EE6A0; --warn:#E8833A; --bad:#FF6B6B; --info:#6CB8FF;
-        --bad-t:#FF9393; --warn-t:color-mix(in srgb,var(--warn),white 30%); --ok-t:color-mix(in srgb,var(--ok),white 30%);
+:root { color-scheme:dark; --bg:oklch(.155 .0112 267); --panel:oklch(.173 .0134 267); --surface:oklch(.191 .0151 267); --raised:oklch(.213 .0226 267); --sunken:oklch(.137 .0094 267); --info-bg:oklch(.173 .0167 267);
+        --fill:oklch(.209 .0209 267); --fill-2:oklch(.235 .0243 267); --fill-3:oklch(.261 .0295 267);
+        --line:color-mix(in oklch,var(--ink) 11%,transparent); --line2:color-mix(in oklch,var(--ink) 9%,transparent); --line3:color-mix(in oklch,var(--ink) 7%,transparent); --line-ui:oklch(.504 .0334 267); --edge:color-mix(in oklch,var(--ink) 14%,transparent); --edge-hi:color-mix(in oklch,var(--ink) 25%,transparent);
+        --ink:oklch(.932 .0084 267); --ink-hi:oklch(.968 .0054 267); --ink-soft:oklch(.896 .0156 267); --ink2:oklch(.825 .019 267); --ink3:oklch(.755 .0269 267); --muted:oklch(.67 .0296 267); --dim:oklch(.525 .0363 267);
+        --link:oklch(.819 .092 255.3); --link-hi:oklch(.91 .044 256.8);
+        --accent:oklch(.776 .148 69.4); --on-accent:oklch(.189 .026 77.5); --accent-t:color-mix(in oklch,var(--accent),white 50%); --accent-s:color-mix(in srgb,var(--accent) 18%,transparent);
+        --ok:oklch(.824 .168 160.5); --warn:oklch(.708 .15 53.1); --bad:oklch(.712 .181 22.8); --info:oklch(.762 .128 248.3);
+        --bad-t:oklch(.777 .13 20.5); --warn-t:color-mix(in srgb,var(--warn),white 30%); --ok-t:color-mix(in srgb,var(--ok),white 30%);
         --scrim:rgba(3,4,7,.7); --shadow:rgba(0,0,0,.6);
         --eo:cubic-bezier(.22,1,.36,1); --eio:cubic-bezier(.65,0,.35,1);
         --d-press:.1s; --d-hover:.15s; --d-close:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.4s;
@@ -27,14 +27,14 @@
 }
 /* light: the same tokens on cool slate neutrals; accent/ok/warn are darker so they read as text on white; the -t tints darken instead of lighten */
 :root[data-theme="light"] { color-scheme:light;
-        --bg:#F5F6F8; --panel:#FFFFFF; --surface:#FAFBFC; --raised:#FFFFFF; --sunken:#EDEFF3; --info-bg:#EEF4FC;
-        --fill:#EEF0F4; --fill-2:#E5E8EE; --fill-3:#DCE0E8;
-        --line:#E2E5EB; --line2:#EAECF0; --line3:#F0F2F5; --line-ui:#7D879A; --edge:#D3D8E1; --edge-hi:#AEB6C4;
-        --ink:#1B1F29; --ink-hi:#0C0F15; --ink-soft:#262B36; --ink2:#3A4150; --ink3:#4A5263; --muted:#5E6778; --dim:#68717F;
-        --link:#1A5DC2; --link-hi:#114296;
-        --accent:#A95400; --on-accent:#FFFFFF; --accent-t:color-mix(in oklch,var(--accent),black 12%); --accent-s:color-mix(in srgb,var(--accent) 14%,transparent);
-        --ok:#0A7A52; --warn:#B45309; --bad:#C62828; --info:#1D63C4;
-        --bad-t:#A61F1F; --warn-t:color-mix(in srgb,var(--warn),black 12%); --ok-t:color-mix(in srgb,var(--ok),black 12%);
+        --bg:oklch(.974 .0029 267); --panel:oklch(1 0 0); --surface:oklch(.987 .0017 267); --raised:oklch(1 0 0); --sunken:oklch(.957 .0058 267); --info-bg:oklch(.965 .0125 267);
+        --fill:oklch(.955 .0058 267); --fill-2:oklch(.931 .0087 267); --fill-3:oklch(.907 .0117 267);
+        --line:color-mix(in oklch,var(--ink) 8%,transparent); --line2:color-mix(in oklch,var(--ink) 5%,transparent); --line3:color-mix(in oklch,var(--ink) 2%,transparent); --line-ui:oklch(.622 .031 267); --edge:color-mix(in oklch,var(--ink) 14%,transparent); --edge-hi:color-mix(in oklch,var(--ink) 30%,transparent);
+        --ink:oklch(.24 .0201 267); --ink-hi:oklch(.168 .0135 267); --ink-soft:oklch(.3 .0214 267); --ink2:oklch(.375 .0274 267); --ink3:oklch(.445 .0299 267); --muted:oklch(.515 .0292 267); --dim:oklch(.546 .0244 267);
+        --link:oklch(.498 .172 259.2); --link-hi:oklch(.402 .148 260.7);
+        --accent:oklch(.54 .136 53.9); --on-accent:oklch(1 0 0); --accent-t:color-mix(in oklch,var(--accent),black 12%); --accent-s:color-mix(in srgb,var(--accent) 14%,transparent);
+        --ok:oklch(.513 .111 161.3); --warn:oklch(.555 .146 49); --bad:oklch(.539 .194 26.7); --info:oklch(.514 .166 258.1);
+        --bad-t:oklch(.472 .171 26.8); --warn-t:color-mix(in srgb,var(--warn),black 12%); --ok-t:color-mix(in srgb,var(--ok),black 12%);
         --scrim:rgba(15,18,26,.32); --shadow:rgba(15,18,26,.16); }
 * { box-sizing:border-box }
 [hidden] { display:none !important }
