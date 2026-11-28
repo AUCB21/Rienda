@@ -289,6 +289,7 @@ night (terminal logs, instrument readouts, a status LED). Chrome stays quiet; co
 | `--scrim` `--shadow` | `rgba(3,4,7,.7)` `rgba(0,0,0,.6)` | Dialog backdrop; neutral black shadow of floating menus/dialogs |
 | `--eo` `--eio` | `cubic-bezier(.22,1,.36,1)` `cubic-bezier(.65,0,.35,1)` | `--eo` is the one easing for UI motion; `--eio` only for the activity sweep and list spotlight (the sidebar no longer animates width: it collapses via a view transition) |
 | `--d-press` `--d-hover` `--d-close` `--d-open` `--d-enter` | `.1s` `.15s` `.15s` `.25s` `.3s` | Press, hover feedback, closing, opening/expanding, entering content |
+| `--spring` `--d-spring` | `linear(0, .025, … 1.038 … 1)` (damped spring, ζ .72, 3.8% overshoot) `.4s` | Toggle knobs, press release (via `--rel`: spring released, `--d-press` `--eo` while `:active`), dialog/menu/tip open (scale/translate only) |
 | `--pad` `--col` | `clamp(1rem,3vw,2.5rem)` `min(100%,56rem)` | Chat side gutter; thread/composer column width |
 | `--sans` `--mono` | Geist, Geist Mono (self-hosted variable woff2 in `web/public/fonts`) | Mono for labels, tool names, figures, logs |
 
@@ -323,7 +324,7 @@ Rules:
   Sidebar project names 13/500 sans (names, not labels); the drop overlay 18/500. `text-wrap: balance` on headings,
   `pretty` on answers, questions and empty notes. No negative letter-spacing on small text. ≥2000px screens get 16px
   answer text (`chat.css`); headings follow.
-- **Motion:** color/background/border/opacity/transform only, `--eo`, no overshoot, no hover lifts, no
+- **Motion:** color/background/border/opacity/transform only, `--eo`, overshoot only through `--spring`, on toggles, press release and opens, no hover lifts, no
   looping animation on things that aren't live (spinner, caret, activity sweep are live). Entrances `--d-enter`
   with a 6px rise; rail cards stagger 40 ms via `sibling-index()` (Chromium); sidebar rows don't animate. View transitions
   (`vt(f, cls)` in `ui.tsx`, which puts `cls` on `<html>` for the transition's length; React `<ViewTransition>` around

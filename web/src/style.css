@@ -13,7 +13,9 @@
         --bad-t:#FF9393; --warn-t:color-mix(in srgb,var(--warn),white 30%); --ok-t:color-mix(in srgb,var(--ok),white 30%);
         --scrim:rgba(3,4,7,.7); --shadow:rgba(0,0,0,.6);
         --eo:cubic-bezier(.22,1,.36,1); --eio:cubic-bezier(.65,0,.35,1);
-        --d-press:.1s; --d-hover:.15s; --d-close:.15s; --d-open:.25s; --d-enter:.3s;
+        --d-press:.1s; --d-hover:.15s; --d-close:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.4s;
+        --spring:linear(0, 0.025, 0.087, 0.174, 0.275, 0.38, 0.484, 0.582, 0.672, 0.751, 0.819, 0.876, 0.922, 0.959, 0.987, 1.007, 1.022, 1.031, 1.036, 1.038, 1.038, 1.036, 1.033, 1.029, 1.025, 1.021, 1.017, 1.014, 1.01, 1.008, 1.005, 1.004, 1);  /* damped spring, zeta .72, 3.8% overshoot: toggles, press release, opens only */
+        --rel:var(--d-spring) var(--spring);  /* a pressable's scale timing: released = spring; :active sets it to the quick press (the destination state's transition wins) */
         --pad:clamp(1rem,3vw,2.5rem); --col:min(100%,56rem);
         --sans:'Geist',system-ui,sans-serif; --mono:'Geist Mono',ui-monospace,monospace; }
 /* light: the same tokens on cool slate neutrals; accent/ok/warn are darker so they read as text on white; the -t tints darken instead of lighten */
@@ -66,17 +68,17 @@ button.rm { color:var(--muted); background:none; border-color:transparent }
 button.rm:focus-visible { color:var(--bad-t); border-color:color-mix(in srgb,var(--bad) 38%,transparent) }
 @media (hover: hover) { button.rm:hover { color:var(--bad-t); border-color:color-mix(in srgb,var(--bad) 38%,transparent) } }
 button:disabled { opacity:.45; cursor:default }
-button:where(:not([class]), [class=""], .primary), a.btn { transition:background-color var(--d-hover) var(--eo), border-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--d-press) var(--eo) }
+button:where(:not([class]), [class=""], .primary), a.btn { transition:background-color var(--d-hover) var(--eo), border-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
 @media (hover: hover) { button:where(:not([class]), [class=""]):hover:not(:disabled), a.btn:hover { background:var(--fill-2); border-color:var(--edge-hi); color:var(--ink) } button.primary:hover:not(:disabled) { background:var(--accent-t); border-color:var(--accent-t) } }
-button:where(:not([class]), [class=""], .primary):active:not(:disabled), a.btn:active { scale:.97 }
-.iconbtn { flex:none; width:2.25rem; height:2.25rem; display:grid; place-items:center; border-radius:.5625rem; border:0; background:transparent; color:var(--muted); padding:0; cursor:pointer; transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--d-press) var(--eo) }
+button:where(:not([class]), [class=""], .primary):active:not(:disabled), a.btn:active { scale:.97; --rel:var(--d-press) var(--eo) }
+.iconbtn { flex:none; width:2.25rem; height:2.25rem; display:grid; place-items:center; border-radius:.5625rem; border:0; background:transparent; color:var(--muted); padding:0; cursor:pointer; transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
 @media (hover: hover) { .iconbtn:hover { background:var(--fill-2); color:var(--ink) } }
-.iconbtn:active { scale:.97 }
+.iconbtn:active { scale:.97; --rel:var(--d-press) var(--eo) }
 .iconbtn-s { width:1.75rem; height:1.75rem; border-radius:.4375rem }
 .iconbtn-s .ic { width:.875rem; height:.875rem }
-.btn-s { flex:none; min-width:4rem; min-height:1.875rem; padding:0 .75rem; border-radius:.5rem; border:1px solid var(--edge); background:var(--fill); color:var(--ink); font:500 .78125rem var(--sans); cursor:pointer; transition:scale var(--d-press) var(--eo), border-color var(--d-hover) var(--eo), background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
+.btn-s { flex:none; min-width:4rem; min-height:1.875rem; padding:0 .75rem; border-radius:.5rem; border:1px solid var(--edge); background:var(--fill); color:var(--ink); font:500 .78125rem var(--sans); cursor:pointer; transition:scale var(--rel), border-color var(--d-hover) var(--eo), background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
 @media (hover: hover) { .btn-s:hover:not(:disabled) { border-color:var(--edge-hi); background:var(--fill-2) } }
-.btn-s:active:not(:disabled) { scale:.97 }
+.btn-s:active:not(:disabled) { scale:.97; --rel:var(--d-press) var(--eo) }
 .btn-s:disabled { opacity:.55; cursor:progress }
 input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:.5rem; padding:.4rem .6rem; background:var(--bg) }
 input[type=checkbox] { padding:0 }
@@ -165,7 +167,7 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .chat-rename { display:block; width:calc(100% - 1rem); margin:.3125rem .5rem .3125rem 1.75rem; min-height:2rem; padding:.25rem .5rem; font-size:.8125rem }
 .menu { position:fixed; inset:auto; margin:0; color:var(--ink); z-index:70; min-width:13rem; padding:.25rem; background:var(--raised); border:1px solid var(--line); border-radius:.625rem; box-shadow:0 1rem 2rem -.5rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
 .menu:not(:popover-open) { opacity:0; scale:.97 }
-.menu:popover-open { transition-duration:var(--d-open) }
+.menu:popover-open { transition:opacity var(--d-open) var(--eo), scale var(--d-spring) var(--spring), display var(--d-open) allow-discrete, overlay var(--d-open) allow-discrete }
 @starting-style { .menu:popover-open { opacity:0; scale:.97 } }
 .cm-i { display:flex; align-items:center; justify-content:space-between; gap:1rem; width:100%; min-height:2rem; padding:0 .625rem; border:0; border-radius:.4375rem; background:none; color:var(--ink2); font:inherit; font-size:.8125rem; text-align:left; white-space:nowrap; cursor:pointer }
 .cm-i:focus-visible { background:var(--fill-3); color:var(--ink-hi); outline:0 }
@@ -183,7 +185,7 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .model-list { anchor-name:--models }
 .tip { position:fixed; position-anchor:--models; inset:auto; left:anchor(right); top:anchor(top); margin:0 0 0 .75rem; padding:.375rem .75rem; border:0; border-radius:.375rem; overflow:visible; background:var(--accent); color:var(--on-accent); font:500 .75rem/1rem var(--sans); white-space:nowrap; transition:opacity var(--d-close) var(--eo), translate var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
 .tip:not(:popover-open) { opacity:0; translate:-.25rem 0 }
-.tip:popover-open { transition-duration:var(--d-open) }
+.tip:popover-open { transition:opacity var(--d-open) var(--eo), translate var(--d-spring) var(--spring), display var(--d-open) allow-discrete, overlay var(--d-open) allow-discrete }
 @starting-style { .tip:popover-open { opacity:0; translate:-.25rem 0 } }
 .tip::before { content:''; position:absolute; left:-.25rem; top:.625rem; width:.5rem; height:.5rem; background:inherit; transform:rotate(45deg) }
 .list.is-spot .btn-s:not(:disabled) { border-color:var(--accent-t); background:var(--accent-s); color:var(--ink-hi) }
@@ -245,7 +247,7 @@ img.shot { display:block; width:100%; cursor:zoom-in }
 /* ---------- dialogs (settings, preview, lightbox) ---------- */
 dialog.modal { padding:0; border:1px solid var(--line); border-radius:.875rem; background:var(--panel); color:inherit; width:min(800px,92dvw); max-width:none; max-height:88dvh; box-shadow:0 2rem 4rem -1rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
 dialog.modal:not([open]) { opacity:0; scale:.96 }
-dialog.modal[open] { display:flex; flex-direction:column; transition-duration:var(--d-open) }
+dialog.modal[open] { display:flex; flex-direction:column; transition:opacity var(--d-open) var(--eo), scale var(--d-spring) var(--spring), display var(--d-open) allow-discrete, overlay var(--d-open) allow-discrete }
 @starting-style { dialog.modal[open] { opacity:0; scale:.96 } }
 dialog.modal::backdrop { background:var(--scrim); backdrop-filter:blur(4px); transition:background-color var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
 dialog.modal:not([open])::backdrop { background-color:transparent }
@@ -268,7 +270,7 @@ a.btn { display:inline-block; text-decoration:none; color:inherit } a.btn[aria-d
 .chip button { border:0; background:none; padding:0; min-width:1.5rem; min-height:1.5rem }
 .chip .iconbtn { width:1.5rem; height:1.5rem }
 .switch { appearance:none; margin:0; flex:none !important; width:36px; height:20px; padding:0; border-radius:99px; background:var(--edge); position:relative; cursor:pointer; transition:background var(--d-open) var(--eo) }
-.switch::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--ink-hi); transition:transform var(--d-open) var(--eo) }
+.switch::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--ink-hi); transition:transform var(--d-spring) var(--spring) }
 .switch:checked { background:var(--accent) } .switch:checked::after { transform:translateX(16px) }
 .list { display:flex; flex-direction:column }
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:.75rem 1.25rem; padding:.75rem 0; border-top:1px solid var(--line) } @media (max-width:40rem) { .grid2 { grid-template-columns:1fr } }
