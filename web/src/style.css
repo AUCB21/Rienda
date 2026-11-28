@@ -75,6 +75,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 var(--san
 a { color:var(--link) } @media (hover: hover) { a:hover { color:var(--link-hi) } }
 code, kbd { font-family:var(--mono) }
 :focus-visible { outline:2px solid var(--accent-t); outline-offset:2px }
+[tabindex="-1"]:focus { outline:0 }  /* a heading the app focuses on a route change is not a control */
 ::-webkit-scrollbar { width:.625rem; height:.625rem } ::-webkit-scrollbar-thumb { background:var(--line); border-radius:var(--r-pill); border:3px solid transparent; background-clip:padding-box } ::-webkit-scrollbar-track { background:transparent }
 
 @keyframes rise { from { opacity:0; translate:0 .375rem } }
