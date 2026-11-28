@@ -308,6 +308,14 @@ legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem
 .shot-btn { display:block; width:100%; padding:0; border:0; border-radius:0; background:none } .shot-btn:focus-visible { outline-offset:-2px }
 a.btn { display:inline-block; text-decoration:none; color:inherit } a.btn[aria-disabled=true] { opacity:.45; pointer-events:none }
 .field { margin-top:.875rem }
+.rule-path { flex:1; min-width:0; overflow-wrap:anywhere }
+.rules { margin-top:.375rem }
+.rule { display:flex; align-items:center; gap:.5rem; min-height:2rem; padding-left:.5rem; border-radius:var(--r-sm); transition:background var(--d-hover) var(--eo) }
+.rule code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.8125rem; color:var(--ink2) }
+.rule .iconbtn { opacity:0; transition:opacity var(--d-hover) var(--eo), background var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
+.rule:focus-within .iconbtn { opacity:1 }
+@media (hover: hover) { .rule:hover { background:var(--fill) } .rule:hover .iconbtn { opacity:1 } }
+@media (hover: none) { .rule .iconbtn { opacity:1 } }
 .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.375rem }
 /* pill padding: each end gives the round corner its room (--edge on the child at that end): the label gets radius * (1 - pi/4), the trailing button is pulled in to sit concentric with the end. --pill = half the height */
 .chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + .75rem); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--accent-s); color:var(--ink-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:.75rem }

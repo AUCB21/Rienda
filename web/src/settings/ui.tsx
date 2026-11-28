@@ -107,6 +107,6 @@ export function List({ items, set, ph, note }: { items: string[]; set: (a: strin
   );
 }
 
-// "granted 17 Nov, 15:04 · title", the full time and chat id as tooltip; nothing for old grants
-export const Prov = ({ m }: { m?: Meta }) => m && <span className="muted" title={`${m.at}${m.chat ? " · chat " + m.chat : ""}`}>
-  granted {new Date(m.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{m.title && " · " + m.title}</span>;
+// "granted 17 Nov, 15:04 · title · chat id" for a tooltip; "" for old grants
+export const provText = (m?: Meta) => m ? "granted " + new Date(m.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+  + (m.title ? " · " + m.title : "") + (m.chat ? " · chat " + m.chat : "") : "";
