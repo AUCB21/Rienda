@@ -287,7 +287,7 @@ night (terminal logs, instrument readouts, a status LED). Chrome stays quiet; co
 | `--ok` `--warn` `--bad` `--info` | `#3EE6A0` `#E8833A` orange `#FF6B6B` `#6CB8FF` | Meaning only; warn is orange so caution never reads as the accent; `--info` only tints the Steps block and step/group hovers |
 | `--ok-t` `--warn-t` `--bad-t` | ok + 30% white, warn + 30% white, `#FF9393` | Lighter text forms of the status colors (diff counts, errors, Stop, denied approvals) |
 | `--scrim` `--shadow` | `rgba(3,4,7,.7)` `rgba(0,0,0,.6)` | Dialog backdrop; neutral black shadow of floating menus/dialogs |
-| `--eo` `--eio` | `cubic-bezier(.22,1,.36,1)` `cubic-bezier(.65,0,.35,1)` | `--eo` is the one easing for UI motion; `--eio` only for the activity sweep, sidebar width and list spotlight |
+| `--eo` `--eio` | `cubic-bezier(.22,1,.36,1)` `cubic-bezier(.65,0,.35,1)` | `--eo` is the one easing for UI motion; `--eio` only for the activity sweep and list spotlight (the sidebar no longer animates width: it collapses via a view transition) |
 | `--d-press` `--d-hover` `--d-close` `--d-open` `--d-enter` | `.1s` `.15s` `.15s` `.25s` `.3s` | Press, hover feedback, closing, opening/expanding, entering content |
 | `--pad` `--col` | `clamp(1rem,3vw,2.5rem)` `min(100%,56rem)` | Chat side gutter; thread/composer column width |
 | `--sans` `--mono` | Geist, Geist Mono (self-hosted variable woff2 in `web/public/fonts`) | Mono for labels, tool names, figures, logs |
@@ -327,7 +327,8 @@ Rules:
   looping animation on things that aren't live (spinner, caret, activity sweep are live). Entrances `--d-enter`
   with a 6px rise; rail cards stagger 40 ms via `sibling-index()` (Chromium); sidebar rows don't animate. View transitions
   (`vt()` in `ui.tsx`, React `<ViewTransition>` around Chat) crossfade the theme switch, Settings open/close/page and
-  chat switches in `--d-open`; streaming updates stay outside them; off under `prefers-reduced-motion`.
+  chat switches in `--d-open`, and the sidebar collapse (`side`/`rail` have fixed `view-transition-name`s, snapshots
+  pinned top-left/top-right so they don't stretch; no width transition, a drag-resize stays instant; the phone drawers keep their slide); streaming updates stay outside them; off under `prefers-reduced-motion`.
 - **Exits:** dialogs, menus and the model tip fade/scale out on close (`--d-close`) and in on open (`--d-open`) via
   `@starting-style` + `allow-discrete`; `Dialog` and the sidebar menu wait for the exit before unmounting.
 - **Icons:** one stroke set in `Dialog.tsx` (`icon(...)` helper), colored by text role. Logo = `Terminal` glyph on a

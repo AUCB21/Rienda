@@ -90,7 +90,7 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 
 /* ---------- layout: sidebar | chat (main, styled in chat.css) | rail ---------- */
 .app { display:flex; height:100dvh; overflow:hidden }
-.side { flex:0 0 auto; width:min(var(--side,clamp(15rem,13vw,19rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.125rem; padding:.875rem .625rem; background:var(--panel); border-right:1px solid var(--line2); overflow-y:auto; overflow-x:hidden; transition:width .4s var(--eio) }
+.side { flex:0 0 auto; width:min(var(--side,clamp(15rem,13vw,19rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.125rem; padding:.875rem .625rem; background:var(--panel); border-right:1px solid var(--line2); overflow-y:auto; overflow-x:hidden; view-transition-name:side }  /* collapsing runs as a view transition (vt in App.tsx), not a width transition: the chat column isn't re-laid-out every frame */
 .side.collapsed { width:4rem }
 .side button:focus-visible { outline-offset:-2px }
 .side.collapsed .hc { display:none }
@@ -217,7 +217,7 @@ button.stop { border:1px solid color-mix(in srgb,var(--bad) 38%,transparent); ba
 .side.collapsed .settings { width:2.75rem }
 
 /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
-.rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.75rem; padding:.875rem; background:var(--panel); border-left:1px solid var(--line2); overflow-y:auto; overflow-x:hidden; transition:width .4s var(--eio) }
+.rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.75rem; padding:.875rem; background:var(--panel); border-left:1px solid var(--line2); overflow-y:auto; overflow-x:hidden; view-transition-name:rail }
 .card { min-width:0; background:var(--surface); border:1px solid var(--line2); border-radius:.875rem; overflow:hidden; animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms); transition:border-color var(--d-hover) var(--eo) }
 @media (hover: hover) { .card:hover { border-color:var(--edge) } }
 .card-h { display:flex; align-items:center; gap:.5rem; min-height:2.75rem; padding:.25rem .375rem .25rem .875rem; font:500 .75rem/1 var(--mono); color:var(--muted) }
@@ -335,7 +335,6 @@ dialog.preview { width:min(1100px,92dvw); height:88dvh } .preview > div { flex:1
 @media (hover:hover){.resizer:hover::after{background:var(--accent-t)}}
 .resizer:focus-visible{outline:0}
 .is-resizing,.is-resizing *{cursor:col-resize!important;user-select:none}
-.is-resizing .side,.is-resizing .rail{transition:none}
 .top-menu, .top-act { display:none }
 .scrim { position:fixed; inset:0; z-index:40; background:var(--scrim) }
 .side:focus, .rail:focus { outline:0 }
@@ -362,8 +361,11 @@ dialog.preview { width:min(1100px,92dvw); height:88dvh } .preview > div { flex:1
   .side.collapsed { display:none }
   .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:1rem 0 2rem -1rem var(--shadow); animation:drawer .3s var(--eo) }
 }
-/* view transitions (theme, Settings routes, chat switch): the root crossfade uses the shared duration and easing */
+/* view transitions (theme, Settings routes, chat switch, sidebar collapse): the root crossfade uses the shared duration and easing */
 ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration:var(--d-open); animation-timing-function:var(--eo) }
+/* the panels' snapshots keep their size while the group resizes (no stretch) */
+::view-transition-old(side), ::view-transition-new(side) { height:100%; object-fit:none; object-position:left top }
+::view-transition-old(rail), ::view-transition-new(rail) { height:100%; object-fit:none; object-position:right top }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important } }
 /* reduced motion: the loading bar stays visible but still (the seconds counter shows progress), nothing slides */
 @media (prefers-reduced-motion:reduce) {

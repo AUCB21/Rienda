@@ -6,6 +6,7 @@ import RightPanel from "./RightPanel";
 import Settings from "./settings/Settings";
 import { closeSettings, openSettings, settingsRoute, useHash } from "./settings/route";
 import Preview, { IMG } from "./Preview";
+import { vt } from "./ui";
 
 const REM = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 const bound = (w: number, min: number) => Math.max(min, Math.min(w, innerWidth * 0.2 / REM()));  // rem; a panel never takes more than 20% of the window
@@ -183,7 +184,8 @@ export default function App() {
   };
   const onLeave = () => { cancelAnimationFrame(glowRaf.current); glowRaf.current = 0; glow.current!.style.opacity = "0"; };
 
-  const toggle = () => { if (!narrow) localStorage.setItem("sidebar", String(!collapsed)); setCollapsed(!collapsed); };  // narrow: not remembered
+  const flip = () => phone ? setCollapsed(!collapsed) : vt(() => setCollapsed(!collapsed));  // collapse = view transition; the phone drawer keeps its own slide
+  const toggle = () => { if (!narrow) localStorage.setItem("sidebar", String(!collapsed)); flip(); };  // narrow: not remembered
   // narrow windows start collapsed without touching the stored choice; wide ones restore it
   useEffect(() => { setCollapsed(narrow || pref()); setRail(false); }, [narrow]);
   // overlay drawers (rail <= 68em, sidebar <= 40em): focus moves in, Esc closes, focus returns to the opener
@@ -382,13 +384,13 @@ export default function App() {
         onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closeSettings() : openSettings(); }} settingsOpen={!!route} refresh={refresh}
         projectOf={projectOf} onNewIn={pick(newChatIn)} ml={ml} onSaved={onSaved} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag to resize, double-click to reset" {...resizer("side", 14, 1)} />}
-      {route && <Settings s={s} ml={ml} onSaved={onSaved} onSide={() => setCollapsed(!collapsed)} sideOpen={!collapsed} />}
+      {route && <Settings s={s} ml={ml} onSaved={onSaved} onSide={flip} sideOpen={!collapsed} />}
       <ViewTransition><Chat s={s} hidden={!!route} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onStartModel={startModel} onFile={openFile}
           metrics={running && live?.chat === chat ? metrics : null} onClear={clear} busy={busy}
           onUndo={(project, ref) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message))}
-          sideOpen={!collapsed} onSide={() => setCollapsed(!collapsed)} railOpen={rail} onRail={() => setRail(!rail)} /></ViewTransition>
+          sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} /></ViewTransition>
       <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag to resize, double-click to reset" {...resizer("rail", 16, -1)} />
       <RightPanel open={rail} idle={narrow && !rail} s={s} files={files} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
       {open && <div className="scrim" onClick={close} />}
