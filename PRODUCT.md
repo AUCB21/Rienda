@@ -290,6 +290,7 @@ night (terminal logs, instrument readouts, a status LED). Chrome stays quiet; co
 | `--eo` `--eio` | `cubic-bezier(.22,1,.36,1)` `cubic-bezier(.65,0,.35,1)` | `--eo` is the one easing for UI motion; `--eio` only for the activity sweep and list spotlight (the sidebar no longer animates width: it collapses via a view transition) |
 | `--d-press` `--d-hover` `--d-close` `--d-open` `--d-enter` | `.1s` `.15s` `.15s` `.25s` `.3s` | Press, hover feedback, closing, opening/expanding, entering content |
 | `--spring` `--d-spring` | `linear(0, .025, … 1.038 … 1)` (damped spring, ζ .72, 3.8% overshoot) `.4s` | Toggle knobs, press release (via `--rel`: spring released, `--d-press` `--eo` while `:active`), dialog/menu/tip open (scale/translate only) |
+| `--r-xs` `--r-sm` `--r-md` `--r-lg` `--r-xl` `--r-pill` | `4px` `6px` `8px` `12px` `16px` `999px`, each × `--sq` (1; 1.4 where `corner-shape: squircle` exists; pill not scaled) | xs: marks, legend swatches; sm: kbd, inline code, tooltips, small icon buttons; md: controls and rows (buttons, inputs, nav, chat rows); lg: menus, cards, dialogs, popups, code and quote blocks, tabs bar; xl: composer, drop zone, user bubble; pill: chips, switches, meters. Circles stay `50%` |
 | `--pad` `--col` | `clamp(1rem,3vw,2.5rem)` `min(100%,56rem)` | Chat side gutter; thread/composer column width |
 | `--sans` `--mono` | Geist, Geist Mono (self-hosted variable woff2 in `web/public/fonts`) | Mono for labels, tool names, figures, logs |
 
@@ -298,6 +299,10 @@ white panels, `--ink` `#1B1F29`, `--link` `#1A5DC2`) and `color-scheme:light`. I
 Sun/Moon button picks one (`localStorage.theme`); an inline script in `index.html` sets it before first paint.
 
 Rules:
+- **Nested corners are concentric:** inner = outer − inset (`max(var(--r-xs), calc(var(--r-lg) - inset))`, border
+  included). Pairs: `.cm-i` in `.menu`, `.pop-i` in `.pop`, `.tab` in `.tabs`, `.chat-more` in `.chat`, `.term` /
+  `.bframe` in `.card`, `.run` in the composer `.box`. Squircle corners (Chromium) apply to every box via one
+  `@supports (corner-shape: squircle)` rule; circles and pills are listed there as `round`.
 - **Display rule (owner's call, 2026-11-27):** what doesn't apply isn't rendered. There's no step count without a
   cap and no context count when it's unknown, never "0/x", "n/0" or "null". In Remote, Agent limits, Tuning guide and
   the GPU and model terminal panels disappear. A setting still to be made is a neutral note, never error red; red is
