@@ -326,9 +326,13 @@ Rules:
 - **Motion:** color/background/border/opacity/transform only, `--eo`, no overshoot, no hover lifts, no
   looping animation on things that aren't live (spinner, caret, activity sweep are live). Entrances `--d-enter`
   with a 6px rise; rail cards stagger 40 ms via `sibling-index()` (Chromium); sidebar rows don't animate. View transitions
-  (`vt()` in `ui.tsx`, React `<ViewTransition>` around Chat) crossfade the theme switch, Settings open/close/page and
-  chat switches in `--d-open`, and the sidebar collapse (`side`/`rail` have fixed `view-transition-name`s, snapshots
-  pinned top-left/top-right so they don't stretch; no width transition, a drag-resize stays instant; the phone drawers keep their slide); streaming updates stay outside them; off under `prefers-reduced-motion`.
+  (`vt(f, cls)` in `ui.tsx`, which puts `cls` on `<html>` for the transition's length; React `<ViewTransition>` around
+  Chat) run in `--d-open`: the theme switch is a plain crossfade (same layout); Settings routes (`vt-swap`) and chat
+  switches (`<ViewTransition default="vt-swap">`) fade through (old out over the first 40%, new in over the last 60%, no
+  overlap, so two pages of text never show together); the sidebar collapse (`vt-side`) names `side`, `rail` and the
+  visible `.main` only while it runs, snapshots pinned top-left/top-right/top-center so they don't stretch and the page
+  shows only its new snapshot. No width transition; a drag-resize stays instant; the phone drawers keep their slide;
+  streaming updates stay outside transitions; all off under `prefers-reduced-motion`.
 - **Exits:** dialogs, menus and the model tip fade/scale out on close (`--d-close`) and in on open (`--d-open`) via
   `@starting-style` + `allow-discrete`; `Dialog` and the sidebar menu wait for the exit before unmounting.
 - **Icons:** one stroke set in `Dialog.tsx` (`icon(...)` helper), colored by text role. Logo = `Terminal` glyph on a
