@@ -15,10 +15,10 @@
 .activity::after{content:'';position:absolute;top:0;bottom:0;left:0;width:35%;background:var(--accent-t);animation:sweep 1.2s var(--eio) infinite}
 .msgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2rem var(--pad) 1.5rem}
 .thread{width:var(--col);margin-inline:auto;display:flex;flex-direction:column;gap:1.75rem;min-width:0}
-.u-wrap{align-self:flex-end;max-width:min(80%,44rem);min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;animation:rise .5s var(--eo) both}
+.u-wrap{align-self:flex-end;max-width:min(80%,44rem);min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;animation:rise var(--d-enter) var(--eo) both}
 .u{background:var(--raised);border:1px solid var(--edge);padding:.75rem 1rem;border-radius:1rem 1rem .25rem 1rem;color:var(--ink-hi);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;max-width:100%}
 .u.is-q{display:flex;align-items:center;gap:.5rem;background:none;border-style:dashed;color:var(--muted)}
-.ai{display:flex;flex-direction:column;gap:.75rem;min-width:0;animation:rise .55s var(--eo) both}
+.ai{display:flex;flex-direction:column;gap:.75rem;min-width:0;animation:rise var(--d-enter) var(--eo) both}
 .ai-nar{font-size:.8125rem;line-height:1.5;color:var(--muted)}
 .ai-nar.is-warn{color:var(--warn-t)}
 .srcs{display:flex;flex-wrap:wrap;gap:.25rem .75rem;font:.75rem var(--mono);color:var(--muted)}
@@ -41,7 +41,7 @@
 .think-b{margin:.375rem 0 .25rem 1.625rem;padding:.875rem 1.125rem;border-radius:.75rem;background:var(--surface);border:1px solid var(--line);color:var(--ink2);font-size:.875rem;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;max-height:min(20rem,40dvh);overflow-y:auto}
 
 /* tool activity: blue family */
-.grp{min-width:0;animation:rise .45s var(--eo) both}
+.grp{min-width:0;animation:rise var(--d-enter) var(--eo) both}
 .grp-h,.step-h{display:flex;align-items:center;gap:.5rem;min-width:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer;transition:background var(--d-hover) var(--eo),color var(--d-hover) var(--eo)}
 .grp-h{max-width:100%;min-height:2.25rem;padding:0 .625rem 0 .5rem;border-radius:.625rem;color:var(--link);font-size:.8125rem}
 .grp-h:hover{background:color-mix(in srgb,var(--info) 8%,transparent);color:var(--link-hi)}
@@ -70,7 +70,7 @@
 .is-wait>.grp-h{color:var(--warn-t)}
 
 /* approval card */
-.ask{display:grid;gap:.75rem;padding:.875rem 1rem;border-radius:.75rem;border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);background:color-mix(in srgb,var(--warn) 6%,transparent);animation:pop .35s var(--eo) both}
+.ask{display:grid;gap:.75rem;padding:.875rem 1rem;border-radius:.75rem;border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);background:color-mix(in srgb,var(--warn) 6%,transparent);animation:pop var(--d-enter) var(--eo) both}
 .ask-t{display:flex;align-items:center;gap:.5rem;min-width:0;font-size:.875rem;color:var(--ink-hi)}
 .ask-t .ic-s{color:var(--warn)}
 .ask-a{display:flex;flex-wrap:wrap;gap:.5rem}
@@ -134,7 +134,7 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .tag-ok{color:var(--ok)}
 
 /* empty state */
-.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.875rem;padding:clamp(3rem,14dvh,9rem) 0 1.5rem;animation:rise .6s var(--eo) both}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.875rem;padding:clamp(3rem,14dvh,9rem) 0 1.5rem;animation:rise var(--d-enter) var(--eo) both}
 .empty h2{margin:.375rem 0 0;font-size:1.625rem;font-weight:500}
 .empty h2 .ic{width:1.5rem;height:1.5rem;margin-right:.625rem;vertical-align:-.2em;color:var(--accent-t)}  /* the app's prompt glyph inline with the text, not boxed above it: on a phone it stays on the first line when the heading wraps */
 .empty p{margin:0;max-width:30rem;color:var(--muted);text-wrap:pretty}
@@ -145,7 +145,7 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .jump.is-shown{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 .jump.is-shown:hover{border-color:var(--edge-hi);background:var(--fill-3)}
 .jump.is-shown:active{transform:translate(-50%,0);scale:.97}
-.jump-dot{position:absolute;top:.125rem;right:.125rem;width:.5rem;height:.5rem;border-radius:50%;background:var(--accent-t);box-shadow:0 0 0 2px var(--bg);animation:pop .3s var(--eo) both}
+.jump-dot{position:absolute;top:.125rem;right:.125rem;width:.5rem;height:.5rem;border-radius:50%;background:var(--accent-t);box-shadow:0 0 0 2px var(--bg);animation:pop var(--d-enter) var(--eo) both}
 .status{width:var(--col);margin:0 auto .5rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.8125rem;color:var(--ink2);font-variant-numeric:tabular-nums}
 .status .spin{border-color:var(--accent-s);border-top-color:var(--accent-t);width:.75rem;height:.75rem}
 .status.is-warn{color:var(--warn-t)}
@@ -171,7 +171,7 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .sw.is-on{color:var(--ink-hi)}
 .sw.is-on .track{background:var(--accent)}
 .sw.is-on .knob{transform:translateX(.75rem);background:var(--on-accent)}
-.nomodel{display:inline-flex;align-items:center;gap:.375rem;font-size:.75rem;color:var(--warn);animation:pop .35s var(--eo) both}
+.nomodel{display:inline-flex;align-items:center;gap:.375rem;font-size:.75rem;color:var(--warn);animation:pop var(--d-enter) var(--eo) both}
 .nomodel.is-setup{color:var(--muted)}
 .nomodel button{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .run{margin-left:auto;display:inline-flex;align-items:center;gap:.5rem;min-height:2.5rem;padding:0 1rem 0 .875rem;border-radius:.6875rem;border:0;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:500;cursor:pointer;transition:scale var(--d-press) var(--eo),box-shadow var(--d-hover) var(--eo),background var(--d-hover) var(--eo),color var(--d-hover) var(--eo)}
@@ -191,7 +191,7 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 
 /* drag and drop */
 .drop{position:absolute;inset:.75rem;z-index:20;display:grid;place-items:center;border:2px dashed var(--accent-t);border-radius:1.25rem;background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(.375rem);pointer-events:none;animation:fade .2s both}
-.drop-in{display:flex;flex-direction:column;align-items:center;gap:.75rem;text-align:center;animation:pop .35s var(--eo) both}
+.drop-in{display:flex;flex-direction:column;align-items:center;gap:.75rem;text-align:center;animation:pop var(--d-enter) var(--eo) both}
 .drop-ic{display:grid;place-items:center;width:3.5rem;height:3.5rem;border-radius:1rem;background:var(--raised);border:1px solid var(--line);color:var(--ink2)}
 .drop-ic .ic{width:1.5rem;height:1.5rem}
 .drop b{font-size:1.125rem;font-weight:500}

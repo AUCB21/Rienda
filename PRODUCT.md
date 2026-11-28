@@ -324,7 +324,8 @@ Rules:
   `pretty` on answers, questions and empty notes. No negative letter-spacing on small text. ≥2000px screens get 16px
   answer text (`chat.css`); headings follow.
 - **Motion:** color/background/border/opacity/transform only, `--eo`, no overshoot, no hover lifts, no
-  looping animation on things that aren't live (spinner, caret, activity sweep are live).
+  looping animation on things that aren't live (spinner, caret, activity sweep are live). Entrances `--d-enter`
+  with a 6px rise; rail cards stagger 40 ms via `sibling-index()` (Chromium); sidebar rows don't animate.
 - **Exits:** dialogs, menus and the model tip fade/scale out on close (`--d-close`) and in on open (`--d-open`) via
   `@starting-style` + `allow-discrete`; `Dialog` and the sidebar menu wait for the exit before unmounting.
 - **Icons:** one stroke set in `Dialog.tsx` (`icon(...)` helper), colored by text role. Logo = `Terminal` glyph on a
