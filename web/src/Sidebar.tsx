@@ -2,7 +2,7 @@ import { IconButton, IconSwap, SwapText, tip, vt } from "./ui";
 import { m } from "motion/react";
 import { OPEN } from "./motion";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { base, get, ModelList, post, Queued, SearchHit, Status } from "./api";
+import { base, get, ModelList, pickModel, post, Queued, SearchHit, Status } from "./api";
 import { openSettings } from "./settings/route";
 import Dialog, { Check, Chevron, Folder, Moon, More, Play, Plus, Search, Sidebar as SidebarIcon, Sliders, Stop, Sun, Terminal, X } from "./Dialog";
 
@@ -238,7 +238,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
   const state = s.health.split(" ")[0], local = s.mode === "local";
   const choose = async (id: string) => {  // LAN and Remote: the selected model is a setting of the mode
     setModelMsg("");
-    const r = await post("/api/settings", { agent: { model: id } }).catch((e: Error) => ({ error: e.message }));
+    const r = await pickModel(id).catch((e: Error) => ({ error: e.message }));
     if (r.error) setModelMsg(r.error);
     onSaved();
   };

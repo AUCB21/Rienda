@@ -3,7 +3,7 @@ import { AnimatePresence, m } from "motion/react";
 import { OPEN, CLOSE } from "./motion";
 import { Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, Paperclip, Shield, Sidebar, Lightbulb, OpenOut, Stop, Terminal, ThumbDown, ThumbUp, Trash, Undo, Upload, X } from "./Dialog";
-import { base, FileItem, post, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
+import { base, FileItem, ModelList, pickModel, post, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
 import { IconButton, IconSwap, SwapText, tip } from "./ui";
@@ -59,6 +59,7 @@ export const dur = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s
 const CMDS: Record<string, string> = { "/compact": "Summarize older turns to free context", "/clear": "Delete this chat's turns and start a new one" };
 
 type Props = {
+  ml?: ModelList; onSaved: () => void;  // the model list outside Local (the header chip switches it); a selection is a settings save
   s: Status; hidden: boolean; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: () => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onStartModel: () => void; onFile: (name: string, url: string) => void;
@@ -253,22 +254,29 @@ function Ai({ items, running, retry, undo, link, choose }: { items: Item[]; runn
   }
 }
 
-export default function Chat({ s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onStartModel, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default function Chat({ ml, onSaved, s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onStartModel, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+  const local = s.mode === "local";
   const link = (l: string) => linkLine(l, s.roots, onFile);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
   const dir = project ?? s.roots.out;  // where the agent works: the project, else out/
   const pickRef = useRef<HTMLDivElement>(null), chipRef = useRef<HTMLButtonElement>(null);
-  const items = () => [...pickRef.current!.querySelectorAll<HTMLElement>("[role=menuitem]")];
-  const menuKeys = (e: React.KeyboardEvent) => {  // arrows, Home/End move between items
-    const it = items(), i = it.indexOf(document.activeElement as HTMLElement);
+  const [modelOpen, setModelOpen] = useState(false), modelRef = useRef<HTMLDivElement>(null), modeRef = useRef<HTMLButtonElement>(null);  // the header chip's model menu (LAN and Remote)
+  const items = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)")];
+  const menuKeys = (e: React.KeyboardEvent<HTMLElement>) => {  // arrows, Home/End move between items
+    const it = items(e.currentTarget), i = it.indexOf(document.activeElement as HTMLElement);
     const n = ({ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: it.length - 1 } as Record<string, number>)[e.key];
     if (n != null) { e.preventDefault(); it[(n + it.length) % it.length].focus(); }
   };
   // the menu is a popover="auto" opened by the chip (popovertarget): outside click and Escape close it natively and focus returns to the chip; opening focuses the current project (or "No project")
   const pickProject = (p: string | null) => { onProject(p); pickRef.current!.hidePopover(); };
-  useEffect(() => { if (running) pickRef.current!.hidePopover(); }, [running]);
+  useEffect(() => { if (running) { pickRef.current!.hidePopover(); modelRef.current?.hidePopover(); } }, [running]);
+  const pickModelId = async (id: string) => {
+    modelRef.current!.hidePopover();
+    try { await pickModel(id); } catch (e) { dispatchEvent(new CustomEvent("msg", { detail: "model switch failed: " + (e as Error).message })); }
+    onSaved();
+  };
   // stable between renders (only a changed file list makes a new one) so the memoized Md of saved answers skips SSE and keystroke renders
   const fileUrl = useMemo(() => {
     const urls = new Map(files.flatMap(f => [[f.name, f.url], [f.path, f.url]]));
@@ -361,11 +369,26 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
           <h1 className="ttl">{s.chats.find(c => c.id === chat)?.title ?? "New chat"}</h1>
           <div className="sub"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
         </div>
-        <button className="mode" type="button" {...tip("Open model settings")} onClick={() => openSettings("model")}>
+        <button ref={modeRef} className="mode" type="button" {...tip(local ? "Open model settings" : "Switch model")} disabled={!local && running}
+          {...local ? { onClick: () => openSettings("model") } : { popoverTarget: "model-menu", "aria-haspopup": "menu", "aria-expanded": modelOpen }}>
           <span className={s.health === "ready" ? "is-running" : s.health === "loading" ? "is-loading" : ""}><span className="dot" aria-hidden /></span>
           {s.mode === "remote" && <Cloud className="ic-s" />}
           <span className="mode-t"><span>{modeLabel}</span>{s.mode === "remote" && <small>Code and files you send leave this PC</small>}</span>
         </button>
+        {!local && <div ref={modelRef} id="model-menu" popover="auto" className="menu mode-menu" role="menu" aria-label="Model" onKeyDown={menuKeys}
+          onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== modeRef.current) e.currentTarget.hidePopover(); }}
+          onToggle={e => { setModelOpen(e.newState === "open"); if (e.newState === "open") (e.currentTarget.querySelector<HTMLElement>("[aria-checked=true]") ?? items(e.currentTarget)[0])?.focus(); }}>
+          {ml?.mode !== s.mode ? <button type="button" role="menuitem" className="cm-i" disabled>Loading…</button> : ml.error ? <p className="menu-note">{ml.error.startsWith("LAN_URL is not set") ? "No server URL yet" : ml.error}</p>
+            : ml.models.map(m => {
+              const need = s.mode === "lan" && m.context == null;  // a LAN model needs its context window first (Settings > Model)
+              return <button key={m.id} type="button" role="menuitemradio" aria-checked={m.id === s.model} className="cm-i" onClick={() => need ? (modelRef.current!.hidePopover(), openSettings("model")) : pickModelId(m.id)}>
+                <span>{m.id}{m.key_missing && <small className="flag"> key missing</small>}{need && <small className="flag"> needs context</small>}</span>{m.id === s.model && <Check className="ic-s" />}
+              </button>;
+            })}
+          {ml?.mode === s.mode && !ml.error && !ml.models.length && <p className="menu-note">{s.mode === "lan" ? "The server lists no models" : "No models in your list"}</p>}
+          <hr className="cm-sep" />
+          <button type="button" role="menuitem" className="cm-i" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
+        </div>}
         {s.last_error && <span className="mode-err" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
         {running && <span className="activity" aria-hidden />}
         {!!pairs.length && !running && <Arm Icon={Trash} label="Clear" ask="Clear chat?" title="Delete every turn of this chat and start a new one" onGo={onClear} />}
@@ -447,7 +470,7 @@ export default function Chat({ s, hidden, lanHost, files, chat, project, onProje
               .catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })))}><OpenOut /></IconButton>
             <div ref={pickRef} id="proj-menu" popover="auto" className="menu proj-menu" role="menu" aria-label="Project" onKeyDown={menuKeys}
               onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== chipRef.current) e.currentTarget.hidePopover(); }}  // Tab out closes it
-              onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items()[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
+              onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
               <button type="button" role="menuitem" className="cm-i" onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
               {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="cm-i" title={p.path} onClick={() => pickProject(p.path)}>
                 <span>{base(p.path)}{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}

@@ -3,6 +3,8 @@ export const post = (url: string, body = {}) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(async r => r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? `HTTP ${r.status}`)));  // a refused assert: {"error"}, 400
 
+export const pickModel = (id: string) => post("/api/settings", { agent: { model: id } });  // LAN and Remote: the selected model is a setting of the mode
+
 // one step of a run: tool call, thinking, narration/content, approval card, ...
 export type Item = { type: string; text: string; out?: string; open?: boolean; id?: string; options?: Record<string, string>; chosen?: string; step?: number; choice?: string; label?: string; at?: string; draft?: string };  // draft: live text of a write_file/edit_file call still being written
 // one SSE event of a run: backend/config.py EVENTS lists the same names (emit refuses any other)
