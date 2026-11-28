@@ -1398,6 +1398,13 @@ assert main.api_test(what="model")["text"].endswith(" ms")  # nothing reported: 
 FakeOpenAI.replies[:] = [(429, {"error": {"message": "quota exceeded for today"}})]
 refuses(lambda: main.api_test(what="model"), "quota exceeded for today")
 assert main.status()["last_error"] == "quota exceeded for today" and KEY not in main.status()["last_error"]
+m0 = config.cfg()["model"]
+main.api_settings_save(None, None, agent={"model": m0, "fail_limit": config.cfg()["fail_limit"]})  # an unrelated save (same model) keeps the live error
+assert main.status()["last_error"] == "quota exceeded for today"
+main.api_settings_save(None, None, agent={"model": m0 + "-other"})  # a model switch drops it: it was about the previous model
+assert main.status()["last_error"] is None
+main.api_settings_save(None, None, agent={"model": m0})
+llm.LAST["error"] = "quota exceeded for today"
 GEM = "You exceeded your current quota.\nlimit: 5, model: gemini-4-hydrogen\nPlease retry in 3.41s. https://ai.google.dev/gemini-api/docs/rate-limits"
 gem429 = (429, [{"error": {"code": 429, "message": GEM, "status": "RESOURCE_EXHAUSTED", "details": [{"@type": "x", "violations": []}]}}])  # Gemini's list-shaped error body
 FakeOpenAI.replies[:] = [gem429]

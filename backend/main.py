@@ -534,7 +534,10 @@ def api_settings_save(
     if permissions is not None:
         save_perms(permissions)
     if agent is not None:
+        was = C.read_json(C.SETTINGS).get("mode", "local"), cfg()["model"]
         save_settings(agent)
+        if was != (C.read_json(C.SETTINGS).get("mode", "local"), cfg()["model"]):
+            llm.LAST["error"] = None  # the error was about the previous model or mode
     return {"ok": True}
 
 
