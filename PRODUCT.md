@@ -339,6 +339,9 @@ Rules:
   `layoutId` per control: rail tabs, Settings mode switch) and sidebar chat reordering (`layout="position"` with
   `layoutDependency` = the row's index, so only a reorder animates, never a resize, a collapse or the first load; off
   while searching). Its timings live in `motion.tsx` and mirror `--eo`, `--d-close`, `--d-open`. Everything else stays CSS.
+- **Appearing blocks:** `interpolate-size: allow-keywords` on `:root`; the Test result line, inline setting errors
+  (`.spane .error`) and the model list's setup note grow from `height:0` via `@starting-style` (Chromium; elsewhere they
+  just show). The `.acc` accordions stay grid-row based. The composer textarea does not auto-grow (owner's call).
 - **Exits:** dialogs, menus and the model tip fade/scale out on close (`--d-close`) and in on open (`--d-open`) via
   `@starting-style` + `allow-discrete`; `Dialog` and the sidebar menu wait for the exit before unmounting.
 - **Icons:** one stroke set in `Dialog.tsx` (`icon(...)` helper), colored by text role. Logo = `Terminal` glyph on a
