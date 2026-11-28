@@ -100,12 +100,12 @@ imports stay flat (`import config as C`, `from tools import ...`). `config.HOME`
 
 | File | Lines | What it does |
 |---|---|---|
-| `main.py` | 531 | FastAPI routes, SSE streaming, run orchestration (`RUNS`, `STEER`, `TASKS`), startup, `undo` CLI |
-| `config.py` | 382 | Paths (`C.NAME`), knobs, settings keyed by mode, `.env` keys (`ENV`, never `os.environ`), permissions, web taint, memory facts/notes |
-| `llm.py` | 209 | The model call: `PROVIDERS`, `active()` (provider, model, context, resolved once per run), `window()` (a Remote model's context window read from its provider, cached per process), `verbatim()` (the provider's error message, Gemini's list-shaped body unwrapped), `client()`, `stream()` (normalized deltas), `complete()`, token counts (Local exact, others estimated and calibrated from usage), `get_models()` |
+| `main.py` | 587 | FastAPI routes, SSE streaming, run orchestration (`RUNS`, `STEER`, `TASKS`), startup, `undo` CLI |
+| `config.py` | 388 | Paths (`C.NAME`), knobs, settings keyed by mode, `.env` keys (`ENV`, never `os.environ`), permissions, web taint, memory facts/notes |
+| `llm.py` | 220 | The model call: `PROVIDERS`, `active()` (provider, model, context, resolved once per run), `window()` (a Remote model's context window read from its provider, cached per process), `verbatim()` (the provider's error message, Gemini's list-shaped body unwrapped), `client()`, `stream()` (normalized deltas), `complete()`, token counts (Local exact, others estimated and calibrated from usage), `get_models()` |
 | `loop.py` | 629 | `run()`, system prompt, context budget (`budget` events), compaction, MCP spawn, tool dispatch, prompt-cache slots (Local) |
 | `history.py` | 251 | SQLite chat store, FTS5 search, vector search, hybrid recall, cache, rating, chat meta |
-| `services.py` | 166 | SearXNG start/stop, llama-server start/stop, embedding server, GPU sampler (`GPU`, see "GPU and spill") |
+| `services.py` | 190 | SearXNG start/stop, llama-server start/stop, embedding server, GPU sampler (`GPU`, see "GPU and spill") |
 | `tools/__init__.py` | | Imports all tool modules; exports `TOOLS` dict |
 | `tools/guard.py` | 40 | `@guard.tool(desc, props, required)` decorator, approval flow, `TOOLS` registry |
 | `tools/recall.py` | 19 | `recall(query)`: hybrid search of past chats, web-taint propagation |
@@ -115,7 +115,7 @@ imports stay flat (`import config as C`, `from tools import ...`). `config.HOME`
 | `tools/shell.py` | 176 | `run_command`, `command_output`, `stop_command`, background dev servers, AGENT.md `check:` |
 | `tools/web.py` | 99 | `web_search` (SearXNG, cached per chat), `fetch_page` (HTTP + trafilatura + BM25 passages, cached per chat), `read_page` (Playwright MCP) |
 | `tools/checkpoint.py` | 148 | Git snapshots before writes (a failed one refuses the write), undo; `ignored()` (what git ignores there) and `changes()` (+N −M and the patch of files against the newest checkpoint, via a temp index) for the Files tab |
-| `test_agent.py` | 1007 | Single-file test suite; must print `ok` (~25 s) |
+| `test_agent.py` | 1520 | Single-file test suite; must print `ok` (~25 s) |
 
 Shared paths/knobs: `import config as C`, tests repoint them (`config.OUT = ...`). Patch a name on the module that owns it.
 
@@ -238,14 +238,14 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 
 | File | Lines | What it does |
 |---|---|---|
-| `App.tsx` | 397 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings takes the chat column; `Chat` stays mounted and hidden, so scroll and live state survive); the mode's model list (`/api/models`, outside Local) |
-| `Chat.tsx` | 470 | Thread (trace, step folding, approval card), composer (gate: Start model in Local, Set up a model elsewhere), mode indicator in the header, metrics line, scroll-stick, `@file` / `/command` popup, working-folder chip (full path + Open folder), spill warning (Local) |
+| `App.tsx` | 398 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings takes the chat column; `Chat` stays mounted and hidden, so scroll and live state survive); the mode's model list (`/api/models`, outside Local) |
+| `Chat.tsx` | 475 | Thread (trace, step folding, approval card), composer (gate: Start model in Local, Set up a model elsewhere), mode indicator in the header, metrics line, scroll-stick, `@file` / `/command` popup, working-folder chip (full path + Open folder), spill warning (Local) |
 | `Sidebar.tsx` | 363 | Chats grouped by project, search, chat menu (fork/pin/unread/archive/rename/delete), Models (Local: start/stop; LAN/Remote: pick), SearXNG start/stop, theme toggle |
 | `settings/` | 13-129 each | Settings as a full page at `#settings/<page>`: `Settings.tsx` (route, nav, Esc, focus), `route.ts`, `ui.tsx` (`Row`, `Num`, `Toggle`, `TestRow`, `SLink`), one file per page: General, Model (mode switch, per-mode models, sampling, Test), Providers (write-only keys, LAN URL), Search, Permissions, Limits (Local and LAN), Tuning (guide, Local and LAN), Advanced. Numbers save on blur; range errors show under the field |
 | `RightPanel.tsx` | 130 | Activity rail, tabs Run / Files / Machine. Files: the 10 newest files with +N −M, their diff and Open (OS default app). Machine: GPU and model terminal (Local only), browser, dev servers |
 | `RunTab.tsx` | 65 | Run tab: context bar (`budget`, "≈" when `budget.exact` is false: the turn was estimated, not measured), tools used, sources, files touched, last turn stats, for the chat on screen |
 | `md.tsx` | 102 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
-| `Dialog.tsx` | 69 | Icons, native `<dialog>` wrapper, `CopyBtn` |
+| `Dialog.tsx` | 70 | Icons, native `<dialog>` wrapper, `CopyBtn` |
 | `Preview.tsx`, `api.ts`, `ui.tsx` | 27, 44, 5 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types; `IconButton` |
 
 Layout: sidebar | chat | activity rail, both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
