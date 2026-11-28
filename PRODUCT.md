@@ -325,6 +325,8 @@ Rules:
   answer text (`chat.css`); headings follow.
 - **Motion:** color/background/border/opacity/transform only, `--eo`, no overshoot, no hover lifts, no
   looping animation on things that aren't live (spinner, caret, activity sweep are live).
+- **Exits:** dialogs, menus and the model tip fade/scale out on close (`--d-close`) and in on open (`--d-open`) via
+  `@starting-style` + `allow-discrete`; `Dialog` and the sidebar menu wait for the exit before unmounting.
 - **Icons:** one stroke set in `Dialog.tsx` (`icon(...)` helper), colored by text role. Logo = `Terminal` glyph on a
   quiet `--raised` tile; thinking = `Lightbulb`. No sparkles.
 - **"Pick a model to start"** is a popover (`#model-tip`, `popover="manual"`) in the top layer, placed with CSS anchor

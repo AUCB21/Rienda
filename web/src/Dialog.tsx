@@ -51,10 +51,12 @@ export default function Dialog({ label, head, className = "", onClose, children 
     ref.current!.showModal();
     return () => back.focus();
   }, []);
+  // close() starts the exit transition; unmount only once it has finished
+  const shut = () => { const d = ref.current!; d.close(); Promise.allSettled(d.getAnimations({ subtree: true }).map(a => a.finished)).then(onClose); };
   return (
     <dialog ref={ref} className={"modal " + className} aria-label={label}
-      onCancel={e => (e.preventDefault(), onClose())} onClick={e => e.target === e.currentTarget && onClose()}>
-      {head && <div className="row mhead"><h1 style={{ flex: 1 }}>{label}</h1><IconButton label="Close" onClick={onClose}><X /></IconButton></div>}
+      onCancel={e => (e.preventDefault(), shut())} onClick={e => e.target === e.currentTarget && shut()}>
+      {head && <div className="row mhead"><h1 style={{ flex: 1 }}>{label}</h1><IconButton label="Close" onClick={shut}><X /></IconButton></div>}
       {children}
     </dialog>
   );

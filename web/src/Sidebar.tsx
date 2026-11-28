@@ -121,7 +121,10 @@ function ChatMenu({ c, x, y, canDelete, canMove, project, projects, onClose, onM
   const item = (label: string, key: string, onClick: () => void) =>
     <button role="menuitem" className="cm-i" data-key={key} onClick={onClick}><span>{label}</span>{key && <kbd>{key}</kbd>}</button>;
   const pop = { ref, role: "menu", className: "menu", popover: "auto" as const, style: { left: pos.x, top: pos.y },  // closed natively (outside click, Escape): the chat menu goes; skipped if it was unmounted meanwhile
-    onToggle: (e: React.ToggleEvent<HTMLDivElement>) => { if (e.newState === "closed" && e.currentTarget.isConnected) onClose(); } };
+    onToggle: (e: React.ToggleEvent<HTMLDivElement>) => {
+      const el = e.currentTarget;
+      if (e.newState === "closed" && el.isConnected) Promise.allSettled(el.getAnimations().map(a => a.finished)).then(() => el.isConnected && onClose());  // let the exit transition finish first
+    } };
   if (moving) return (
     <div {...pop} aria-label="Move to project">
       {[null, ...projects].map(p => <button key={p ?? ""} role="menuitem" className="cm-i" title={p ?? undefined}
