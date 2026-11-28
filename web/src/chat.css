@@ -7,10 +7,9 @@
 .mode{display:inline-flex;align-items:center;gap:.5rem;flex:0 1 auto;min-width:0;max-width:100%;padding:.3125rem .625rem;border:1px solid var(--edge);border-radius:var(--r-md);background:var(--fill);color:var(--ink2);font:500 .75rem/1.3 var(--mono);text-align:left;cursor:pointer;transition:background var(--d-hover) var(--eo),border-color var(--d-hover) var(--eo),color var(--d-hover) var(--eo)}
 @media (hover:hover){.mode:hover{border-color:var(--edge-hi);background:var(--fill-2);color:var(--ink-hi)}}
 .mode .ic-s{flex:none}
-.mode{anchor-name:--mode}.mode:disabled{opacity:.45;cursor:not-allowed}
+.mode{anchor-name:--mode}
 .menu.mode-menu{position-anchor:--mode;right:anchor(right);top:anchor(bottom);margin-top:.375rem;min-width:14rem}  /* top layer, under the chip, end-aligned */
 .menu-note{margin:0;padding:.5rem .625rem;font-size:.8125rem;color:var(--muted);overflow-wrap:anywhere}
-.menu .cm-i:disabled{color:var(--muted);cursor:default;background:none}
 .mode-t{display:flex;flex-direction:column;min-width:0}
 .mode-t:has(>span:only-child){justify-content:center;min-height:1lh}  /* the trimmed one-line label keeps its line's height */
 .mode-t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -81,14 +80,7 @@
 .ask-t{display:flex;align-items:center;gap:.5rem;min-width:0;font-size:.875rem;color:var(--ink-hi)}
 .ask-t .ic-s{color:var(--warn)}
 .ask-a{display:flex;flex-wrap:wrap;gap:.5rem}
-.ask-btn{min-height:2.25rem;padding:0 .875rem;border-radius:var(--r-md);border:1px solid var(--edge);background:var(--fill);color:var(--ink);font:500 .8125rem var(--sans);cursor:pointer;transition:scale var(--rel),border-color var(--d-hover) var(--eo),background var(--d-hover) var(--eo),box-shadow var(--d-hover) var(--eo)}
-@media (hover:hover){.ask-btn:hover{border-color:var(--edge-hi);background:var(--fill-2)}}
-.ask-btn:active{scale:1.02 .94;--rel:var(--d-press) var(--eo)}
-.ask-btn:disabled{opacity:.6;cursor:default;scale:none}
-.ask-btn.is-primary{border-color:transparent;background:var(--accent);color:var(--on-accent)}
-@media (hover:hover){.ask-btn.is-primary:hover{background:var(--accent-t)}}
-.ask-btn.is-deny{border-color:color-mix(in srgb,var(--bad) 40%,transparent);color:var(--bad-t)}
-@media (hover:hover){.ask-btn.is-deny:hover{background:color-mix(in srgb,var(--bad) 12%,var(--fill))}}
+@media (hover:hover){.ask-btn.is-deny:hover:not(:disabled){color:var(--bad-t)}}
 .step-b{display:grid;gap:.625rem;padding:.75rem 1rem 1rem 1rem}
 
 /* code view (diffs) */
@@ -136,9 +128,9 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .copied{color:var(--ok)}
 .acts .is-on{color:var(--accent-t)}
 .acts:has(.is-on){opacity:1}
-.clear{margin-left:auto;display:inline-flex;align-items:center;gap:.375rem;height:1.875rem;padding:0 .625rem;border-radius:var(--r-md);border:1px solid transparent;background:transparent;color:var(--muted);font:500 .78125rem var(--sans);cursor:pointer;transition:color var(--d-hover) var(--eo),background var(--d-hover) var(--eo),border-color var(--d-hover) var(--eo)}
-@media (hover:hover){.clear:hover{color:var(--ink);background:var(--fill-2)}}
-.clear.is-armed{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
+.clear{margin-left:auto}
+@media (hover:hover){.clear:hover{color:var(--bad-t)}}
+.clear.is-armed{color:var(--bad-t)}
 .tag-ok{color:var(--ok)}
 
 /* empty state */
@@ -152,7 +144,7 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .jump{position:absolute;left:50%;bottom:calc(100% + .25rem);z-index:5;display:grid;place-items:center;width:2.5rem;height:2.5rem;padding:0;border-radius:50%;border:1px solid var(--edge);background:color-mix(in srgb,var(--fill-2) 92%,transparent);backdrop-filter:blur(.5rem);color:var(--ink);cursor:pointer;box-shadow:0 .75rem 1.5rem -.5rem var(--shadow);opacity:0;pointer-events:none;transform:translate(-50%,.5rem) scale(.9);transition:opacity var(--d-open) var(--eo),transform var(--d-open) var(--eo),scale var(--rel),border-color var(--d-hover) var(--eo),background var(--d-hover) var(--eo)}
 .jump.is-shown{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 @media (hover:hover){.jump.is-shown:hover{border-color:var(--edge-hi);background:var(--fill-3)}}
-.jump.is-shown:active{transform:translate(-50%,0);scale:1.02 .94;--rel:var(--d-press) var(--eo)}
+.jump.is-shown:active{transform:translate(-50%,0);scale:.97}
 .jump-dot{position:absolute;top:.125rem;right:.125rem;width:.5rem;height:.5rem;border-radius:50%;background:var(--accent-t);box-shadow:0 0 0 2px var(--bg);animation:pop var(--d-enter) var(--eo) both}
 .status{width:var(--col);margin:0 auto .5rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.8125rem;color:var(--ink2);font-variant-numeric:tabular-nums}
 .status .spin{border-color:var(--accent-s);border-top-color:var(--accent-t);width:.75rem;height:.75rem}
@@ -169,7 +161,6 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .proj-chip{anchor-name:--proj;display:inline-flex;align-items:center;gap:.375rem;min-width:0;max-width:min(28rem,100%);min-height:1.75rem;padding:0 .625rem;border:1px dashed var(--line-ui);border-radius:var(--r-md);background:none;color:var(--muted);font:.75rem var(--mono);white-space:nowrap;cursor:pointer;transition:background var(--d-hover) var(--eo),color var(--d-hover) var(--eo)}
 .proj-chip .pc-d{min-width:0;overflow:hidden;text-overflow:ellipsis}.proj-chip .pc-n{flex:none;margin-left:-.375rem}  /* the folder name never shrinks; the negative margin cancels the chip gap so the path reads as one */
 @media (hover:hover){.proj-chip:hover:not(:disabled){background:var(--fill-2);color:var(--ink)}}
-.proj-chip:disabled{opacity:.45;cursor:not-allowed}
 .proj-chip .ic-s{flex:none;color:var(--accent-t)}
 .menu.proj-menu{position-anchor:--proj;left:anchor(left);bottom:anchor(top);margin-bottom:.375rem;min-width:14rem}  /* top layer, above the chip */
 .sw{display:inline-flex;align-items:center;gap:.5rem;min-height:2.25rem;padding:0 .5rem;border-radius:var(--r-md);border:0;background:none;color:var(--ink3);font:inherit;font-size:.8125rem;cursor:pointer;transition:background var(--d-hover) var(--eo),color var(--d-hover) var(--eo)}
@@ -181,13 +172,10 @@ h2.mh{font-size:1.5em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /* 22
 .sw.is-on .knob{transform:translateX(.75rem);background:var(--on-accent)}
 .nomodel{display:inline-flex;align-items:center;gap:.375rem;font-size:.75rem;color:var(--warn);animation:pop var(--d-enter) var(--eo) both}
 .nomodel.is-setup{color:var(--muted)}
-.nomodel button{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
-.run{margin-left:auto;display:inline-flex;align-items:center;gap:.5rem;min-height:2.5rem;padding:0 1rem 0 .875rem;border-radius:max(var(--r-xs),calc(var(--r-xl) - .6875rem));border:0;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:500;cursor:pointer;transition:scale var(--rel),box-shadow var(--d-hover) var(--eo),background var(--d-hover) var(--eo),color var(--d-hover) var(--eo)}
-@media (hover:hover){.run:not(.stop):hover:not(:disabled){background:var(--accent-t)}}
+.nomodel button{min-height:0;padding:0;color:inherit;font:inherit;text-decoration:underline}
+.run{margin-left:auto}
 .run .ic-s{transition:translate var(--d-hover) var(--eo)}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){.run:not(.stop):hover:not(:disabled) .ic-s{translate:0 -2px}}
-.run:active:not(:disabled){scale:1.02 .94;--rel:var(--d-press) var(--eo)}
-.run:disabled{background:var(--fill-3);color:var(--muted);cursor:not-allowed}
 
 /* @ and / popup */
 .pop{position:absolute;left:0;right:0;bottom:calc(100% + .5rem);z-index:10;max-height:min(24rem,45dvh);overflow-y:auto;padding:.375rem;border-radius:var(--r-lg);border:1px solid var(--edge);background:color-mix(in srgb,var(--surface) 97%,transparent);backdrop-filter:blur(.75rem);box-shadow:0 1.5rem 3rem -1rem var(--shadow);transform-origin:bottom left}  /* enters and exits via motion (Chat.tsx) */

@@ -19,7 +19,8 @@
         --eo:cubic-bezier(.22,1,.36,1); --eio:cubic-bezier(.65,0,.35,1);
         --d-press:.1s; --d-hover:.15s; --d-close:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.4s;
         --spring:linear(0, 0.025, 0.087, 0.174, 0.275, 0.38, 0.484, 0.582, 0.672, 0.751, 0.819, 0.876, 0.922, 0.959, 0.987, 1.007, 1.022, 1.031, 1.036, 1.038, 1.038, 1.036, 1.033, 1.029, 1.025, 1.021, 1.017, 1.014, 1.01, 1.008, 1.005, 1.004, 1);  /* damped spring, zeta .72, 3.8% overshoot: toggles, press release, opens only */
-        --rel:var(--d-spring) var(--spring);  /* a pressable's scale timing: released = spring; :active sets it to the quick press (the destination state's transition wins) */
+        --rel:var(--d-press) ease-out;  /* a pressable's scale timing: 100ms in and out, no spring */
+        --h-s:28px; --h-m:32px; --t-hi:var(--ink-hi); --t:var(--ink); --t-2:var(--ink2); --t-3:var(--muted);  /* control heights and the four text roles (aliases) */
         --sq:1; --r-xs:calc(4px * var(--sq)); --r-sm:calc(6px * var(--sq)); --r-md:calc(8px * var(--sq)); --r-lg:calc(12px * var(--sq)); --r-xl:calc(16px * var(--sq)); --r-pill:999px;  /* radius scale; --sq grows the radii where squircle corners exist (below) */
         --pad:clamp(1rem,3vw,2.5rem); --col:min(100%,56rem);
         --sans:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace; }
@@ -100,24 +101,23 @@ h1, h2, h3, h4, h5, h6, legend { text-wrap:balance } b { font-weight:600 }  /* w
 .is-running .dot { background:var(--accent) }
 .is-loading .dot { background:var(--warn); animation:blink 1s steps(1) infinite }
 
-button, a.btn { font:inherit; color:var(--ink2); border:1px solid var(--edge); background:var(--fill); border-radius:var(--r-md); padding:.3rem .75rem; cursor:pointer }
-button.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent) }
-button.rm { color:var(--muted); background:none; border-color:transparent }
-button.rm:focus-visible { color:var(--bad-t); border-color:color-mix(in srgb,var(--bad) 38%,transparent) }
-@media (hover: hover) { button.rm:hover { color:var(--bad-t); border-color:color-mix(in srgb,var(--bad) 38%,transparent) } }
-button:disabled { opacity:.45; cursor:default }
-button:where(:not([class]), [class=""], .primary), a.btn { padding-block:calc(.3rem + var(--trim)); transition:background-color var(--d-hover) var(--eo), border-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
-@media (hover: hover) { button:where(:not([class]), [class=""]):hover:not(:disabled), a.btn:hover { background:var(--fill-2); border-color:var(--edge-hi); color:var(--ink) } button.primary:hover:not(:disabled) { background:var(--accent-t); border-color:var(--accent-t) } }
-button:where(:not([class]), [class=""], .primary):active:not(:disabled), a.btn:active { scale:1.02 .94; --rel:var(--d-press) var(--eo) }
-.iconbtn { flex:none; width:2.25rem; height:2.25rem; display:grid; place-items:center; border-radius:var(--r-md); border:0; background:transparent; color:var(--muted); padding:0; cursor:pointer; transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
-@media (hover: hover) { .iconbtn:hover { background:var(--fill-2); color:var(--ink) } }
-.iconbtn:active { scale:1.02 .94; --rel:var(--d-press) var(--eo) }
+/* buttons. :where() keeps the reset and the Text variant at zero specificity, so any class (or the rules below) outranks them; a bare <button> is a Text button */
+:where(button) { appearance:none; background:none; border:0; padding:0; font:inherit; color:inherit; text-align:inherit; cursor:pointer }
+:where(button, a.btn) { display:inline-flex; align-items:center; gap:.375rem; min-height:var(--h-m); padding-inline:.75rem; border-radius:var(--r-md); color:var(--t-2); font:500 .8125rem/1 var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
+@media (hover: hover) { :where(button:hover:not(:disabled)) { color:var(--t-hi) } a.btn:hover { color:var(--t-hi) } }
+a.btn { color:var(--t-2) }  /* beats the global a { color:var(--link) } */
+:is(button:where(:not([class]), [class=""], .primary, .run, .rm, .clear, .ask-btn, .btn-s, .iconbtn), a.btn):active:not(:disabled) { scale:.97 }
+button:disabled, a.btn[aria-disabled=true] { opacity:.45; cursor:not-allowed }  /* the one disabled look */
+/* Primary: the one amber fill (Run, Create, Save, Confirm, Allow once); disabled turns neutral, never faded amber */
+button.primary, .run, .ask-btn.is-primary { background:var(--accent); color:var(--on-accent) }
+@media (hover: hover) { :is(button.primary, .run:not(.stop), .ask-btn.is-primary):hover:not(:disabled) { background:var(--accent-t); color:var(--on-accent) } }
+:is(button.primary, .run, .ask-btn.is-primary):disabled { background:var(--fill-3); color:var(--t-3); opacity:1 }
+@media (hover: hover) { button.rm:hover { color:var(--bad-t) } }
+.iconbtn { flex:none; width:2.25rem; height:2.25rem; display:grid; place-items:center; border-radius:var(--r-md); color:var(--t-3); padding:0; transition:color var(--d-hover) var(--eo), scale var(--rel) }
+@media (hover: hover) { .iconbtn:hover { color:var(--t-hi) } }
 .iconbtn-s { width:1.75rem; height:1.75rem; border-radius:var(--r-sm) }
 .iconbtn-s .ic { width:.875rem; height:.875rem }
-.btn-s { flex:none; min-width:4rem; min-height:1.875rem; padding:0 .75rem; border-radius:var(--r-md); border:1px solid var(--edge); background:var(--fill); color:var(--ink); font:500 .78125rem var(--sans); cursor:pointer; transition:scale var(--rel), border-color var(--d-hover) var(--eo), background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
-@media (hover: hover) { .btn-s:hover:not(:disabled) { border-color:var(--edge-hi); background:var(--fill-2) } }
-.btn-s:active:not(:disabled) { scale:1.02 .94; --rel:var(--d-press) var(--eo) }
-.btn-s:disabled { opacity:.55; cursor:progress }
+.btn-s { flex:none; min-height:var(--h-s); padding-inline:.5rem; border-radius:var(--r-sm); font-size:.75rem }
 input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:var(--r-md); padding:.4rem .6rem; background:var(--bg) }
 input[type=checkbox] { padding:0 }
 ::placeholder { color:var(--ink3); opacity:1 }  /* the browser's #757575 is 4.3:1 on the light background; --ink3 is above 4.5:1 in both themes */
@@ -189,13 +189,13 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .chat mark { border-radius:var(--r-xs); padding:0 .0625rem; background:color-mix(in srgb,var(--accent) 38%,transparent); color:var(--ink-hi) }
 .chat-title { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
 .chat-meta { display:block; margin-top:.25rem; font:.6875rem/1.2 var(--mono); color:var(--muted) }
-.chat-more { position:absolute; top:0; bottom:0; right:.3125rem; margin-block:auto; display:grid; place-items:center; width:1.875rem; height:1.875rem; padding:0; border:0; border-radius:max(var(--r-xs), calc(var(--r-md) - .3125rem)); background:none; color:var(--muted); cursor:pointer; opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), background var(--d-hover) var(--eo) }
+.chat-more { position:absolute; top:0; bottom:0; right:.3125rem; margin-block:auto; display:grid; place-items:center; width:1.875rem; height:1.875rem; padding:0; border:0; border-radius:max(var(--r-xs), calc(var(--r-md) - .3125rem)); background:none; color:var(--muted); cursor:pointer; opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
 .chat-more:focus-visible, .chat.is-menu .chat-more { opacity:1 }
-.chat.is-menu .chat-more { color:var(--ink-hi); background:var(--fill-3) }
+.chat.is-menu .chat-more { color:var(--ink-hi) }
 .chat:focus-within .chat-title { -webkit-mask-image:linear-gradient(to left,transparent 2.25rem,#000 3.75rem); mask-image:linear-gradient(to left,transparent 2.25rem,#000 3.75rem) }
 @media (hover: hover) {
   .chat:hover .chat-more { opacity:1 }
-  .chat-more:hover { color:var(--ink-hi); background:var(--fill-3) }
+  .chat-more:hover { color:var(--ink-hi) }
   .chat:hover .chat-title { -webkit-mask-image:linear-gradient(to left,transparent 2.25rem,#000 3.75rem); mask-image:linear-gradient(to left,transparent 2.25rem,#000 3.75rem) }
 }
 /* touch has no hover: the row's menu button is always shown, so the title always leaves room for it */
@@ -230,7 +230,7 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .list.is-spot .btn-ic:not(:disabled) { background:var(--accent-s) }
 @keyframes spot { from { box-shadow:0 0 0 1px transparent } to { box-shadow:0 0 0 1px var(--accent) } }
 .model.is-running { background:color-mix(in srgb,var(--accent) 5%,transparent) }
-button.pick { width:100%; border:0; border-radius:var(--r-md); background:none; color:inherit; font:inherit; text-align:left; cursor:pointer }
+button.pick { width:100%; border-radius:var(--r-md); color:inherit; font:inherit; text-align:left }
 @media (hover: hover) { button.pick:hover { background:var(--fill) } }
 .pick[aria-pressed=true] .model-name { color:var(--ink-hi) }
 .model .flag { flex:1 0 100%; padding-left:.875rem; margin-top:-.375rem; font:.6875rem var(--sans); color:var(--muted) }  /* setup steps, not failures: neutral */
@@ -238,14 +238,12 @@ button.pick { width:100%; border:0; border-radius:var(--r-md); background:none; 
 .model-name { flex:1; min-width:0; font:500 .8125rem/1.3 var(--mono); color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color var(--d-hover) var(--eo) }
 .is-running .model-name { color:var(--ink-hi) }
 .model.is-blocked .model-name, .model.is-blocked .dot { opacity:.45 }
-.model.is-blocked .btn-s:disabled { opacity:.4; cursor:not-allowed }
-/* every Stop button (models, search engine, dev servers, the composer): one look, sizes stay per button */
-button.stop { border:1px solid color-mix(in srgb,var(--bad) 38%,transparent); background:var(--fill); color:var(--bad-t) }
-@media (hover: hover) { button.stop:hover:not(:disabled) { background:color-mix(in srgb,var(--bad) 12%,var(--fill)); border-color:color-mix(in srgb,var(--bad) 60%,transparent) } }
-.btn-s.btn-ic { min-width:0; width:1.875rem; padding:0; display:grid; place-items:center; border:0; background:transparent; color:var(--ok) }  /* icon-only play/stop in sidebar rows: ghost, green run / red stop */
+/* every Stop button (models, search engine, dev servers, the composer): --bad-t on a 12% red tint, sizes stay per button */
+button.stop:not(.btn-ic) { background:color-mix(in srgb,var(--bad) 12%,transparent); color:var(--bad-t) }
+@media (hover: hover) { button.stop:not(.btn-ic):hover:not(:disabled) { background:color-mix(in srgb,var(--bad) 20%,transparent); color:var(--bad-t) } }
+.btn-s.btn-ic { width:var(--h-s); padding:0; display:grid; place-items:center; color:var(--ok) }  /* status icon (play/stop in sidebar rows): no box, no tint; hover brightens its own color */
 .btn-s.btn-ic.stop { color:var(--bad) }
-.btn-s.btn-ic:disabled { color:var(--dim); opacity:1 }
-@media (hover: hover) { .btn-s.btn-ic:hover:not(:disabled), .btn-s.btn-ic.stop:hover:not(:disabled) { border:0; background:color-mix(in oklch, currentColor 12%, transparent) } }
+@media (hover: hover) { .btn-s.btn-ic:hover:not(:disabled) { filter:brightness(1.3) } }
 .btn-ic .ic { width:.875rem; height:.875rem }
 .loadbar { position:absolute; left:0; right:0; bottom:0; height:2px; overflow:hidden; background:color-mix(in srgb,var(--warn) 12%,transparent) }
 .loadbar::after { content:''; position:absolute; top:0; bottom:0; left:0; width:40%; background:var(--warn); animation:sweep 1.1s var(--eio) infinite }
@@ -304,15 +302,15 @@ dialog.modal:not([open])::backdrop { background-color:transparent }
 .item { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.75rem 0; border-top:1px solid var(--line) }
 legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem }
 .ctl { display:flex; flex-direction:column; align-items:flex-end; gap:.5rem; max-width:50% } .ctl input[type=number] { width:110px; flex:none }
-.error:empty { display:none } .reset { margin-left:.5rem; font-size:.75rem; padding:0; border:0; background:none; color:var(--link); text-decoration:underline } @media (hover: hover) { .reset:hover { color:var(--link-hi) } }
-.shot-btn { display:block; width:100%; padding:0; border:0; border-radius:0; background:none } .shot-btn:focus-visible { outline-offset:-2px }
-a.btn { display:inline-block; text-decoration:none; color:inherit } a.btn[aria-disabled=true] { opacity:.45; pointer-events:none }
+.error:empty { display:none } .reset { margin-left:.5rem; min-height:0; padding:0; font:400 .75rem var(--sans); color:var(--link); text-decoration:underline } @media (hover: hover) { .reset:hover { color:var(--link-hi) } }
+.shot-btn { display:block; width:100%; padding:0; border-radius:0 } .shot-btn:focus-visible { outline-offset:-2px }
+a.btn[aria-disabled=true] { pointer-events:none }
 .field { margin-top:.875rem }
 .rule-path { flex:1; min-width:0; overflow-wrap:anywhere }
 .rules { margin-top:.375rem }
 .rule { display:flex; align-items:center; gap:.5rem; min-height:2rem; padding-left:.5rem; border-radius:var(--r-sm); transition:background var(--d-hover) var(--eo) }
 .rule code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.8125rem; color:var(--ink2) }
-.rule .iconbtn { opacity:0; transition:opacity var(--d-hover) var(--eo), background var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
+.rule .iconbtn { opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
 .rule:focus-within .iconbtn { opacity:1 }
 @media (hover: hover) { .rule:hover { background:var(--fill) } .rule:hover .iconbtn { opacity:1 } }
 @media (hover: none) { .rule .iconbtn { opacity:1 } }
@@ -321,7 +319,7 @@ a.btn { display:inline-block; text-decoration:none; color:inherit } a.btn[aria-d
 .chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + .75rem); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--accent-s); color:var(--ink-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:.75rem }
 .chip > :first-child { --edge:calc(var(--r) * (1 - pi / 4) * var(--r) / var(--pill) + .25rem); margin-inline-start:var(--edge) }
 .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
-.chip button { border:0; background:none; padding:0; min-width:1.5rem; min-height:1.5rem }
+.chip button { min-width:1.5rem; min-height:1.5rem }
 .chip .iconbtn { width:1.5rem; height:1.5rem }
 .switch { appearance:none; margin:0; flex:none !important; width:36px; height:20px; padding:0; border-radius:var(--r-pill); background:var(--edge); position:relative; cursor:pointer; transition:background var(--d-open) var(--eo) }
 .switch::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--ink-hi); transition:transform var(--d-spring) var(--spring) }
@@ -332,7 +330,6 @@ a.btn { display:inline-block; text-decoration:none; color:inherit } a.btn[aria-d
 .ctl [role=status] { max-width:100%; font-size:.75rem; text-align:right; overflow-wrap:anywhere }
 /* settings page: the left nav and the page, in the chat column; at <=40em the nav is a select */
 .spage .top { flex-wrap:nowrap }
-.back { display:inline-flex; align-items:center; gap:.375rem; padding:.3rem .75rem .3rem .5rem }
 .sbody { flex:1; min-height:0; display:flex }
 .snav { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:.125rem; padding:1rem .625rem; border-right:1px solid var(--line2); overflow-y:auto }
 .snav a { display:flex; align-items:center; min-height:2.25rem; padding:0 .75rem; border-radius:var(--r-md); color:var(--ink2); font-size:.875rem; text-decoration:none }
@@ -458,7 +455,7 @@ html.vt-swap::view-transition-new(root), ::view-transition-new(.vt-swap) { anima
 }
 /* right panel: tabs, meters, key-value rows */
 .tabs { display:flex; gap:.25rem; padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
-.tab { flex:1; min-height:2rem; padding:0 .5rem; border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--muted); font:500 .75rem/1 var(--mono); transition:background var(--d-open) var(--eo), color var(--d-open) var(--eo) }
+.tab { flex:1; justify-content:center; min-height:2rem; padding:0 .5rem; border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--muted); font:500 .75rem/1 var(--mono); transition:background var(--d-open) var(--eo), color var(--d-open) var(--eo) }
 @media (hover: hover) { .tab:hover { color:var(--ink) } }
 .tab[aria-selected=true], .tab[aria-pressed=true] { color:var(--ink-hi) }
 .tab { position:relative }

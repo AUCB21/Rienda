@@ -57,7 +57,7 @@ export default function Settings({ s, ml, onSaved, onSide, sideOpen }: { s: Stat
     <main className="main spage">
       <header className="top">
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><SidebarIcon /></IconButton>
-        <button className="back" onClick={closeSettings}><ArrowLeft className="ic-s" />Back to chat</button>
+        <button onClick={closeSettings}><ArrowLeft className="ic-s" />Back to chat</button>
         <h1 ref={h1} tabIndex={-1} className="ttl">Settings</h1>
       </header>
       <div className="sbody">
