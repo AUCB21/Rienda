@@ -154,7 +154,7 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .nav-search input { flex:1; min-width:0; min-height:2.375rem; border:0; outline:0; background:none; color:var(--ink); font-size:.875rem; caret-color:var(--accent-t) }
 .nav-search input::placeholder { color:var(--ink3) }
 .nav-search input::-webkit-search-cancel-button { display:none }
-.empty kbd, .nav-search kbd { font:500 .75rem/1 var(--mono); padding:.2rem .4rem; border-radius:var(--r-sm); border:1px solid var(--edge); border-bottom-width:2px; background:var(--raised); color:var(--ink) }
+.empty kbd, .nav-search kbd { font:500 .75rem/1 var(--mono); padding:.2rem .4rem; border-radius:var(--r-sm); border:1px solid var(--line); background:transparent; color:var(--muted) }
 .nav-search kbd { flex:none; padding-block:calc(.2rem + var(--trim)); font-size:.6875rem; color:var(--muted) }
 .sec { width:100% }
 .sec-chev { flex:none; width:.875rem; height:.875rem; color:var(--muted); transition:transform var(--d-open) var(--eo) }
@@ -247,14 +247,15 @@ button.stop { border:1px solid color-mix(in srgb,var(--bad) 38%,transparent); ba
 .loadbar::after { content:''; position:absolute; top:0; bottom:0; left:0; width:40%; background:var(--warn); animation:sweep 1.1s var(--eio) infinite }
 .side-dot { display:grid; place-items:center; height:2.25rem }
 .side-foot { display:flex; gap:.25rem; width:100%; margin-top:auto; padding-top:.75rem }
-.side-foot .iconbtn { width:2.75rem; height:2.75rem; border:1px solid var(--line2); border-radius:var(--r-md) }
+.side-foot .iconbtn { width:2.75rem; height:2.5rem }
 .side.collapsed .side-foot { flex-direction:column }
-.settings { display:flex; align-items:center; gap:.75rem; width:100%; min-height:2.75rem; padding:0 calc(.8125rem - 1px); white-space:nowrap; border-radius:var(--r-md); border:1px solid var(--line2); background:transparent; color:var(--ink2); font:inherit; font-size:.84375rem; cursor:pointer; transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo), border-color var(--d-hover) var(--eo) }
-@media (hover: hover) { .settings:hover { background:var(--fill); color:var(--ink-hi); border-color:var(--edge) } }
-.settings.is-active { background:var(--fill-2); color:var(--ink-hi); border-color:var(--edge) }
+.settings { display:flex; align-items:center; gap:.75rem; width:100%; min-height:2.5rem; padding:0 .8125rem; white-space:nowrap; border-radius:var(--r-md); border:0; background:transparent; color:var(--ink-soft); font:inherit; font-size:.875rem; cursor:pointer; transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
+@media (hover: hover) { .settings:hover { background:var(--fill); color:var(--ink-hi) } }
+.settings.is-active { background:var(--fill-2); color:var(--ink-hi) }
 .settings .ic { transition:transform var(--d-open) var(--eo) }
 @media (hover: hover) { .settings:hover .ic { transform:rotate(90deg) } }
 .side.collapsed .settings { width:2.75rem }
+.side .list { gap:.125rem }
 
 /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
 .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.75rem; padding:.875rem; background:var(--panel); border-left:1px solid var(--line2); overflow-y:auto; overflow-x:hidden }
