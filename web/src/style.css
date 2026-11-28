@@ -31,6 +31,15 @@
   :root { --trim:calc((1lh - 1cap) / 2) }
   button:where(:not([class]), [class=""], .primary), a.btn, .btn-s, .ask-btn, .tab, .nav-search kbd, .cm-i kbd, .chip > span, .wait-chip > span:not(.dot), .run > span, .mode-t > span:only-child { text-box:trim-both cap alphabetic }
 }
+/* faded scroll edges: a scroll-driven animation grows the mask's fade size from 0 at the start edge, and shrinks it to 0 at the end edge, so a fade only shows on a side with more content (none when it doesn't scroll). Not on the chat thread */
+@property --fade-s { syntax:"<length>"; inherits:false; initial-value:0px }
+@property --fade-e { syntax:"<length>"; inherits:false; initial-value:0px }
+@keyframes fade-y { 0% { --fade-s:0px; --fade-e:24px } 10%, 90% { --fade-s:24px; --fade-e:24px } 100% { --fade-s:24px; --fade-e:0px } }
+@keyframes fade-x { 0% { --fade-s:0px; --fade-e:16px } 10%, 90% { --fade-s:16px; --fade-e:16px } 100% { --fade-s:16px; --fade-e:0px } }
+@supports (animation-timeline: scroll()) {
+  .side, .rail, .pop { mask-image:linear-gradient(to bottom, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-y linear both; animation-timeline:scroll(self y) }
+  pre.code { mask-image:linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-x linear both; animation-timeline:scroll(self x) }
+}
 /* light: the same tokens on cool slate neutrals; accent/ok/warn are darker so they read as text on white; the -t tints darken instead of lighten */
 :root[data-theme="light"] { color-scheme:light;
         --bg:oklch(.974 .0029 267); --panel:oklch(1 0 0); --surface:oklch(.987 .0017 267); --raised:oklch(1 0 0); --sunken:oklch(.957 .0058 267); --info-bg:oklch(.965 .0125 267);
@@ -411,6 +420,7 @@ html.vt-swap::view-transition-new(root), ::view-transition-new(.vt-swap) { anima
   *, *::before, *::after { animation:none !important; transition:none !important }
   .loadbar::after { width:100%; opacity:.5 }
   .glow { display:none }
+  @supports (animation-timeline: scroll()) { .side, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
   .list.is-spot { box-shadow:0 0 0 1px var(--accent-t) }
 }
 /* right panel: tabs, meters, key-value rows */

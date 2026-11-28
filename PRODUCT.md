@@ -304,6 +304,10 @@ of the text color (`color-mix(in oklch, var(--ink) N%, transparent)`) so they si
 `--line-ui` stays opaque.
 
 Rules:
+- **Faded scroll edges:** the sidebar (`.side`), the right panel (`.rail`), the composer popup (`.pop`) and `pre.code`
+  fade 24px (16px, horizontal for code) where more content is out of view: a mask whose `--fade-s` / `--fade-e` are
+  driven by `animation-timeline: scroll(self)`, so a fade shows only on a side that can still scroll. Without support, no
+  fade. Not on the chat thread. The fade stays under reduced motion (it is not motion).
 - **Optical alignment:** single-line labels (plain buttons, `.btn-s`, `.ask-btn`, `.tab`, the Run label, chips, kbd in the
   nav, the mode chip's one-line label) use `text-box: trim-both cap alphabetic`, so they center by cap height. Height stays:
   min-height elements are unchanged, padding-sized ones add `var(--trim)` (= `(1lh - 1cap) / 2`, 0 without support) to
