@@ -89,11 +89,12 @@ function Arm({ Icon, label, ask, title, onGo }: { Icon: typeof Trash; label: str
     <Icon className="ic-s" /><SwapText text={armed ? ask : label} /></button>;
 }
 
-function Think({ it, busy }: { it: Item; busy: boolean }) {
-  const [o, setO] = useState<boolean>();
+const thinkOpen = new Map<string, boolean>();  // ponytail: in-memory, lost on reload; keyed chat|question|nth thought so the saved turn reopens as its live block was
+function Think({ it, busy, id }: { it: Item; busy: boolean; id: string }) {
+  const [o, setS] = useState(() => thinkOpen.get(id)), setO = (v: boolean) => { thinkOpen.set(id, v); setS(v); };
   const body = useRef<HTMLDivElement>(null), up = useRef(false);  // up: the user scrolled the body away from its end
   const open = o ?? !!it.open;
-  useEffect(() => { if (it.open) setO(v => v ?? true); }, [it.open]);  // a live block opens with its stream and stays as it is when the stream ends: only the user closes it
+  useEffect(() => { if (it.open && o === undefined) setO(true); }, [it.open]);  // a live block opens with its stream and stays as it is when the stream ends: only the user closes it
   useEffect(() => { if (body.current && !up.current) body.current.scrollTop = body.current.scrollHeight; }, [it.text]);  // follows the stream
   return <div className={"think" + (open ? " is-open" : "") + (busy ? " is-live" : "")}>
     <button className="think-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
@@ -242,7 +243,7 @@ function Sources({ items }: { items: Item[] }) {
   return hosts.size ? <div className="srcs" onClick={openLink}><span>Sources</span>{[...hosts].map(([h, u]) => <a key={h} className="mlink" href={u} target="_blank" rel="noopener">{h}</a>)}</div> : null;
 }
 
-function Ai({ items, running, retry, fix, undo, link, choose }: { items: Item[]; running: boolean; retry?: () => void; fix: string; undo?: Props["onUndo"]; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
+function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string; items: Item[]; running: boolean; retry?: () => void; fix: string; undo?: Props["onUndo"]; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
   const plain = (sec: Item[]) => sec[0].type === "reasoning" || sec.every(isStep);
   const runs: Item[][][] = [];  // consecutive plain sections share a run; anything else stands alone
   for (const sec of sections(items)) {
@@ -259,10 +260,10 @@ function Ai({ items, running, retry, fix, undo, link, choose }: { items: Item[];
   })}</>;
   function one(sec: Item[], j: number) {
     const it = sec[0];
-    if (it.type === "reasoning") return <Think key={j} it={it} busy={running && !!it.open} />;
+    if (it.type === "reasoning") return <Think key={j} id={id + "|" + items.filter(x => x.type === "reasoning").indexOf(it)} it={it} busy={running && !!it.open} />;
     if (grouped(it)) return <Group key={j} items={sec} running={running} link={link} choose={choose} />;
     if (it.type === "content") return <div key={j} className="md md-live"><Md text={it.text} />{running && <span className="caret" aria-hidden />}</div>;
-    if (it.type === "error") return <div key={j} className="err-l" role="alert"><Warn className="ic-s" /><span><b>{it.text}</b> Nothing was saved. {fix}</span>{retry && <button className="btn-s" type="button" onClick={retry}>Retry</button>}</div>;
+    if (it.type === "error") return <div key={j} className="err-l" role="alert"><Warn className="ic-s" /><span><b>{it.text}</b> This turn wasn't saved. {fix}</span>{retry && <button className="btn-s" type="button" onClick={retry}>Retry</button>}</div>;
     if (it.type === "stopped") return <div key={j} className="err-l"><span>Stopped. Retry asks the same question again.</span>{retry && <button className="btn-s" type="button" onClick={retry}>Retry</button>}</div>;
     if (it.type === "inject") return <div key={j} className="u-wrap"><div className="u is-q">{it.text}</div></div>;
     const m = undo && /^checkpoint (refs\/agent\/\S+) in (.+?) \(undo:/.exec(it.text);  // a write's checkpoint line gets an Undo, offered only while no run is active
@@ -426,7 +427,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
           {pairs.map((p, i) => <Fragment key={p.id ?? i}>
             <div className="u-wrap"><div className="u">{p.question}</div></div>
             <article className="ai">
-              <Ai items={trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
+              <Ai id={chat + "|" + p.question} items={trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
               <div className="md"><Md text={p.answer} file={fileUrl} /></div>
               <Sources items={trace(p)} />
               <div className="acts"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}</div>
@@ -436,7 +437,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
           {live && <Fragment>
             <div className="u-wrap"><div className="u">{live.task}</div></div>
             <article className="ai">
-              <Ai items={live.items} running={running} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the header chip, then retry."} retry={running ? undefined : onRetry} undo={running ? undefined : onUndo} link={link} choose={choose} />
+              <Ai id={live.chat + "|" + live.task} items={live.items} running={running} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the header chip, then retry."} retry={running ? undefined : onRetry} undo={running ? undefined : onUndo} link={link} choose={choose} />
             </article>
           </Fragment>}
 
