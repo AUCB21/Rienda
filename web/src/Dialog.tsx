@@ -31,6 +31,7 @@ export const ThumbDown = icon("M17 14V2", "M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.
 export const ArrowDown =icon("M12 5v14", "m19 12-7 7-7-7");
 export const ArrowUp = icon("M12 19V5", "m5 12 7-7 7 7");
 export const ArrowLeft = icon("M19 12H5", "m12 19-7-7 7-7");
+export const Warn = icon("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01");
 export const Cloud = icon("M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z");
 export const Undo = icon("M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11");
 export const Play = icon("M6 3l14 9-14 9z");

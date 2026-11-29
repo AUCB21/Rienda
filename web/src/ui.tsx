@@ -41,14 +41,13 @@ export function Tip() {
 export const IconSwap = ({ on, a, b }: { on: boolean; a: ReactNode; b: ReactNode }) =>
   <span className="swap" data-on={on} aria-hidden="true"><span>{a}</span><span>{b}</span></span>;
 
-// a label that changes in place: the old letters blur out, the new ones blur in, staggered per letter (.swt in style.css). The full text sits once in a visually hidden span, the letters are decorative. Not for body or streaming text
+// a label that changes in place: the old text blurs out while the new one blurs in, 100ms (.swt in style.css). The full text sits once in a visually hidden span, the two layers are decorative. Not for body or streaming text
 export function SwapText({ text }: { text: string }) {
   const last = useRef(text), prev = useRef<string>(undefined);
   if (last.current !== text) { prev.current = last.current; last.current = text; }
-  const letters = (t: string) => [...t].map((c, i) => <span key={i} style={{ "--i": i } as React.CSSProperties}>{c}</span>);
   return <span className="swt"><span className="sr">{text}</span>
-    {prev.current != null && <span className="swt-out" key={"o" + prev.current} aria-hidden="true">{letters(prev.current)}</span>}
-    <span className={"swt-in" + (prev.current != null ? " go" : "")} key={"i" + text} aria-hidden="true">{letters(text)}</span></span>;
+    {prev.current != null && <span className="swt-out" key={"o" + prev.current} aria-hidden="true">{prev.current}</span>}
+    <span className={"swt-in" + (prev.current != null ? " go" : "")} key={"i" + text} aria-hidden="true">{text}</span></span>;
 }
 
 // icon-only button: label doubles as aria-label and tooltip unless a separate title is given

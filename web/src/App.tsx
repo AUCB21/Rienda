@@ -82,7 +82,7 @@ export default function App() {
   useEffect(() => {
     refresh().then(r => openChat(r.chats.some(c => c.id === r.chat) ? r.chat : null, localStorage.getItem("project:" + r.chat)));
     let flying = false;  // skip a tick while the previous poll is still in flight
-    const down = "can't reach the agent server";  // a failed poll says so (cleared by the next good one) instead of leaving stale state looking live
+    const down = "can't reach the agent server: check that it is running";  // a failed poll says so (cleared by the next good one) instead of leaving stale state looking live
     const t = setInterval(() => { if (!flying) { flying = true; refresh().then(() => setMsg(m => m === down ? "" : m), () => setMsg(down)).finally(() => flying = false); } }, 2000);
     return () => clearInterval(t);
   }, []);
@@ -275,7 +275,7 @@ export default function App() {
         case "draft": call(e).draft = e.text; break;
         case "budget": bud = e; break;
         case "stats": st = ` · ${e.model}${e.prompt_tps != null ? ` · prompt ${e.prompt_tps} t/s` : ""} · gen ${e.gen_tps} t/s`; break;  // no prompt speed outside Local
-        case "error": push({ type: "error", text: e.error }); setMsg("failed"); notify("✗ ", "Run failed: " + e.error); break;
+        case "error": push({ type: "error", text: e.error }); setMsg(`run failed: ${e.error.split("\n")[0]}. Retry from the thread`); notify("✗ ", "Run failed: " + e.error); break;
         case "stopped": push({ type: "stopped", text: "" }); setMsg("stopped"); notify("", "Run stopped"); break;
         case "done":  // the saved answer replaces the live one
           if (e.chat === L.current.chat) setPairs(p => [...p, { id: e.turn, question: task, answer: e.answer, rating: 0, trace: e.trace, stats: e.stats }]);
@@ -299,10 +299,10 @@ export default function App() {
         buf = events.pop()!;  // incomplete tail: wait for the next chunk
         events.forEach(l => handle(JSON.parse(l.slice(6))));  // "data: " prefix
       }
-      if (got && !fin) setMsg("connection lost: the server closed the stream before the run finished");  // e.g. the backend restarted mid-run
+      if (got && !fin) setMsg("connection lost: the server closed the stream before the run finished. Check that it is running, then Retry");  // e.g. the backend restarted mid-run
       if (!got && !resume) handle({ type: "error", error: "the run ended without a response (see etc/agent.log)" });
     } catch (err) {
-      setMsg("connection lost: " + err);
+      setMsg("connection lost: " + err + ". Check that the server is running, then Retry");
     } finally {
       clearInterval(timer);
       streaming.current.delete(forChat);

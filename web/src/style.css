@@ -34,7 +34,7 @@
 :root { --trim:0px }
 @supports (text-box: trim-both cap alphabetic) {
   :root { --trim:calc((1lh - 1cap) / 2) }
-  :is(button:where(:not([class]), [class=""], .primary), a.btn, .btn-s, .ask-btn, .tab):not(:has(.swt)), .cm-i kbd, .chip > span, .wait-chip > span:not(.dot), .swt-in, .swt-out, .mode-t > span:only-child { text-box:trim-both cap alphabetic }
+  :is(button:where(:not([class]), [class=""], .primary), a.btn, .btn-s, .tab):not(:has(.swt)), .cm-i kbd, .chip > span, .wait-chip > span:not(.dot), .swt-in, .swt-out, .mode-t { text-box:trim-both cap alphabetic }
 }
 /* faded scroll edges: a scroll-driven animation grows the mask's fade size from 0 at the start edge, and shrinks it to 0 at the end edge, so a fade only shows on a side with more content (none when it doesn't scroll). Not on the chat thread */
 @property --fade-s { syntax:"<length>"; inherits:false; initial-value:0px }
@@ -49,15 +49,14 @@
 .swap { display:inline-grid; place-items:center }
 .swap > * { grid-area:1 / 1; display:grid; transition:opacity var(--d-open) var(--eo), scale var(--d-open) var(--eo), filter var(--d-open) var(--eo) }
 .swap[data-on=false] > :last-child, .swap[data-on=true] > :first-child { opacity:0; scale:.8; filter:blur(4px) }
-/* label swaps (SwapText in ui.tsx): per-letter blur out (--d-close) then in (--d-open), 14ms stagger, the in-letters start as the out-letters are mostly gone. Reduced motion: no animation, the old layer is hidden */
+/* label swaps (SwapText in ui.tsx): the whole label cross-fades with a 2px blur, 100ms. Reduced motion: no animation, the old layer is hidden */
 .swt { position:relative; display:inline-block }
 .swt-in, .swt-out { display:block; white-space:pre }
 .swt-out { position:absolute; inset:0 auto auto 0; pointer-events:none }
-.swt-in > span, .swt-out > span { display:inline-block }
-.swt-in.go > span { animation:swt-in var(--d-open) var(--eo) both; animation-delay:calc(var(--d-close) * .6 + var(--i) * 14ms) }
-.swt-out > span { animation:swt-out var(--d-close) var(--eo) both; animation-delay:calc(var(--i) * 14ms) }
-@keyframes swt-in { from { opacity:0; filter:blur(4px); translate:0 .15em } }
-@keyframes swt-out { to { opacity:0; filter:blur(4px); translate:0 -.15em } }
+.swt-in.go { animation:swt-in var(--d-press) ease-out both }
+.swt-out { animation:swt-out var(--d-press) ease-out both }
+@keyframes swt-in { from { opacity:0; filter:blur(2px) } }
+@keyframes swt-out { to { opacity:0; filter:blur(2px) } }
 /* light: the same tokens on cool slate neutrals; accent/ok/warn are darker so they read as text on white; the -t tints darken instead of lighten */
 :root[data-theme="light"] { color-scheme:light;
         --bg:oklch(.974 .0029 267); --panel:oklch(1 0 0); --surface:oklch(.987 .0017 267); --raised:oklch(1 0 0); --sunken:oklch(.957 .0058 267); --info-bg:oklch(.965 .0125 267);
@@ -107,12 +106,12 @@ h1, h2, h3, h4, h5, h6, legend { text-wrap:balance } b { font-weight:600 }  /* w
 :where(button, a.btn) { display:inline-flex; align-items:center; gap:.375rem; min-height:var(--h-m); padding-inline:.75rem; border-radius:var(--r-md); color:var(--t-2); font:500 .8125rem/1 var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
 @media (hover: hover) { :where(button:hover:not(:disabled)) { color:var(--t-hi) } a.btn:hover { color:var(--t-hi) } }
 a.btn { color:var(--t-2) }  /* beats the global a { color:var(--link) } */
-:is(button:where(:not([class]), [class=""], .primary, .run, .rm, .clear, .ask-btn, .btn-s, .iconbtn), a.btn):active:not(:disabled) { scale:.97 }
+:is(button:where(:not([class]), [class=""], .primary, .run, .rm, .arm, .btn-s, .iconbtn), a.btn):active:not(:disabled) { scale:.97 }
 button:disabled, a.btn[aria-disabled=true] { opacity:.45; cursor:not-allowed }  /* the one disabled look */
 /* Primary: the one amber fill (Run, Create, Save, Confirm, Allow once); disabled turns neutral, never faded amber */
-button.primary, .run, .ask-btn.is-primary { background:var(--accent); color:var(--on-accent) }
-@media (hover: hover) { :is(button.primary, .run:not(.stop), .ask-btn.is-primary):hover:not(:disabled) { background:var(--accent-t); color:var(--on-accent) } }
-:is(button.primary, .run, .ask-btn.is-primary):disabled { background:var(--fill-3); color:var(--t-3); opacity:1 }
+button.primary, .run { background:var(--accent); color:var(--on-accent) }
+@media (hover: hover) { :is(button.primary, .run:not(.stop)):hover:not(:disabled) { background:var(--accent-t); color:var(--on-accent) } }
+:is(button.primary, .run):disabled { background:var(--fill-3); color:var(--t-3); opacity:1 }
 @media (hover: hover) { button.rm:hover { color:var(--bad-t) } }
 .iconbtn { flex:none; width:2.25rem; height:2.25rem; display:grid; place-items:center; border-radius:var(--r-md); color:var(--t-3); padding:0; transition:color var(--d-hover) var(--eo), scale var(--rel) }
 @media (hover: hover) { .iconbtn:hover { color:var(--t-hi) } }
@@ -121,6 +120,13 @@ button.primary, .run, .ask-btn.is-primary { background:var(--accent); color:var(
 @media (hover: hover) { .iconbtn.sic:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.sic.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
 .sic .spin { border-color:var(--line-ui); border-top-color:var(--t-2) }
 .iconbtn-s .ic { width:.875rem; height:.875rem }
+@media (hover: hover) { .iconbtn.dng:hover:not(:disabled) { color:var(--bad-t) } }  /* Icon danger: x, always visible, red on hover only */
+/* Picker: text + chevron, no box (M 32; .pk-s = S 28). Open (aria-expanded) reads like a selected row: fill, 2px amber bar, --t-hi */
+.pk { position:relative; padding-inline:.5rem }
+.pk-s { min-height:var(--h-s); border-radius:var(--r-sm) }
+.pk[aria-expanded=true] { background:var(--fill-2); color:var(--t-hi) }
+.pk[aria-expanded=true]::before { content:''; position:absolute; left:0; top:6px; bottom:6px; width:2px; border-radius:1px; background:var(--accent) }
+.pk[aria-expanded=true] .chev { transform:rotate(180deg) }
 .btn-s { flex:none; min-height:var(--h-s); padding-inline:.5rem; border-radius:var(--r-sm); font-size:.75rem }
 input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:var(--r-md); padding:.4rem .6rem; background:var(--bg) }
 ::placeholder { color:var(--ink3); opacity:1 }  /* the browser's #757575 is 4.3:1 on the light background; --ink3 is above 4.5:1 in both themes */
@@ -157,7 +163,7 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .nav-search input::placeholder { color:var(--t-2) }
 @media (hover: hover) { .nav-search:hover input::placeholder { color:var(--t-hi) } }
 .nav-search input::-webkit-search-cancel-button { display:none }
-.empty kbd { font:500 .75rem/1 var(--mono); padding:.2rem .4rem; border-radius:var(--r-sm); border:1px solid var(--line); background:transparent; color:var(--muted) }
+.empty kbd { font:.75rem var(--mono); color:var(--t-2) }  /* key hints: plain mono, no cap */
 .nav-search kbd { flex:none; font:.6875rem/1 var(--mono); color:var(--t-3) }  /* plain muted text, no key cap */
 .sec { width:100% }
 .sec-chev { flex:none; width:.875rem; height:.875rem; color:var(--muted); transition:transform var(--d-open) var(--eo) }
@@ -432,7 +438,7 @@ html.vt-swap::view-transition-new(root), ::view-transition-new(.vt-swap) { anima
   *, *::before, *::after { animation:none !important; transition:none !important }
   .glow { display:none }
   .swt-out { display:none }
-  :is(button, a.btn, .iconbtn, .btn-s, .ask-btn, .run, .jump):active { scale:none !important }
+  :is(button, a.btn, .iconbtn, .btn-s, .run, .jump):active { scale:none !important }
   @supports (animation-timeline: scroll()) { .side-mid, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
 }
 /* right panel: tabs, meters, key-value rows */

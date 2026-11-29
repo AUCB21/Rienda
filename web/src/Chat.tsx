@@ -1,9 +1,9 @@
 import "./chat.css";
 import { AnimatePresence, m } from "motion/react";
 import { OPEN, CLOSE } from "./motion";
-import { Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, Paperclip, Shield, Sidebar, Lightbulb, OpenOut, Stop, Terminal, ThumbDown, ThumbUp, Trash, Undo, Upload, X } from "./Dialog";
-import { base, FileItem, ModelList, pickModel, post, useLaunch, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
+import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Trash, Undo, Upload, Warn, X } from "./Dialog";
+import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
 import { IconButton, IconSwap, SwapText, Switch, tip } from "./ui";
@@ -56,6 +56,12 @@ const sections = (trace: Item[]) => {
 // old entries have a "reasoning" string instead of a trace
 export const trace = (p: Pair): Item[] => p.trace ?? (p.reasoning ? [{ type: "reasoning", text: p.reasoning }] : []);
 export const dur = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;  // 2m 32s
+const items = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)")];
+const menuKeys = (e: React.KeyboardEvent<HTMLElement>) => {  // arrows, Home/End move between items
+  const it = items(e.currentTarget), i = it.indexOf(document.activeElement as HTMLElement);
+  const n = ({ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: it.length - 1 } as Record<string, number>)[e.key];
+  if (n != null) { e.preventDefault(); it[(n + it.length) % it.length].focus(); }
+};
 const CMDS: Record<string, string> = { "/compact": "Summarize older turns to free context", "/clear": "Delete this chat's turns and start a new one" };
 
 type Props = {
@@ -75,42 +81,52 @@ function Rate({ turn, rating }: { turn: number; rating?: number }) {
       onClick={() => set(v)}><Ic className="ic" /></button>)}</>;
 }
 
-// two-click button (Clear, Undo): the first click arms it for 3 s and asks `ask`, the second runs onGo
+// two-click Text danger button (Clear, Undo): the first click arms it for 3 s and asks `ask`, the second runs onGo
 function Arm({ Icon, label, ask, title, onGo }: { Icon: typeof Trash; label: string; ask: string; title: string; onGo: () => void }) {
   const [armed, setArmed] = useState(false);
-  return <button className={"clear" + (armed ? " is-armed" : "")} type="button" {...tip(title)}
+  return <button className={"arm" + (armed ? " is-armed" : "")} type="button" {...tip(title)}
     onBlur={() => setArmed(false)} onClick={() => armed ? (setArmed(false), onGo()) : (setArmed(true), setTimeout(() => setArmed(false), 3000))}>
     <Icon className="ic-s" /><SwapText text={armed ? ask : label} /></button>;
 }
 
 function Think({ it, busy }: { it: Item; busy: boolean }) {
   const [o, setO] = useState<boolean>();
-  const touched = useRef(false);  // a manual toggle during the stream keeps the block as the user left it
+  const body = useRef<HTMLDivElement>(null), up = useRef(false);  // up: the user scrolled the body away from its end
   const open = o ?? !!it.open;
-  useEffect(() => { if (!busy && !touched.current) setO(false); }, [busy]);  // stream ended: collapse
+  useEffect(() => { if (it.open) setO(v => v ?? true); }, [it.open]);  // a live block opens with its stream and stays as it is when the stream ends: only the user closes it
+  useEffect(() => { if (body.current && !up.current) body.current.scrollTop = body.current.scrollHeight; }, [it.text]);  // follows the stream
   return <div className={"think" + (open ? " is-open" : "") + (busy ? " is-live" : "")}>
-    <button className="think-h" type="button" aria-expanded={open} onClick={() => { touched.current = true; setO(!open); }}>
+    <button className="think-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
       <Lightbulb className="ic-s think-ic" /><span className="think-l">{busy ? "Thinking" : "Thought"}</span><Chevron className="chev" />
     </button>
-    <div className="acc"><div className="acc-in" inert={!open}><div className="think-b">{it.text}{busy && <span className="caret" aria-hidden />}</div></div></div>
+    <div className="acc"><div className="acc-in" inert={!open}><div ref={body} className="think-b" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.text}{busy && <span className="caret" aria-hidden />}</div></div></div>
   </div>;
 }
 
 function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }) {
-  const first = useRef<HTMLButtonElement>(null), id = useId();
+  const first = useRef<HTMLButtonElement>(null), id = useId(), a = "--" + id.replace(/\W/g, "");  // a: this card's anchor name for its menu
   // a new approval takes focus, unless the user is typing (composer, search) (then the role=alert text only announces it)
   useEffect(() => { if (!document.activeElement?.matches("input,textarea")) first.current?.focus(); }, []);
   const [head, ...rest] = it.text.split("\n"), body = rest.join("\n");  // "run_command in C:/…" heads the card; the box shows just the command
   // the card already names the project: "… in C:/Projects/x" -> "… here"; the full label stays as the tooltip
   const short = (l: string) => l.replace(/ in [A-Za-z]:\/\S*$/, " here").replace(/ in every project$/, " everywhere");
+  // three controls: the first option (once) is Primary, "deny" is Text danger, every other option (the "always" scopes) goes under "Always allow"
+  const [[once, onceLabel], ...more] = Object.entries(it.options!), always = more.filter(([v]) => v !== "deny");
   return <div className="ask" role="group" aria-labelledby={id}>
     {!it.chosen && <span className="sr" role="alert">Approval needed: {it.text.split("\n")[0]}</span>}
     <div className="ask-t"><Shield className="ic-s" /><span id={id}>Allow this?</span><span className="muted ask-w" title={head}>{head}</span></div>
     <pre className="code"><code>{body || head}</code></pre>
     {it.chosen ? <span className="tag tag-ok">{it.chosen}</span> :
-      <div className="ask-a">{Object.entries(it.options!).map(([v, label], i) =>
-        <button key={v} ref={i === 0 ? first : undefined} type="button" className={"ask-btn" + (i === 0 ? " is-primary" : /deny|\bno\b|reject|cancel/i.test(v + " " + label) ? " is-deny" : "")}
-          title={label} onClick={() => choose(it, v)}>{short(label)}</button>)}</div>}
+      <div className="ask-a">
+        <button ref={first} type="button" className="primary" title={onceLabel} onClick={() => choose(it, once)}>{onceLabel}</button>
+        {!!always.length && <>
+          <button type="button" aria-haspopup="menu" popoverTarget={id + "m"} style={{ anchorName: a } as CSSProperties}>Always allow<Chevron className="chev" /></button>
+          <div id={id + "m"} popover="auto" className="menu ask-menu" role="menu" aria-label="Always allow" style={{ positionAnchor: a } as CSSProperties} onKeyDown={menuKeys}
+            onToggle={e => { if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
+            {always.map(([v, label]) => <button key={v} type="button" role="menuitem" className="cm-i" title={label} onClick={() => choose(it, v)}>{short(label)}</button>)}
+          </div></>}
+        {more.filter(([v]) => v === "deny").map(([v, label]) => <button key={v} type="button" className="rm" title={label} onClick={() => choose(it, v)}>{label}</button>)}
+      </div>}
   </div>;
 }
 
@@ -226,7 +242,7 @@ function Sources({ items }: { items: Item[] }) {
   return hosts.size ? <div className="srcs" onClick={openLink}><span>Sources</span>{[...hosts].map(([h, u]) => <a key={h} className="mlink" href={u} target="_blank" rel="noopener">{h}</a>)}</div> : null;
 }
 
-function Ai({ items, running, retry, undo, link, choose }: { items: Item[]; running: boolean; retry?: () => void; undo?: Props["onUndo"]; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
+function Ai({ items, running, retry, fix, undo, link, choose }: { items: Item[]; running: boolean; retry?: () => void; fix: string; undo?: Props["onUndo"]; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
   const plain = (sec: Item[]) => sec[0].type === "reasoning" || sec.every(isStep);
   const runs: Item[][][] = [];  // consecutive plain sections share a run; anything else stands alone
   for (const sec of sections(items)) {
@@ -246,8 +262,8 @@ function Ai({ items, running, retry, undo, link, choose }: { items: Item[]; runn
     if (it.type === "reasoning") return <Think key={j} it={it} busy={running && !!it.open} />;
     if (grouped(it)) return <Group key={j} items={sec} running={running} link={link} choose={choose} />;
     if (it.type === "content") return <div key={j} className="md md-live"><Md text={it.text} />{running && <span className="caret" aria-hidden />}</div>;
-    if (it.type === "error") return <div key={j} className="error" role="alert">ERROR: {it.text} (not saved) {retry && <button className="ask-btn" type="button" onClick={retry}>Retry</button>}</div>;
-    if (it.type === "stopped") return <div key={j} className="muted">Stopped {retry && <button className="ask-btn" type="button" onClick={retry}>Retry</button>}</div>;
+    if (it.type === "error") return <div key={j} className="err-l" role="alert"><Warn className="ic-s" /><span><b>{it.text}</b> Nothing was saved. {fix}</span>{retry && <button className="btn-s" type="button" onClick={retry}>Retry</button>}</div>;
+    if (it.type === "stopped") return <div key={j} className="err-l"><span>Stopped. Retry asks the same question again.</span>{retry && <button className="btn-s" type="button" onClick={retry}>Retry</button>}</div>;
     if (it.type === "inject") return <div key={j} className="u-wrap"><div className="u is-q">{it.text}</div></div>;
     const m = undo && /^checkpoint (refs\/agent\/\S+) in (.+?) \(undo:/.exec(it.text);  // a write's checkpoint line gets an Undo, offered only while no run is active
     return <div key={j} className={"ai-nar" + (it.type === "warn" ? " is-warn" : "")}>{it.text} {m && <Arm Icon={Undo} label="Undo" ask="Restore files?" title="Restore the project's files to this checkpoint" onGo={() => undo(m[2], m[1])} />}</div>;
@@ -264,12 +280,6 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
   const pickRef = useRef<HTMLDivElement>(null), chipRef = useRef<HTMLButtonElement>(null);
   const launch = useLaunch(s, refresh);
   const [modelOpen, setModelOpen] = useState(false), modelRef = useRef<HTMLDivElement>(null), modeRef = useRef<HTMLButtonElement>(null);  // the header chip's model menu (LAN and Remote)
-  const items = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)")];
-  const menuKeys = (e: React.KeyboardEvent<HTMLElement>) => {  // arrows, Home/End move between items
-    const it = items(e.currentTarget), i = it.indexOf(document.activeElement as HTMLElement);
-    const n = ({ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: it.length - 1 } as Record<string, number>)[e.key];
-    if (n != null) { e.preventDefault(); it[(n + it.length) % it.length].focus(); }
-  };
   // the menu is a popover="auto" opened by the chip (popovertarget): outside click and Escape close it natively and focus returns to the chip; opening focuses the current project (or "No project")
   const pickProject = (p: string | null) => { onProject(p); pickRef.current!.hidePopover(); };
   useEffect(() => { if (running) { pickRef.current!.hidePopover(); modelRef.current?.hidePopover(); } }, [running]);
@@ -349,7 +359,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
   const PopIcon = at ? File : Terminal;
 
   const modeLabel = [  // "Local · qwen4b", "LAN · host · model", "Remote · Gemini · model"; what isn't known yet is left out
-    ...s.mode === "local" ? ["Local", s.running?.split(/[\\/]/).pop()!.replace(/^run_|\.sh$/g, "")]
+    ...s.mode === "local" ? ["Local", s.running ? s.running.split(/[\\/]/).pop()!.replace(/^run_|\.sh$/g, "") : "no model running"]
       : s.mode === "lan" ? ["LAN", lanHost, s.model] : ["Remote", s.provider && s.provider !== "lan" && PROVIDER[s.provider].name, s.model],
   ].filter(Boolean).join(" · ");
   const metricsHead = metrics && [
@@ -365,20 +375,21 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
     <main className="main" hidden={hidden} onDragEnter={() => { depth.current++; setDragging(true); }} onDragOver={e => e.preventDefault()}
       onDragLeave={() => { if (--depth.current === 0) setDragging(false); }} onDrop={drop}>
       <header className="top">
-        <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
+        <IconButton label="Menu" className="top-menu iconbtn-s" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
         <div className="top-t">
           <h1 className="ttl">{s.chats.find(c => c.id === chat)?.title ?? "New chat"}</h1>
           <div className="sub"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
         </div>
-        <button ref={modeRef} className="mode" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
+        <button ref={modeRef} className="mode pk" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
           popoverTarget="model-menu" aria-haspopup="menu" aria-expanded={modelOpen}>
           <span className={s.health === "ready" ? "is-running" : s.health === "loading" ? "is-loading" : ""}><span className="dot" aria-hidden /></span>
           {s.mode === "remote" && <Cloud className="ic-s" />}
-          <span className="mode-t"><span>{modeLabel}</span>{s.mode === "remote" && <small>Code and files you send leave this PC</small>}</span>
+          <span className="mode-t">{modeLabel}</span><Chevron className="chev" />
         </button>
         <div ref={modelRef} id="model-menu" popover="auto" className="menu mode-menu" role="menu" aria-label="Model" onKeyDown={menuKeys}
           onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== modeRef.current) e.currentTarget.hidePopover(); }}
           onToggle={e => { setModelOpen(e.newState === "open"); if (e.newState === "open") (e.currentTarget.querySelector<HTMLElement>("[aria-checked=true]") ?? items(e.currentTarget)[0])?.focus(); }}>
+          {s.mode === "remote" && <p className="menu-note">Code and files you send leave this PC</p>}
           {local ? <>
             {s.models.map(m => {
               const on = m === s.running, busy = launch.pend === (on ? "stop" : "start:" + m);
@@ -402,7 +413,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
         {s.last_error && <span className="mode-err" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
         {running && <span className="activity" aria-hidden />}
         {!!pairs.length && !running && <Arm Icon={Trash} label="Clear" ask="Clear chat?" title="Delete every turn of this chat and start a new one" onGo={onClear} />}
-        <IconButton label="Activity" className="top-act" aria-expanded={railOpen} aria-controls="rail" onClick={onRail}><Terminal /></IconButton>
+        <IconButton label="Activity" className="top-act iconbtn-s" aria-expanded={railOpen} aria-controls="rail" onClick={onRail}><Terminal /></IconButton>
       </header>
 
       <div className="msgs" ref={conv} onScroll={onScroll} {...userScroll}>
@@ -415,7 +426,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
           {pairs.map((p, i) => <Fragment key={p.id ?? i}>
             <div className="u-wrap"><div className="u">{p.question}</div></div>
             <article className="ai">
-              <Ai items={trace(p)} running={false} undo={running ? undefined : onUndo} link={link} choose={choose} />
+              <Ai items={trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
               <div className="md"><Md text={p.answer} file={fileUrl} /></div>
               <Sources items={trace(p)} />
               <div className="acts"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}</div>
@@ -425,14 +436,12 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
           {live && <Fragment>
             <div className="u-wrap"><div className="u">{live.task}</div></div>
             <article className="ai">
-              <Ai items={live.items} running={running} retry={running ? undefined : onRetry} undo={running ? undefined : onUndo} link={link} choose={choose} />
+              <Ai items={live.items} running={running} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the header chip, then retry."} retry={running ? undefined : onRetry} undo={running ? undefined : onUndo} link={link} choose={choose} />
             </article>
           </Fragment>}
 
-          {queue.map((q, i) => <div key={i} className="u-wrap">
-            <div className="u is-q"><span>{q.text}</span>
-              <button className="iconbtn iconbtn-s" type="button" aria-label="Remove from queue" {...tip("Remove")} onClick={() => onUnqueue(q)}><X /></button>
-            </div>
+          {queue.map((q, i) => <div key={i} className="q-row"><span>{q.text}</span>
+            <button className="iconbtn iconbtn-s dng" type="button" aria-label="Remove from queue" {...tip("Remove")} onClick={() => onUnqueue(q)}><X /></button>
           </div>)}
         </div>
       </div>
@@ -468,16 +477,14 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter(); }
             }} />
           <div className="bar">
-            <label className="iconbtn attach" title="Attach files">
+            <label className="iconbtn iconbtn-s attach" title="Attach files">
               <Paperclip />
               <input className="sr" type="file" multiple aria-label="Attach files"
                 onChange={e => { const files = [...e.target.files!]; e.target.value = ""; upload(files); }} />
             </label>
-            <button ref={chipRef} className="proj-chip" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={dir}
+            <button ref={chipRef} className="proj-chip pk pk-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={dir}
               aria-label={`Working folder: ${dir}. Change project`} popoverTarget="proj-menu"><Folder className="ic-s" />
-              <span className="pc-d">{dir.slice(0, -base(dir).length)}</span><span className="pc-n">{base(dir)}</span></button>
-            <IconButton className="iconbtn-s" label="Open working folder in Explorer" onClick={() => post("/api/open", { url: project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/" })
-              .catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })))}><OpenOut /></IconButton>
+              <span className="pc-d">{dir.slice(0, -base(dir).length)}</span><span className="pc-n">{base(dir)}</span><Chevron className="chev" /></button>
             <div ref={pickRef} id="proj-menu" popover="auto" className="menu proj-menu" role="menu" aria-label="Project" onKeyDown={menuKeys}
               onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== chipRef.current) e.currentTarget.hidePopover(); }}  // Tab out closes it
               onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
@@ -485,6 +492,8 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
               {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="cm-i" title={p.path} onClick={() => pickProject(p.path)}>
                 <span>{base(p.path)}{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
               </button>)}
+              <hr className="cm-sep" />
+              <button type="button" role="menuitem" className="cm-i" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/"); }}><span>Open in Explorer</span></button>
             </div>
             <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
             {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " is-setup" : "")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
@@ -492,7 +501,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
               : s.health === "stopped" ? <button type="button" onClick={() => modeRef.current!.click()}>Start model</button>
               : "Model " + s.health}</span>}
             {!metrics && <span className="muted foot-msg" title={msg}>{msg}</span>}  {/* the live metrics line above covers a running turn; msg only shows the final status */}
-            {running && <button className="ask-btn" type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
+            {running && <button type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
               {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></button>}
             <button className={"run" + (running ? " stop" : "")} type="button" {...tip(running ? "Stop (Esc)" : undefined, !chat)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
               <IconSwap on={running} a={<ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} /><SwapText text={running ? "Stop" : "Run"} />
