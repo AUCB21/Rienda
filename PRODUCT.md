@@ -572,8 +572,8 @@ forever after quit, and the next launch then started a second backend.
 - **Key rule:** handle doubts with the user, never assume. If something is unclear, ask rather than redo.
 
 UI run (2026-11-28 to 11-30): a redesign of the web UI around one catalog of controls and rows (see the design system above).
-- Phases 1-6 are merged on `main` as v1.3.40-v1.3.62: primitives and the Switch, the sidebar, the chat column, the activity rail, Settings (one centered block, rail hidden, Search settings, icon + text actions), and the motion map. Phase 7 is this docs pass (v1.3.63).
-- The maintainer judges the feel of the motion by hand and runs an outside audit of the local `main` at the end; v1.4.0 closes the run on their OK. v1.3.56+ are not pushed yet.
+- Phases 1-6 are merged on `main` as v1.3.40-v1.3.62: primitives and the Switch, the sidebar, the chat column, the activity rail, Settings (one centered block, rail hidden, Search settings, icon + text actions), and the motion map. Phase 7, the docs pass, is v1.3.63-v1.3.65.
+- The maintainer judges the feel of the motion by hand and runs an outside audit at the end; v1.4.0 closes the run on their OK.
 - Tested by build, before/after screenshots in both themes, and the browser console. Model and SearXNG start/stop states and the approval card (Allow once / Always allow / Deny) were exercised against fakes only; a real approval click is still untried.
 - The working plan and the specimen sheet are kept privately by the maintainer, not in this repo.
 - v1.3.52-v1.3.53: Gemini sends Gemma's thinking as content flagged `extra_content.google.thought`, wrapped in `<thought>`…`</thought>`; it now shows as thinking. A stream that ends with no finish_reason is an error beside the mode chip, and the turn isn't saved.

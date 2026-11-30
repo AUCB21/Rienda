@@ -7,7 +7,9 @@ export const vtRaw = (f: () => void | Promise<void>, cls?: string) => {
   if (!document.startViewTransition) return void f();
   const h = document.documentElement;
   if (cls) h.classList.add(cls);
-  document.startViewTransition(f).finished.finally(() => cls && h.classList.remove(cls));
+  const t = document.startViewTransition(f);
+  t.ready.catch(e => { if (e.name !== "AbortError") throw e; });  // skipped because a newer transition started (a quick second click): expected; anything else still surfaces
+  t.finished.finally(() => cls && h.classList.remove(cls));
 };
 export const vt = (f: () => void, cls?: string) => vtRaw(() => flushSync(f), cls);  // flushSync commits before the new snapshot
 
