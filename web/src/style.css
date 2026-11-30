@@ -240,11 +240,12 @@ button.stop:not(.btn-ic) { background:color-mix(in srgb,var(--bad) 12%,transpare
 
 /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
 .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.75rem; padding:.875rem; background:var(--panel); border-left:1px solid var(--line2); overflow-y:auto; overflow-x:hidden }
-.card { min-width:0; background:var(--surface); border:1px solid var(--line2); border-radius:var(--r-lg); overflow:hidden; animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms); transition:border-color var(--d-hover) var(--eo) }
-@media (hover: hover) { .card:hover { border-color:var(--edge) } }
-.card-h { display:flex; align-items:center; gap:.5rem; min-height:2.75rem; padding:.25rem .375rem .25rem .875rem; font:500 .75rem/1 var(--mono); color:var(--muted) }
+.card { min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms); transition:border-color var(--d-hover) var(--eo) }
+@media (hover: hover) { .card:hover { border-color:var(--edge-hi) } }
+.card-h { display:flex; align-items:center; gap:.5rem; min-height:var(--h-m); padding:0 .75rem; font:500 .75rem/1 var(--mono); color:var(--t-3) }  /* Row 32; the mono head is the rail's one deliberate exception to the mono rule */
+.card-h .iconbtn { margin-right:-.5rem }
 .card-h .ic { width:.875rem; height:.875rem; color:var(--ink3) }
-.vempty { margin:0; padding:0 .875rem 1rem; color:var(--muted); font-size:.8125rem; text-wrap:pretty }
+.vempty { margin:0; padding:0 .75rem 1rem; color:var(--muted); font-size:.8125rem; text-wrap:pretty }
 .bempty { display:flex; align-items:center; gap:.75rem; padding:.25rem .875rem 1rem }
 .ring { flex:none; width:2.5rem; height:2.5rem; border-radius:var(--r-lg); border:1px dashed var(--line-ui); display:grid; place-items:center; color:var(--muted) }
 .bempty b { display:block; font-size:.8125rem; font-weight:500; color:var(--ink) }
@@ -256,13 +257,16 @@ button.stop:not(.btn-ic) { background:color-mix(in srgb,var(--bad) 12%,transpare
 img.shot { display:block; width:100%; cursor:zoom-in }
 .term { height:clamp(10rem,24dvh,18rem); margin:0 .625rem .625rem; padding:.625rem .75rem; overflow-y:auto; overflow-x:hidden; white-space:pre-wrap; overflow-wrap:anywhere; border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); border:1px solid var(--line3); background:var(--sunken); font:.75rem/1.65 var(--mono); color:var(--ink2) }
 .term .err { color:var(--bad-t) } .term .warn { color:var(--warn-t) }
-.files { padding:0 .375rem .5rem }
-.file { display:flex; align-items:center; gap:.625rem; width:100%; min-width:0; min-height:2.5rem; padding:0 .625rem; border:0; border-radius:var(--r-md); background:none; color:var(--ink-soft); font:.8125rem var(--mono); text-align:left; cursor:pointer; transition:background var(--d-hover) var(--eo) }
-.frow { display:flex; align-items:center; gap:.5rem; padding-right:.25rem }
+.files { padding:0 .25rem .25rem }
+.file { display:flex; align-items:center; gap:.5rem; width:100%; min-width:0; min-height:var(--h-m); padding:0 .5rem; border:0; border-radius:var(--r-md); background:none; color:var(--t-2); font:.8125rem var(--mono); text-align:left; cursor:pointer; transition:color var(--d-hover) var(--eo) }
+.frow { position:relative; display:flex; align-items:center; gap:.5rem }
+.frow > :is(.n-add, .n-del):last-child { margin-right:.5rem }  /* Run tab rows have no action after the counts */
+.is-open > .frow .file { color:var(--t-hi) }
+.is-open > .frow::before { content:''; position:absolute; left:0; top:6px; bottom:6px; width:2px; border-radius:1px; background:var(--accent) }  /* the open diff: a bar, no fill */
 .is-open > .frow .chev { transform:rotate(180deg) }
-@media (hover: hover) { .file:hover { background:var(--raised) } }
-.file .ic { color:var(--ink3) }
-.file-n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .file-d { color:var(--muted); font-size:.75rem }  /* the folder after the name, like a changes list */
+@media (hover: hover) { button.file:hover { color:var(--t-hi) } }
+.file .ic { color:var(--t-3) }
+.file-n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .file-d { color:var(--t-3); font-size:.75rem }  /* the folder after the name, like a changes list */
 
 /* ---------- dialogs (settings, preview, lightbox) ---------- */
 dialog.modal { padding:0; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel); color:inherit; width:min(800px,92dvw); max-width:none; max-height:88dvh; box-shadow:0 2rem 4rem -1rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
@@ -443,23 +447,23 @@ html.vt-swap::view-transition-new(root), ::view-transition-new(.vt-swap) { anima
 }
 /* right panel: tabs, meters, key-value rows */
 .tabs { display:flex; gap:.25rem; padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
-.tab { flex:1; justify-content:center; min-height:2rem; padding:0 .5rem; border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--muted); font:500 .75rem/1 var(--mono); transition:background var(--d-open) var(--eo), color var(--d-open) var(--eo) }
-@media (hover: hover) { .tab:hover { color:var(--ink) } }
-.tab[aria-selected=true], .tab[aria-pressed=true] { color:var(--ink-hi) }
+.tab { flex:1; justify-content:center; min-height:var(--h-m); padding:0 .5rem; border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:background var(--d-open) var(--eo), color var(--d-open) var(--eo) }
+@media (hover: hover) { .tab:hover { color:var(--t-hi) } }
+.tab[aria-selected=true], .tab[aria-pressed=true] { color:var(--t-hi) }
 .tab { position:relative }
 .tab-hl { position:absolute; inset:0; border-radius:inherit; background:var(--raised) }  /* the selected tab's slide-along background (motion layoutId, motion.tsx) */
 .tab-l { position:relative }
 .rail-panel:not([hidden]) { display:flex; flex-direction:column; gap:.75rem }
 .ctx { --c:var(--accent) } .ctx.is-warn { --c:var(--warn) } .ctx.is-bad { --c:var(--bad) }
-.meter { display:flex; height:.5rem; margin:.25rem .875rem .5rem; overflow:hidden; border-radius:var(--r-pill); background:var(--sunken); border:1px solid var(--line3) }
+.meter { display:flex; height:.5rem; margin:.25rem .75rem .5rem; overflow:hidden; border-radius:var(--r-pill); background:var(--sunken); border:1px solid var(--line3) }
 .meter i { display:block; height:100%; background:var(--c,var(--accent)); box-shadow:inset -1px 0 var(--surface) }
-.kv { display:flex; justify-content:space-between; gap:.75rem; padding:.125rem .875rem; font:.75rem var(--mono); color:var(--ink2); font-variant-numeric:tabular-nums }
-.kv b { font-weight:500; color:var(--ink-hi) }
-.kvs { padding-bottom:.75rem }
-.legend { list-style:none; margin:0; padding:.25rem .875rem; display:grid; gap:.125rem; font:.75rem var(--mono); color:var(--ink2) }
+.kv { display:flex; justify-content:space-between; gap:.75rem; padding:.25rem .75rem; font:.75rem var(--sans); color:var(--t-3); font-variant-numeric:tabular-nums }
+.kv b { font:400 .75rem var(--mono); color:var(--t) }
+.kvs { padding-bottom:.5rem }
+.legend { list-style:none; margin:0; padding:.25rem .75rem; display:grid; gap:.125rem; font:.75rem var(--mono); color:var(--ink2) }
 .legend li { display:flex; align-items:center; gap:.5rem }
 .legend i { flex:none; width:.625rem; height:.625rem; border-radius:var(--r-xs); background:var(--c) }
 .legend b { margin-left:auto; font-weight:500; color:var(--ink-hi) }
-.rp-note { margin:0; padding:.125rem .875rem .75rem; font-size:.75rem; color:var(--muted) }
+.rp-note { margin:0; padding:.125rem .75rem .75rem; font-size:.75rem; color:var(--muted) }
 .rp-warn { color:var(--warn-t) } .rp-bad { color:var(--bad-t) }
-.rp-list { list-style:none; margin:0; padding:0 .875rem .875rem; display:grid; gap:.375rem; font:.75rem/1.4 var(--mono); overflow-wrap:anywhere }
+.rp-list { list-style:none; margin:0; padding:0 .75rem .75rem; display:grid; gap:.375rem; font:.75rem/1.4 var(--mono); overflow-wrap:anywhere }

@@ -37,7 +37,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
     </section>}
     {!!tools.length && <section className="card">
       <div className="card-h"><Terminal />Tools used</div>
-      <div className="kvs">{tools.map(([n, c]) => <div key={n} className="kv"><span>{n}</span><b>×{c}</b></div>)}</div>
+      <div className="kvs">{tools.map(([n, c]) => <div key={n} className="kv"><span className="mono">{n}</span><b>×{c}</b></div>)}</div>
     </section>}
     {!!(urls.length || queries.length) && <section className="card">
       <div className="card-h"><Globe />Sources</div>
