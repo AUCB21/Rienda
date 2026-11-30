@@ -5,6 +5,7 @@ import { ArrowLeft, Sidebar as SidebarIcon } from "../Dialog";
 import { closeSettings, go, settingsRoute, useHash } from "./route";
 import { Data, P } from "./ui";
 import Advanced from "./Advanced";
+import Find from "./Find";
 import General from "./General";
 import Limits from "./Limits";
 import Model from "./Model";
@@ -22,6 +23,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
   const [d, setD] = useState<Data>();
   const [err, setErr] = useState({ k: "", m: "" });  // the last error and the control (key) that caused it
   const [note, setNote] = useState("");  // "Saved", for screen readers
+  const [target, setTarget] = useState<{ page: string; title: string }>();  // a search result to show once its page is up
   const launch = useLaunch(s, refresh);
   const h1 = useRef<HTMLHeadingElement>(null);
   const load = () => get("/api/settings").then((x: Data) => setD(x));
@@ -39,6 +41,8 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
   const cur = pages.find(([k]) => k === id)?.[0] ?? pages[0][0];
   useEffect(() => { if (route && cur !== id) go(cur); }, [cur, id]);  // an unknown or hidden page (reload in Remote at #settings/limits). Not once the hash has left Settings: this component renders once more with the new hash before it unmounts, and go() would write #settings/general back
 
+  const pick = (page: string, title: string) => { if (page === cur || go(page)) setTarget({ page, title }); };
+
   const save = async (k: string, body: object) => {  // the server answers {ok} or {error}; true when saved
     const r = await post("/api/settings", body).catch((x: Error) => ({ ok: false, error: x.message }));  // a refused value (400) shows inline
     setErr({ k, m: r.error ?? "" });
@@ -55,6 +59,19 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
   };
   const page = p && { general: <General p={p} />, model: <Model p={p} />, providers: <Providers p={p} />, search: <Search p={p} />, permissions: <Permissions p={p} />,
     limits: <Limits p={p} />, tuning: <Tuning p={p} at={at} />, advanced: <Advanced p={p} /> }[cur];
+  useEffect(() => {  // a picked search result: scroll to its row, focus its control, flash it
+    if (!target || !p || target.page !== cur) return;
+    setTarget(undefined);
+    const b = [...document.querySelectorAll<HTMLElement>(".spane b, .spane legend")].find(x => x.textContent === target.title);
+    const row = b?.closest<HTMLElement>(".item, .nf, fieldset");
+    if (!b || !row) return console.error("Settings search: no row titled " + target.title);
+    const mark = b.tagName === "LEGEND" ? b : row, ctl = row.querySelector<HTMLElement>("input, textarea, select, button:not(.reset), [role=radio]");
+    mark.scrollIntoView({ block: "center" });
+    if (!ctl) b.tabIndex = -1;
+    (ctl ?? b).focus({ preventScroll: true });
+    mark.classList.add("flash");
+    mark.addEventListener("animationend", () => mark.classList.remove("flash"), { once: true });
+  }, [target, cur, !p]);
   return (
     <main className="main spage">
       <header className="top">
@@ -63,12 +80,14 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
         <h1 ref={h1} tabIndex={-1} className="ttl">Settings</h1>
       </header>
       <div className="sbody">
-        <nav className="snav" aria-label="Settings pages">
-          {pages.map(([k, label]) => <a key={k} className="nav-i" href={"#settings/" + k} aria-current={k === cur ? "page" : undefined} onClick={e => { e.preventDefault(); go(k); }}>{label}</a>)}
-        </nav>
-        <select className="snav-sel" aria-label="Settings page" value={cur} onChange={e => go(e.target.value)}>
-          {pages.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
+        <div className="scol"><Find pages={pages} mode={mode} onPick={pick}>
+          <nav className="snav" aria-label="Settings pages">
+            {pages.map(([k, label]) => <a key={k} className="nav-i" href={"#settings/" + k} aria-current={k === cur ? "page" : undefined} onClick={e => { e.preventDefault(); go(k); }}>{label}</a>)}
+          </nav>
+          <select className="snav-sel" aria-label="Settings page" value={cur} onChange={e => go(e.target.value)}>
+            {pages.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        </Find></div>
         <div className="spane" key={cur}><div className="spane-in">{page}</div></div>
       </div>
       <span className="sr" role="status">{note}</span>

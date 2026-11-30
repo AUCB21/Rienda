@@ -11,7 +11,7 @@ let unsaved = false;
 export const setUnsaved = (v: boolean) => { unsaved = v; };
 const leave = () => !unsaved || confirm("Discard changes?");
 export const openSettings = (to = "general") => vt(() => { history.pushState({ s: 1 }, "", "#settings/" + to); fire(); }, "vt-swap");
-export const go = (to: string) => { if (leave()) vt(() => { history.replaceState(history.state, "", "#settings/" + to); fire(); }, "vt-swap"); };
+export const go = (to: string) => { const ok = leave(); if (ok) vt(() => { history.replaceState(history.state, "", "#settings/" + to); fire(); }, "vt-swap"); return ok; };  // false: the user kept their edits
 export const closeSettings = () => {
   if (!leave()) return;
   if (history.state?.s) back();  // we pushed it
