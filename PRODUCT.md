@@ -238,17 +238,20 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 
 | File | Lines | What it does |
 |---|---|---|
-| `App.tsx` | 386 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings takes the chat column; `Chat` stays mounted and hidden, so scroll and live state survive); the mode's model list (`/api/models`, outside Local) |
-| `Chat.tsx` | 509 | Thread (trace, step folding, approval card), composer (gate: Start model in Local opens the header chip's menu, Set up a model elsewhere), mode chip in the header (a menu in every mode: LAN and Remote pick a model; Local lists the launchers with Start/Stop, v1.3.45), metrics line, scroll-stick, `@file` / `/command` popup, working-folder chip (full path + Open folder), spill warning (Local) |
+| `App.tsx` | 388 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings takes the chat column; `Chat` stays mounted and hidden, so scroll and live state survive); the mode's model list (`/api/models`, outside Local) |
+| `Chat.tsx` | 519 | Thread (trace, step folding, approval card), composer (gate: Start model in Local opens the header chip's menu, Set up a model elsewhere), mode chip in the header (a menu in every mode: LAN and Remote pick a model; Local lists the launchers with Start/Stop, v1.3.45), metrics line, scroll-stick, `@file` / `/command` popup, working-folder chip (full path + Open folder), spill warning (Local) |
 | `Sidebar.tsx` | 293 | Chats grouped by project ("No project" always last), search, chat menu (fork/pin/unread/archive/rename/delete), a pinned footer (Settings, theme). The Models and SearXNG panels were removed in v1.3.44: model start/stop lives in the chat header menu and Settings > Model, SearXNG in Settings > Search |
-| `settings/` | 13-129 each | Settings as a full page at `#settings/<page>`: `Settings.tsx` (route, nav, Esc, focus), `route.ts`, `ui.tsx` (`Row`, `Num`, `Toggle`, `TestRow`, `SLink`, `LaunchBtn`), one file per page: General, Model (mode switch, Local launcher rows with Start/Stop, per-mode models, sampling, Test), Providers (write-only keys, LAN URL), Search (SearXNG state + Start/Stop, Test), Permissions, Limits (Local and LAN), Tuning (guide, Local and LAN), Advanced. Numbers save on blur; range errors show under the field |
-| `RightPanel.tsx` | 130 | Activity rail, tabs Run / Files / Machine. Files: the 10 newest files with +N −M, their diff and Open (OS default app). Machine: GPU and model terminal (Local only), browser, dev servers |
+| `settings/` | 12-174 each | Settings as a full page at `#settings/<page>`, centered on the window with the activity rail hidden: `Settings.tsx` (nav, Back to chat, Esc, focus), `route.ts` (hash route; Back returns to the open chat), `Find.tsx` (Search settings: a static `INDEX` of every row; a pick opens the page, scrolls, focuses and flashes the row), `ui.tsx` (`Row`, `Act` (icon + text action), `Num`, `Toggle`, `TestRow`, `SLink`, `LaunchBtn`), one file per page: General, Model (mode switch, Local launcher rows with Start/Stop, per-mode models, sampling, Test), Providers (write-only keys, LAN URL), Search (SearXNG state + Start/Stop, Test), Permissions, Limits (Local and LAN), Tuning (guide, Local and LAN), Advanced. Numbers save on blur; range errors show under the field |
+| `RightPanel.tsx` | 131 | Activity rail, tabs Run / Files / Machine. Files: the 10 newest files with +N −M, their diff and Open (OS default app). Machine: GPU and model terminal (Local only), browser, dev servers |
 | `RunTab.tsx` | 66 | Run tab: context bar (`budget`, "≈" when `budget.exact` is false: the turn was estimated, not measured), tools used, sources, files touched, last turn stats, for the chat on screen |
-| `md.tsx` | 102 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
-| `Dialog.tsx` | 70 | Icons, native `<dialog>` wrapper, `CopyBtn` |
-| `Preview.tsx`, `api.ts`, `ui.tsx` | 27, 75, 60 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors); `IconButton`, `IconSwap`, `SwapText`, `Switch` |
+| `md.tsx` | 104 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
+| `Dialog.tsx` | 76 | Icons, native `<dialog>` wrapper, `CopyBtn` |
+| `Preview.tsx`, `api.ts` | 27, 75 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
+| `ui.tsx` | 59 | `IconButton`, `IconSwap`, `SwapText`, `Switch`, `tip()` + `Tip` (tooltips), `vt()` (view transitions) |
+| `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens, `TabHl` (the sliding tab pill); the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
+| `style.css`, `chat.css` | 482, 187 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
 
-Layout: sidebar | chat | activity rail, both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
+Layout (rules in the design system below): sidebar | chat | activity rail, both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
 localStorage). `NARROW` (≤68em): rail becomes a right drawer, sidebar starts collapsed. `PHONE` (≤40em): sidebar becomes a
 left drawer. The JS and CSS breakpoints are kept in sync by hand. The collapsed sidebar shows icons only.
 
@@ -267,122 +270,142 @@ Data flow:
 
 After editing `web/src`, run `npm run build` in `web/`: the backend serves `web/dist`.
 
-### UI design schema (set 2026-11-17, unslop pass)
+### UI design system (as built, v1.3.62)
 
-> **Being replaced (UI run, 2026-11-28).** The source of truth is now `docs/ui-plan.md` (gitignored), with the approved specimen `docs/ui-specimen.html`. Phases 1-3 (primitives, Switch, type scale, sidebar, chat column; v1.3.40-v1.3.53) are on `main`, so where this section disagrees about buttons, type, the switch, key caps, the sidebar or the chat column, the plan wins. Phase 7 rewrites this section.
+Direction: a private coding agent on your own GPU. Exact, quiet, a little mechanical; a workbench at night (terminal logs,
+instrument readouts, a status LED). Chrome stays quiet: a control is text or an icon whose color does the work, and a
+background is earned only by the one primary action, a selection, a field, or something floating over content. Content and
+live state carry the color. The working plan and the approved specimen sheet are kept privately by the maintainer; this
+section is the public record of the system and is checked against `style.css`, `chat.css` and `web/src`.
 
-Direction: a private coding agent on your own GPU. Character: exact, quiet, a little mechanical. World: a workbench at
-night (terminal logs, instrument readouts, a status LED). Chrome stays quiet; content and live state carry the color.
+**Sizes.** Control heights `--h-s` 28 (S) and `--h-m` 32 (M); row heights 32 (one-line rows) and 44 (sidebar chats).
 
-| Token (`style.css :root`) | Value | Use |
+| Radius | Value (× `--sq`) | Used by |
 |---|---|---|
-| `--bg` `--panel` `--surface` `--raised` | L `.155` `.173` `.191` `.213`, all `oklch(L C 267)` | Cool graphite ramp, page to raised rows/inputs |
-| `--sunken` `--info-bg` | L `.137` `.173` | Recessed wells: code blocks, tool I/O, terminal / the folded "Steps" block |
-| `--fill` `--fill-2` `--fill-3` | L `.209` `.235` `.261` | Control fills: base, hover, stronger hover / disabled Run |
-| `--line` `--line2` `--line3` | `--ink` at 11% 9% 7% (light 8% 5% 2%) | Hairlines, strong to faint (`--line3` between steps and table rows) |
-| `--line-ui` `--edge` `--edge-hi` | `oklch(.504 .033 267)` (opaque, 3:1); `--ink` at 14% and 25% (light 14%, 30%) | Control borders: inputs and composer box, buttons and cards, their hover |
-| `--ink-hi` `--ink` `--ink-soft` `--ink2` `--ink3` `--muted` `--dim` | L `.968` `.932` `.896` `.825` `.755` `.670` `.525`, hue 267 | Text roles; icons take `--ink2`/`--muted`; `--ink-soft` answer body and code, `--dim` tool-call signature punctuation |
-| `--link` `--link-hi` | `oklch(.819 .092 255)` `oklch(.91 .044 257)` | Links and their hover |
-| `--accent` | `oklch(.776 .148 69)` amber | Primary action, selection, live LED, spinner, "Start model" tooltip. Only accent |
-| `--on-accent` | `oklch(.189 .026 78)` | Text/icons on an amber fill (amber is light: never white on it) |
-| `--accent-t` `--accent-s` | accent + 50% white / accent at 18% | Hover of amber buttons, focus outline / soft rings |
-| `--ok` `--warn` `--bad` `--info` | `oklch(.824 .168 160)` `oklch(.708 .15 53)` orange `oklch(.712 .181 23)` `oklch(.762 .128 248)` | Meaning only; warn is orange so caution never reads as the accent; `--info` only tints the Steps block and step/group hovers |
-| `--ok-t` `--warn-t` `--bad-t` | ok + 30% white, warn + 30% white, `oklch(.777 .13 20)` | Lighter text forms of the status colors (diff counts, errors, Stop, denied approvals) |
-| `--scrim` `--shadow` | `rgba(3,4,7,.7)` `rgba(0,0,0,.6)` | Dialog backdrop; neutral black shadow of floating menus/dialogs |
-| `--eo` `--eio` | `cubic-bezier(.22,1,.36,1)` `cubic-bezier(.65,0,.35,1)` | `--eo` is the one easing for UI motion; `--eio` only for the activity sweep and list spotlight (the sidebar no longer animates width: it collapses via a view transition) |
-| `--d-press` `--d-hover` `--d-close` `--d-open` `--d-enter` | `.1s` `.15s` `.15s` `.25s` `.3s` | Press, hover feedback, closing, opening/expanding, entering content |
-| `--spring` `--d-spring` | `linear(0, .025, … 1.038 … 1)` (damped spring, ζ .72, 3.8% overshoot) `.4s` | Toggle knobs, press release (via `--rel`: spring released, `--d-press` `--eo` while `:active`), dialog/menu/tip open (scale/translate only) |
-| `--r-xs` `--r-sm` `--r-md` `--r-lg` `--r-xl` `--r-pill` | `4px` `6px` `8px` `12px` `16px` `999px`, each × `--sq` (1; 1.4 where `corner-shape: squircle` exists; pill not scaled) | xs: marks, legend swatches; sm: kbd, inline code, tooltips, small icon buttons; md: controls and rows (buttons, inputs, nav, chat rows); lg: menus, cards, dialogs, popups, code and quote blocks, tabs bar; xl: composer, drop zone, user bubble; pill: chips, switches, meters. Circles stay `50%` |
-| `--pad` `--col` | `clamp(1rem,3vw,2.5rem)` `min(100%,56rem)` | Chat side gutter; thread/composer column width |
-| `--sans` `--mono` | IBM Plex Sans (variable), IBM Plex Mono 400/500/600 (self-hosted woff2 in `web/public/fonts`) | Mono for labels, tool names, figures, logs |
+| `--r-xs` `--r-sm` | 4, 6 | marks and legend swatches; kbd, inline code, tooltips, S controls |
+| `--r-md` | 8 | M controls and rows: buttons, inputs, nav, chat rows |
+| `--r-lg` `--r-xl` | 12, 16 | menus, cards, dialogs, code blocks, tabs bar; composer, drop zone, user bubble |
+| `--r-pill` | 999 | chips, switches, meters (circles stay 50%) |
 
-Light theme (2026-11-27): `:root[data-theme="light"]` redefines every token above with the same roles (`--bg` `oklch(.974 .003 267)`,
-white panels, `--ink` `oklch(.24 .02 267)`, `--link` `oklch(.498 .172 259)`) and `color-scheme:light`. It follows Windows until the sidebar's
-Sun/Moon button picks one (`localStorage.theme`); an inline script in `index.html` sets it before first paint.
+`--sq` is 1, and 1.4 where `corner-shape: squircle` exists (Chromium), so every box gets squircle corners and keeps its visual
+size; circles and pills stay round. Nested corners are concentric: inner = `max(var(--r-xs), outer - inset)`.
+Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit areas under `pointer: coarse` for the other controls are **not built**.
 
-All colors are OKLCH. The neutrals share one hue (267) with evenly spaced lightness (listed values are L; chroma per token
-in `style.css`); accents and status colors are exact conversions of the old hex. Hairlines and control borders are tints
-of the text color (`color-mix(in oklch, var(--ink) N%, transparent)`) so they sit right on every surface; only
-`--line-ui` stays opaque.
+**Controls** (shared state rules: **disabled** = opacity .45 and `cursor:not-allowed`, Primary instead turns neutral
+`--fill-3` / `--t-3`; **focus** = 2px `--accent-t` outline, offset 2px, -2px inside lists; **busy** = the label cross-fades
+("Saving…"), plus disabled; spinners are neutral). Text buttons and icons change color only on hover.
 
-Rules:
-- **Run arrow:** the composer Run arrow lifts 2px on hover (`--d-hover` `--eo`), not when disabled or in the Stop state.
-- **Faded scroll edges:** the sidebar (`.side`), the right panel (`.rail`), the composer popup (`.pop`) and `pre.code`
-  fade 24px (16px, horizontal for code) where more content is out of view: a mask whose `--fade-s` / `--fade-e` are
-  driven by `animation-timeline: scroll(self)`, so a fade shows only on a side that can still scroll. Without support, no
-  fade. Not on the chat thread. The fade stays under reduced motion (it is not motion).
-- **Optical alignment:** single-line labels (plain buttons, `.btn-s`, `.ask-btn`, `.tab`, the Run label, chips, kbd in the
-  nav, the mode chip's one-line label) use `text-box: trim-both cap alphabetic`, so they center by cap height. Height stays:
-  min-height elements are unchanged, padding-sized ones add `var(--trim)` (= `(1lh - 1cap) / 2`, 0 without support) to
-  their vertical padding. Never on multi-line text. Pill chips (`.chip`, `.wait-chip`) give the round end its room per
-  child: `--edge` on the child at that end (label: `r * (1 - pi/4)`, icon: `py - px`, concentric), applied by
-  `:first-child` / `:last-child` margins; gap `max(py, px - (1lh - 1cap)/2)`; `--pill` = half the height.
-- **Nested corners are concentric:** inner = outer − inset (`max(var(--r-xs), calc(var(--r-lg) - inset))`, border
-  included). Pairs: `.cm-i` in `.menu`, `.pop-i` in `.pop`, `.tab` in `.tabs`, `.chat-more` in `.chat`, `.term` /
-  `.bframe` in `.card`, `.run` in the composer `.box`. Squircle corners (Chromium) apply to every box via one
-  `@supports (corner-shape: squircle)` rule; circles and pills are listed there as `round`.
-- **Display rule (owner's call, 2026-11-27):** what doesn't apply isn't rendered. There's no step count without a
-  cap and no context count when it's unknown, never "0/x", "n/0" or "null". In Remote, Agent limits, Tuning guide and
-  the GPU and model terminal panels disappear. A setting still to be made is a neutral note, never error red; red is
-  for real failures (unreachable server, HTTP errors, provider messages).
-- **Context meter:** the largest part takes the card's status color (`--c`: amber, warn from 70%, bad from 90%); the
-  others are `--ink2` at stepped opacity, so the main consumer leads.
-- **Key caps:** `kbd` in the empty state and the sidebar search is a small cap (mono, `--edge` border with a 2px
-  bottom, `--raised` fill); the sidebar's is 11px `--muted`. Context-menu keys stay plain muted mono.
-- **Mode indicator:** the chat header chip "Local · model", "LAN · host · model" or "Remote · Gemini · model". Remote
-  adds the cloud icon and "Code and files you send leave this PC". It opens Settings › Model.
-- **Signature: the status LED.** A steady 6px amber dot (`.is-running .dot`) means "live": model running, SearXNG up,
-  Playwright active, a chat whose run is streaming. Never pulses, never glows. Loading / approval-waiting dots blink.
-- **No glows, gradients or shimmer.** No accent box-shadows, gradient text, sparkles or radial washes. Depth comes
-  from surface steps + hairlines; floating menus/dialogs keep a neutral black shadow.
-- **Exception, kept on request: the pointer halo** (`.glow`, `App.tsx` `onMove`): a soft amber radial that follows the
-  cursor so it's easy to find; off under `prefers-reduced-motion`.
-- **Stop button stays red** (the composer's `.run.stop` shares the sidebar/panel `button.stop`): red text and border on
-  `--fill`; hover only deepens the red tint and border. No lift, no glow. Amber hover is for Run only.
-- **Type** (typeset pass 2026-11-27): one role scale. 11 meta, 12 mono labels (sentence case, no tracking, no
-  uppercase: card headers, tabs, sidebar sections), 13 secondary, 15 body and row titles, 16/600 bar titles (chat
-  header, dialog headers, the Preview file name), 18/600 Settings sections, 26/500 the empty-state heading (its glyph
-  inline, so it stays on the first line when the heading wraps). Answer headings in em of the answer text: top level
-  22.5, next 18, deeper 16, all 600, so every level sits above a 15/600 bold run-in label. Weights 400/500/600 only.
-  Sidebar project names 13/500 sans (names, not labels); the drop overlay 18/500. `text-wrap: balance` on headings,
-  `pretty` on answers, questions and empty notes. No negative letter-spacing on small text. ≥2000px screens get 16px
-  answer text (`chat.css`); headings follow.
-- **Motion:** color/background/border/opacity/transform only (plus `filter` blur ≤ 4px, only for icon and label swaps; `SwapText` in `ui.tsx` renders a label as per-letter spans: old
-  letters blur/rise out in `--d-close`, new ones in over `--d-open`, 14 ms stagger, full text once in a hidden span, used by
-  the Run/Stop and Answer now labels, the armed Clear/Delete labels and Test/Fetch busy labels, never on body or streamed
-  text, reduced motion = instant swap; `IconSwap` in
-  `ui.tsx` stacks the two icons, the hidden one is `opacity 0; scale .8; blur(4px)`, `--d-open` `--eo`; used by CopyBtn and
-  the code-block copy, theme Sun/Moon, Run/Stop, SearXNG Start/Stop; reduced motion = plain swap), `--eo`, press = squash (x>1, y<1: `scale: 1.02 .94`), release springs, overshoot only through `--spring`, on toggles, press release and opens, no hover lifts, no
-  looping animation on things that aren't live (spinner, caret, activity sweep are live). Entrances `--d-enter`
-  with a 6px rise; rail cards stagger 40 ms via `sibling-index()` (Chromium); sidebar rows don't animate. View transitions
-  (`vt(f, cls)` in `ui.tsx`, which puts `cls` on `<html>` for the transition's length; React `<ViewTransition>` around
-  Chat) run in `--d-open`: the theme switch is a plain crossfade (same layout); Settings routes (`vt-swap`) and chat
-  switches (`<ViewTransition default="vt-swap">`) fade through (old out over the first 40%, new in over the last 60%, no
-  overlap, so two pages of text never show together); the sidebar collapse (`vt-side`) names `side`, `rail` and the
-  visible `.main` only while it runs, snapshots pinned top-left/top-right/top-center so they don't stretch and the page
-  shows only its new snapshot. No width transition; a drag-resize stays instant; the phone drawers keep their slide;
-  streaming updates stay outside transitions; all off under `prefers-reduced-motion`.
-- **Motion library (`motion`, `LazyMotion` + `domMax` loaded lazily from `motion-features.ts` (-32 kB gzip in the main chunk), `m.*`, `<MotionConfig reducedMotion="user">` in `main.tsx`):**
-  only for what CSS can't do: the composer popup's exit (`AnimatePresence`), the sliding tab highlight (`TabHl`, one
-  `layoutId` per control: rail tabs, Settings mode switch) and sidebar chat reordering (`layout="position"` with
-  `layoutDependency` = the row's index, so only a reorder animates, never a resize, a collapse or the first load; off
-  while searching). Its timings live in `motion.tsx` and mirror `--eo`, `--d-close`, `--d-open`. Everything else stays CSS.
-- **Appearing blocks:** `interpolate-size: allow-keywords` on `:root`; the Test result line, inline setting errors
-  (`.spane .error`) and the model list's setup note grow from `height:0` via `@starting-style` (Chromium; elsewhere they
-  just show). The `.acc` accordions stay grid-row based. The composer textarea does not auto-grow (owner's call).
-- **Tooltips:** where the browser has interest invokers (Chromium: `interestForElement` in `HTMLButtonElement`), buttons
-  that used `title` as a tooltip get `interestfor="tip"` + `data-tip` (`tip()` in `ui.tsx`; `IconButton` does it) and one
-  `#tip` popover (`<Tip />` in `App.tsx`) shows it above the button (`position-area: top`, flips below), `--raised` +
-  `--line`, sans 12, fade + 2px rise at `--d-hover`, open delay .5 s / close .1 s (`interest-delay`); while a tip is open the start delay is 0 and the tip slides to the next button (`Tip` FLIPs its position on the `interest` event, `--d-open` `--eo`; first show keeps the fade). Elsewhere, and on disabled buttons (`tip(text, off)`), the native
-  `title` stays; inputs, truncated-text and path titles keep `title`. Buttons keep their `aria-label` as the accessible name.
-- **Exits:** dialogs, menus and the model tip fade/scale out on close (`--d-close`) and in on open (`--d-open`) via
-  `@starting-style` + `allow-discrete`; `Dialog` and the sidebar menu wait for the exit before unmounting.
-- **Icons:** one stroke set in `Dialog.tsx` (`icon(...)` helper), colored by text role. Logo = `Terminal` glyph on a
-  quiet `--raised` tile; thinking = `Lightbulb`. No sparkles.
-- **"Pick a model to start"** is a popover (`#model-tip`, `popover="manual"`) in the top layer, placed with CSS anchor
-  positioning (`anchor-name:--models` on the model list) so the sidebar's overflow can't clip it. Chromium-only (the
-  app runs in Edge). Shown/hidden by `App.tsx` `startModel` with the list spotlight (amber 1px ring).
-- Tool-call rows and the thinking block are neutral greys; links inside answers stay blue (content, not chrome).
+| Variant | In code | Look | Used for |
+|---|---|---|---|
+| Primary | `button.primary`, `.run` | amber fill, `--on-accent` text, M; hover `--accent-t` | Run, Save (only when dirty), Create, Confirm, Allow once; one per view |
+| Stop | `button.stop`, `.run.stop` | `--bad-t` on a 12% red tint, M | the composer's Stop; model, SearXNG and dev-server Stop |
+| Text | a bare `<button>`, `a.btn`; `.btn-s` = S | `--t-2` 13/500, no box; hover `--t-hi` | Back to chat, Manage, Import, Test, Cancel, Retry, Answer now, Always allow |
+| Text danger | `.arm` (two-click), `.rm` | like Text; hover `--bad-t`; armed: `--bad-t` + label cross-fade ("Clear chat?") | Clear, Delete, Undo, Deny, Remove project |
+| Action | `Act` (`settings/ui.tsx`), `.act` | a Text button led by an icon in the text's color; hover adds `--fill`; S with `.btn-s` | Settings only: Add, Edit, Test, Reset, Import, Export |
+| Icon | `IconButton` (`ui.tsx`), `.iconbtn.iconbtn-s` | 16px icon `--t-3`, S 28; hover `--t-hi`; `aria-pressed` = `--t-hi`, not amber | copy, rate, open, row ⋯, collapse, theme, attach |
+| Icon danger | `.iconbtn.dng` | × `--t-3`, always visible; hover `--bad-t` | revoke a rule, remove a queued message or model |
+| Status icon | `.iconbtn.sic` (+ `.is-stop`), `LaunchBtn` | play `--ok` / stop `--bad`, no box; busy: a neutral spinner | Start/Stop model and SearXNG |
+| Picker | `.pk` (M), `.pk.pk-s` (S) | text + chevron, no box; open (`aria-expanded`) = `--fill-2` + 2px amber bar + `--t-hi` | header model chip, working-folder chip |
+| Switch | `Switch` (`ui.tsx`), `.sw` | white knob on an inset track, check on the knob when on; on-color via `--sw-on` (default `--t-2`) | Think, Trust, memory toggles |
+| Tabs | `.tabs` `.tab` + `TabHl` | sans 13/500 `--t-3`, M, one `--raised` pill that slides | rail Run/Files/Machine, Settings Mode |
+| Floating | `.jump` | 36 round, `--raised` + `--line` + shadow | Jump to latest only |
+
+Pressing a bare button, `.primary`, `.run`, `.rm`, `.arm`, `.btn-s` or `.iconbtn` scales it to .97 in `--d-press`, in and out, with no spring.
+Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height); borders `--line-ui`.
+
+**Rows**
+
+| Row | Class | Height / content |
+|---|---|---|
+| Nav (sidebar top and footer, Settings page nav) | `.nav-i` | 32; 16px icon `--t-3` + 13/400 label `--t-2`; current = 2px amber bar + `--t-hi`, no fill (Settings: plus `--fill-2`); New chat has an amber + |
+| Group (a project) | `.pg-h` `.pg-t` | 32; folder, name, count 11 mono, chevron; "+" and chevron on hover/focus, always on touch |
+| Section label | `.label` | 32; 12/500 sans `--t-3` + chevron |
+| Chat | `.chat` | 44; one-line title 13 `--t-2` + "N questions" 12 mono; selected = `--fill-2` + 2px bar; live LED / unread dot in the left gutter; ⋯ on hover |
+| Model (Local) | `.model` | LED + script name 13 mono + Status icon; running = LED amber, title `--ink-hi` (40px: the one row off the 32 grid) |
+| Menu item | `.cm-i`, `.pop-i` | 32; label 13 + key hint 11 mono; hover `--fill-3` |
+| Settings row | `.item` (`Row`) | title 13/500 + description 12 `--t-3`; control right; page title 18/600 |
+| Rule (Trust) | `.rule` | 32; prefix 13 mono; Icon danger always visible |
+| KV (Run tab) | `.kv` | key 12 `--t-3`, value 12 mono `--t` |
+| File | `.file` `.frow` | 32; icon + name 13 mono + dir 12 mono + `+N −M`; open diff = 2px bar |
+| Thread header (thinking, tool group, step) | `.grp-h` and kin | 32; icon + label 13 + mono signature + `+N −M` + chevron; "N tool calls" stays `--link` |
+| Rail card | `.card` `.card-h` | `--surface`, `--line` border (hover `--edge-hi`); head 32 in 12 mono `--t-3` (the one deliberate mono label) |
+
+**Type.** Integer scale 11 · 12 · 13 · 15 · 16 · 18 · 22 · 26, weights 400/500/600.
+
+| Size | Role |
+|---|---|
+| 11 mono | counts, key hints (key hints are plain text, no key caps) |
+| 12 mono / 12 sans | meta, output, KV values, file dirs / descriptions (400), section labels (500) |
+| 13 | rows (400), buttons and tabs (500), paths, rules, model ids (mono) |
+| 15/24 | body, answers, composer; ≥2000px screens use 16 |
+| 16/600 · 18/600 · 22/600 | bar titles (chat header, dialog headers) · Settings sections and answer h3 · answer h2 |
+| 26/500 | empty-state heading |
+
+Mono only for code, paths, counts, IDs and keycaps. Fonts: IBM Plex Sans (variable) and Plex Mono, self-hosted in `web/public/fonts`.
+`text-wrap: balance` on headings, `pretty` on answers. Single-line labels trim to cap height (`text-box`, with `--trim` giving the padding back).
+
+**Color** (all OKLCH; neutrals share hue 267). Light theme redefines every token under `:root[data-theme="light"]`; it follows
+Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set before first paint by `index.html`).
+
+| Role | Tokens | Rule |
+|---|---|---|
+| Text, four roles | `--t-hi` (titles, active) · `--t` (body) · `--t-2` (controls at rest, secondary) · `--t-3` (meta, placeholders, icons) | aliases of `--ink-hi` `--ink` `--ink2` `--muted`; `--ink-soft`, `--ink3`, `--dim` remain in a few rules |
+| Surfaces | `--bg` `--panel` `--surface` `--raised`; `--sunken` for wells (code, tool I/O, terminal) | graphite ramp; fills `--fill` `--fill-2` `--fill-3` for hover, selected, stronger hover |
+| Borders | `--line` (separators, cards; `--line2` `--line3` fainter) · `--line-ui` (fields, composer; opaque, 3:1) | see-through tints of `--ink`; buttons have none; `--edge` `--edge-hi` only for the switch's off track, card hover |
+| Amber `--accent` | the Primary fill, the 2px selection bar, the live LED, the focus ring (`--accent-t`), the New chat + | never hover backgrounds, borders, chrome text, spinners, checks. Also soft tints on chips and the running model row |
+| Semantic | `--ok` start, added lines · `--bad` / `--bad-t` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (orange, never the accent) · `--link` links and "N tool calls" | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
+
+No glows, gradients or shimmer: depth comes from surface steps and hairlines; floating menus and dialogs keep a neutral
+black shadow (`--shadow`), dialogs a `--scrim` backdrop. Exception, kept: the pointer halo (`.glow`, `App.tsx`), off under
+reduced motion. The status LED (`.is-running .dot`, a steady 6px amber dot) means "live": model running, SearXNG up, a chat
+streaming; it never pulses. Loading and approval-waiting dots blink. What doesn't apply isn't rendered: no "0/x", "n/0" or
+"null"; in Remote, Agent limits, Tuning guide and the GPU/terminal panels disappear.
+
+**Motion.** `--eo` `cubic-bezier(.22,1,.36,1)` is the one easing; `--eio` only for the activity sweep and Jump to latest.
+`--spring` is a damped spring (damping .9, about 0 overshoot) used only by the dialog's scale and the switch knob.
+
+| Token | Value | For |
+|---|---|---|
+| `--d-press` | .1s | press, label swaps, every close (`--d-close`, same value) |
+| `--d-hover` | .15s | hover color/background, tooltip fade |
+| `--d-menu` | .15s | menu and popover open |
+| `--d-open` | .25s | accordions, tab pill, icon swaps, view transitions, rail drawer |
+| `--d-enter` | .3s | entering content (6px rise), phone sidebar drawer |
+| `--d-spring` | .24s | dialog open (opacity `--eo`, scale on `--spring`), switch knob |
+| `--d-flash` | 1.4s | the highlight on a picked Settings search result |
+
+What moves: hover = color/background; menu = opacity + scale .97→1 (open `--d-menu`, close `--d-close`); dialog = the same on
+`--d-spring`; accordion = grid rows + chevron turn; tab change = the pill slides (`motion`, `TabHl`); label change = the whole
+label cross-fades with a 2px blur (`SwapText`); icon change = blur cross-fade (`IconSwap`); tooltip = .5s delay, fade + 2px
+rise, slides between neighbours; new rail cards rise with a 40ms stagger; Settings page change = fade-through view transition;
+sidebar collapse = a snapshot view transition. **A chat switch is instant.** Live only: spinner, caret, activity sweep, dot blink.
+Never: hover lifts (the Run arrow excepted), glows, loops on things that aren't live, motion on streamed text. `filter: blur` ≤ 4px only
+on icon and label swaps. The `motion` library (`LazyMotion`, `domMax`, loaded lazily) does only what CSS can't: the composer
+popup's exit, the tab pill, sidebar chat reordering; its timings live in `motion.tsx` and mirror the tokens.
+**Reduced motion** is one rule set at the end of `style.css`: no animations, view transitions or transforms; transitions shrink
+to 100ms opacity/color fades; the live loops become a slow opacity pulse so "busy" stays visible; the scroll-edge fade stays (it
+isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, one `#tip` popover); elsewhere the native `title`.
+
+**Layout rules**
+- Sidebar | chat | activity rail; the side panels resize (sidebar ≥14rem, rail ≥16rem, ≤20vw each, widths in localStorage).
+  Dragging is instant. Edges that scroll fade 24px (`.side-mid`, `.rail`, `.pop`; code blocks 16px sideways).
+- **Settings** replaces the chat column at `#settings/<page>`; the rail is hidden there (kept mounted, so the chat's scroll and
+  live state survive). Nav and page are one block centered on the *window* (up to 1000px, narrowing to 720px; starts at the page
+  margin when the window is too narrow). **Back to chat** returns to the open chat (history Back, or home if Settings was opened by a
+  reload). Esc does the same unless it belongs to a field, dialog or menu. **Search settings** (`settings/Find.tsx`) is a field above
+  the page list; picking a result opens its page, scrolls to the row, focuses its control and flashes it.
+- `NARROW` (≤68em): the rail is a right drawer and the sidebar starts collapsed. `PHONE` (≤40em): the sidebar is a left drawer,
+  the Settings nav becomes a select, the mode chip takes its own row. JS and CSS breakpoints are kept in sync by hand.
+- A tooltip, menu or dialog opens above its trigger in the top layer (popover/`<dialog>`), so overflow can't clip it.
+
+**Known gaps**
+- Menus and dialogs (file Preview, Memory manager, the Remote data-use notice) have not been checked against this catalog.
+- Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column, the lightbox, the resizer handles.
+- Touch: the `pointer: coarse` 44px hit areas are not built (only the ≤40em icon sizing).
+- No spacing scale, and no `@layer` setup (the base button rule sits at zero specificity via `:where()`, so class specificity is what separates variants).
+- The `Act` (icon + text) action is used in Settings only; Retry, Answer now, model-menu items and dialog actions stay plain Text.
+- The Search settings index is a static list (`INDEX` in `Find.tsx`): a new Settings row isn't searchable until added there, and a renamed row logs "Settings search: no row titled …" when picked.
+- Minor: the Local model row is 40px; Permissions project headings are 15/600 sans (paths should be mono); the sidebar group row shows the chevron before "+"; unread chats are marked by the dot alone.
 
 
 ## Data
@@ -548,11 +571,12 @@ forever after quit, and the next launch then started a second backend.
 - Keep this file current when a change alters what it describes.
 - **Key rule:** handle doubts with the user, never assume. If something is unclear, ask rather than redo.
 
-UI run (2026-11-28/29, plan `docs/ui-plan.md` §4; the owner looks after at most 3 visual commits):
-- Phase 0 specimen: approved. Phase 1 primitives + Switch C and phase 2 sidebar: merged and tagged (v1.3.40-v1.3.49), reviewed by Opus, looked at by the owner. Tested by build, before/after screenshots in both themes, `ui-inventory.js`, and the browser console. Agents faked the model and SearXNG start/stop states over CDP and never clicked them; the owner tried that build and OK'd it.
-- Phase 3 chat column (v1.3.50-v1.3.51): merged and tagged, reviewed by Opus. The owner ran it with a real Remote model (Gemma 4 on Gemini) and OK'd the merge. A real approval click (Allow/Always/Deny) is still untried; the agents only faked it through a scratch proxy.
-- v1.3.52-v1.3.53 (found in that run): Gemini sends Gemma's thinking as content flagged `extra_content.google.thought`, wrapped in `<thought>`…`</thought>`. It now shows as thinking. A stream that ends with no finish_reason (Gemini can cut one mid-reply) is an error beside the mode chip, and the turn isn't saved.
-- Next: phase 4 rail, phase 5 Settings, phase 6 motion, phase 7 docs; the run closes as v1.4.0 on the owner's OK. Nothing pushed (v1.3.12+ are local).
+UI run (2026-11-28 to 11-30): a redesign of the web UI around one catalog of controls and rows (see the design system above).
+- Phases 1-6 are merged on `main` as v1.3.40-v1.3.62: primitives and the Switch, the sidebar, the chat column, the activity rail, Settings (one centered block, rail hidden, Search settings, icon + text actions), and the motion map. Phase 7 is this docs pass (v1.3.63).
+- The maintainer judges the feel of the motion by hand and runs an outside audit of the local `main` at the end; v1.4.0 closes the run on their OK. v1.3.56+ are not pushed yet.
+- Tested by build, before/after screenshots in both themes, and the browser console. Model and SearXNG start/stop states and the approval card (Allow once / Always allow / Deny) were exercised against fakes only; a real approval click is still untried.
+- The working plan and the specimen sheet are kept privately by the maintainer, not in this repo.
+- v1.3.52-v1.3.53: Gemini sends Gemma's thinking as content flagged `extra_content.google.thought`, wrapped in `<thought>`…`</thought>`; it now shows as thinking. A stream that ends with no finish_reason is an error beside the mode chip, and the turn isn't saved.
 
 Open items:
 - `/api/status` takes ~2 s while the model is stopped (a closed local port costs the whole probe timeout on Windows);
