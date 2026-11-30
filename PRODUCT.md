@@ -238,15 +238,15 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 
 | File | Lines | What it does |
 |---|---|---|
-| `App.tsx` | 398 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings takes the chat column; `Chat` stays mounted and hidden, so scroll and live state survive); the mode's model list (`/api/models`, outside Local) |
-| `Chat.tsx` | 475 | Thread (trace, step folding, approval card), composer (gate: Start model in Local, Set up a model elsewhere), mode chip in the header (model menu in LAN and Remote, Settings in Local), metrics line, scroll-stick, `@file` / `/command` popup, working-folder chip (full path + Open folder), spill warning (Local) |
-| `Sidebar.tsx` | 363 | Chats grouped by project, search, chat menu (fork/pin/unread/archive/rename/delete), Models (Local: start/stop; LAN/Remote: pick), SearXNG start/stop, theme toggle |
-| `settings/` | 13-129 each | Settings as a full page at `#settings/<page>`: `Settings.tsx` (route, nav, Esc, focus), `route.ts`, `ui.tsx` (`Row`, `Num`, `Toggle`, `TestRow`, `SLink`), one file per page: General, Model (mode switch, per-mode models, sampling, Test), Providers (write-only keys, LAN URL), Search, Permissions, Limits (Local and LAN), Tuning (guide, Local and LAN), Advanced. Numbers save on blur; range errors show under the field |
+| `App.tsx` | 386 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings takes the chat column; `Chat` stays mounted and hidden, so scroll and live state survive); the mode's model list (`/api/models`, outside Local) |
+| `Chat.tsx` | 509 | Thread (trace, step folding, approval card), composer (gate: Start model in Local opens the header chip's menu, Set up a model elsewhere), mode chip in the header (a menu in every mode: LAN and Remote pick a model; Local lists the launchers with Start/Stop, v1.3.45), metrics line, scroll-stick, `@file` / `/command` popup, working-folder chip (full path + Open folder), spill warning (Local) |
+| `Sidebar.tsx` | 293 | Chats grouped by project ("No project" always last), search, chat menu (fork/pin/unread/archive/rename/delete), a pinned footer (Settings, theme). The Models and SearXNG panels were removed in v1.3.44: model start/stop lives in the chat header menu and Settings > Model, SearXNG in Settings > Search |
+| `settings/` | 13-129 each | Settings as a full page at `#settings/<page>`: `Settings.tsx` (route, nav, Esc, focus), `route.ts`, `ui.tsx` (`Row`, `Num`, `Toggle`, `TestRow`, `SLink`, `LaunchBtn`), one file per page: General, Model (mode switch, Local launcher rows with Start/Stop, per-mode models, sampling, Test), Providers (write-only keys, LAN URL), Search (SearXNG state + Start/Stop, Test), Permissions, Limits (Local and LAN), Tuning (guide, Local and LAN), Advanced. Numbers save on blur; range errors show under the field |
 | `RightPanel.tsx` | 130 | Activity rail, tabs Run / Files / Machine. Files: the 10 newest files with +N −M, their diff and Open (OS default app). Machine: GPU and model terminal (Local only), browser, dev servers |
 | `RunTab.tsx` | 66 | Run tab: context bar (`budget`, "≈" when `budget.exact` is false: the turn was estimated, not measured), tools used, sources, files touched, last turn stats, for the chat on screen |
 | `md.tsx` | 102 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
 | `Dialog.tsx` | 70 | Icons, native `<dialog>` wrapper, `CopyBtn` |
-| `Preview.tsx`, `api.ts`, `ui.tsx` | 27, 44, 5 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types; `IconButton` |
+| `Preview.tsx`, `api.ts`, `ui.tsx` | 27, 75, 60 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors); `IconButton`, `IconSwap`, `SwapText`, `Switch` |
 
 Layout: sidebar | chat | activity rail, both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
 localStorage). `NARROW` (≤68em): rail becomes a right drawer, sidebar starts collapsed. `PHONE` (≤40em): sidebar becomes a
@@ -268,6 +268,8 @@ Data flow:
 After editing `web/src`, run `npm run build` in `web/`: the backend serves `web/dist`.
 
 ### UI design schema (set 2026-11-17, unslop pass)
+
+> **Being replaced (UI run, 2026-11-28).** The source of truth is now `docs/ui-plan.md` (gitignored), with the approved specimen `docs/ui-specimen.html`. Phases 1-3 (primitives, Switch, type scale, sidebar, chat column; v1.3.40-v1.3.53) are on `main`, so where this section disagrees about buttons, type, the switch, key caps, the sidebar or the chat column, the plan wins. Phase 7 rewrites this section.
 
 Direction: a private coding agent on your own GPU. Character: exact, quiet, a little mechanical. World: a workbench at
 night (terminal logs, instrument readouts, a status LED). Chrome stays quiet; content and live state carry the color.
@@ -526,7 +528,7 @@ forever after quit, and the next launch then started a second backend.
 
 - `/api/upload` has no size limit; `/api/log` reads whole logs.
 - `stop_command` stops background servers only, not a running foreground command.
-- SearXNG Start: a non-zero exit of `docker desktop start` now aborts the start (shown in the sidebar); untested live.
+- SearXNG Start: a non-zero exit of `docker desktop start` now aborts the start (shown in Settings > Search); untested live.
 
 ## Planned (not built)
 
@@ -545,6 +547,12 @@ forever after quit, and the next launch then started a second backend.
   in `backend/tools/__init__.py`. The dispatcher passes `emit`/`session` if the signature names them.
 - Keep this file current when a change alters what it describes.
 - **Key rule:** handle doubts with the user, never assume. If something is unclear, ask rather than redo.
+
+UI run (2026-11-28/29, plan `docs/ui-plan.md` §4; the owner looks after at most 3 visual commits):
+- Phase 0 specimen: approved. Phase 1 primitives + Switch C and phase 2 sidebar: merged and tagged (v1.3.40-v1.3.49), reviewed by Opus, looked at by the owner. Tested by build, before/after screenshots in both themes, `ui-inventory.js`, and the browser console. Agents faked the model and SearXNG start/stop states over CDP and never clicked them; the owner tried that build and OK'd it.
+- Phase 3 chat column (v1.3.50-v1.3.51): merged and tagged, reviewed by Opus. The owner ran it with a real Remote model (Gemma 4 on Gemini) and OK'd the merge. A real approval click (Allow/Always/Deny) is still untried; the agents only faked it through a scratch proxy.
+- v1.3.52-v1.3.53 (found in that run): Gemini sends Gemma's thinking as content flagged `extra_content.google.thought`, wrapped in `<thought>`…`</thought>`. It now shows as thinking. A stream that ends with no finish_reason (Gemini can cut one mid-reply) is an error beside the mode chip, and the turn isn't saved.
+- Next: phase 4 rail, phase 5 Settings, phase 6 motion, phase 7 docs; the run closes as v1.4.0 on the owner's OK. Nothing pushed (v1.3.12+ are local).
 
 Open items:
 - `/api/status` takes ~2 s while the model is stopped (a closed local port costs the whole probe timeout on Windows);
