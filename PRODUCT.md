@@ -310,7 +310,7 @@ Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit area
 | Tabs | `.tabs` `.tab` + `TabHl` | sans 13/500 `--t-3`, M, one `--raised` pill that slides | rail Run/Files/Machine, Settings Mode |
 | Floating | `.jump` | 36 round, `--raised` + `--line` + shadow | Jump to latest only |
 
-Pressing a bare button, `.primary`, `.run`, `.rm`, `.arm`, `.btn-s` or `.iconbtn` scales it to .97 in `--d-press`, in and out, with no spring.
+Pressing a bare button, `.primary`, `.run`, `.rm`, `.arm`, `.btn-s`, `.iconbtn` or `.act` scales it to .97 in `--d-press`, in and out, with no spring.
 Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height); borders `--line-ui`.
 
 **Rows**
@@ -565,7 +565,7 @@ forever after quit, and the next launch then started a second backend.
 - Python modules are **CRLF**: edit with the Edit tool, never `sed -i` (`test_agent.py` too).
 - Verify: `.venv/Scripts/python backend/test_agent.py` must print `ok`. UI: `npm run build` in `web/`.
 - The llama-server is usually **busy**: don't probe port 9931 from tests or agents.
-- Commit only when asked. Work in a worktree, then `git merge --ff-only` into main. No remote repo.
+- Commit only when asked. Work in a worktree, then `git merge --ff-only` into main. Push to GitHub only when asked, after checking the history for personal data.
 - Adding a tool: a function with `@guard.tool(description, properties, required)` in `backend/tools/<module>.py`, imported
   in `backend/tools/__init__.py`. The dispatcher passes `emit`/`session` if the signature names them.
 - Keep this file current when a change alters what it describes.

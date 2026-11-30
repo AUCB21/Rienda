@@ -106,7 +106,7 @@ h1, h2, h3, h4, h5, h6, legend { text-wrap:balance } b { font-weight:600 }  /* w
 :where(button, a.btn) { display:inline-flex; align-items:center; gap:.375rem; min-height:var(--h-m); padding-inline:.75rem; border-radius:var(--r-md); color:var(--t-2); font:500 .8125rem/1 var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
 @media (hover: hover) { :where(button:hover:not(:disabled)) { color:var(--t-hi) } a.btn:hover { color:var(--t-hi) } }
 a.btn { color:var(--t-2) }  /* beats the global a { color:var(--link) } */
-:is(button:where(:not([class]), [class=""], .primary, .run, .rm, .arm, .btn-s, .iconbtn), a.btn):active:not(:disabled) { scale:.97 }
+:is(button:where(:not([class]), [class=""], .primary, .run, .rm, .arm, .btn-s, .iconbtn, .act), a.btn):active:not(:disabled) { scale:.97 }
 button:disabled, a.btn[aria-disabled=true] { opacity:.45; cursor:not-allowed }  /* the one disabled look */
 /* Primary: the one amber fill (Run, Create, Save, Confirm, Allow once); disabled turns neutral, never faded amber */
 button.primary, .run { background:var(--accent); color:var(--on-accent) }
