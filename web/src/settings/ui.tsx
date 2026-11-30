@@ -1,7 +1,7 @@
-import { ReactNode, useState } from "react";
+import { ButtonHTMLAttributes, ComponentType, ReactNode, Ref, useState } from "react";
 import { IconButton, SwapText, Switch } from "../ui";
 import { Launch, Mode, ModelList, post, Status } from "../api";
-import Dialog, { Play, Stop, X } from "../Dialog";
+import Dialog, { Bolt, Play, Plus, RotateCcw, Stop, X } from "../Dialog";
 import { go } from "./route";
 
 export type Entry = { id: string; context?: number; provider?: string };  // a saved model: LAN {id, context}, Remote {id, provider} (the provider fixes the context)
@@ -38,10 +38,14 @@ export function Modal({ title, small, onClose, children }: { title: string; smal
 }
 
 // title, grey description, the control on the right; "Reset" shows only when given; id: the control's id, which names it (title) and is described by desc
+// an action: Text button with a leading icon and a fill on hover (.act). Not for Primary, Cancel or danger
+export const Act = ({ icon: I, className = "", children, ...p }: { icon: ComponentType<{ className?: string }>; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) =>
+  <button {...p} className={"act " + className}><I className="ic-s" />{children}</button>;
+
 export function Row({ id, title, desc, err, reset, children }: { id?: string; title: string; desc: ReactNode; err?: string; reset?: () => void; children?: ReactNode }) {
   return (
     <div className="item">
-      <div><b>{id ? <label htmlFor={id}>{title}</label> : title}</b>{reset && <button type="button" className="btn-s reset" onClick={reset}>Reset</button>}
+      <div><b>{id ? <label htmlFor={id}>{title}</label> : title}</b>{reset && <Act icon={RotateCcw} type="button" className="btn-s reset" onClick={reset}>Reset</Act>}
         <div className="muted" id={id && id + "-d"}>{desc}</div>{err && <div className="error" role="alert">{err}</div>}</div>
       {children && <div className="ctl">{children}</div>}
     </div>
@@ -61,7 +65,7 @@ export function Sec({ name, children }: { name: string; children: ReactNode }) {
 export function Num({ p, spec: [k, label, help, min, max, step], nullable }: { p: P; spec: Spec; nullable?: boolean }) {
   const v = p.a[k] as number | null, err = p.e(k);
   return <div className="nf">
-    <div><b><label htmlFor={k}>{label}</label></b>{p.reset(k) && <button type="button" className="btn-s reset" onClick={p.reset(k)}>Reset</button>}</div>
+    <div><b><label htmlFor={k}>{label}</label></b>{p.reset(k) && <Act icon={RotateCcw} type="button" className="btn-s reset" onClick={p.reset(k)}>Reset</Act>}</div>
     <input type="number" id={k} aria-describedby={k + "-d"} aria-invalid={!!err || undefined} min={min} max={max} step={step} key={String(v)} defaultValue={v ?? ""} placeholder={nullable ? "Provider default" : undefined}
       onBlur={ev => { const n = nullable && ev.target.value === "" ? null : ev.target.valueAsNumber; n === v ? p.clear() : p.sa(k, n); }} />
     <div className="muted" id={k + "-d"}>{help}</div>{err && <div className="error" role="alert">{err}</div>}</div>;
@@ -82,7 +86,7 @@ export function TestRow({ what, title, desc, done }: { what: "model" | "search";
     done?.();
   };
   return <>
-    <Row title={title} desc={desc}><button disabled={t?.busy} onClick={run}><SwapText text={t?.busy ? "Testing…" : "Test"} /></button></Row>
+    <Row title={title} desc={desc}><Act icon={Bolt} disabled={t?.busy} onClick={run}><SwapText text={t?.busy ? "Testing…" : "Test"} /></Act></Row>
     <div role="status" className={"test-out " + (t?.bad ? "error" : "muted")}>{t?.text}</div>  {/* under the row, full width: a provider's message can be long */}
   </>;
 }
@@ -92,7 +96,7 @@ export function Add({ ph, onAdd, list }: { ph: string; onAdd: (v: string) => voi
   const add = () => { if (v.trim()) { onAdd(v.trim()); setV(""); } };
   return (
     <div className="row"><input aria-label={ph} value={v} placeholder={ph} list={list} onChange={e => setV(e.target.value)} onKeyDown={e => e.key === "Enter" && add()} />
-      <button onClick={add}>Add</button></div>
+      <Act icon={Plus} onClick={add}>Add</Act></div>
   );
 }
 

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { base, Mode, PROVIDER, post } from "../api";
-import Dialog, { Pencil, X } from "../Dialog";
+import Dialog, { Pencil, Plus, RefreshCw, RotateCcw, X } from "../Dialog";
 import { IconButton, SwapText } from "../ui";
 import { TabHl } from "../motion";
-import { LaunchBtn, Num, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
+import { Act, LaunchBtn, Num, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
 
 const SAMPLING: Spec[] = [
   ["temperature", "Temperature", "Sampling randomness when Think is off. Lower keeps code and tool calls deterministic.", 0, 2, 0.05],
@@ -57,7 +57,7 @@ function Ctx({ id, context, save, clear }: { id: string; context: number | null;
     onFocus={ev => ev.target.select()} onBlur={ev => commit(ev.target, false)}
     onKeyDown={ev => { if (ev.key === "Enter") { ev.preventDefault(); commit(ev.currentTarget, true); } else if (ev.key === "Escape") { ev.stopPropagation(); busy.current = true; close(true); } }} />;
   return context == null
-    ? <button type="button" ref={btn} className="btn-s" aria-label={"Set context window for " + id} onClick={open}>Set</button>
+    ? <Act icon={Pencil} type="button" ref={btn} className="btn-s" aria-label={"Set context window for " + id} onClick={open}>Set</Act>
     : <><span className="mono">{context.toLocaleString()}</span>
       <IconButton ref={btn} label={"Edit context window for " + id} title="Edit" className="iconbtn-s" onClick={open}><Pencil className="ic-s" /></IconButton></>;
 }
@@ -88,7 +88,7 @@ function Lan({ p }: { p: P }) {
     <div role="status">
       {!ml || ml.mode !== "lan" ? <p className="muted">Loading the server's models…</p>
         : ml.error?.startsWith("LAN_URL is not set") ? <p className="muted">No server URL yet. <SLink to="providers">Set it in Providers.</SLink></p>  // a setup step, not a failure
-        : ml.error ? <p className="error">{ml.error} <SLink to="providers">Open Providers</SLink> <button type="button" className="btn-s reset" onClick={p.reload}>Try again</button></p>
+        : ml.error ? <p className="error">{ml.error} <SLink to="providers">Open Providers</SLink> <Act icon={RotateCcw} type="button" className="btn-s reset" onClick={p.reload}>Try again</Act></p>
         : !ml.models.length && <p className="muted">The server lists no models.</p>}
     </div>
     {ids && !!ids.length && <div className="list is-lan">
@@ -136,8 +136,8 @@ function Remote({ p }: { p: P }) {
       <select aria-label="Provider" value={prov} onChange={e => setProv(e.target.value as keyof typeof PROVIDER)}>
         {Object.entries(PROVIDER).map(([k, v]) => <option key={k} value={k} disabled={!v.live}>{v.name}{v.live ? "" : " (coming later)"}</option>)}
       </select>
-      <button disabled={!nid.trim()}>Add</button>
-      <button type="button" disabled={f.busy} onClick={fetchIds}><SwapText text={f.busy ? "Fetching…" : "Fetch from provider"} /></button>
+      <Act icon={Plus} disabled={!nid.trim()}>Add</Act>
+      <Act icon={RefreshCw} type="button" disabled={f.busy} onClick={fetchIds}><SwapText text={f.busy ? "Fetching…" : "Fetch from provider"} /></Act>
     </form>
     <datalist id="fetched-ids">{free.map(i => <option key={i} value={i} />)}</datalist>
     {p.e("add") && <div className="error" role="alert">{p.e("add")}</div>}

@@ -128,6 +128,9 @@ button.primary, .run { background:var(--accent); color:var(--on-accent) }
 .pk[aria-expanded=true]::before { content:''; position:absolute; left:0; top:6px; bottom:6px; width:2px; border-radius:1px; background:var(--accent) }
 .pk[aria-expanded=true] .chev { transform:rotate(180deg) }
 .btn-s { flex:none; min-height:var(--h-s); padding-inline:.5rem; border-radius:var(--r-sm); font-size:.75rem }
+/* Action: a Text button led by an icon in the text's color (Settings: Add, Edit, Reset, Import...); hover adds a light fill. Size stays M, or S with .btn-s */
+.act { border-radius:var(--r-md) } .act .ic-s { flex:none }
+@media (hover: hover) { .act:hover:not(:disabled, [aria-disabled=true]) { background:var(--fill) } }
 input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:var(--r-md); padding:.4rem .6rem; background:var(--bg) }
 input:not([type=radio], [type=checkbox]), select { height:var(--h-m); padding-block:0; font-size:.8125rem }  /* fields are M 32; the textarea keeps its own height */
 ::placeholder { color:var(--ink3); opacity:1 }  /* the browser's #757575 is 4.3:1 on the light background; --ink3 is above 4.5:1 in both themes */

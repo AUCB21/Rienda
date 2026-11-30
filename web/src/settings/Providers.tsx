@@ -1,6 +1,7 @@
 import { ReactNode, useRef, useState } from "react";
 import { post } from "../api";
-import { P, Row, Sec } from "./ui";
+import { Pencil, Plus } from "../Dialog";
+import { Act, P, Row, Sec } from "./ui";
 
 // a key is write-only: its state is "Set" or "Not set". The typed value lives in the input alone (never in React state) and is emptied once saved
 function KeyRow({ p, name, title, desc }: { p: P; name: string; title: string; desc: ReactNode }) {
@@ -23,7 +24,7 @@ function KeyRow({ p, name, title, desc }: { p: P; name: string; title: string; d
       <button className={typed ? "primary" : ""}>Save</button>
       {set && <button type="button" onClick={() => { ref.current!.value = ""; setTyped(false); setEdit(false); setErr(""); }}>Cancel</button>}
     </form> : <div className="row">
-      <button onClick={() => setEdit(true)}>Replace</button>
+      <Act icon={Pencil} onClick={() => setEdit(true)}>Replace</Act>
       <button className="rm" onClick={() => confirm(`Remove the ${title} key?`) && put("")}>Remove</button>
     </div>}
   </Row>;
@@ -43,8 +44,8 @@ export default function Providers({ p }: { p: P }) {
       <p className="muted">On Gemini's free tier, Google may use prompts and responses to improve its products, and human reviewers may read them. Don't send sensitive, confidential or personal information.</p>
     </Sec>
     <Sec name="Anthropic and OpenAI">
-      <Row title="Anthropic key" desc="Coming later."><button disabled>Add key</button></Row>
-      <Row title="OpenAI key" desc="Coming later."><button disabled>Add key</button></Row>
+      <Row title="Anthropic key" desc="Coming later."><Act icon={Plus} disabled>Add key</Act></Row>
+      <Row title="OpenAI key" desc="Coming later."><Act icon={Plus} disabled>Add key</Act></Row>
     </Sec>
     <Sec name="LAN server">
       <Row id="LAN_URL" title="Server URL" desc="Where the server listens, as http://host:port/v1: the same form for llama-server, Ollama, vLLM and LM Studio." err={err}>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { tip } from "../ui";
-import { List, Modal, P, Row, Sec, Toggle } from "./ui";
+import { Download, Sliders, Upload } from "../Dialog";
+import { Act, List, Modal, P, Row, Sec, Toggle } from "./ui";
 
 export default function General({ p }: { p: P }) {
   const { d, a } = p;
@@ -20,10 +21,10 @@ export default function General({ p }: { p: P }) {
     <Sec name="Memory">
       <Toggle p={p} k="use_memory" title="Use memory" desc="Give the agent what it remembers about you in every chat." />
       <Toggle p={p} k="generate_memory" title="Generate memory from chats" desc="Let the agent save facts about you while you talk." />
-      <Row title="Your memory" desc="See, add to, edit, or delete what's in memory."><button onClick={() => open("memory", d.memory)}>Manage</button></Row>
-      <Row title="Import memory" desc="Paste facts, one per line, to add them to memory."><button onClick={() => open("import")}>Import</button></Row>
+      <Row title="Your memory" desc="See, add to, edit, or delete what's in memory."><Act icon={Sliders} onClick={() => open("memory", d.memory)}>Manage</Act></Row>
+      <Row title="Import memory" desc="Paste facts, one per line, to add them to memory."><Act icon={Upload} onClick={() => open("import")}>Import</Act></Row>
       <Row title="Export memory" desc="Download your memory as a Markdown file.">
-        <a className="btn" href="/out/memory.md" download onClick={e => d.memory.length || e.preventDefault()} aria-disabled={!d.memory.length} {...tip(d.memory.length ? undefined : "Nothing in memory to export")}>Export</a></Row>
+        <a className="btn act" href="/out/memory.md" download onClick={e => d.memory.length || e.preventDefault()} aria-disabled={!d.memory.length} {...tip(d.memory.length ? undefined : "Nothing in memory to export")}><Download className="ic-s" />Export</a></Row>
     </Sec>
 
     {sub === "memory" && <Modal title="Your memory" small onClose={() => setSub(undefined)}>
