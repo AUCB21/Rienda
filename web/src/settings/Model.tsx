@@ -88,7 +88,7 @@ function Lan({ p }: { p: P }) {
     <div role="status">
       {!ml || ml.mode !== "lan" ? <p className="muted">Loading the server's models…</p>
         : ml.error?.startsWith("LAN_URL is not set") ? <p className="muted">No server URL yet. <SLink to="providers">Set it in Providers.</SLink></p>  // a setup step, not a failure
-        : ml.error ? <p className="error">{ml.error} <SLink to="providers">Open Providers</SLink> <button type="button" className="reset" onClick={p.reload}>Try again</button></p>
+        : ml.error ? <p className="error">{ml.error} <SLink to="providers">Open Providers</SLink> <button type="button" className="btn-s reset" onClick={p.reload}>Try again</button></p>
         : !ml.models.length && <p className="muted">The server lists no models.</p>}
     </div>
     {ids && !!ids.length && <div className="list is-lan">
@@ -126,7 +126,7 @@ function Remote({ p }: { p: P }) {
         {a.models.map(m => <Pick key={m.id} p={p} id={m.id}>
           <Cell label="Provider"><span className="muted">{PROVIDER[m.provider as keyof typeof PROVIDER].name}</span>{keyMissing(p, m.provider) && <SLink to="providers">Key missing</SLink>}</Cell>
           <Cell label="Context window" empty={win.get(m.id) == null}>{win.get(m.id) != null && <span className="muted">{win.get(m.id)!.toLocaleString()} tokens</span>}</Cell>
-          <div className="mcell mact"><IconButton label={"Remove " + m.id} title="Remove" className="iconbtn-s" onClick={() => p.save("add", put(a.models.filter(x => x.id !== m.id), a.model === m.id ? { model: "" } : {}))}><X className="ic-s" /></IconButton></div>
+          <div className="mcell mact"><IconButton label={"Remove " + m.id} title="Remove" className="iconbtn-s dng" onClick={() => p.save("add", put(a.models.filter(x => x.id !== m.id), a.model === m.id ? { model: "" } : {}))}><X className="ic-s" /></IconButton></div>
         </Pick>)}
       </div>
     </div>
@@ -136,7 +136,7 @@ function Remote({ p }: { p: P }) {
       <select aria-label="Provider" value={prov} onChange={e => setProv(e.target.value as keyof typeof PROVIDER)}>
         {Object.entries(PROVIDER).map(([k, v]) => <option key={k} value={k} disabled={!v.live}>{v.name}{v.live ? "" : " (coming later)"}</option>)}
       </select>
-      <button className="primary" disabled={!nid.trim()}>Add</button>
+      <button disabled={!nid.trim()}>Add</button>
       <button type="button" disabled={f.busy} onClick={fetchIds}><SwapText text={f.busy ? "Fetching…" : "Fetch from provider"} /></button>
     </form>
     <datalist id="fetched-ids">{free.map(i => <option key={i} value={i} />)}</datalist>

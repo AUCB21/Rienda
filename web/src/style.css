@@ -286,18 +286,14 @@ dialog.modal:not([open])::backdrop { background-color:transparent }
 .item { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.75rem 0; border-top:1px solid var(--line) }
 legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem } :is(.item, .nf) b { font-size:.8125rem; font-weight:500 }
 .ctl { display:flex; flex-direction:column; align-items:flex-end; gap:.5rem; max-width:50% } .ctl input[type=number] { width:110px; flex:none }
-.error:empty { display:none } .reset { margin-left:.5rem; min-height:0; padding:0; font:400 .75rem var(--sans); color:var(--link); text-decoration:underline } @media (hover: hover) { .reset:hover { color:var(--link-hi) } }
+.error:empty { display:none } .reset { margin:-.25rem 0 -.25rem .25rem }  /* Text S in a title line: the 28px box overhangs the line instead of growing it */
 .shot-btn { display:block; width:100%; padding:0; border-radius:0 } .shot-btn:focus-visible { outline-offset:-2px }
-a.btn[aria-disabled=true] { pointer-events:none }
 .field { margin-top:.875rem }
 .rule-path { flex:1; min-width:0; overflow-wrap:anywhere }
 .rules { margin-top:.375rem }
 .rule { display:flex; align-items:center; gap:.5rem; min-height:2rem; padding-left:.5rem; border-radius:var(--r-sm); transition:background var(--d-hover) var(--eo) }
 .rule code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.8125rem; color:var(--ink2) }
-.rule .iconbtn { opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
-.rule:focus-within .iconbtn { opacity:1 }
-@media (hover: hover) { .rule:hover { background:var(--fill) } .rule:hover .iconbtn { opacity:1 } }
-@media (hover: none) { .rule .iconbtn { opacity:1 } }
+@media (hover: hover) { .rule:hover { background:var(--fill) } }
 .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.375rem }
 /* pill padding: each end gives the round corner its room (--edge on the child at that end): the label gets radius * (1 - pi/4), the trailing button is pulled in to sit concentric with the end. --pill = half the height */
 .chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + .75rem); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--accent-s); color:var(--ink-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:.75rem }
@@ -321,7 +317,7 @@ a.btn[aria-disabled=true] { pointer-events:none }
 .sw-l { display:inline-flex; align-items:center; gap:.5rem; min-height:var(--h-s); font:500 .8125rem var(--sans); color:var(--t-2); cursor:pointer }
 .list { display:flex; flex-direction:column }
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:.75rem 1.25rem; padding:.75rem 0; border-top:1px solid var(--line) } @media (max-width:40rem) { .grid2 { grid-template-columns:1fr } }
-.nf { display:flex; flex-direction:column; gap:.25rem; min-width:0 } .nf input { flex:none; width:100%; max-width:10rem } .nf .muted { font-size:.75rem } .nf .reset { margin-left:.5rem }
+.nf { display:flex; flex-direction:column; gap:.25rem; min-width:0 } .nf input { flex:none; width:100%; max-width:10rem } .nf .muted { font-size:.75rem }
 .ctl [role=status] { max-width:100%; font-size:.75rem; text-align:right; overflow-wrap:anywhere }
 /* settings page: the left nav and the page, in the chat column; at <=40em the nav is a select */
 .spage .top { flex-wrap:nowrap }

@@ -41,7 +41,7 @@ export function Modal({ title, small, onClose, children }: { title: string; smal
 export function Row({ id, title, desc, err, reset, children }: { id?: string; title: string; desc: ReactNode; err?: string; reset?: () => void; children?: ReactNode }) {
   return (
     <div className="item">
-      <div><b>{id ? <label htmlFor={id}>{title}</label> : title}</b>{reset && <button type="button" className="reset" onClick={reset}>Reset</button>}
+      <div><b>{id ? <label htmlFor={id}>{title}</label> : title}</b>{reset && <button type="button" className="btn-s reset" onClick={reset}>Reset</button>}
         <div className="muted" id={id && id + "-d"}>{desc}</div>{err && <div className="error" role="alert">{err}</div>}</div>
       {children && <div className="ctl">{children}</div>}
     </div>
@@ -61,7 +61,7 @@ export function Sec({ name, children }: { name: string; children: ReactNode }) {
 export function Num({ p, spec: [k, label, help, min, max, step], nullable }: { p: P; spec: Spec; nullable?: boolean }) {
   const v = p.a[k] as number | null, err = p.e(k);
   return <div className="nf">
-    <div><b><label htmlFor={k}>{label}</label></b>{p.reset(k) && <button type="button" className="reset" onClick={p.reset(k)}>Reset</button>}</div>
+    <div><b><label htmlFor={k}>{label}</label></b>{p.reset(k) && <button type="button" className="btn-s reset" onClick={p.reset(k)}>Reset</button>}</div>
     <input type="number" id={k} aria-describedby={k + "-d"} aria-invalid={!!err || undefined} min={min} max={max} step={step} key={String(v)} defaultValue={v ?? ""} placeholder={nullable ? "Provider default" : undefined}
       onBlur={ev => { const n = nullable && ev.target.value === "" ? null : ev.target.valueAsNumber; n === v ? p.clear() : p.sa(k, n); }} />
     <div className="muted" id={k + "-d"}>{help}</div>{err && <div className="error" role="alert">{err}</div>}</div>;
@@ -104,7 +104,7 @@ export function List({ items, set, ph, note }: { items: string[]; set: (a: strin
         <div className="row" key={i}>
           <input aria-label={ph} value={x} onChange={e => set(items.map((y, j) => j === i ? e.target.value : y))} />
           {note?.(x)}
-          <IconButton label="Revoke" onClick={() => set(items.filter((_, j) => j !== i))}><X /></IconButton>
+          <IconButton label="Revoke" className="iconbtn-s dng" onClick={() => set(items.filter((_, j) => j !== i))}><X /></IconButton>
         </div>
       ))}
       <Add ph={ph} onAdd={v => set([...items, v])} />

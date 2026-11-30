@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { tip } from "../ui";
 import { List, Modal, P, Row, Sec, Toggle } from "./ui";
 
 export default function General({ p }: { p: P }) {
@@ -22,7 +23,7 @@ export default function General({ p }: { p: P }) {
       <Row title="Your memory" desc="See, add to, edit, or delete what's in memory."><button onClick={() => open("memory", d.memory)}>Manage</button></Row>
       <Row title="Import memory" desc="Paste facts, one per line, to add them to memory."><button onClick={() => open("import")}>Import</button></Row>
       <Row title="Export memory" desc="Download your memory as a Markdown file.">
-        <a className="btn" href="/out/memory.md" download aria-disabled={!d.memory.length}>Export</a></Row>
+        <a className="btn" href="/out/memory.md" download onClick={e => d.memory.length || e.preventDefault()} aria-disabled={!d.memory.length} {...tip(d.memory.length ? undefined : "Nothing in memory to export")}>Export</a></Row>
     </Sec>
 
     {sub === "memory" && <Modal title="Your memory" small onClose={() => setSub(undefined)}>
