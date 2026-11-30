@@ -323,16 +323,18 @@ legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem
 .nf { display:flex; flex-direction:column; gap:.25rem; min-width:0 } .nf input { flex:none; width:100%; max-width:10rem } .nf .muted { font-size:.75rem }
 .ctl [role=status] { max-width:100%; font-size:.75rem; text-align:right; overflow-wrap:anywhere }
 /* settings page: the left nav and the page, in the chat column; at <=40em the nav is a select */
-.spage { --sw:62.5rem }  /* nav and page are one block of this width, centered; the header's content lines up with its left edge */
-.spage .top { flex-wrap:nowrap; padding-inline:max(var(--pad), calc((100% - var(--sw)) / 2)) }
-.sbody { flex:1; min-height:0; display:flex; width:100%; max-width:var(--sw); margin-inline:auto }
+/* nav and page are one block centered on the window, not on this column (100vw - 100% is the sidebar). --sw: its width, up to 1000px, narrowing to 720px to stay centered;
+   --sx: its left offset in this column, never under the page margin (a window too narrow to center on starts the block there). The header's content lines up with it */
+.spage { --sw:clamp(min(45rem, 100% - 2 * var(--pad)), 200% - 100vw - 2 * var(--pad), 62.5rem); --sx:max(var(--pad), 100% - (100vw + var(--sw)) / 2) }
+.spage .top { flex-wrap:nowrap; padding-inline:var(--sx) var(--pad) }
+.sbody { flex:1; min-height:0; display:flex; width:var(--sw); margin-left:var(--sx) }
 .scol { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:.5rem; padding:1rem .625rem 1rem 0; border-right:1px solid var(--line2); overflow-y:auto }
 .snav, .sres { display:flex; flex-direction:column; gap:.125rem }
 .snav [aria-current=page], .sres [aria-selected=true] { background:var(--fill-2) }  /* the current page: the sidebar's selected-chat marker (fill + 2px bar, shared above) */
 .scol .nav-i:focus-visible { outline-offset:-2px }
 .snav-sel { display:none }
 /* Search settings: a field (M 32) with a leading icon; its results are Nav rows with the page name under the title */
-.sfind { position:relative; display:flex; align-items:center } .sfind .ic-s { position:absolute; left:.625rem; color:var(--t-3); pointer-events:none } .sfind input { padding-left:2rem }
+.sfind { position:relative; display:flex; align-items:center } .sfind .ic-s { position:absolute; left:.625rem; color:var(--t-3); pointer-events:none } .sfind input { padding-left:2rem } .sfind input:focus-visible { outline-offset:-1px }  /* the ring sits on the field's own edge: an outside ring is wider than the field and the nav column clips it */
 .opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:.375rem; white-space:normal; cursor:pointer } .opt-pg { font-size:.75rem; color:var(--t-3) }
 @media (hover: hover) { .opt:hover { color:var(--t-hi) } }
 .flash { animation:flash 1.4s var(--eo) } @keyframes flash { from { background:var(--fill-2) } to { background:transparent } }
@@ -416,7 +418,7 @@ body:has(#tip:popover-open) [interestfor] { interest-delay-start:0s }  /* while 
   .top-menu { display:grid }
   .top { flex-wrap:wrap }
   .mode, .mode-err { order:9; flex:1 1 100%; max-width:none }  /* the mode indicator takes a row of its own */
-  .sbody { flex-direction:column }
+  .sbody { flex-direction:column; width:auto; margin-left:0 }  /* the column pads itself */
   .scol { width:auto; padding:.75rem var(--pad) 0; border-right:0; overflow:visible }
   .snav { display:none }
   .snav-sel { display:block; max-width:none }
