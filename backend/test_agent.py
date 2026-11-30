@@ -717,7 +717,7 @@ import contextlib, os, urllib.error
 from types import SimpleNamespace as NS
 ctl, streams, choices, offered, caps, lasts = {"inject": [], "answer_now": False}, [], [], [], [], []
 call = lambda i, q: NS(index=i, id=f"c{i}", function=NS(name="web_search", arguments='{"query": "%s"}' % q))
-chunk = lambda tcs=None, text=None, finish=None: NS(choices=[NS(delta=NS(content=text, tool_calls=tcs), finish_reason=finish)])
+chunk = lambda tcs=None, text=None, finish="stop": NS(choices=[NS(delta=NS(content=text, tool_calls=tcs), finish_reason=finish)])  # every fake stream ends the way a real one does: with a finish_reason
 class Stream:
     def __init__(self, chunks, press=None): self.chunks, self.press, self.closed = chunks, press, False
     async def _gen(self):
@@ -1210,8 +1210,13 @@ assert [d.get("content") for d in ds[:1]] == ["hi"] and ds[1]["finish"] == "stop
 (kw,) = fk.kw  # the capped turn of an openai-format server: no tools, no tool_choice, usage asked for, no llama field, sampling only when set (Remote's are unset)
 assert kw == {"model": "calib-1", "messages": m21, "stream": True, "max_tokens": 99, "stream_options": {"include_usage": True}}, kw
 assert llm.RATIO == {"calib-1": 120 / llm.size(m21, None)} and llm.count(ao, m21, [], False) == math.ceil(chars * 120 / llm.size(m21, None)) and llm.count(ao2, m21, [], False) == math.ceil(chars / 3.5)  # calibrated on what was sent (no tools); another model keeps the start ratio
-asyncio.run(deltas(Fake21([usage21(60, 1)]), ao, m21, [], False, 9, False))
+asyncio.run(deltas(Fake21([chunk(finish="stop"), usage21(60, 1)]), ao, m21, [], False, 9, False))
 assert llm.RATIO["calib-1"] == 60 / chars  # recalibrated after every call
+gem = lambda text: NS(choices=[NS(delta=NS(content=text, tool_calls=None, model_extra={"extra_content": {"google": {"thought": True}}}), finish_reason=None)])  # Gemini: thinking arrives as content flagged only by this extra field
+ds = asyncio.run(deltas(Fake21([gem("<thought>hm"), gem(" ok"), chunk(text="ans")]), ao, m21, [], False, 99, False))
+assert [(d["reasoning"], d["content"]) for d in ds[:2]] == [("hm", None), (" ok", None)] and ds[2]["content"] == "ans" and ds[2]["reasoning"] is None
+try: asyncio.run(deltas(Fake21([gem("cut")]), ao, m21, [], False, 99, False)); raise SystemExit("a stream with no finish_reason must fail")  # a cut reply
+except llm.ProviderError as e: assert "ended the reply before finishing" in str(e) and llm.LAST["error"] == str(e)
 config.save_settings({"mode": "local"})
 fk = Fake21([chunk(text="x")])
 asyncio.run(deltas(fk, {"format": "llama", "model": "m"}, m21, [{"type": "function"}], True, 99, True))  # Local keeps tools with tool_choice none, and the llama fields

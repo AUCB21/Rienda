@@ -178,7 +178,7 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped):
     else:  # tool_choice isn't universal (Ollama): a capped turn is just sent without tools
         kw |= {"stream_options": {"include_usage": True}} | ({} if capped else {"tools": tools})
     kw |= {k: v for k in ("temperature", "top_p") if (v := c[k + "_think" * think]) is not None}  # sent only when set
-    chars = size(msgs, kw.get("tools"))  # of what is really sent
+    chars, done = size(msgs, kw.get("tools")), False  # chars: of what is really sent. done: a chunk carried a finish_reason
     try:
         s = await cl.chat.completions.create(**kw)
         try:
@@ -197,10 +197,15 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped):
                     d["finish"] = ch.choices[0].finish_reason
                     d["reasoning"] = getattr(x, "reasoning_content", None) or getattr(x, "reasoning", None)  # whichever the provider sends
                     d["content"] = x.content
+                    if ((getattr(x, "model_extra", None) or {}).get("extra_content") or {}).get("google", {}).get("thought"):  # Gemini sends its thinking as content, flagged only by this extra field
+                        d["reasoning"], d["content"] = (x.content or "").removeprefix("<thought>"), None
+                    done = done or ch.choices[0].finish_reason is not None
                     d["tools"] = [{"index": t.index, "id": t.id or "", "name": t.function.name or "", "args": t.function.arguments or "", "extra": getattr(t, "model_extra", None) or {}} for t in x.tool_calls or []]
                 yield d
         finally:
             await s.close()  # also when the caller stops early: frees llama-server's slot
+        if not done:  # Gemini can end the stream with no finish_reason: a cut reply, not a finished one
+            raise report("the provider ended the reply before finishing")
         LAST["error"] = None  # a reply that ran to its end
     except APIStatusError as e:  # 400 context length, 429, 5xx...: the provider's own message, no retry
         raise fail(e) from None
