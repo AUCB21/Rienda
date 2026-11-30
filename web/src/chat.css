@@ -14,12 +14,12 @@
 .activity::after{content:'';position:absolute;top:0;bottom:0;left:0;width:35%;background:var(--t-3);animation:sweep 1.2s var(--eio) infinite}
 .msgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2rem var(--pad) 1.5rem}
 .thread{width:var(--col);margin-inline:auto;display:flex;flex-direction:column;gap:1.75rem;min-width:0}
-.u-wrap{align-self:flex-end;max-width:min(80%,44rem);min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;animation:rise var(--d-enter) var(--eo) both}
+.u-wrap{align-self:flex-end;max-width:min(80%,44rem);min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:.375rem}
 .u{background:var(--raised);border:1px solid var(--edge);padding:.75rem 1rem;border-radius:var(--r-xl) var(--r-xl) var(--r-xs) var(--r-xl);color:var(--ink-hi);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;max-width:100%}
 .q-row{display:flex;align-items:center;gap:.5rem;min-height:2rem;padding-left:.5rem;border-radius:var(--r-sm);color:var(--t-2);font-size:.8125rem;transition:background var(--d-hover) var(--eo)}
 @media (hover:hover){.q-row:hover{background:var(--fill)}}
 .u.is-q{color:var(--muted);border-style:dashed;background:none}
-.ai{display:flex;flex-direction:column;gap:.75rem;min-width:0;animation:rise var(--d-enter) var(--eo) both}
+.ai{display:flex;flex-direction:column;gap:.75rem;min-width:0}
 .ai-nar{font-size:.8125rem;line-height:1.5;color:var(--muted)}
 .ai-nar.is-warn{color:var(--warn-t)}
 .srcs{display:flex;flex-wrap:wrap;gap:.25rem .75rem;font:.75rem var(--mono);color:var(--muted)}
@@ -41,7 +41,7 @@
 .think-b{margin:.25rem 0 .25rem 1.5rem;padding:.5rem .75rem;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line);color:var(--t-2);font-size:.8125rem;line-height:1.25rem;white-space:pre-wrap;overflow-wrap:anywhere;max-height:calc(6lh + 1rem + 2px);overflow-y:auto}  /* 6 lines, then it scrolls (it follows the stream) */
 
 /* tool activity */
-.grp{min-width:0;animation:rise var(--d-enter) var(--eo) both}
+.grp{min-width:0}
 .grp-h{max-width:100%}
 .grp-ic{color:var(--t-3)}
 .grp-s{display:flex;gap:.5rem;min-width:0;overflow:hidden;white-space:nowrap}
@@ -126,7 +126,7 @@ h2.mh{font-size:1.4667em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /*
 .tag-ok{color:var(--ok)}
 
 /* empty state */
-.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.875rem;padding:clamp(3rem,14dvh,9rem) 0 1.5rem;animation:rise var(--d-enter) var(--eo) both}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.875rem;padding:clamp(3rem,14dvh,9rem) 0 1.5rem}
 .empty h2{margin:.375rem 0 0;font-size:1.625rem;font-weight:500}
 .empty h2 .ic{width:1.5rem;height:1.5rem;margin-right:.625rem;vertical-align:-.2em;color:var(--t-3)}  /* the app's prompt glyph inline with the text, not boxed above it: on a phone it stays on the first line when the heading wraps */
 .empty p{margin:0;max-width:30rem;color:var(--muted);text-wrap:pretty}
@@ -171,7 +171,7 @@ h2.mh{font-size:1.4667em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /*
 .pop-d{min-width:0;flex:1 1 0;margin-left:auto;text-align:right;color:var(--muted);font-size:.75rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* drag and drop */
-.drop{position:absolute;inset:.75rem;z-index:20;display:grid;place-items:center;border:2px dashed var(--accent-t);border-radius:var(--r-xl);background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(.375rem);pointer-events:none;animation:fade .2s both}
+.drop{position:absolute;inset:.75rem;z-index:20;display:grid;place-items:center;border:2px dashed var(--accent-t);border-radius:var(--r-xl);background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(.375rem);pointer-events:none;animation:fade var(--d-hover) both}
 .drop-in{display:flex;flex-direction:column;align-items:center;gap:.75rem;text-align:center;animation:pop var(--d-enter) var(--eo) both}
 .drop-ic{display:grid;place-items:center;width:3.5rem;height:3.5rem;border-radius:var(--r-lg);background:var(--raised);border:1px solid var(--line);color:var(--ink2)}
 .drop-ic .ic{width:1.5rem;height:1.5rem}
@@ -183,5 +183,5 @@ h2.mh{font-size:1.4667em}h3.mh{font-size:1.2em}.mh:first-child{margin-top:0}  /*
 .foot-msg{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}  /* long status truncates instead of wrapping Run to a new line */
 .md-live>div{display:contents}  /* streamed answer: markdown renders live; the caret follows the last line */
 @media (min-width:2000px){.md,.u{font-size:1rem}.md .mtable{font-size:.9375rem}}  /* wider than 1080p (1920): answers and questions 16px, tables 15px; 1080p keeps 15/14 */
-.grp>.acc .ai{padding:.25rem 0 .25rem 1rem;animation:none}  /* folded step ladder: its list sits indented under the header */
+.grp>.acc .ai{padding:.25rem 0 .25rem 1rem}  /* folded step ladder: its list sits indented under the header */
 .ask-w{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:.75rem var(--mono)}  /* the call and its folder, next to "Allow this?" */

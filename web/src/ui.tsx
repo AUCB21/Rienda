@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { EASE, OPEN } from "./motion";
+import { EASE, HOVER } from "./motion";
 
 // runs a change inside a view transition. cls goes on <html> for the transition's length, so CSS can name elements or restyle the snapshots only then. Without support: just runs it
 export const vtRaw = (f: () => void | Promise<void>, cls?: string) => {
@@ -28,7 +28,7 @@ export function Tip() {
       el.textContent = (e as Event & { source: HTMLElement }).source.dataset.tip ?? "";
       if (was) requestAnimationFrame(() => {
         const now = el.getBoundingClientRect();
-        el.animate({ translate: [`${was.left - now.left}px ${was.top - now.top}px`, "0 0"] }, { duration: OPEN.duration * 1000, easing: `cubic-bezier(${EASE})` });
+        el.animate({ translate: [`${was.left - now.left}px ${was.top - now.top}px`, "0 0"] }, { duration: HOVER.duration * 1000, easing: `cubic-bezier(${EASE})` });
       });
     };
     el.addEventListener("interest", f);

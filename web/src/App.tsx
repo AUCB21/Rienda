@@ -1,4 +1,4 @@
-import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, ViewTransition, startTransition, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { get, Budget, FileItem, post, Ev, Item, Live, Metrics, ModelList, Pair, Queued, Status } from "./api";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
@@ -74,7 +74,7 @@ export default function App() {
     disarm();
     const r = await post("/api/chat", { id });
     if (id === null && !streaming.current.has(r.chat)) project ? localStorage.setItem("project:" + r.chat, project) : localStorage.removeItem("project:" + r.chat);
-    startTransition(() => { setChat(r.chat); setPairs(r.pairs); });  // a transition: the <ViewTransition> around Chat crossfades the switch (streaming updates stay outside)
+    setChat(r.chat); setPairs(r.pairs);  // a chat switch is instant: no transition
     if (!L.current.running) setLive(null);
     refresh();
     return r.chat as string;
@@ -370,12 +370,12 @@ export default function App() {
         projectOf={projectOf} onNewIn={pick(newChatIn)} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag to resize, double-click to reset" {...resizer("side", 14, 1)} />}
       {route && <Settings s={s} ml={ml} onSaved={onSaved} refresh={refresh} onSide={flip} sideOpen={!collapsed} />}
-      <ViewTransition default="vt-swap"><Chat ml={ml} onSaved={onSaved} refresh={refresh} s={s} hidden={!!route} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
+      <Chat ml={ml} onSaved={onSaved} refresh={refresh} s={s} hidden={!!route} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onFile={openFile}
           metrics={running && live?.chat === chat ? metrics : null} onClear={clear} busy={busy}
           onUndo={(project, ref) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message))}
-          sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} /></ViewTransition>
+          sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} />
       <div hidden={!!route} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on Settings, kept mounted */}
       <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag to resize, double-click to reset" {...resizer("rail", 16, -1)} />
       <RightPanel open={rail} idle={narrow && !rail} s={s} files={files} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />

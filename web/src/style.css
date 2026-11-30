@@ -17,8 +17,8 @@
         --bad-t:oklch(.777 .13 20.5); --warn-t:color-mix(in srgb,var(--warn),white 30%); --ok-t:color-mix(in srgb,var(--ok),white 30%);
         --scrim:rgba(3,4,7,.7); --shadow:rgba(0,0,0,.6);
         --eo:cubic-bezier(.22,1,.36,1); --eio:cubic-bezier(.65,0,.35,1);
-        --d-press:.1s; --d-hover:.15s; --d-close:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.4s;
-        --spring:linear(0, 0.025, 0.087, 0.174, 0.275, 0.38, 0.484, 0.582, 0.672, 0.751, 0.819, 0.876, 0.922, 0.959, 0.987, 1.007, 1.022, 1.031, 1.036, 1.038, 1.038, 1.036, 1.033, 1.029, 1.025, 1.021, 1.017, 1.014, 1.01, 1.008, 1.005, 1.004, 1);  /* damped spring, zeta .72, 3.8% overshoot: toggles, press release, opens only */
+        --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.24s; --d-flash:1.4s;  /* press and every close 100ms, menu open 150ms, dialog and switch spring 240ms; see the motion map (ui-plan 2.6) */
+        --spring:linear(0, .017, .062, .124, .197, .274, .352, .428, .5, .567, .628, .683, .732, .775, .813, .845, .873, .897, .917, .933, .947, .959, .968, .976, .982, .987, .991, .994, .996, .998, .999, 1, 1);  /* damping .9, ~0 overshoot, 240ms (--d-spring): only the dialog scale and the switch knob */
         --rel:var(--d-press) ease-out;  /* a pressable's scale timing: 100ms in and out, no spring */
         --h-s:28px; --h-m:32px; --t-hi:var(--ink-hi); --t:var(--ink); --t-2:var(--ink2); --t-3:var(--muted);  /* control heights and the four text roles (aliases) */
         --sq:1; --r-xs:calc(4px * var(--sq)); --r-sm:calc(6px * var(--sq)); --r-md:calc(8px * var(--sq)); --r-lg:calc(12px * var(--sq)); --r-xl:calc(16px * var(--sq)); --r-pill:999px;  /* radius scale; --sq grows the radii where squircle corners exist (below) */
@@ -215,7 +215,7 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .chat-rename { flex:1; height:var(--h-m); margin-right:.25rem; padding:0 .5rem; font-size:.8125rem }
 .menu { position:fixed; inset:auto; margin:0; color:var(--ink); z-index:70; min-width:13rem; padding:.25rem; background:var(--raised); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 1rem 2rem -.5rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
 .menu:not(:popover-open) { opacity:0; scale:.97 }
-.menu:popover-open { transition:opacity var(--d-open) var(--eo), scale var(--d-spring) var(--spring), display var(--d-open) allow-discrete, overlay var(--d-open) allow-discrete }
+.menu:popover-open { transition:opacity var(--d-menu) var(--eo), scale var(--d-menu) var(--eo), display var(--d-menu) allow-discrete, overlay var(--d-menu) allow-discrete }
 @starting-style { .menu:popover-open { opacity:0; scale:.97 } }
 .cm-i { display:flex; align-items:center; justify-content:space-between; gap:1rem; width:100%; min-height:2rem; padding:0 .625rem; border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .3125rem)); background:none; color:var(--ink2); font:inherit; font-size:.8125rem; text-align:left; white-space:nowrap; cursor:pointer }
 .cm-i:focus-visible { background:var(--fill-3); color:var(--ink-hi); outline:0 }
@@ -274,10 +274,11 @@ img.shot { display:block; width:100%; cursor:zoom-in }
 
 /* ---------- dialogs (settings, preview, lightbox) ---------- */
 dialog.modal { padding:0; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel); color:inherit; width:min(800px,92dvw); max-width:none; max-height:88dvh; box-shadow:0 2rem 4rem -1rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
-dialog.modal:not([open]) { opacity:0; scale:.96 }
-dialog.modal[open] { display:flex; flex-direction:column; transition:opacity var(--d-open) var(--eo), scale var(--d-spring) var(--spring), display var(--d-open) allow-discrete, overlay var(--d-open) allow-discrete }
-@starting-style { dialog.modal[open] { opacity:0; scale:.96 } }
+dialog.modal:not([open]) { opacity:0; scale:.97 }
+dialog.modal[open] { display:flex; flex-direction:column; transition:opacity var(--d-spring) var(--eo), scale var(--d-spring) var(--spring), display var(--d-spring) allow-discrete, overlay var(--d-spring) allow-discrete }
+@starting-style { dialog.modal[open] { opacity:0; scale:.97 } }
 dialog.modal::backdrop { background:var(--scrim); backdrop-filter:blur(4px); transition:background-color var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
+dialog.modal[open]::backdrop { transition:background-color var(--d-spring) var(--eo), display var(--d-spring) allow-discrete, overlay var(--d-spring) allow-discrete }
 dialog.modal:not([open])::backdrop { background-color:transparent }
 @starting-style { dialog.modal[open]::backdrop { background-color:transparent } }
 .modal.small { width:min(520px,92dvw); max-height:80dvh }
@@ -304,16 +305,16 @@ legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem
 .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
 .chip button { min-width:1.5rem; min-height:1.5rem }
 .chip .iconbtn { width:1.5rem; height:1.5rem }
-.sw { --on:var(--sw-on,var(--t-2)); --off:var(--line-ui); --p:0; --s:0px; --st:2px; --sa:1; --sp:.24s linear(0, .017, .062, .124, .197, .274, .352, .428, .5, .567, .628, .683, .732, .775, .813, .845, .873, .897, .917, .933, .947, .959, .968, .976, .982, .987, .991, .994, .996, .998, .999, 1, 1);  /* the spring: damping .9, 240ms */
+.sw { --on:var(--sw-on,var(--t-2)); --off:var(--line-ui); --p:0; --s:0px; --st:2px; --sa:1;
   position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); box-shadow:inset 0 1px 2px rgb(0 0 0/calc(.4*var(--sa))), inset 0 0 0 .5px rgb(0 0 0/calc(.3*var(--sa)));
-  transition:background var(--sp), box-shadow var(--sp) }
+  transition:background var(--d-hover) var(--eo), box-shadow var(--d-hover) var(--eo) }
 :root[data-theme="light"] .sw { --sa:.45 }
 .sw[aria-checked=true] { --p:1; background:var(--on) }
 @media (hover: hover) { .sw:hover:not(:disabled) { background:color-mix(in srgb,var(--off),var(--t-hi) 16%) } .sw[aria-checked=true]:hover:not(:disabled) { background:color-mix(in srgb,var(--on),var(--t-hi) 14%) } }
 .sw:active:not(:disabled) { --s:var(--st) }
 .sw i { position:absolute; top:2px; left:2px; width:calc(16px + var(--s)); height:16px; border-radius:50%; pointer-events:none; background:linear-gradient(#fff,#e8e9ee); box-shadow:0 0 0 .5px rgb(0 0 0/calc(.45*var(--sa))), 0 1px 1px rgb(0 0 0/calc(.3*var(--sa))), 0 2px 5px rgb(0 0 0/calc(.4*var(--sa))), inset 0 1px 0 #fff;
-  translate:calc(var(--p) * (16px - var(--s))) 0; transition:translate var(--sp), width var(--sp) }
-.sw i::after { content:""; position:absolute; inset:3px; background:color-mix(in oklch,var(--on) 55%,black); opacity:0; scale:.4; transition:opacity var(--sp), scale var(--sp);
+  translate:calc(var(--p) * (16px - var(--s))) 0; transition:translate var(--d-spring) var(--spring), width var(--d-spring) var(--spring) }
+.sw i::after { content:""; position:absolute; inset:3px; background:color-mix(in oklch,var(--on) 55%,black); opacity:0; scale:.4; transition:opacity var(--d-hover) var(--eo), scale var(--d-spring) var(--spring);
   -webkit-mask:var(--ck) center/contain no-repeat; mask:var(--ck) center/contain no-repeat;
   --ck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") }
 .sw[aria-checked=true] i::after { opacity:1; scale:1 }
@@ -337,7 +338,7 @@ legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem
 .sfind { position:relative; display:flex; align-items:center } .sfind .ic-s { position:absolute; left:.625rem; color:var(--t-3); pointer-events:none } .sfind input { padding-left:2rem } .sfind input:focus-visible { outline-offset:-1px }  /* the ring sits on the field's own edge: an outside ring is wider than the field and the nav column clips it */
 .opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:.375rem; white-space:normal; cursor:pointer } .opt-pg { font-size:.75rem; color:var(--t-3) }
 @media (hover: hover) { .opt:hover { color:var(--t-hi) } }
-.flash { animation:flash 1.4s var(--eo) } @keyframes flash { from { background:var(--fill-2) } to { background:transparent } }
+.flash { animation:flash var(--d-flash) var(--eo) } @keyframes flash { from { background:var(--fill-2) } to { background:transparent } }
 .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) 3rem }
 .spane-in { max-width:46rem; margin-inline:auto }
 .spane-in > .fset:first-child { margin-top:1rem }
@@ -394,9 +395,9 @@ body:has(#tip:popover-open) [interestfor] { interest-delay-start:0s }  /* while 
   transition:opacity var(--d-hover) var(--eo), translate var(--d-hover) var(--eo), display var(--d-hover) allow-discrete, overlay var(--d-hover) allow-discrete }
 #tip:not(:popover-open) { opacity:0; translate:0 2px }
 @starting-style { #tip:popover-open { opacity:0; translate:0 2px } }
-.glow{position:fixed;left:0;top:0;z-index:60;width:16rem;height:16rem;margin:-8rem 0 0 -8rem;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--accent-t) 14%,transparent) 0%,transparent 62%);mix-blend-mode:screen;opacity:0;transition:opacity .3s;will-change:transform}  /* pointer halo: shows where the cursor is (the user asked to keep it) */
+.glow{position:fixed;left:0;top:0;z-index:60;width:16rem;height:16rem;margin:-8rem 0 0 -8rem;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--accent-t) 14%,transparent) 0%,transparent 62%);mix-blend-mode:screen;opacity:0;transition:opacity var(--d-enter) var(--eo);will-change:transform}  /* pointer halo: shows where the cursor is (the user asked to keep it) */
 .resizer{position:relative;z-index:6;flex:none;width:.5rem;margin:0 -.5rem 0 0;padding:0;border:0;background:none;cursor:col-resize;touch-action:none}  /* sits right of the border, off the scrollbars on its left (sidebar, chat) */
-.resizer::after{content:'';position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:transparent;transition:background .15s ease .1s}
+.resizer::after{content:'';position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:transparent;transition:background var(--d-hover) var(--eo) var(--d-press)}
 .resizer:focus-visible::after,.resizer.is-drag::after{background:var(--accent-t)}
 @media (hover:hover){.resizer:hover::after{background:var(--accent-t)}}
 .resizer:focus-visible{outline:0}
@@ -426,9 +427,9 @@ body:has(#tip:popover-open) [interestfor] { interest-delay-start:0s }  /* while 
   .ctl { max-width:none; align-items:flex-start }
   /* the sidebar is a left drawer: collapsed = gone */
   .side.collapsed { display:none }
-  .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:1rem 0 2rem -1rem var(--shadow); animation:drawer .3s var(--eo) }
+  .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:1rem 0 2rem -1rem var(--shadow); animation:drawer var(--d-enter) var(--eo) }
 }
-/* view transitions (theme, Settings routes, chat switch, sidebar collapse): the root crossfade uses the shared duration and easing */
+/* view transitions (theme, Settings routes, sidebar collapse; a chat switch is instant): the root crossfade uses the shared duration and easing */
 ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration:var(--d-open); animation-timing-function:var(--eo) }
 /* sidebar collapse (html.vt-side, set by vt() for the transition only): side, rail and the page are named groups, so the chat text isn't in the root snapshot.
    Snapshots keep their size while the group resizes (no stretch); the page shows only its new snapshot, pinned top-center, so the text never shows twice */
@@ -439,23 +440,27 @@ html.vt-side .main:not([hidden]) { view-transition-name:main }  /* Chat's <main>
 ::view-transition-old(rail), ::view-transition-new(rail) { height:100%; object-fit:none; object-position:right top }
 ::view-transition-old(main) { display:none }
 ::view-transition-new(main) { animation:none; height:100%; object-fit:none; object-position:center top }
-/* content swaps (Settings routes via html.vt-swap, chat switch via <ViewTransition default="vt-swap">): fade through, the old view out then the new one in, no overlap */
+/* content swaps (Settings routes via html.vt-swap): fade through, the old view out then the new one in, no overlap */
 @keyframes vt-out { to { opacity:0 } }
 @keyframes vt-in { from { opacity:0 } }
-html.vt-swap::view-transition-old(root), ::view-transition-old(.vt-swap) { animation:vt-out calc(var(--d-open) * .4) var(--eo) both; mix-blend-mode:normal }
-html.vt-swap::view-transition-new(root), ::view-transition-new(.vt-swap) { animation:vt-in calc(var(--d-open) * .6) calc(var(--d-open) * .4) var(--eo) both; mix-blend-mode:normal }
-@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important } }
-/* reduced motion: the loading bar stays visible but still (the seconds counter shows progress), nothing slides */
+html.vt-swap::view-transition-old(root) { animation:vt-out calc(var(--d-open) * .4) var(--eo) both; mix-blend-mode:normal }
+html.vt-swap::view-transition-new(root) { animation:vt-in calc(var(--d-open) * .6) calc(var(--d-open) * .4) var(--eo) both; mix-blend-mode:normal }
+/* reduced motion, one rule set: no transforms, slides, scale, blur or view transitions; transitions shrink to 100ms opacity/colour fades; the live loops become a slow opacity pulse so "busy" stays visible */
+@keyframes pulse { 50% { opacity:.35 } }
 @media (prefers-reduced-motion:reduce) {
-  *, *::before, *::after { animation:none !important; transition:none !important }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important }
+  *, *::before, *::after, ::backdrop { animation:none !important; transition:opacity var(--d-press) linear, color var(--d-press) linear, background-color var(--d-press) linear, border-color var(--d-press) linear !important }
+  .spin, .caret, .is-loading .dot, .activity::after, .wait-chip .dot { animation:pulse 2s ease-in-out infinite !important }
+  .activity::after { width:100% }
   .glow { display:none }
   .swt-out { display:none }
+  .sw { --st:0px }
   :is(button, a.btn, .iconbtn, .btn-s, .run, .jump):active { scale:none !important }
   @supports (animation-timeline: scroll()) { .side-mid, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
 }
 /* right panel: tabs, meters, key-value rows */
 .tabs { display:flex; gap:.25rem; padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
-.tab { flex:1; justify-content:center; min-height:var(--h-m); padding:0 .5rem; border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:background var(--d-open) var(--eo), color var(--d-open) var(--eo) }
+.tab { flex:1; justify-content:center; min-height:var(--h-m); padding:0 .5rem; border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
 @media (hover: hover) { .tab:hover { color:var(--t-hi) } }
 .tab[aria-selected=true], .tab[aria-pressed=true] { color:var(--t-hi) }
 .tab { position:relative }
