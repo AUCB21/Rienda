@@ -247,7 +247,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `md.tsx` | 104 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
 | `Dialog.tsx` | 76 | Icons, native `<dialog>` wrapper, `CopyBtn` |
 | `Preview.tsx`, `api.ts` | 27, 75 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
-| `ui.tsx` | 59 | `IconButton`, `IconSwap`, `SwapText`, `Switch`, `tip()` + `Tip` (tooltips), `vt()` (view transitions) |
+| `ui.tsx` | 61 | `IconButton`, `IconSwap`, `SwapText`, `Switch`, `tip()` + `Tip` (tooltips), `vt()` (view transitions; one skipped by a newer one is expected, not an error) |
 | `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens, `TabHl` (the sliding tab pill); the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
 | `style.css`, `chat.css` | 482, 187 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
 
@@ -270,7 +270,7 @@ Data flow:
 
 After editing `web/src`, run `npm run build` in `web/`: the backend serves `web/dist`.
 
-### UI design system (as built, v1.3.62)
+### UI design system (as built, v1.3.66)
 
 Direction: a private coding agent on your own GPU. Exact, quiet, a little mechanical; a workbench at night (terminal logs,
 instrument readouts, a status LED). Chrome stays quiet: a control is text or an icon whose color does the work, and a
@@ -572,7 +572,7 @@ forever after quit, and the next launch then started a second backend.
 - **Key rule:** handle doubts with the user, never assume. If something is unclear, ask rather than redo.
 
 UI run (2026-11-28 to 11-30): a redesign of the web UI around one catalog of controls and rows (see the design system above).
-- Phases 1-6 are merged on `main` as v1.3.40-v1.3.62: primitives and the Switch, the sidebar, the chat column, the activity rail, Settings (one centered block, rail hidden, Search settings, icon + text actions), and the motion map. Phase 7, the docs pass, is v1.3.63-v1.3.65.
+- Phases 1-6 are merged on `main` as v1.3.40-v1.3.62: primitives and the Switch, the sidebar, the chat column, the activity rail, Settings (one centered block, rail hidden, Search settings, icon + text actions), and the motion map. Phase 7, the docs pass, is v1.3.63-v1.3.66.
 - The maintainer judges the feel of the motion by hand and runs an outside audit at the end; v1.4.0 closes the run on their OK.
 - Tested by build, before/after screenshots in both themes, and the browser console. Model and SearXNG start/stop states and the approval card (Allow once / Always allow / Deny) were exercised against fakes only; a real approval click is still untried.
 - The working plan and the specimen sheet are kept privately by the maintainer, not in this repo.
