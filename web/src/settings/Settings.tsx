@@ -17,7 +17,8 @@ const PAGES = [["general", "General"], ["model", "Model"], ["providers", "Provid
 
 // the full page that replaces the chat column at #settings/<page>[/<anchor>]; the sidebar stays
 export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: { s: Status; ml?: ModelList; onSaved: () => void; refresh: () => void; onSide: () => void; sideOpen: boolean }) {
-  const [id, at] = settingsRoute(useHash()) ?? [];
+  const route = settingsRoute(useHash());
+  const [id, at] = route ?? [];
   const [d, setD] = useState<Data>();
   const [err, setErr] = useState({ k: "", m: "" });  // the last error and the control (key) that caused it
   const [note, setNote] = useState("");  // "Saved", for screen readers
@@ -36,7 +37,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
   const mode = d?.agent.mode ?? s.mode;
   const pages = PAGES.filter(([k]) => mode !== "remote" || (k !== "limits" && k !== "tuning"));  // the small-model limits don't apply to Remote
   const cur = pages.find(([k]) => k === id)?.[0] ?? pages[0][0];
-  useEffect(() => { if (cur !== id) go(cur); }, [cur, id]);  // an unknown or hidden page (reload in Remote at #settings/limits)
+  useEffect(() => { if (route && cur !== id) go(cur); }, [cur, id]);  // an unknown or hidden page (reload in Remote at #settings/limits). Not once the hash has left Settings: this component renders once more with the new hash before it unmounts, and go() would write #settings/general back
 
   const save = async (k: string, body: object) => {  // the server answers {ok} or {error}; true when saved
     const r = await post("/api/settings", body).catch((x: Error) => ({ ok: false, error: x.message }));  // a refused value (400) shows inline

@@ -320,9 +320,10 @@ legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem
 .nf { display:flex; flex-direction:column; gap:.25rem; min-width:0 } .nf input { flex:none; width:100%; max-width:10rem } .nf .muted { font-size:.75rem }
 .ctl [role=status] { max-width:100%; font-size:.75rem; text-align:right; overflow-wrap:anywhere }
 /* settings page: the left nav and the page, in the chat column; at <=40em the nav is a select */
-.spage .top { flex-wrap:nowrap }
-.sbody { flex:1; min-height:0; display:flex }
-.snav { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:.125rem; padding:1rem .625rem; border-right:1px solid var(--line2); overflow-y:auto }
+.spage { --sw:62.5rem }  /* nav and page are one block of this width, centered; the header's content lines up with its left edge */
+.spage .top { flex-wrap:nowrap; padding-inline:max(var(--pad), calc((100% - var(--sw)) / 2)) }
+.sbody { flex:1; min-height:0; display:flex; width:100%; max-width:var(--sw); margin-inline:auto }
+.snav { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:.125rem; padding:1rem .625rem 1rem 0; border-right:1px solid var(--line2); overflow-y:auto }
 .snav [aria-current=page] { background:var(--fill-2) }  /* the current page: the sidebar's selected-chat marker (fill + 2px bar, shared above) */
 .snav .nav-i:focus-visible { outline-offset:-2px }
 .snav-sel { display:none }
