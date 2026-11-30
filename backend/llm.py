@@ -196,7 +196,7 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped):
                     x = ch.choices[0].delta
                     d["finish"] = ch.choices[0].finish_reason
                     d["reasoning"] = getattr(x, "reasoning_content", None) or getattr(x, "reasoning", None)  # whichever the provider sends
-                    d["content"] = x.content
+                    d["content"] = x.content and x.content.removeprefix("</thought>")  # Gemini's first answer chunk opens with the closing tag
                     if ((getattr(x, "model_extra", None) or {}).get("extra_content") or {}).get("google", {}).get("thought"):  # Gemini sends its thinking as content, flagged only by this extra field
                         d["reasoning"], d["content"] = (x.content or "").removeprefix("<thought>"), None
                     done = done or ch.choices[0].finish_reason is not None

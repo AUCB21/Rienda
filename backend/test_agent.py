@@ -1213,7 +1213,7 @@ assert llm.RATIO == {"calib-1": 120 / llm.size(m21, None)} and llm.count(ao, m21
 asyncio.run(deltas(Fake21([chunk(finish="stop"), usage21(60, 1)]), ao, m21, [], False, 9, False))
 assert llm.RATIO["calib-1"] == 60 / chars  # recalibrated after every call
 gem = lambda text: NS(choices=[NS(delta=NS(content=text, tool_calls=None, model_extra={"extra_content": {"google": {"thought": True}}}), finish_reason=None)])  # Gemini: thinking arrives as content flagged only by this extra field
-ds = asyncio.run(deltas(Fake21([gem("<thought>hm"), gem(" ok"), chunk(text="ans")]), ao, m21, [], False, 99, False))
+ds = asyncio.run(deltas(Fake21([gem("<thought>hm"), gem(" ok"), chunk(text="</thought>ans")]), ao, m21, [], False, 99, False))
 assert [(d["reasoning"], d["content"]) for d in ds[:2]] == [("hm", None), (" ok", None)] and ds[2]["content"] == "ans" and ds[2]["reasoning"] is None
 try: asyncio.run(deltas(Fake21([gem("cut")]), ao, m21, [], False, 99, False)); raise SystemExit("a stream with no finish_reason must fail")  # a cut reply
 except llm.ProviderError as e: assert "ended the reply before finishing" in str(e) and llm.LAST["error"] == str(e)
