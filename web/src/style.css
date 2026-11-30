@@ -129,11 +129,12 @@ button.primary, .run { background:var(--accent); color:var(--on-accent) }
 .pk[aria-expanded=true] .chev { transform:rotate(180deg) }
 .btn-s { flex:none; min-height:var(--h-s); padding-inline:.5rem; border-radius:var(--r-sm); font-size:.75rem }
 input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:var(--r-md); padding:.4rem .6rem; background:var(--bg) }
+input:not([type=radio], [type=checkbox]), select { height:var(--h-m); padding-block:0; font-size:.8125rem }  /* fields are M 32; the textarea keeps its own height */
 ::placeholder { color:var(--ink3); opacity:1 }  /* the browser's #757575 is 4.3:1 on the light background; --ink3 is above 4.5:1 in both themes */
 .spane p, .spane .muted { text-wrap:pretty }
 input:not([type=checkbox]) { flex:1; min-width:0 }
 textarea { width:100%; resize:vertical }
-select { font-size:.8125rem; padding:.2rem .4rem; max-width:50% }
+select { padding-inline:.4rem; max-width:50% }
 pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:auto; background:var(--sunken); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--ink2); font:.75rem/1.5 var(--mono) }
 .copy { position:absolute; top:.375rem; right:.375rem; font-size:.6875rem; padding:0 .625rem; min-height:1.5rem }
 
@@ -150,8 +151,8 @@ pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:a
 .mark .ic { width:1rem; height:1rem }
 .brand-name { flex:1; min-width:0; font-weight:500; font-size:.9375rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .nav { display:flex; flex-direction:column; gap:.125rem; width:100% }
-.nav-i { position:relative; display:flex; align-items:center; gap:.5rem; width:100%; min-width:0; min-height:var(--h-m); padding:0 .5rem; white-space:nowrap; border:0; border-radius:var(--r-md); background:none; color:var(--t-2); font:400 .8125rem/1.3 var(--sans); text-align:left; cursor:pointer; transition:color var(--d-hover) var(--eo) }
-@media (hover: hover) { button.nav-i:hover, .nav-search:hover { color:var(--t-hi) } }
+.nav-i { text-decoration:none; position:relative; display:flex; align-items:center; gap:.5rem; width:100%; min-width:0; min-height:var(--h-m); padding:0 .5rem; white-space:nowrap; border:0; border-radius:var(--r-md); background:none; color:var(--t-2); font:400 .8125rem/1.3 var(--sans); text-align:left; cursor:pointer; transition:color var(--d-hover) var(--eo) }
+@media (hover: hover) { :is(button, a).nav-i:hover, .nav-search:hover { color:var(--t-hi) } }
 .nav-i > .ic { color:var(--t-3) }
 .side.collapsed .nav-i { width:2.75rem; padding:0; justify-content:center }
 .nav-new { color:var(--t-hi) }
@@ -234,8 +235,8 @@ button.stop:not(.btn-ic) { background:color-mix(in srgb,var(--bad) 12%,transpare
 .side-mid { flex:1; min-height:0; width:calc(100% + 1.25rem); margin-inline:-.625rem; padding-inline:.625rem; display:flex; flex-direction:column; gap:.125rem; overflow-x:hidden; overflow-y:auto }  /* only the chat list scrolls; the brand, nav and footer stay put */
 .side-foot { display:flex; align-items:center; gap:.25rem; width:100%; padding-top:.75rem }
 .side.collapsed .side-foot { flex-direction:column }
-.settings.is-active { color:var(--t-hi) }
-.settings.is-active::before, .chat.is-active::before { content:''; position:absolute; left:0; top:6px; bottom:6px; width:2px; border-radius:1px; background:var(--accent) }  /* the current page: a bar, no fill (owner 11-28) */
+.settings.is-active, .snav [aria-current=page] { color:var(--t-hi) }
+.settings.is-active::before, .chat.is-active::before, .snav [aria-current=page]::before { content:''; position:absolute; left:0; top:6px; bottom:6px; width:2px; border-radius:1px; background:var(--accent) }  /* the current page: a bar, no fill (owner 11-28) */
 .side .list { gap:.125rem }
 
 /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
@@ -283,7 +284,7 @@ dialog.modal:not([open])::backdrop { background-color:transparent }
 .mbody .foot { position:sticky; bottom:-1.25rem; margin:1rem 0 -1.25rem; padding:.75rem 0 1.25rem; background:var(--panel); border-top:1px solid var(--line) }  /* Save stays in view; the negative offset eats .mbody's bottom padding */
 .fset > .muted + textarea { margin-top:.5rem }
 .item { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.75rem 0; border-top:1px solid var(--line) }
-legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem }
+legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem } :is(.item, .nf) b { font-size:.8125rem; font-weight:500 }
 .ctl { display:flex; flex-direction:column; align-items:flex-end; gap:.5rem; max-width:50% } .ctl input[type=number] { width:110px; flex:none }
 .error:empty { display:none } .reset { margin-left:.5rem; min-height:0; padding:0; font:400 .75rem var(--sans); color:var(--link); text-decoration:underline } @media (hover: hover) { .reset:hover { color:var(--link-hi) } }
 .shot-btn { display:block; width:100%; padding:0; border-radius:0 } .shot-btn:focus-visible { outline-offset:-2px }
@@ -326,10 +327,8 @@ a.btn[aria-disabled=true] { pointer-events:none }
 .spage .top { flex-wrap:nowrap }
 .sbody { flex:1; min-height:0; display:flex }
 .snav { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:.125rem; padding:1rem .625rem; border-right:1px solid var(--line2); overflow-y:auto }
-.snav a { display:flex; align-items:center; min-height:2.25rem; padding:0 .75rem; border-radius:var(--r-md); color:var(--ink2); font-size:.8125rem; text-decoration:none }
-@media (hover: hover) { .snav a:hover { background:var(--fill); color:var(--ink-hi) } }
-.snav a[aria-current=page] { background:var(--fill-2); color:var(--ink-hi) }
-.snav a:focus-visible { outline-offset:-2px }
+.snav [aria-current=page] { background:var(--fill-2) }  /* the current page: the sidebar's selected-chat marker (fill + 2px bar, shared above) */
+.snav .nav-i:focus-visible { outline-offset:-2px }
 .snav-sel { display:none }
 .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) 3rem }
 .spane-in { max-width:46rem; margin-inline:auto }
@@ -413,7 +412,7 @@ body:has(#tip:popover-open) [interestfor] { interest-delay-start:0s }  /* while 
   .mode, .mode-err { order:9; flex:1 1 100%; max-width:none }  /* the mode indicator takes a row of its own */
   .sbody { flex-direction:column }
   .snav { display:none }
-  .snav-sel { display:block; max-width:none; min-height:2.5rem; margin:.75rem var(--pad) 0; font-size:.9375rem }
+  .snav-sel { display:block; max-width:none; margin:.75rem var(--pad) 0 }
   .item { flex-direction:column; align-items:stretch }
   .ctl { max-width:none; align-items:flex-start }
   /* the sidebar is a left drawer: collapsed = gone */

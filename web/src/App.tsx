@@ -376,8 +376,10 @@ export default function App() {
           metrics={running && live?.chat === chat ? metrics : null} onClear={clear} busy={busy}
           onUndo={(project, ref) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message))}
           sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} /></ViewTransition>
+      <div hidden={!!route} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on Settings, kept mounted */}
       <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag to resize, double-click to reset" {...resizer("rail", 16, -1)} />
       <RightPanel open={rail} idle={narrow && !rail} s={s} files={files} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
+      </div>
       <Tip />
       {open && <div className="scrim" onClick={close} />}
       {preview && <Preview {...preview} onClose={() => setPreview(null)} />}

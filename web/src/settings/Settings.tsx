@@ -58,12 +58,12 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
     <main className="main spage">
       <header className="top">
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><SidebarIcon /></IconButton>
-        <button onClick={closeSettings}><ArrowLeft className="ic-s" />Back to chat</button>
+        <button className="btn-s" onClick={closeSettings}><ArrowLeft className="ic-s" />Back to chat</button>
         <h1 ref={h1} tabIndex={-1} className="ttl">Settings</h1>
       </header>
       <div className="sbody">
         <nav className="snav" aria-label="Settings pages">
-          {pages.map(([k, label]) => <a key={k} href={"#settings/" + k} aria-current={k === cur ? "page" : undefined} onClick={e => { e.preventDefault(); go(k); }}>{label}</a>)}
+          {pages.map(([k, label]) => <a key={k} className="nav-i" href={"#settings/" + k} aria-current={k === cur ? "page" : undefined} onClick={e => { e.preventDefault(); go(k); }}>{label}</a>)}
         </nav>
         <select className="snav-sel" aria-label="Settings page" value={cur} onChange={e => go(e.target.value)}>
           {pages.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
