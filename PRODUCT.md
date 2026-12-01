@@ -311,7 +311,7 @@ Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit area
 | Icon danger | `.iconbtn.dng` | × `--t-3`, always visible; hover `--bad-t` | revoke a rule, remove a queued message or model |
 | Status icon | `.iconbtn.sic` (+ `.is-stop`), `LaunchBtn` | play `--ok` / stop `--bad`, no box; busy: a neutral spinner | Start/Stop model and SearXNG |
 | Picker | `.pk` (M), `.pk.pk-s` (S) | text + chevron, no box; open (`aria-expanded`) = `--fill-2` + 2px `--t-hi` bar + `--t-hi` | header model chip, working-folder chip |
-| Switch | `Switch` (`ui.tsx`), `.sw` | white knob on an inset track, check on the knob when on; on-color via `--sw-on` (default `--t-2`) | Think, Trust, memory toggles |
+| Switch | `Switch` (`ui.tsx`), `.sw` | flat 36×20 track (off `--line-ui`, on amber `--accent`: a switched-on option is live) and a flat 16px knob with a 1px `--edge` hairline: `--t-hi` off, `--on-accent` on; no shadow, gradient, squash or check; the knob moves on `--spring` | Think, Trust, memory toggles |
 | Tabs | `.tabs` `.tab` + `TabHl` | sans 13/500 `--t-3`, M, one `--raised` pill that slides | rail Run/Files/Machine, Settings Mode |
 | Floating | `.jump` | 36 round, `--raised` + `--line` + shadow | Jump to latest only |
 
@@ -360,8 +360,8 @@ Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set
 |---|---|---|
 | Text, four roles | `--t-hi` (titles, active) · `--t` (body) · `--t-2` (controls at rest, secondary) · `--t-3` (meta, placeholders, icons) | the only text colours; `--t` is `--ink`, the base the hairline and edge tints are mixed from |
 | Surfaces | `--bg` `--panel` `--surface` `--raised`; `--sunken` for wells (code, tool I/O, terminal) | graphite ramp; fills `--fill` `--fill-2` `--fill-3` for hover, selected, stronger hover |
-| Borders | `--line` (separators, cards; `--line2` `--line3` fainter) · `--line-ui` (fields, composer; opaque, 3:1) | see-through tints of `--ink`; buttons have none; `--edge` `--edge-hi` only for the switch's off track, card hover |
-| Amber `--accent` | the Primary fill, the live LED, the focus ring (`--accent-t`); selection is neutral (fill + 2px `--t-hi` bar) | never hover backgrounds, borders, chrome text, spinners, checks. Also soft tints on chips and the running model row |
+| Borders | `--line` (separators, cards; `--line2` `--line3` fainter) · `--line-ui` (fields, composer; opaque, 3:1) | see-through tints of `--ink`; Text buttons have none; `--edge` = the Secondary button's border and the switch knob's hairline, `--edge-hi` = card hover |
+| Amber `--accent` | the Primary fill, the live LED, the focus ring (`--accent-t`), the switch's on track; selection is neutral (fill + 2px `--t-hi` bar) | never hover backgrounds, borders, chrome text, spinners, checks. Also soft tints on chips and the running model row |
 | Semantic | `--ok` start, added lines · `--bad` / `--bad-t` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (orange, never the accent) · `--link` links | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
 
 No glows, gradients or shimmer: depth comes from surface steps and hairlines; floating menus and dialogs keep a neutral

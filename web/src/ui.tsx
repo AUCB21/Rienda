@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { EASE, HOVER } from "./motion";
 
@@ -56,6 +56,6 @@ export function SwapText({ text }: { text: string }) {
 export const IconButton = ({ label, title = label, className = "", ...p }: { label: string; title?: string; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) =>
   <button {...p} {...tip(title, p.disabled)} className={"iconbtn" + (className && " " + className)} aria-label={label} />;
 
-// the one switch (design C "Signal", .sw in style.css): a button, so a <label> can point at it; the on-color is a prop (default --t-2)
-export const Switch = ({ checked, onChange, color, ...p }: { checked: boolean; onChange: (on: boolean) => void; color?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange">) =>
-  <button type="button" role="switch" aria-checked={checked} className="sw" style={color ? { "--sw-on": color } as CSSProperties : undefined} onClick={() => onChange(!checked)} {...p}><i /></button>;
+// the one switch (design C "Signal", .sw in style.css): a button, so a <label> can point at it
+export const Switch = ({ checked, onChange, ...p }: { checked: boolean; onChange: (on: boolean) => void } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange">) =>
+  <button type="button" role="switch" aria-checked={checked} className="sw" onClick={() => onChange(!checked)} {...p}><i /></button>;

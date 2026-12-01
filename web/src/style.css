@@ -75,7 +75,7 @@
 @layer base {
   @supports (corner-shape: squircle) {
     *, ::before, ::after { corner-shape:squircle }
-    .dot, .chat-pick::before, .unread-dot, .chip, .sw, .sw *, .sw i::after, .glow, .meter, .spin, .wait-chip, .jump, .jump-dot, .track, .knob, ::-webkit-scrollbar-thumb { corner-shape:round }
+    .dot, .chat-pick::before, .unread-dot, .chip, .sw, .sw *, .glow, .meter, .spin, .wait-chip, .jump, .jump-dot, .track, .knob, ::-webkit-scrollbar-thumb { corner-shape:round }
   }
   body { margin:0; background:var(--bg); color:var(--t); font:15px/1.5 var(--sans); -webkit-font-smoothing:antialiased }
   a { color:var(--link) }
@@ -310,18 +310,11 @@
   .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
   .chip button { min-width:1.5rem; min-height:1.5rem }
   .chip .iconbtn { width:1.5rem; height:1.5rem }
-  .sw { --on:var(--sw-on,var(--t-2)); --off:var(--line-ui); --p:0; --s:0px; --st:2px; --sa:1;
-    position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); box-shadow:inset 0 1px 2px rgb(0 0 0/calc(.4*var(--sa))), inset 0 0 0 .5px rgb(0 0 0/calc(.3*var(--sa)));
-    transition:background var(--d-hover) var(--eo), box-shadow var(--d-hover) var(--eo) }
-  :root[data-theme="light"] .sw { --sa:.45 }
+  /* Switch: a flat 36x20 track (off --line-ui, on amber: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to amber in the dark theme); it keeps --spring */
+  .sw { --off:var(--line-ui); --on:var(--accent); --p:0; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] { --p:1; background:var(--on) }
-  .sw:active:not(:disabled) { --s:var(--st) }
-  .sw i { position:absolute; top:2px; left:2px; width:calc(16px + var(--s)); height:16px; border-radius:50%; pointer-events:none; background:linear-gradient(#fff,#e8e9ee); box-shadow:0 0 0 .5px rgb(0 0 0/calc(.45*var(--sa))), 0 1px 1px rgb(0 0 0/calc(.3*var(--sa))), 0 2px 5px rgb(0 0 0/calc(.4*var(--sa))), inset 0 1px 0 #fff;
-    translate:calc(var(--p) * (16px - var(--s))) 0; transition:translate var(--d-spring) var(--spring), width var(--d-spring) var(--spring) }
-  .sw i::after { content:""; position:absolute; inset:3px; background:color-mix(in oklch,var(--on) 55%,black); opacity:0; scale:.4; transition:opacity var(--d-hover) var(--eo), scale var(--d-spring) var(--spring);
-    -webkit-mask:var(--ck) center/contain no-repeat; mask:var(--ck) center/contain no-repeat;
-    --ck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") }
-  .sw[aria-checked=true] i::after { opacity:1; scale:1 }
+  .sw i { position:absolute; top:2px; left:2px; width:16px; height:16px; box-sizing:border-box; border:1px solid var(--edge); border-radius:50%; pointer-events:none; background:var(--t-hi); translate:calc(var(--p) * 16px) 0; transition:translate var(--d-spring) var(--spring), background var(--d-hover) var(--eo) }
+  .sw[aria-checked=true] i { background:var(--on-accent) }
   .sw-l { display:inline-flex; align-items:center; gap:var(--s-2); min-height:var(--h-s); font:500 .8125rem var(--sans); color:var(--t-2); cursor:pointer }
   .list { display:flex; flex-direction:column }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--s-3) var(--s-5); padding:var(--s-3) 0; border-top:1px solid var(--line) }
@@ -522,7 +515,6 @@
     .activity::after { width:100% }
     .glow { display:none }
     .swt-out { display:none }
-    .sw { --st:0px }
     :is(button, a.btn, .iconbtn, .btn-s, .run, .jump):active { scale:none !important }
     @supports (animation-timeline: scroll()) { .side-mid, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
   }
