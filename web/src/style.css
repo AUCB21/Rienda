@@ -85,6 +85,7 @@
   /* focus: one colour, 2px, three named patterns. ring (above) sits outside, +2. ring-in sits inside where a parent clips (sidebar, Settings column, rail, shot button, search field).
      Fields ring on their own edge (-1). ring-fill (state layer) is for menu and listbox items, where focus looks like hover */
   :where(.side, .scol, .rail) :focus-visible, .nav-search:focus-within, .shot-btn:focus-visible, .tune:focus-visible { outline:2px solid var(--accent-t); outline-offset:-2px }
+  .chat:has(.chat-pick:focus-visible) { outline:2px solid var(--accent-t); outline-offset:-2px } .chat .chat-pick:focus-visible { outline:0 }  /* ring-in on the whole row: the title starts at the button's own edge, so a ring there cuts the first letter */
   :is(input, select, textarea):focus-visible { outline-offset:-1px }
   ::-webkit-scrollbar { width:.625rem; height:.625rem }
   ::-webkit-scrollbar-thumb { background:var(--edge-hi); border-radius:var(--r-pill); border:3px solid transparent; background-clip:padding-box }
@@ -318,6 +319,7 @@
   .sw[aria-checked=true] { --p:1; background:var(--on) }
   .sw i { position:absolute; top:2px; left:2px; width:16px; height:16px; box-sizing:border-box; border:1px solid var(--edge); border-radius:50%; pointer-events:none; background:var(--t-hi); translate:calc(var(--p) * 16px) 0; transition:translate var(--d-spring) var(--spring), background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] i { background:var(--on-accent) }
+  :root[data-theme="light"] .sw:not([aria-checked=true]) i { background:var(--raised) }  /* light: --t-hi is near-black, and a dark knob on the grey track reads as "on" */
   .sw-l { display:inline-flex; align-items:center; gap:var(--s-2); min-height:var(--h-s); font:500 .8125rem var(--sans); color:var(--t-2); cursor:pointer }
   .list { display:flex; flex-direction:column }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--s-3) var(--s-5); padding:var(--s-3) 0; border-top:1px solid var(--line) }

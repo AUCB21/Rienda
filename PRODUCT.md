@@ -311,7 +311,7 @@ Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit area
 | Icon danger | `.iconbtn.dng` | × `--t-3`, always visible; hover `--bad-t` | revoke a rule, remove a queued message or model |
 | Status icon | `.iconbtn.sic` (+ `.is-stop`), `LaunchBtn` | play `--ok` / stop `--bad`, no box; busy: a neutral spinner | Start/Stop model and SearXNG |
 | Picker | `.pk` (M), `.pk.pk-s` (S) | text + chevron, no box; open (`aria-expanded`) = `--fill-2` + 2px `--t-hi` bar + `--t-hi` | header model chip, working-folder chip |
-| Switch | `Switch` (`ui.tsx`), `.sw` | flat 36×20 track (off `--line-ui`, on amber `--accent`: a switched-on option is live) and a flat 16px knob with a 1px `--edge` hairline: `--t-hi` off, `--on-accent` on; no shadow, gradient, squash or check; the knob moves on `--spring` | Think, Trust, memory toggles |
+| Switch | `Switch` (`ui.tsx`), `.sw` | flat 36×20 track (off `--line-ui`, on amber `--accent`: a switched-on option is live) and a flat 16px knob with a 1px `--edge` hairline: `--t-hi` off (`--raised` in light, where `--t-hi` is near-black), `--on-accent` on; no shadow, gradient, squash or check; the knob moves on `--spring` | Think, Trust, memory toggles |
 | Tabs | `.tabs` `.tab` + `TabHl` | sans 13/500 `--t-3`, M, one `--raised` pill that slides | rail Run/Files/Machine, Settings Mode |
 | Floating | `.jump` | 36 round, `--raised` + `--line` + shadow | Jump to latest only |
 
