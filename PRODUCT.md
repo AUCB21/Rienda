@@ -282,6 +282,8 @@ section is the public record of the system and is checked against `style.css`, `
 
 **Spacing.** Every padding, margin, gap and inset is a token: `--s-1` 4 · `--s-2` 8 · `--s-3` 12 · `--s-4` 16 · `--s-5` 20 · `--s-6` 24 · `--s-8` 32 · `--s-12` 48 (rem), plus two named exceptions, `--s-1h` 6 (an icon and its label) and `--pad-row` 10 (row padding, the menu-row inset). `--pad` (the page gutter, a clamp) is separate. 1-3px nudges stay raw; a few centring offsets stay raw (comment at the top of the tokens).
 
+**Icons.** Tabler outline (MIT, tabler.io/icons), 16px (`--ic`) with a 1.75 stroke (`--ic-stroke`), one `.ic` rule for every icon; the paths live in `Dialog.tsx` (`icon()`; `md.tsx` draws Copy and Check from the same paths as strings). Icons Tabler's set here lacks (More, Pencil, Trash, Lightbulb, Copy, thumbs, Undo, the refresh arrows) keep their earlier outline paths at the same size and stroke. Two exceptions at 24px: the prompt glyph in the empty-state heading and the drop-zone tile.
+
 **Sizes.** Control heights `--h-s` 28 (S) and `--h-m` 32 (M); row heights 32 (one-line rows, sidebar chats too; 44 under `pointer: coarse`).
 
 | Radius | Value (px) | Used by |

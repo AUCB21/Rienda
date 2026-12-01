@@ -33,7 +33,7 @@
           --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.5s; --d-flash:1.4s;  /* press and every close 100ms, menu open 150ms, the switch spring 500ms; see the motion map (ui-plan 2.6) */
           --spring:linear(0, .076 5%, .244 10%, .438 15%, .619 20%, .769 25%, .88 30%, 1.004 40%, 1.037 50%, 1.032 60%, 1.018 70%, 1.006 80%, 1);  /* spring k300 d25 (Animate UI default): a ~4% overshoot, designed for --d-spring (.5s). Only the switch knob for now; collapse, press release and the sliding highlight take it in later phases */
           --rel:var(--d-press) ease-out;  /* a pressable's scale timing: 100ms in and out, no spring */
-          --h-s:28px; --h-m:32px; --t:var(--ink);  /* control heights; the four text roles are --t-hi, --t (= --ink, the base of the hairlines), --t-2, --t-3 */
+          --ic:1rem; --ic-stroke:1.75; --h-s:28px; --h-m:32px; --t:var(--ink);  /* control heights; the four text roles are --t-hi, --t (= --ink, the base of the hairlines), --t-2, --t-3 */
           --sq:.75; --r-xs:calc(4px * var(--sq)); --r-sm:calc(6px * var(--sq)); --r-md:calc(8px * var(--sq)); --r-lg:calc(12px * var(--sq)); --r-xl:calc(16px * var(--sq)); --r-pill:999px;  /* radius scale: controls 6, cards 9, composer 12 */
           /* spacing: every padding, margin, gap and inset is one of these. Off the scale on purpose, raw: 1px (.0625rem), 2px (.125rem: list gaps, the chat-more, jump-dot and switch-knob nudges), 3px (.1875rem: the tab rail inset, the switch check), the centring offsets (.chat-more margin-top, .unread-dot margin-top) and the pointer halo (.glow). Roundings made on adoption: 5 to 4, 14 to 12, 15 to 16, 28 to 24 (ties go down) */
         --s-1:.25rem; --s-1h:.375rem; --s-2:.5rem; --pad-row:.625rem; --s-3:.75rem; --s-4:1rem; --s-5:1.25rem; --s-6:1.5rem; --s-8:2rem; --s-12:3rem;  /* 4 6(icon and its label) 8 10(row inset) 12 16 20 24 32 48 */
@@ -150,8 +150,7 @@
   .mono { font-family:var(--mono) }
   .ml { margin-left:auto }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
-  .ic { flex:none; width:1.125rem; height:1.125rem }
-  .ic-s { width:.9375rem; height:.9375rem }
+  .ic { flex:none; width:var(--ic); height:var(--ic); stroke-width:var(--ic-stroke) }  /* every icon: 16px, stroke 1.75 (Tabler outline); .ic-s is a marker class with no size of its own */
   .tag { font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--t-2) }
   .muted { color:var(--t-3); font-size:var(--fs-xs) }
   .error { color:var(--bad); white-space:pre-wrap; overflow-wrap:anywhere }  /* provider messages: newlines kept, long URLs wrap */
@@ -169,7 +168,6 @@
   .iconbtn.sic { color:var(--ok) }
   .iconbtn.sic.is-stop { color:var(--bad) }  /* Status icon: no box, hover brightens its own color */
   .sic .spin { border-color:var(--line-ui); border-top-color:var(--t-2) }
-  .iconbtn-s .ic { width:.875rem; height:.875rem }
   /* Picker: text + chevron, no box (M 32; .pk-s = S 28). Open (aria-expanded) reads like a selected row: fill, 2px bar, --t-hi */
   .pk { position:relative; padding-inline:var(--s-2) }
   .pk-s { min-height:var(--h-s); border-radius:var(--r-sm) }
@@ -196,7 +194,6 @@
   .brand > .iconbtn { margin-inline:.125rem }
   .side.collapsed .brand { justify-content:center }
   .mark { flex:none; width:1.875rem; height:1.875rem; border-radius:var(--r-md); background:var(--raised); border:1px solid var(--line); display:grid; place-items:center; color:var(--t-2) }
-  .mark .ic { width:1rem; height:1rem }
   .brand-name { flex:1; min-width:0; font-weight:var(--fw-m); font-size:var(--fs-md); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .nav { display:flex; flex-direction:column; gap:.125rem; width:100% }
   .nav-i { text-decoration:none; position:relative; display:flex; align-items:center; gap:var(--s-2); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); white-space:nowrap; border:0; border-radius:var(--r-md); background:none; color:var(--t-2); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left; cursor:pointer; transition:color var(--d-hover) var(--eo) }
@@ -270,7 +267,7 @@
   .card:not([data-seen]) { animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms) }  /* once per card: RightPanel marks it seen when the rise ends, because [hidden] (display:none) restarts a running-or-finished animation on every tab visit */
   .card-h { display:flex; align-items:center; gap:var(--s-2); min-height:var(--h-m); padding:0 var(--s-3); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); color:var(--t-3) }  /* Row 32 */
   .card-h .iconbtn { margin-right:calc(var(--s-2) * -1) }
-  .card-h .ic { width:.875rem; height:.875rem; color:var(--t-2) }
+  .card-h .ic { color:var(--t-2) }
   .vempty { margin:0; padding:0 var(--s-3) var(--s-4); color:var(--t-3); font-size:var(--fs-sm); text-wrap:pretty }
   .bempty { display:flex; align-items:center; gap:var(--s-3); padding:var(--s-1) var(--s-3) var(--s-4) }
   .ring { flex:none; width:2.5rem; height:2.5rem; border-radius:var(--r-lg); border:1px dashed var(--line-ui); display:grid; place-items:center; color:var(--t-3) }
@@ -278,7 +275,7 @@
   .bempty span { font-size:var(--fs-xs); color:var(--t-3) }
   .bframe { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); border:1px solid var(--edge); overflow:hidden; background:var(--bg); animation:pop var(--d-enter) var(--eo) both }
   .urlbar { display:flex; align-items:center; gap:var(--s-2); min-width:0; padding:var(--s-2) var(--pad-row); border-bottom:1px solid var(--line2); font:var(--fs-xs) var(--mono); color:var(--t-2) }
-  .urlbar .ic { width:.75rem; height:.75rem; color:var(--ok) }
+  .urlbar .ic { color:var(--ok) }
   .urlbar a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--link-hi) }
   img.shot { display:block; width:100%; cursor:zoom-in }
   .term { height:clamp(10rem,24dvh,18rem); margin:0 var(--pad-row) var(--pad-row); padding:var(--pad-row) var(--s-3); overflow-y:auto; overflow-x:hidden; white-space:pre-wrap; overflow-wrap:anywhere; border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); border:1px solid var(--line3); background:var(--sunken); font:var(--fs-xs)/var(--lh-read) var(--mono); color:var(--t-2) }
@@ -462,7 +459,7 @@
   .cm-ok { color:var(--ok) }
   .cm-bad { color:var(--bad) }
   .cm-i kbd { font:var(--fs-xs) var(--mono); color:var(--t-3) }
-  .cm-i .ic { flex:none; width:1rem; height:1rem; color:var(--t-2) }  /* the trailing check */
+  .cm-i .ic { color:var(--t-2) }  /* the trailing check */
   .cm-i .mono { font:var(--fs-xs) var(--mono) }  /* model ids and paths */
   .cm-sep { height:1px; margin:var(--s-1) calc(var(--s-1) * -1); border:0; background:var(--line) }  /* bleeds to the panel's edge */
   .cm-i small { color:var(--t-3); font-size:var(--fs-xs) }
@@ -479,7 +476,6 @@
   /* the dialog shell (Dialog.tsx): head Row 44 with the x 6px from the edge, a body that scrolls, a foot that stays put */
   .mhead { flex:none; min-height:2.75rem; margin:0; padding:0 var(--s-1h) 0 var(--s-5); border-bottom:1px solid var(--line) }
   .mhead .iconbtn { width:var(--h-m); height:var(--h-m) }
-  .mhead .iconbtn .ic { width:1.125rem; height:1.125rem }  /* the head's actions are one size, whichever Icon variant they come as (CopyBtn is S) */
   .mbody { overflow:auto; padding:var(--s-5) }
   .mbody > :first-child { margin-top:0 }
   .mbody > :last-child { margin-bottom:0 }
