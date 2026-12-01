@@ -157,7 +157,7 @@
   .live { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:.6875rem; color:var(--t-2) }
   .dot { position:relative; flex:none; width:.375rem; height:.375rem; border-radius:50%; background:var(--edge-hi); transition:background var(--d-open) var(--eo), box-shadow var(--d-open) var(--eo) }
   .is-running .dot { background:var(--accent) }
-  .is-loading .dot { background:var(--warn); animation:blink 1s steps(1) infinite }
+  .is-loading .dot { background:var(--t-2); animation:blink 1s steps(1) infinite }
   /* Primary: the one amber fill (Run, Create, Save, Confirm, Allow once); disabled turns neutral, never faded amber */
   button.primary, .run { background:var(--accent); color:var(--on-accent) }
   :is(button.primary, .run):disabled { background:var(--fill-3); color:var(--t-3); opacity:1 }
@@ -310,7 +310,7 @@
   .rule code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.8125rem; color:var(--t-2) }
   .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--s-1h) }
   /* pill padding: each end gives the round corner its room (--edge on the child at that end): the label gets radius * (1 - pi/4), the trailing button is pulled in to sit concentric with the end. --pill = half the height */
-  .chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + var(--h-s) / 2); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--accent-s); color:var(--t-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:.75rem }
+  .chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + var(--h-s) / 2); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--fill); color:var(--t-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:.75rem }
   .chip > :first-child { --edge:calc(var(--r) * (1 - pi / 4) * var(--r) / var(--pill) + .25rem); margin-inline-start:var(--edge) }
   .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
   .chip button { min-width:var(--h-s); min-height:var(--h-s) }
