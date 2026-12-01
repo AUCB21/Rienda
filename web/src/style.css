@@ -308,8 +308,8 @@
   .chip > :first-child { --edge:calc(var(--r) * (1 - pi / 4) * var(--r) / var(--pill) + .25rem); margin-inline-start:var(--edge) }
   .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
   .chip button { min-width:var(--h-s); min-height:var(--h-s) }
-  /* Switch: a flat 36x20 track (off --line-ui, on accent: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to the accent in the dark theme); it keeps --spring */
-  .sw { --off:var(--line-ui); --on:var(--accent); --p:0; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
+  /* Switch: a flat 36x20 track (off --fill-3, on accent: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to the accent in the dark theme); it keeps --spring */
+  .sw { --off:var(--fill-3); --on:var(--accent); --p:0; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] { --p:1; background:var(--on) }
   .sw i { position:absolute; top:2px; left:2px; width:16px; height:16px; box-sizing:border-box; border:1px solid var(--edge); border-radius:50%; pointer-events:none; background:var(--t-hi); translate:calc(var(--p) * 16px) 0; transition:translate var(--d-spring) var(--spring), background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] i { background:var(--on-accent) }

@@ -310,7 +310,7 @@ Touch: under `pointer: coarse` every `.iconbtn` grows to 44px, and so do the cha
 | Icon danger | `IconButton tone="danger"` | × `--t-3`, always visible; hover `--bad-t` | revoke a rule, remove a queued message or model |
 | Status icon | `.iconbtn.sic` (+ `.is-stop`), `LaunchBtn` | play `--ok` / stop `--bad`; busy: a neutral spinner | Start/Stop model and SearXNG |
 | Picker | `.pk` (M), `.pk.pk-s` (S) | text + chevron, no box; open (`aria-expanded`) = `--fill-2` + 2px `--t-hi` bar + `--t-hi` | header model chip, working-folder chip |
-| Switch | `Switch` (`ui.tsx`), `.sw` | flat 36×20 track (off `--line-ui`, on `--accent`: a switched-on option is live) and a flat 16px knob with a 1px `--edge` hairline: `--t-hi` off (`--raised` in light, where `--t-hi` is near-black), `--on-accent` on; no shadow, gradient, squash or check; the knob moves on `--spring` | Think, Trust, memory toggles |
+| Switch | `Switch` (`ui.tsx`), `.sw` | flat 36×20 track (off `--fill-3`, on `--accent`: a switched-on option is live) and a flat 16px knob with a 1px `--edge` hairline: `--t-hi` off (`--raised` in light, where `--t-hi` is near-black), `--on-accent` on; no shadow, gradient, squash or check; the knob moves on `--spring` | Think, Trust, memory toggles |
 | Tabs | `.tabs` `.tab` + `TabHl` | sans 12/500 `--t-3`, M, one `--raised` pill that slides | rail Run/Files/Machine, Settings Mode |
 | Floating | `IconButton floating` | 32 round, `--raised` + `--edge` + shadow; its place comes from the parent (`.composer`, `.lightbox`) | Jump to latest (hidden while `inert`), the lightbox close |
 

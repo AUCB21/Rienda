@@ -3,7 +3,7 @@ import { m } from "motion/react";
 import { OPEN } from "./motion";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { base, get, post, Queued, SearchHit, Status } from "./api";
-import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as SidebarIcon, Sliders, Sun, Terminal, X } from "./Dialog";
+import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, Terminal, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
 
@@ -275,7 +275,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         onFork={() => fork(menuChat.id)} onDelete={() => onDelete(menuChat.id)} />}
 
       <div className="side-foot">
-        <button className={"nav-i settings" + (settingsOpen ? " is-active" : "")} aria-label="Settings" onClick={onSettings}><Sliders /><span className="nav-l hc">Settings</span></button>
+        <button className={"nav-i settings" + (settingsOpen ? " is-active" : "")} aria-label="Settings" onClick={onSettings}><Gear /><span className="nav-l hc">Settings</span></button>
         <ThemeBtn />
       </div>
     </aside>
