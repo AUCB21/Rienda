@@ -282,7 +282,7 @@ section is the public record of the system and is checked against `style.css`, `
 
 **Spacing.** Every padding, margin, gap and inset is a token: `--s-1` 4 · `--s-2` 8 · `--s-3` 12 · `--s-4` 16 · `--s-5` 20 · `--s-6` 24 · `--s-8` 32 · `--s-12` 48 (rem), plus two named exceptions, `--s-1h` 6 (an icon and its label) and `--pad-row` 10 (row padding, the menu-row inset). `--pad` (the page gutter, a clamp) is separate. 1-3px nudges stay raw; a few centring offsets stay raw (comment at the top of the tokens).
 
-**Sizes.** Control heights `--h-s` 28 (S) and `--h-m` 32 (M); row heights 32 (one-line rows) and 44 (sidebar chats).
+**Sizes.** Control heights `--h-s` 28 (S) and `--h-m` 32 (M); row heights 32 (one-line rows, sidebar chats too; 44 under `pointer: coarse`).
 
 | Radius | Value (× `--sq`) | Used by |
 |---|---|---|
@@ -293,7 +293,7 @@ section is the public record of the system and is checked against `style.css`, `
 
 `--sq` is 1, and 1.4 where `corner-shape: squircle` exists (Chromium), so every box gets squircle corners and keeps its visual
 size; circles and pills stay round. Nested corners are concentric: inner = `max(var(--r-xs), outer - inset)`.
-Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit areas under `pointer: coarse` for the other controls are **not built**.
+Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit areas under `pointer: coarse` are built for chat rows only; the other controls are **not built**.
 
 **Controls** (shared state rules: **disabled** = opacity .45 and `cursor:not-allowed`, Primary instead turns neutral
 `--fill-3` / `--t-3`; **focus** = one colour (`--accent-t`), 2px, three named rings: `ring` outside at +2 (the default), `ring-in` at -2 where a parent clips (sidebar, Settings column, rail, search field), `ring-fill` (no outline: the `--fill-3` hover look) inside `role=menu` / `listbox`; fields ring on their own edge (-1); never removed without a replacement; **busy** = the label cross-fades
@@ -323,9 +323,9 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | Row | Class | Height / content |
 |---|---|---|
 | Nav (sidebar top and footer, Settings page nav) | `.nav-i` | 32; 16px icon `--t-3` + 13/400 label `--t-2`; current = `--fill-2` + 2px `--t-hi` bar + `--t-hi` (Settings nav); the New chat + is `--t-3` like every nav icon |
-| Group (a project) | `.pg-h` `.pg-t` | 32; folder, name, count 11 mono, "+", chevron (the whole row toggles); "+" and chevron on hover/focus, always on touch |
+| Group (a project) | `.pg-h` `.pg-t` | 32; folder 18 (so the name starts where the nav labels do, x 44), name, count 11 mono, "+", chevron (the whole row toggles); "+" and chevron on hover/focus, always on touch |
 | Section label | `.label` | 32; 12/500 sans `--t-3` + chevron |
-| Chat | `.chat` | 44; one-line title 13 `--t-2` + "N questions" 12 mono; selected = `--fill-2` + 2px `--t-hi` bar; live LED / unread dot in the left gutter (unread: the title is 500 `--t-hi`); ⋯ on hover |
+| Chat | `.chat` | 32 (44 under `pointer: coarse`), one line: title 13 `--t-2` and, right-aligned, a state word only in 12 sans `--t-3` (pinned, answering, queued N, draft; nothing otherwise). Chats are indented under their project: titles start at x 52, the second text edge after the labels at 44; selected = `--fill-2` + 2px `--t-hi` bar; live LED / unread dot in the left gutter (unread: the title is 500 `--t-hi`); ⋯ on hover |
 | Model (Local) | `.model` | LED + script name 13 mono + Status icon; running = LED amber, title `--t-hi` (40px: the one row off the 32 grid) |
 | Menu (panel + rows) | `.menu`, `.pop`; `.cm-i`, `.pop-i`; `.menu-label`, `.menu-note`; `.cm-sep` | one geometry for the chat-row, model, folder and composer menus: panel pad 4, `--r-lg`, 1px `--line`, `--raised`; row 32, pad-x 10, radius 7 (concentric), text 13 `--t-2`; hover and focus `--fill-3` + `--t-hi` (ring-fill); label and note 12 `--t-3` at the row text's inset; separator 1px `--line` bleeding to the panel edge; trailing slot: key hint 11 mono, check 16, status word (Start / Stop) 12; model ids and paths 12 mono; danger = `--bad` text, no fill, kept on hover; disabled = the one .45 rule |
 | Dialog | `Dialog` (`Dialog.tsx`): `.mhead`, `.mbody`, `.foot` | one shell, three shapes. Head Row 44: title 18/600 `--t-hi`, × an `iconbtn` 32 six px from the edge, hairline below. Body pad 20 and the only part that scrolls (a list body, e.g. Memory, is 8/8/8/20 so its trailing icons line up with the ×). Foot pad 12 16, end-aligned, gap 8, Secondary then Primary (Cancel, Save). **Standard** 800 (Memory, System prompt, Import); **small** 520 (New project: one field with Create inline, disabled until a name is typed; the Remote data-use notice: "Stay local" Secondary, focused, then "Use remote" Primary, shown on the first switch to Remote and remembered in `remoteNoticeOk`); **notice** = small with a foot. Deletes have no dialog: they keep the menu's press-twice. `[data-focus]` takes the focus on open |
@@ -415,7 +415,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 **Known gaps**
 - The color palette is not defined (see Palette above): the color tokens wait for it.
 - Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column.
-- Touch: the `pointer: coarse` 44px hit areas are not built (only the ≤40em icon sizing).
+- Touch: the `pointer: coarse` 44px hit areas are built for chat rows only (plus the resizer and the ≤40em icon sizing); the other controls are not.
 - The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.
 - The `Act` (icon + text) action is used in Settings only; Retry and model-menu items stay plain Text, the other standalone actions are Secondary.
 - The Search settings index is a static list (`INDEX` in `Find.tsx`): a new Settings row isn't searchable until added there, and a renamed row logs "Settings search: no row titled …" when picked.

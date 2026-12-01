@@ -209,7 +209,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
   const rowOf = (c: Chat, i: number) => {
     const nq = queue.filter(x => x.chat === c.id).length, answering = c.id === liveChat;
     const draft = c.id !== chat && drafts[c.id]?.trim();
-    const meta = [c.pinned && "pinned", `${c.count} ${c.count === 1 ? "question" : "questions"}`, answering && "answering", nq > 0 && `${nq} queued`, draft && "draft"].filter(Boolean).join(" · ");
+    const meta = [c.pinned && "pinned", answering && "answering", nq > 0 && `${nq} queued`, draft && "draft"].filter(Boolean).join(" · ");
     const h = q && hitOf(c.id);  // a content match shows where it matched; the search marks it with [ ]
     const saved = s.chats.some(x => x.id === c.id);  // the unsaved "New chat" row has no menu
     return <ChatRow key={c.id} i={i} c={c} q={q} active={c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
