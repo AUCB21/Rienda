@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ComponentType, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ComponentType, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { EASE, HOVER } from "./motion";
 
@@ -83,3 +83,13 @@ export const IconButton = ({ label, title = label, tone, floating, className = "
 // the one switch (design C "Signal", .sw in style.css): a button, so a <label> can point at it
 export const Switch = ({ checked, onChange, ...p }: { checked: boolean; onChange: (on: boolean) => void } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange">) =>
   <button type="button" role="switch" aria-checked={checked} className="sw" onClick={() => onChange(!checked)} {...p}><i /></button>;
+
+// the one anchored menu panel (a popover: the top layer, Escape and an outside click close it). anchor = the trigger's anchor-name; it opens below it and flips above or to the other edge when there is no room (.anchored in style.css). Arrows, Home and End move between items; ref, id, onToggle and onBlur go to the panel. The pointer-placed ChatMenu in Sidebar.tsx is not one: it shares the .menu look only
+export const items = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)")];
+const menuKeys = (e: KeyboardEvent<HTMLElement>) => {
+  const it = items(e.currentTarget), i = it.indexOf(document.activeElement as HTMLElement);
+  const n = ({ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: it.length - 1 } as Record<string, number>)[e.key];
+  if (n != null) { e.preventDefault(); it[(n + it.length) % it.length].focus(); }
+};
+export const Menu = ({ anchor, minWidth, label, ...p }: { anchor: string; minWidth?: string; label: string; ref?: Ref<HTMLDivElement> } & Omit<HTMLAttributes<HTMLDivElement>, "className" | "style">) =>
+  <div popover="auto" role="menu" aria-label={label} onKeyDown={menuKeys} {...p} className="menu anchored" style={{ positionAnchor: anchor, minWidth } as CSSProperties} />;

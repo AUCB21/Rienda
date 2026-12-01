@@ -149,12 +149,7 @@
   .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }  /* the call and its folder, next to "Allow this?" */
 }
 @layer surfaces {
-  .menu.chat-menu { position-anchor:--more; right:anchor(right); top:anchor(bottom); margin-top:var(--s-1h); min-width:12rem }  /* top layer, under the ⋯, end-aligned */
-  .menu.mode-menu { position-anchor:--mode; right:anchor(right); top:anchor(bottom); margin-top:var(--s-1h); min-width:14rem }  /* top layer, under the chip, end-aligned */
-  .menu-note, .menu-label { margin:0; padding:var(--s-1h) var(--pad-row); font-size:var(--fs-xs); color:var(--t-3); overflow-wrap:anywhere }  /* both sit at the row text's inset */
-  .menu-label { padding-top:var(--s-2); padding-bottom:var(--s-1); font-weight:var(--fw-m) }  /* a group label: Local, Files, Commands */
-  .menu.ask-menu { left:anchor(left); top:anchor(bottom); margin-top:var(--s-1); position-try-fallbacks:flip-block }  /* top layer under "Always allow" (position-anchor is set inline: one name per card) */
-  .menu.proj-menu { position-anchor:--proj; left:anchor(left); bottom:anchor(top); margin-bottom:var(--s-1h); min-width:14rem }  /* top layer, above the chip */
+  .menu-t { margin:0; padding:var(--s-1h) var(--pad-row); font-size:var(--fs-xs); font-weight:var(--fw-m); color:var(--t-3); overflow-wrap:anywhere }  /* a group label or a note in a menu, at the row text's inset */
   /* @ and / popup */
   .pop { position:absolute; left:0; right:0; bottom:calc(100% + var(--s-2)); z-index:10; max-height:min(24rem,45dvh); overflow-y:auto; padding:var(--s-1); border-radius:var(--r-lg); border:1px solid var(--line); background:var(--raised); box-shadow:0 1rem 2rem -.5rem var(--shadow); transform-origin:bottom left }  /* enters and exits via motion (Chat.tsx) */
   .pop-l { min-width:0; flex:0 1 auto; font:var(--fs-xs) var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
