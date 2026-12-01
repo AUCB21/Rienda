@@ -88,7 +88,7 @@
   .ai .md { max-width:72ch }  /* prose measure; the Md text is bare nodes, so the cap sits on the box and the wide blocks step back out to the column (cqw = .thread) */
   .ai .md :is(.mcode, .mtable-wrap) { width:100cqw }
   .md .mtable-wrap { overflow-x:auto }
-  .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; font-size:var(--fs-xs); margin:var(--s-3) 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
+  .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; font-size:var(--fs-sm); margin:var(--s-3) 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
   .md .mtable th { background:var(--surface); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable td { padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable tbody tr td { border-top:1px solid var(--line3) }

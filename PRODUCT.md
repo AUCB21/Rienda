@@ -345,7 +345,7 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | 18 | `--fs-xl` | dialog titles |
 | 16 | `--fs-md` | chat header title, brand, Settings section legends, answer h3 and below |
 | 14 | `--fs-sm` | body, answers (72ch measure; code blocks and tables keep the full column), composer, controls, buttons, rows, nav, menu items, inputs |
-| 12 | `--fs-xs` | meta, rail panel data, mono data (paths, model ids, signatures, tables, code blocks), counts, key hints (plain text, no key caps), chips |
+| 12 | `--fs-xs` | meta, rail panel data, mono data (paths, model ids, signatures, Settings tables, code blocks; tables inside answers are 14), counts, key hints (plain text, no key caps), chips |
 
 Mono only for code, paths, counts, IDs and keycaps. Fonts: IBM Plex Sans (variable) and Plex Mono, self-hosted in `web/public/fonts`.
 `text-wrap: balance` on headings, `pretty` on answers. Single-line labels trim to cap height (`text-box`, with `--trim` giving the padding back).
