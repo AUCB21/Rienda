@@ -482,7 +482,6 @@
   .mbody { overflow:auto; padding:var(--s-5) }
   .mbody > :first-child { margin-top:0 }
   .mbody > :last-child { margin-bottom:0 }
-  .mbody:has(> .list) { padding:var(--s-2) var(--s-2) var(--s-2) var(--s-5) }  /* a list body: its trailing icons line up with the x */
   .foot { flex:none; display:flex; justify-content:flex-end; gap:var(--s-2); padding:var(--s-3) var(--s-4); border-top:1px solid var(--line) }
   dialog.lightbox { background:none; border:0; box-shadow:none; width:auto; max-height:none; cursor:zoom-out }
   dialog.lightbox[open] { align-items:center; gap:var(--s-3); overflow:visible }

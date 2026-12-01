@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { Button, tip } from "../ui";
-import Dialog, { Download, Sliders, Upload } from "../Dialog";
-import { List, P, Row, Sec, Toggle } from "./ui";
+import Dialog, { Download, Upload } from "../Dialog";
+import { P, Row, Sec, Toggle } from "./ui";
 
 export default function General({ p }: { p: P }) {
   const { d, a } = p;
-  const [sub, setSub] = useState<"memory" | "import">();
-  const [list, setList] = useState<string[]>([]);  // facts being edited in the memory modal
+  const [sub, setSub] = useState<"import">();
   const [text, setText] = useState("");
-  const open = (s: typeof sub, l: string[] = []) => { setSub(s); setList(l); setText(""); p.clear(); };
+  const open = (s: typeof sub) => { setSub(s); setText(""); p.clear(); };
   const done = async (body: object) => (await p.save("memory", body)) && setSub(undefined);
   return <>
     <Sec name="Instructions">
@@ -21,17 +20,11 @@ export default function General({ p }: { p: P }) {
     <Sec name="Memory">
       <Toggle p={p} k="use_memory" title="Use memory" desc="Give the agent what it remembers about you in every chat." />
       <Toggle p={p} k="generate_memory" title="Generate memory from chats" desc="Let the agent save facts about you while you talk." />
-      <Row title="Your memory" desc="See, add to, edit, or delete what's in memory."><Button icon={Sliders} onClick={() => open("memory", d.memory)}>Manage</Button></Row>
+      <div className="muted">What the agent remembers, and what each fact costs every prompt, is in the Run tab of any chat.</div>
       <Row title="Import memory" desc="Paste facts, one per line, to add them to memory."><Button icon={Upload} onClick={() => open("import")}>Import</Button></Row>
       <Row title="Export memory" desc="Download your memory as a Markdown file.">
         <Button icon={Download} href="/out/memory.md" download="memory.md" onClick={e => d.memory.length || e.preventDefault()} aria-disabled={!d.memory.length} {...tip(d.memory.length ? undefined : "Nothing in memory to export")}>Export</Button></Row>
     </Sec>
-
-    {sub === "memory" && <Dialog label="Your memory" head className="small" onClose={() => setSub(undefined)}
-      foot={close => <><Button type="button" onClick={close}>Cancel</Button><Button variant="primary" onClick={() => done({ memory: list })}>Save</Button></>}>
-      <List items={list} set={setList} ph="New fact" />
-      {p.e("memory") && <div className="tone-bad" role="alert">{p.e("memory")}</div>}
-    </Dialog>}
 
     {sub === "import" && <Dialog label="Import memory" head className="small" onClose={() => setSub(undefined)}
       foot={close => <><Button type="button" onClick={close}>Cancel</Button>

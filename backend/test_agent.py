@@ -233,6 +233,51 @@ finally:
 config.SETTINGS = config.OUT / "settings.json"  # settings: memory/permissions/agent editing, validated
 config.save_memory(["likes green", "lives in BA"]) or None
 assert config.memory_facts() == ["likes green", "lives in BA"]
+# the Memory card: /api/memory costs each fact (exact on Local, 1 token per 4 chars here), lists notes and reads the project's AGENT.md
+mp = config.OUT / "memp"; mp.mkdir(exist_ok=True); (mp / "AGENT.md").write_text("x" * 40, "utf-8")
+m = main.api_memory(mp.as_posix())
+assert m == {"use": True, "exact": True, "facts": [{"text": "likes green", "tokens": 3}, {"text": "lives in BA", "tokens": 3}], "notes": [], "agent": 10}, m
+assert main.api_memory()["agent"] is None
+real_tokens = llm.tokens
+def no_server(t): raise OSError("down")
+llm.tokens = no_server
+m = main.api_memory()
+llm.tokens = real_tokens
+assert m["exact"] is False and all(f["tokens"] > 0 for f in m["facts"])  # no model server: estimates, flagged
+for bad in [lambda: main.api_memory("C:/Windows")]:
+    try: bad(); raise SystemExit("outside folder not caught")
+    except AssertionError: pass
+# add (a short fact, or a long one as a note) and remove (by text)
+assert main.api_memory_add("likes tea") == {"text": "remembered"} and config.memory_facts()[-1] == "likes tea"
+assert main.api_memory_add("t" * 201)["text"].startswith("remembered (note") and main.api_memory()["notes"] == ["t" * 201]
+assert main.api_memory_remove("likes tea") == {"ok": True} and config.memory_facts() == ["likes green", "lives in BA"]
+try: main.api_memory_remove("likes tea"); raise SystemExit("removing a missing fact not caught")
+except AssertionError: pass
+# Move to notes saves the note FIRST: when the save fails the fact is still there; when only the removal fails a retry reuses the note
+config.MEMORY_NOTES.unlink(), history.index_memory([])
+real_note, real_save = config.save_memory_note, config.save_memory
+def seen_note(t, b): assert config.memory_facts() == ["likes green", "lives in BA"], "fact removed before its note was saved"; return real_note(t, b)
+config.save_memory_note = seen_note
+assert main.api_memory_note("likes green") == {"title": "likes green"} and config.memory_facts() == ["lives in BA"] and config.memory_notes() == [{"title": "likes green", "body": "likes green"}]
+config.save_memory(["likes green", "lives in BA"])
+def broken(t, b): raise OSError("embedder down")
+config.save_memory_note, config.MEMORY_NOTES = broken, config.OUT / "memory_notes2.md"
+try: main.api_memory_note("lives in BA"); raise SystemExit("failed note save not caught")
+except OSError: pass
+assert config.memory_facts() == ["likes green", "lives in BA"]  # nothing lost
+config.save_memory_note, config.MEMORY_NOTES = real_note, config.OUT / "memory_notes.md"
+def no_remove(f): raise OSError("disk full")
+config.save_memory = no_remove
+try: main.api_memory_note("lives in BA"); raise SystemExit("failed removal not caught")
+except OSError: pass
+config.save_memory = real_save
+assert config.memory_facts() == ["likes green", "lives in BA"] and [n["title"] for n in config.memory_notes()] == ["likes green", "lives in BA"]  # note saved, fact kept
+assert main.api_memory_note("lives in BA") == {"title": "lives in BA"} and [n["title"] for n in config.memory_notes()] == ["likes green", "lives in BA"]  # the retry reuses the note
+config.save_memory_note = real_note
+config.save_memory(["same", "other"]); config.save_memory_note("same", "different body")
+assert main.api_memory_note("same") == {"title": "same (2)"} and [n["body"] for n in config.memory_notes()][-2:] == ["different body", "same"]  # never replaces another note
+config.MEMORY_NOTES.unlink(), history.index_memory([])
+config.save_memory(["likes green", "lives in BA"])
 config.save_settings({"cmd_timeout": 3}), config.save_settings({"cmd_timeout": 2})
 assert config.cfg()["cmd_timeout"] == 2 and config.cfg()["system_prompt"] == config.SYSTEM
 config.save_settings({"instructions": "be brief", "use_memory": False})  # merged: cmd_timeout kept

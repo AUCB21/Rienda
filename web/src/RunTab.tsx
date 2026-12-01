@@ -3,10 +3,11 @@ import { base, nearStop, Item, Live, Pair, Status } from "./api";
 import { Bolt, File, Globe } from "./Dialog";
 import { openLink } from "./md";
 import { DiffNums } from "./ui";
+import Memory from "./Memory";
 import { diffPath, diffStat, hostsOf, rootUrl, trace } from "./Chat";
 
 // what the chat on screen has done so far: its saved turns plus the live run
-export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: Pair[]; live: Live | null; onFile: (name: string, url: string) => void }) {
+export default function RunTab({ s, pairs, live, project, onFile }: { s: Status; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void }) {
   const items = useMemo(() => [...pairs.flatMap(trace), ...(live?.items ?? [])], [pairs, live]);
   const hosts = hostsOf(items);
   const files = new Map<string, { adds: number; dels: number; gone: boolean }>();  // path -> its changes over the chat
@@ -16,11 +17,11 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
   }
   const b = live?.budget ?? [...pairs].reverse().find(p => p.stats?.budget)?.stats?.budget;
   const g = live?.signals;
-  if (!b && !g && !hosts.size && !files.size) return <p className="empty">Nothing yet: context use, sources and files show up here once the agent works in this chat.</p>;
   const est = b?.exact === false ? "≈" : "";  // the turn was measured by an estimate (outside Local), whatever the mode is now
   const frac = b ? b.n / b.limit : 0, level = frac >= .9 ? " is-bad" : frac >= .7 ? " is-warn" : "";  // reddens as auto-compact (and a failing run) nears
   const SERIES: Record<string, string> = { "Tool results": "var(--sand)", Agent: "var(--rose)" }, tone = (k: string, i: number) => SERIES[k] ? { background: SERIES[k] } : { background: "var(--t-2)", opacity: 1 - i * .15 };  // neutral steps, sand for tool results and rose for the agent: never the accent
   return <>
+    {!b && !g && !hosts.size && !files.size && <p className="empty">Nothing yet: context use, sources and files show up here once the agent works in this chat.</p>}
     {g && <section className={"panel ctx" + (nearStop(g) ? " is-bad" : "")}>
       <div className="hbar"><Bolt />Stop signals</div>
       <div className="kv"><span>Failure score</span><b>{g.fails} / {g.fail_limit}</b></div>
@@ -53,5 +54,6 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
         </div>;
       })}</div>
     </section>}
+    <Memory project={project} fresh={live === null} />
   </>;
 }

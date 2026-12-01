@@ -273,6 +273,20 @@ def save_memory_note(title, body):
     history.index_memory(notes)
 
 
+def move_fact_to_notes(fact):
+    """A fact leaves every prompt but stays findable: the note is saved FIRST, so a failed save loses nothing (the fact stays). Returns the note's title."""
+    facts = memory_facts()
+    assert fact in facts, f"no such fact: {fact!r}"
+    notes = {n["title"]: n["body"] for n in memory_notes()}
+    title, k = fact[:60].strip(), 2
+    while title in notes and notes[title] != fact:  # never replace another note; the same note again (a retry after a failed removal) is reused
+        title, k = f"{fact[:55].strip()} ({k})", k + 1
+    save_memory_note(title, fact)
+    facts.remove(fact)
+    save_memory(facts)
+    return title
+
+
 def save_perms(
     perms,
 ):  # {project or "*": {"allow": [prefixes], "trust"?: bool, "meta"?: {...}}}; meta of removed items is dropped, the rest is validated

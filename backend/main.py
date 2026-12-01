@@ -24,6 +24,7 @@ from tools.checkpoint import changes, ignored, undo
 from tools.search import walk
 from tools.web import searx
 from tools.shell import stop_command
+from tools.write import remember
 
 WEB = (
     C.HOME / "web" / "dist"
@@ -521,6 +522,44 @@ def api_test(what: str = Body(embed=True)):  # Settings' Test buttons: a one-lin
     props = json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5))
     r = loop.post("/v1/chat/completions", {"messages": [{"role": "user", "content": "Say hi."}], "max_tokens": 16, "chat_template_kwargs": {"enable_thinking": False}})
     return {"text": f"{Path(props['model_path']).name} · {props['default_generation_settings']['n_ctx']:,} context · {r['timings']['predicted_per_second']:.0f} tok/s"}
+
+
+@app.get("/api/memory")
+def api_memory(project: str = ""):  # the Run tab's Memory card: each fact with what it costs every prompt (exact on Local while its server is up, else an estimate), the notes (free until recalled) and the project's AGENT.md (read-only)
+    c, facts = cfg(), memory_facts()
+    texts = [f"- {f}\n" for f in facts]
+    if project:
+        root = Path(project).resolve()
+        assert root.is_relative_to(C.LOCAL) and root.is_dir(), f"not a folder under {C.LOCAL}: {project!r}"
+        texts += [(root / "AGENT.md").read_text("utf-8")] * (root / "AGENT.md").exists()
+    exact = c["mode"] == "local"
+    if exact:
+        try:
+            n = [llm.tokens(t) for t in texts]
+        except OSError:  # no model server up: an estimate still shows the cost
+            exact = False
+    if not exact:
+        n = [llm.estimate({"model": c["model"]}, len(t)) for t in texts]
+    return {"use": c["use_memory"], "exact": exact, "facts": [{"text": f, "tokens": k} for f, k in zip(facts, n)], "notes": [x["title"] for x in C.memory_notes()], "agent": n[len(facts)] if len(n) > len(facts) else None}
+
+
+@app.post("/api/memory/add")
+def api_memory_add(text: str = Body(embed=True)):  # as the agent's remember: a long or multi-line text becomes a note
+    return {"text": remember(text)}
+
+
+@app.post("/api/memory/remove")
+def api_memory_remove(text: str = Body(embed=True)):  # by text, not position: a run's remember may have changed the list since the card loaded
+    facts = memory_facts()
+    assert text in facts, f"no such fact: {text!r}"
+    facts.remove(text)
+    save_memory(facts)
+    return {"ok": True}
+
+
+@app.post("/api/memory/note")
+def api_memory_note(text: str = Body(embed=True)):  # Move to notes: out of every prompt, still found by recall
+    return {"title": C.move_fact_to_notes(text)}
 
 
 @app.post("/api/settings")

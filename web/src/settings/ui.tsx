@@ -92,22 +92,6 @@ export function Add({ ph, onAdd, list }: { ph: string; onAdd: (v: string) => voi
   );
 }
 
-// editable list of strings: edit inline, X removes, the last row adds
-export function List({ items, set, ph, note }: { items: string[]; set: (a: string[]) => void; ph: string; note?: (x: string) => ReactNode }) {
-  return (
-    <div className="list">
-      {items.map((x, i) => (
-        <div className="row" key={i}>
-          <input aria-label={ph} value={x} onChange={e => set(items.map((y, j) => j === i ? e.target.value : y))} />
-          {note?.(x)}
-          <IconButton label="Revoke" tone="danger" onClick={() => set(items.filter((_, j) => j !== i))}><X /></IconButton>
-        </div>
-      ))}
-      <Add ph={ph} onAdd={v => set([...items, v])} />
-    </div>
-  );
-}
-
 // "granted 17 Nov, 15:04 · title · chat id" for a tooltip; "" for old grants
 export const provText = (m?: Meta) => m ? "granted " + new Date(m.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
   + (m.title ? " · " + m.title : "") + (m.chat ? " · chat " + m.chat : "") : "";

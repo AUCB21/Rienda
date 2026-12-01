@@ -9,7 +9,6 @@ export const INDEX: [page: string, title: string, desc: string, only?: Mode][] =
   ["general", "Instructions", "The agent keeps these in mind in every chat."],
   ["general", "Use memory", "Give the agent what it remembers about you in every chat."],
   ["general", "Generate memory from chats", "Let the agent save facts about you while you talk."],
-  ["general", "Your memory", "See, add to, edit, or delete what's in memory."],
   ["general", "Import memory", "Paste facts, one per line, to add them to memory."],
   ["general", "Export memory", "Download your memory as a Markdown file."],
   ["model", "Mode", "Local, LAN or Remote: where the model runs."],

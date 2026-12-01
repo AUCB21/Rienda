@@ -13,7 +13,7 @@ const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="tone-ba
 const TABS = ["Run", "Files", "Machine"] as const;
 const gb = (mb: number) => (mb / 1024).toFixed(1);
 
-export default function RightPanel({ open, idle, s, files, pairs, live, onFile, refresh }: { open: boolean; idle: boolean; s: Status; files: FileItem[]; pairs: Pair[]; live: Live | null; onFile: (name: string, url: string) => void; refresh: () => void }) {
+export default function RightPanel({ open, idle, s, files, pairs, live, project, onFile, refresh }: { open: boolean; idle: boolean; s: Status; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void }) {
   const [tab, setTab] = useState<typeof TABS[number]>(() => TABS.find(t => t === localStorage.getItem("railTab")) ?? "Run");
   const pick = (t: typeof TABS[number]) => { setTab(t); localStorage.setItem("railTab", t); };
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
@@ -45,7 +45,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
     <aside id="rail" aria-label="Activity" className={"rail" + (open ? " is-open" : "")} tabIndex={-1} onAnimationEnd={e => e.target instanceof HTMLElement && e.target.matches("section.panel") && (e.target.dataset.seen = "")}>
       <Tabs id="rail" label="Activity" items={TABS.map(t => [t, t] as const)} value={tab} onChange={pick} />
 
-      <div {...panel("Run")}><RunTab s={s} pairs={pairs} live={live} onFile={onFile} /></div>
+      <div {...panel("Run")}><RunTab s={s} pairs={pairs} live={live} project={project} onFile={onFile} /></div>
 
       <div {...panel("Machine")}>
       {local && <section className="panel">
