@@ -149,12 +149,10 @@ function ChatMenu({ c, x, y, canDelete, canMove, project, projects, onClose, onM
 // "New project": names a folder in the projects root, then a new chat opens in it; a taken or bad name shows the server's refusal here
 function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: string) => void; onClose: () => void }) {
   const [name, setName] = useState(""), [err, setErr] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current!.focus(), []);  // runs after Dialog's showModal (child effects first), which focuses its close button
   return <Dialog label="New project" head className="small" onClose={onClose}>
-    <form className="mbody" onSubmit={e => { e.preventDefault(); post("/api/project", { name: name.trim() }).then(r => onDone(r.path), (x: Error) => setErr(x.message)); }}>
+    <form onSubmit={e => { e.preventDefault(); post("/api/project", { name: name.trim() }).then(r => onDone(r.path), (x: Error) => setErr(x.message)); }}>
       <div className="muted">A folder in {root}</div>
-      <div className="row"><input ref={input} aria-label="Project name" placeholder="e.g. my-app" value={name} onChange={e => { setName(e.target.value); setErr(""); }} />
+      <div className="row"><input data-focus aria-label="Project name" placeholder="e.g. my-app" value={name} onChange={e => { setName(e.target.value); setErr(""); }} />
         <button className="primary" disabled={!name.trim()}>Create</button></div>
       <div className="error" role="alert">{err}</div>
     </form>

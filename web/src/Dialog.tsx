@@ -47,21 +47,27 @@ export const Moon = icon("M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z");
 export const OpenOut = icon("M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6");
 
 // native modal <dialog>: focus moves in, the page behind is inert, Escape closes only the top one; focus returns on close.
-// head = the standard title bar with a close button; a click on the backdrop closes too
-export default function Dialog({ label, head, className = "", onClose, children }: { label: string; head?: boolean; className?: string; onClose: () => void; children: ReactNode }) {
+// head = the one shell: a title bar with a close button, a scrolling body (the children) and an optional foot (end-aligned actions, Secondary then Primary);
+// a click on the backdrop closes too. children and foot may be functions of close(), which runs the exit transition. [data-focus] takes the focus on open.
+type Slot = ReactNode | ((close: () => void) => ReactNode);
+export default function Dialog({ label, head, foot, className = "", onClose, children }: { label: string; head?: boolean; foot?: Slot; className?: string; onClose: () => void; children: Slot }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const back = document.activeElement as HTMLElement;
     ref.current!.showModal();
+    ref.current!.querySelector<HTMLElement>("[data-focus]")?.focus();
     return () => back.focus();
   }, []);
   // close() starts the exit transition; unmount only once it has finished
   const shut = () => { const d = ref.current!; d.close(); Promise.allSettled(d.getAnimations({ subtree: true }).map(a => a.finished)).then(onClose); };
+  const fill = (s: Slot) => typeof s === "function" ? s(shut) : s;
+  const body = fill(children);
   return (
     <dialog ref={ref} className={"modal " + className} aria-label={label}
       onCancel={e => (e.preventDefault(), shut())} onClick={e => e.target === e.currentTarget && shut()}>
-      {head && <div className="row mhead"><h1 style={{ flex: 1 }}>{label}</h1><IconButton label="Close" onClick={shut}><X /></IconButton></div>}
-      {children}
+      {head && <div className="row mhead"><h1>{label}</h1><IconButton label="Close" onClick={shut}><X /></IconButton></div>}
+      {head ? <div className="mbody">{body}</div> : body}
+      {foot && <div className="foot">{fill(foot)}</div>}
     </dialog>
   );
 }

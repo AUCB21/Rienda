@@ -245,7 +245,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `RightPanel.tsx` | 131 | Activity rail, tabs Run / Files / Machine. Files: the 10 newest files with +N −M, their diff and Open (OS default app). Machine: GPU and model terminal (Local only), browser, dev servers |
 | `RunTab.tsx` | 66 | Run tab: context bar (`budget`, "≈" when `budget.exact` is false: the turn was estimated, not measured), tools used, sources, files touched, last turn stats, for the chat on screen |
 | `md.tsx` | 104 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
-| `Dialog.tsx` | 76 | Icons, native `<dialog>` wrapper, `CopyBtn` |
+| `Dialog.tsx` | 82 | Icons, the one native `<dialog>` shell (`head`, `foot`, function children), `CopyBtn` |
 | `Preview.tsx`, `api.ts` | 27, 75 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
 | `ui.tsx` | 61 | `IconButton`, `IconSwap`, `SwapText`, `Switch`, `tip()` + `Tip` (tooltips), `vt()` (view transitions; one skipped by a newer one is expected, not an error) |
 | `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens, `TabHl` (the sliding tab pill); the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
@@ -328,6 +328,7 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | Chat | `.chat` | 44; one-line title 13 `--t-2` + "N questions" 12 mono; selected = `--fill-2` + 2px `--t-hi` bar; live LED / unread dot in the left gutter (unread: the title is 500 `--t-hi`); ⋯ on hover |
 | Model (Local) | `.model` | LED + script name 13 mono + Status icon; running = LED amber, title `--t-hi` (40px: the one row off the 32 grid) |
 | Menu (panel + rows) | `.menu`, `.pop`; `.cm-i`, `.pop-i`; `.menu-label`, `.menu-note`; `.cm-sep` | one geometry for the chat-row, model, folder and composer menus: panel pad 4, `--r-lg`, 1px `--line`, `--raised`; row 32, pad-x 10, radius 7 (concentric), text 13 `--t-2`; hover and focus `--fill-3` + `--t-hi` (ring-fill); label and note 12 `--t-3` at the row text's inset; separator 1px `--line` bleeding to the panel edge; trailing slot: key hint 11 mono, check 16, status word (Start / Stop) 12; model ids and paths 12 mono; danger = `--bad` text, no fill, kept on hover; disabled = the one .45 rule |
+| Dialog | `Dialog` (`Dialog.tsx`): `.mhead`, `.mbody`, `.foot` | one shell, three shapes. Head Row 44: title 15/600 `--t-hi`, × an `iconbtn` 32 six px from the edge, hairline below. Body pad 20 and the only part that scrolls (a list body, e.g. Memory, is 8/8/8/20 so its trailing icons line up with the ×). Foot pad 12 16, end-aligned, gap 8, Secondary then Primary (Cancel, Save). **Standard** 800 (Memory, System prompt, Import); **small** 520 (New project: one field with Create inline, disabled until a name is typed; the Remote data-use notice: "Stay local" Secondary, focused, then "Use remote" Primary, shown on the first switch to Remote and remembered in `remoteNoticeOk`); **notice** = small with a foot. Deletes have no dialog: they keep the menu's press-twice. `[data-focus]` takes the focus on open |
 | Settings row | `.item` (`Row`) | title 13/500 + description 12 `--t-3`; control right; page title 18/600 |
 | Rule (Trust) | `.rule` | 32; prefix 13 mono; Icon danger always visible |
 | KV (Run tab) | `.kv` | key 12 `--t-3`, value 12 mono `--t` |
@@ -409,7 +410,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 
 **Known gaps**
 - The color palette is not defined (see Palette above): the color tokens wait for it.
-- Dialogs (file Preview, Memory manager, the Remote data-use notice) have not been checked against this catalog.
+- The file Preview dialog has not been checked against the dialog shell.
 - Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column, the lightbox, the resizer handles.
 - Touch: the `pointer: coarse` 44px hit areas are not built (only the ≤40em icon sizing).
 - The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.

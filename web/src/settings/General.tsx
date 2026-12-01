@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { tip } from "../ui";
-import { Download, Sliders, Upload } from "../Dialog";
-import { Act, List, Modal, P, Row, Sec, Toggle } from "./ui";
+import Dialog, { Download, Sliders, Upload } from "../Dialog";
+import { Act, List, P, Row, Sec, Toggle } from "./ui";
 
 export default function General({ p }: { p: P }) {
   const { d, a } = p;
@@ -27,16 +27,17 @@ export default function General({ p }: { p: P }) {
         <a className="btn act" href="/out/memory.md" download onClick={e => d.memory.length || e.preventDefault()} aria-disabled={!d.memory.length} {...tip(d.memory.length ? undefined : "Nothing in memory to export")}><Download className="ic-s" />Export</a></Row>
     </Sec>
 
-    {sub === "memory" && <Modal title="Your memory" small onClose={() => setSub(undefined)}>
+    {sub === "memory" && <Dialog label="Your memory" head className="small" onClose={() => setSub(undefined)}
+      foot={close => <><button type="button" className="secondary" onClick={close}>Cancel</button><button className="primary" onClick={() => done({ memory: list })}>Save</button></>}>
       <List items={list} set={setList} ph="New fact" />
       {p.e("memory") && <div className="error" role="alert">{p.e("memory")}</div>}
-      <div className="row"><button className="primary" onClick={() => done({ memory: list })}>Save</button></div>
-    </Modal>}
+    </Dialog>}
 
-    {sub === "import" && <Modal title="Import memory" small onClose={() => setSub(undefined)}>
+    {sub === "import" && <Dialog label="Import memory" head className="small" onClose={() => setSub(undefined)}
+      foot={close => <><button type="button" className="secondary" onClick={close}>Cancel</button>
+        <button className="primary" onClick={() => done({ memory: [...d.memory, ...text.split("\n").map(l => l.trim()).filter(Boolean)] })}>Add</button></>}>
       <textarea aria-label="Facts to import" rows={8} autoFocus value={text} onChange={ev => setText(ev.target.value)} placeholder="One fact per line" />
       {p.e("memory") && <div className="error" role="alert">{p.e("memory")}</div>}
-      <div className="row"><button className="primary" onClick={() => done({ memory: [...d.memory, ...text.split("\n").map(l => l.trim()).filter(Boolean)] })}>Add</button></div>
-    </Modal>}
+    </Dialog>}
   </>;
 }

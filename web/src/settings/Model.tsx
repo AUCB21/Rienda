@@ -28,12 +28,12 @@ function ModeSwitch({ p }: { p: P }) {
     </div>
     <p className="muted">{MODES.find(m => m[0] === p.a.mode)![2]}</p>
     {p.e("mode") && <div className="error" role="alert">{p.e("mode")}</div>}
-    {ask && <Dialog label="Before you use Remote" head className="small" onClose={() => setAsk(false)}><div className="mbody">
-      <p>On Gemini's free tier, Google may use your prompts and responses to improve its products, and human reviewers may read them.</p>
-      <p>Don't send sensitive, confidential or personal information.</p>
-      <div className="row"><button className="primary" onClick={() => { localStorage.remoteNoticeOk = "1"; setAsk(false); p.sa("mode", "remote"); }}>Confirm</button>
-        <button className="secondary" onClick={() => setAsk(false)}>Cancel</button></div>
-    </div></Dialog>}
+    {ask && <Dialog label="Remote models see your files" head className="small" onClose={() => setAsk(false)}
+      foot={close => <><button type="button" className="secondary" data-focus onClick={close}>Stay local</button>
+        <button className="primary" onClick={() => { localStorage.remoteNoticeOk = "1"; setAsk(false); p.sa("mode", "remote"); }}>Use remote</button></>}>
+      <p>Messages and any file the agent reads are sent to the provider. Local models keep everything on this machine.</p>
+      <p>On Gemini's free tier, Google may use them to improve its products, and human reviewers may read them. Don't send anything sensitive.</p>
+    </Dialog>}
   </>;
 }
 

@@ -1,7 +1,7 @@
 import { ButtonHTMLAttributes, ComponentType, ReactNode, Ref, useState } from "react";
 import { IconButton, SwapText, Switch } from "../ui";
 import { Launch, Mode, ModelList, post, Status } from "../api";
-import Dialog, { Bolt, Play, Plus, RotateCcw, Stop, X } from "../Dialog";
+import { Bolt, Play, Plus, RotateCcw, Stop, X } from "../Dialog";
 import { go } from "./route";
 
 export type Entry = { id: string; context?: number; provider?: string };  // a saved model: LAN {id, context}, Remote {id, provider} (the provider fixes the context)
@@ -32,10 +32,6 @@ export type Spec = readonly [keyof Agent, string, ReactNode, number | undefined,
 // a link to another settings page (replaces the history entry: Back still leaves Settings)
 export const SLink = ({ to, children }: { to: string; children: ReactNode }) =>
   <a href={"#settings/" + to} onClick={e => { e.preventDefault(); go(to); }}>{children}</a>;
-
-export function Modal({ title, small, onClose, children }: { title: string; small?: boolean; onClose: () => void; children: ReactNode }) {
-  return <Dialog label={title} head className={small ? "small" : ""} onClose={onClose}><div className="mbody">{children}</div></Dialog>;
-}
 
 // title, grey description, the control on the right; "Reset" shows only when given; id: the control's id, which names it (title) and is described by desc
 // an action: a Secondary button with a leading icon (.act); with className "reset" it is a Text link in a row. Not for Primary, Cancel or danger

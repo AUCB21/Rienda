@@ -470,9 +470,15 @@
   dialog.modal:not([open])::backdrop { background-color:transparent }
   @starting-style { dialog.modal[open]::backdrop { background-color:transparent } }
   .modal.small { width:min(520px,92dvw); max-height:80dvh }
-  .mhead { margin:0; padding:var(--s-3) var(--s-5); border-bottom:1px solid var(--line) }
-  .mbody { overflow:auto; padding:var(--s-1) var(--s-5) var(--s-5) }
-  .mbody .foot { position:sticky; bottom:calc(var(--s-5) * -1); margin:var(--s-4) 0 calc(var(--s-5) * -1); padding:var(--s-3) 0 var(--s-5); background:var(--panel); border-top:1px solid var(--line) }  /* Save stays in view; the negative offset eats .mbody's bottom padding */
+  /* the dialog shell (Dialog.tsx): head Row 44 with the x 6px from the edge, a body that scrolls, a foot that stays put */
+  .mhead { flex:none; min-height:2.75rem; margin:0; padding:0 var(--s-1h) 0 var(--s-5); border-bottom:1px solid var(--line) }
+  .mhead h1 { font-size:.9375rem }
+  .mhead .iconbtn { width:var(--h-m); height:var(--h-m) }
+  .mbody { overflow:auto; padding:var(--s-5) }
+  .mbody > :first-child { margin-top:0 }
+  .mbody > :last-child { margin-bottom:0 }
+  .mbody:has(> .list) { padding:var(--s-2) var(--s-2) var(--s-2) var(--s-5) }  /* a list body: its trailing icons line up with the x */
+  .foot { flex:none; display:flex; justify-content:flex-end; gap:var(--s-2); padding:var(--s-3) var(--s-4); border-top:1px solid var(--line) }
   dialog.lightbox { background:none; border:0; box-shadow:none; width:auto; max-height:none; cursor:zoom-out }
   dialog.lightbox::backdrop { background:var(--scrim) }
   .lightbox img { display:block; max-width:90dvw; max-height:90dvh; border-radius:var(--r-md) }
