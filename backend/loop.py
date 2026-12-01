@@ -295,8 +295,10 @@ async def run(
     max_calls = n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None  # None = no cap on tool calls
     used = dict.fromkeys(("prompt_tokens", "completion_tokens", "cached_tokens"), 0)  # outside Local: what the provider's usage reported, summed over the run
     budget = None  # the newest context-budget event, saved in stats
+    why = None  # what forced the answer (cap, failures, Answer now), saved in stats: the turn's outcome is "forced" when set
     stats = lambda: {
         "model": model,
+        "forced": why,
         "prompt_tps": round(1000 * tm["prompt_n"] / (tm["prompt_ms"] or 1), 1) if local else None,  # None: a provider doesn't report it, not 0
         "gen_tps": round(1000 * tm["predicted_n"] / (tm["predicted_ms"] or 1), 1),
         "seconds": round(time.monotonic() - t0),

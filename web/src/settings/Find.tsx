@@ -1,7 +1,7 @@
 import { KeyboardEvent, ReactNode, useState } from "react";
 import { Mode } from "../api";
 import { Search } from "../Dialog";
-import { closeSettings } from "../route";
+import { closePage } from "../route";
 
 // every searchable setting: [page, title, description, only]. Picking one finds its row on that page by the exact title (a <b> or <legend>), so a renamed or removed row
 // logs "no row titled" instead of silently going stale (Settings.tsx, show). only: the mode that shows it. A new row has to be added here by hand
@@ -59,7 +59,7 @@ export default function Find({ pages, mode, onPick, children }: { pages: readonl
   const key = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (res.length) setI((i + (e.key === "ArrowDown" ? 1 : res.length - 1)) % res.length); }
     else if (e.key === "Enter" && res[i]) { e.preventDefault(); pick(res[i]); }
-    else if (e.key === "Escape") { e.preventDefault(); if (q) setQ(""); else closeSettings(); }  // the page's own Esc ignores fields: the second Esc closes from here
+    else if (e.key === "Escape") { e.preventDefault(); if (q) setQ(""); else closePage(); }  // the page's own Esc ignores fields: the second Esc closes from here
   };
   return <>
     <div className="sfind"><Search className="ic-s" />

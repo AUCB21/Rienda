@@ -4,7 +4,8 @@ import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
 import Settings from "./settings/Settings";
-import { chatHash, chatRoute, closeSettings, openSettings, settingsRoute, useHash } from "./route";
+import Runs from "./Runs";
+import { chatHash, chatRoute, closePage, onPage, openPage, openSettings, runsRoute, settingsRoute, useHash } from "./route";
 import Preview, { IMG } from "./Preview";
 import Palette from "./Palette";
 import { Tip, vt } from "./ui";
@@ -36,7 +37,7 @@ export default function App() {
   const [msg, setMsg] = useState("");
   const [palette, setPalette] = useState(false);  // Ctrl+K
   const [busy, setBusy] = useState<string | null>(null);  // /compact in progress: its status line
-  const hash = useHash(), route = settingsRoute(hash);  // #settings/<page>: Settings replaces the chat column
+  const hash = useHash(), route = settingsRoute(hash), runs = runsRoute(hash), away = onPage(hash);  // #settings/<page> or #runs: the page replaces the chat column
   const [tick, setTick] = useState(0);  // bumped when Settings saves: the model list and the LAN host are read again
   const [ml, setMl] = useState<ModelList>();  // the active mode's models outside Local (/api/models is a network call in LAN, so not on the 2 s poll)
   const [preview, setPreview] = useState<{ name: string; url: string; text: string | null } | null>(null);
@@ -94,9 +95,9 @@ export default function App() {
 
   // the open chat is the hash: a switch pushes an entry (an empty hash, the first load or a Settings exit is replaced); Back and Forward between chats reopen them
   useEffect(() => {
-    if (!chat || route) return;
+    if (!chat || away) return;
     if (chatRoute(hash)?.id !== chat) { history[hash ? "pushState" : "replaceState"](null, "", chatHash(chat)); dispatchEvent(new HashChangeEvent("hashchange")); }
-  }, [chat, route]);
+  }, [chat, away]);
   useEffect(() => {
     const f = () => { const at = chatRoute(location.hash); if (at && at.id !== L.current.chat) openChat(at.id).catch(() => history.replaceState(null, "", chatHash(L.current.chat))); };  // an unknown id typed in the URL: back to the open chat
     addEventListener("popstate", f);
@@ -223,7 +224,8 @@ export default function App() {
     addEventListener("keydown", esc);
     return () => { removeEventListener("keydown", esc); back.focus(); };
   }, [open]);
-  const pick = <F extends (...a: any[]) => any>(f: F) => (...a: Parameters<F>) => { if (phone) setCollapsed(true); if (route) closeSettings((f === openChat && a[0]) || null); return f(...a); };  // a sidebar action on a chat also leaves Settings: its entry becomes the picked chat's (a new chat's hash comes with its id)
+  const pick = <F extends (...a: any[]) => any>(f: F) => (...a: Parameters<F>) => { if (phone) setCollapsed(true); if (away) closePage((f === openChat && a[0]) || null); return f(...a); };  // a sidebar action on a chat also leaves a page: its entry becomes the picked chat's (a new chat's hash comes with its id)
+  const openTurn = async (id: string, turn: number | null) => { if (id !== chat) await openChat(id); closePage(id, turn); };  // a Runs row: the chat opens first, so the hash sync finds it open and keeps the /t/<n> anchor
   const armed = useRef(0);  // typed /clear: the first Enter arms it (timer id), a second within 3 s clears; any edit disarms
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };
@@ -384,17 +386,19 @@ export default function App() {
       style={{ "--side": sideW && sideW + "rem", "--rail": railW && railW + "rem" } as CSSProperties}>
       <div className="glow" ref={glow} aria-hidden />
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed} phone={phone}
-        onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closeSettings() : openSettings(); }} settingsOpen={!!route} refresh={refresh}
+        onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closePage() : openSettings(); }} settingsOpen={!!route}
+        onRuns={() => { if (phone) setCollapsed(true); runs ? closePage() : openPage("#runs"); }} runsOpen={runs} refresh={refresh}
         projectOf={projectOf} onNewIn={pick(newChatIn)} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("side", 14, 1)} />}
       {route && <Settings s={s} ml={ml} onSaved={onSaved} refresh={refresh} onSide={flip} sideOpen={!collapsed} />}
-      <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={!!route} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
+      {runs && <Runs s={s} onTurn={openTurn} onSide={flip} sideOpen={!collapsed} />}
+      <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={away} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onFile={openFile}
           onClear={clear} busy={busy}
           onUndo={(project, ref) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message))}
           sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} />
-      <div hidden={!!route} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on Settings, kept mounted */}
+      <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}
       <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("rail", 16, -1)} />
       <RightPanel open={rail} idle={narrow && !rail} s={s} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
       </div>

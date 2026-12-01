@@ -252,6 +252,11 @@ def api_clear(chat: str = Body(embed=True)):
     return {"ok": True, "chat": history.CHAT}
 
 
+@app.get("/api/runs")
+def api_runs():  # the #runs page: every run, newest first, with its outcome
+    return history.runs()
+
+
 @app.post("/api/undo")
 def api_undo(chat: str = Body(embed=True), project: str = Body(embed=True), ref: str = Body(embed=True)):  # the Undo button under a checkpoint line
     assert chat not in RUNS, "chat is running; stop it first"
@@ -332,6 +337,8 @@ async def api_run(
         return JSONResponse({"active": True}, status_code=409)
     RUNS[chat] = {"task": task, "events": [], "subs": set(), "done": False}
 
+    t0 = time.monotonic()  # a failed or stopped run's ledger row keeps how long it ran
+
     async def work():
         STEER[chat] = control = {"inject": [], "answer_now": False}
         try:
@@ -345,7 +352,7 @@ async def api_run(
                 chat=chat,
                 control=control,
             )
-            turn = add_to_history(chat, task, answer, trace, stats, msgs)
+            turn = add_to_history(chat, task, answer, trace, stats, msgs, outcome="forced" if stats["forced"] else "done")
             if first and project:  # the project sticks to the chat from its first turn
                 history.set_meta(chat, project=project)
             finish(
@@ -370,16 +377,20 @@ async def api_run(
             if (isinstance(e, URLError) and not isinstance(e, HTTPError)) or "Connection" in type(e).__name__:  # the model server is down or still loading
                 msg += " — can't reach the model server; is it running (and finished loading)?"
             print(f"= ERROR: {msg}", file=sys.stderr)
-            finish(chat, {"type": "error", "error": msg})
+            finish(chat, {"type": "error", "error": msg})  # the page hears it first: a failing ledger write must not hold the error back
+            history.run_failed(chat, task, "error", msg, round(time.monotonic() - t0))
         finally:
             STEER.pop(chat, None)
 
     s = stream(chat, False)  # subscribe before work() can finish
     t = TASKS[chat] = asyncio.create_task(work())
     t.add_done_callback(lambda t: TASKS.pop(chat, None))
-    t.add_done_callback(
-        lambda t: t.cancelled() and finish(chat, {"type": "stopped"})
-    )  # also covers a cancel before work() starts
+    def stopped(t):  # also covers a cancel before work() starts
+        if t.cancelled():
+            finish(chat, {"type": "stopped"})
+            history.run_failed(chat, task, "stopped", "", round(time.monotonic() - t0))
+
+    t.add_done_callback(stopped)
     return StreamingResponse(s, media_type="text/event-stream")
 
 
@@ -531,7 +542,8 @@ def api_memory(project: str = ""):  # the Run tab's Memory card: each fact with 
     if project:
         root = Path(project).resolve()
         assert root.is_relative_to(C.LOCAL) and root.is_dir(), f"not a folder under {C.LOCAL}: {project!r}"
-        texts += [(root / "AGENT.md").read_text("utf-8")] * (root / "AGENT.md").exists()
+        if (root / "AGENT.md").exists():  # a project without one has no cost to show (it was read first: a 500 hid the whole card)
+            texts.append((root / "AGENT.md").read_text("utf-8"))
     exact = c["mode"] == "local"
     if exact:
         try:

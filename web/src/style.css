@@ -352,7 +352,7 @@
   .flash { animation:flash var(--d-flash) var(--eo) }
   .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) var(--s-12) }
   .spane-in { max-width:44rem; margin-left:clamp(0px, 100% + var(--pad) - 50vw - 22rem, 100% - 44rem); animation:fade var(--d-open) var(--eo) }  /* centered on the window, not the pane: .spane ends at the window's right edge (no rail in Settings), so its left edge is 100vw minus its width; never left of the nav, never past the right edge. A page change fades the new page in; the nav pill slides */
-  .spane-in > .set-sec:first-child { margin-top:var(--s-4) }
+  .spane-in > :is(.set-sec, .tabs):first-child { margin-top:var(--s-4) }
   .spane .tabs { max-width:24rem }
   .row-control .mono { white-space:nowrap }
   .item > :first-child { min-width:0 }

@@ -238,6 +238,7 @@ mp = config.OUT / "memp"; mp.mkdir(exist_ok=True); (mp / "AGENT.md").write_text(
 m = main.api_memory(mp.as_posix())
 assert m == {"use": True, "exact": True, "facts": [{"text": "likes green", "tokens": 3}, {"text": "lives in BA", "tokens": 3}], "notes": [], "agent": 10}, m
 assert main.api_memory()["agent"] is None
+np = config.OUT / "memnone"; np.mkdir(exist_ok=True); assert main.api_memory(np.as_posix())["agent"] is None  # a project without AGENT.md is a card without that line, not a 500
 real_tokens = llm.tokens
 def no_server(t): raise OSError("down")
 llm.tokens = no_server
@@ -1393,6 +1394,25 @@ asyncio.run(loop.run("again?", past=past2, emit=ev.append, control=ctl, log=logs
 del os.environ["OPENAI_API_KEY"]
 r3 = FakeOpenAI.reqs[2]
 assert r3["auth"] == "Bearer none" and FakeOpenAI.bad == [] and [c for m in r3["body"]["messages"] for c in m.get("tool_calls", [])][1]["extra_content"] == SIG
+assert st["forced"] == "cap of 1 tool calls reached"  # the capped run says what forced its answer
+# runs ledger: a saved turn stores its outcome (done, or forced with the reason); /api/runs lists it with its place in the chat (the #chat/<id>/t/<n> anchor), tokens, calls and model
+async def ledger_run(chat, task):
+    r = await main.api_run(task=task, think=False, chat=chat, project=None)
+    return "".join([c.decode() if isinstance(c, bytes) else c async for c in r.body_iterator])
+FakeOpenAI.replies[:] = [first, second]
+assert '"type": "done"' in asyncio.run(ledger_run("led1", "forced q"))
+FakeOpenAI.replies[:] = [third]
+assert '"type": "done"' in asyncio.run(ledger_run("led2", "done q"))
+rs = {r["chat"]: r for r in main.api_runs()}
+assert (rs["led1"]["outcome"], rs["led1"]["detail"], rs["led1"]["calls"], rs["led1"]["turn"], rs["led1"]["model"], rs["led1"]["est"], rs["led1"]["title"]) == ("forced", "cap of 1 tool calls reached", 1, 1, "fake", True, "forced q"), rs["led1"]
+assert (rs["led2"]["outcome"], rs["led2"]["detail"], rs["led2"]["calls"], rs["led2"]["tokens"] > 0) == ("done", None, 0, True)
+# a turn saved before outcomes were stored has none; compaction summaries and forks' copies are not runs; a compacted turn has no anchor and the summary counts as a shown turn
+history.add_to_history("old1", "oldq", "a", [{"type": "tool", "text": "x", "step": 1}, {"type": "nar", "text": "y"}], {"model": "m", "seconds": 5, "budget": {"n": 900, "exact": True}})
+history.add_to_history("old1", "oldq2", "a", [], {"model": "m", "seconds": 1}); history.compact_chat("old1", "summary", 1)
+ro = [r for r in main.api_runs() if r["chat"] == "old1"]
+assert sorted((r["seconds"], r["title"], r["outcome"], r["turn"] or 0, r["calls"], r["tokens"] or 0, r["est"]) for r in ro) == [(1, "oldq", None, 2, 0, 0, False), (5, "oldq", None, 0, 1, 900, False)], ro  # the title is the chat's  # the kept turn is shown 2nd, after the summary
+fk = history.fork_chat("led2")
+assert not [r for r in main.api_runs() if r["chat"] == fk] and history.turns(fk)[0]["answer"] == "again" and len([r for r in main.api_runs() if r["chat"] == "led2"]) == 1
 # a provider error ends the run with its message verbatim; no retry (the SDK's default would retry a 429)
 config.ENV["LAN_API_KEY"] = KEY
 fails = []
@@ -1483,6 +1503,20 @@ async def run_events():  # the run's error event, as the page receives it
 FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [gem429]
 out = asyncio.run(run_events())
 assert json.dumps(GEM)[1:-1] in out and "RESOURCE_EXHAUSTED" not in out and KEY not in out and len(FakeOpenAI.reqs) == 1, out  # the inner message in the event; no retry
+er = [r for r in main.api_runs() if r["chat"] == "rl429"]  # a failed run saves no turn: its ledger row is the only trace
+assert [(r["outcome"], r["detail"], r["turn"], r["model"], r["title"]) for r in er] == [("error", GEM, None, None, "q")] and history.turns("rl429") == [] and "rl429" not in [c["id"] for c in history.chats()], er
+async def stop_run():  # Stop: the task is cancelled while run() works
+    async def slow(*a, **kw): await asyncio.sleep(60)
+    real, main.run = main.run, slow
+    try:
+        r = await main.api_run(task="stop me", think=False, chat="stp1", project=None)
+        await asyncio.sleep(0.05)
+        await main.api_cancel(chat="stp1")
+        return "".join([c.decode() if isinstance(c, bytes) else c async for c in r.body_iterator])
+    finally: main.run = real
+assert '"type": "stopped"' in asyncio.run(stop_run())
+assert [(r["outcome"], r["detail"], r["title"], r["turn"]) for r in main.api_runs() if r["chat"] == "stp1"] == [("stopped", "", "stop me", None)] and history.turns("stp1") == []
+history.delete_chat("stp1"); assert not [r for r in main.api_runs() if r["chat"] == "stp1"]  # deleting a chat takes its ledger rows
 FakeOpenAI.replies[:] = [(400, {"error": {"message": "bad request"}})]
 assert '"error": "bad request"' in asyncio.run(run_events())  # a dict body as before
 class Resp: text = "<html>gateway down</html>"

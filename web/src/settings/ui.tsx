@@ -34,7 +34,7 @@ export const SLink = ({ to, children }: { to: string; children: ReactNode }) =>
   <a href={"#settings/" + to} onClick={e => { e.preventDefault(); go(to); }}>{children}</a>;
 
 // title, grey description, the control on the right; "Reset" shows only when given; id: the control's id, which names it (title) and is described by desc
-export function Row({ id, title, desc, err, reset, children }: { id?: string; title: string; desc: ReactNode; err?: string; reset?: () => void; children?: ReactNode }) {
+export function Row({ id, title, desc, err, reset, children }: { id?: string; title: ReactNode; desc: ReactNode; err?: string; reset?: () => void; children?: ReactNode }) {
   return (
     <div className="item">
       <div><b>{id ? <label htmlFor={id}>{title}</label> : title}</b>{reset && <Button icon={RotateCcw} size="s" type="button" onClick={reset}>Reset</Button>}

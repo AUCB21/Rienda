@@ -1,7 +1,7 @@
 import { ComponentType, KeyboardEvent, useRef, useState } from "react";
 import { base, FileItem, Status, useLaunch } from "./api";
-import Dialog, { Gear, Play, Plus, Search, Stop } from "./Dialog";
-import { chatHash, settingsTo } from "./route";
+import Dialog, { Gear, ListCheck, Play, Plus, Search, Stop } from "./Dialog";
+import { chatHash, openPage, settingsTo } from "./route";
 import { INDEX } from "./settings/Find";
 
 type Row = { group: string; label: string; meta?: string; desc?: string; icon?: ComponentType<{ className?: string }>; run: () => void };
@@ -26,6 +26,7 @@ export default function Palette({ s, files, refresh, onChat, onFile, onClose }: 
     ...(local && s.health === "stopped" && model ? [{ group: "Actions", label: "Start " + base(model).replace(/^run_|\.sh$/g, ""), icon: Play, run: () => launch.start(model) }] : []),
     ...(local && s.health !== "stopped" ? [{ group: "Actions", label: "Stop model", icon: Stop, run: () => launch.stop() }] : []),
     { group: "Actions", label: s.searxng === "up" ? "Stop search engine" : "Start search engine", icon: s.searxng === "up" ? Stop : Play, run: () => launch.searx(s.searxng !== "up") },
+    { group: "Actions", label: "Runs", icon: ListCheck, run: () => openPage("#runs") },
     { group: "Actions", label: "Open Settings", icon: Gear, run: () => settingsTo("general") },
   ];
   const chats: Row[] = s.chats.filter(c => !c.archived).map(c => ({ group: "Chats", label: c.title.replace(/\s+/g, " "), meta: c.project && base(c.project), run: () => onChat(c.id) }));

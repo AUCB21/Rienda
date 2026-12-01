@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS turns(
 CREATE INDEX IF NOT EXISTS turns_chat ON turns(chat, ord);
 CREATE TABLE IF NOT EXISTS chat_meta(chat TEXT PRIMARY KEY, data TEXT NOT NULL);  -- JSON: the sidebar's pinned, title, unread, archived, project
 CREATE TABLE IF NOT EXISTS cache(chat TEXT, tool TEXT, key TEXT, result TEXT, created TEXT, PRIMARY KEY(chat, tool, key));
+CREATE TABLE IF NOT EXISTS failed_runs(id INTEGER PRIMARY KEY, chat TEXT NOT NULL, question TEXT, outcome TEXT, detail TEXT, seconds INTEGER, created TEXT);  -- runs that ended in error or Stop: they save no turn, so the ledger reads them here
 CREATE VIRTUAL TABLE IF NOT EXISTS turns_fts USING fts5(question, answer, tools, content='turns', content_rowid='id');
 CREATE TRIGGER IF NOT EXISTS turns_ai AFTER INSERT ON turns BEGIN
   INSERT INTO turns_fts(rowid, question, answer, tools) VALUES (new.id, new.question, new.answer, new.tools);
@@ -69,13 +70,13 @@ def cache_put(chat, tool, key, result):
         )
 
 
-def _insert(chat, question, answer, trace, stats, msgs, ord=None, web=None):  # web=None: computed from msgs
+def _insert(chat, question, answer, trace, stats, msgs, ord=None, web=None, outcome=None):  # web=None: computed from msgs; outcome: "done" or "forced" (turns saved before it was stored have none)
     msgs = msgs or []
     calls = [c["function"] for m in msgs for c in m.get("tool_calls") or []]
     tools = "\n".join(
         [f"{f['name']} {f['arguments']}" for f in calls] + [m["content"] for m in msgs if m["role"] == "tool"]
     )
-    data = {"trace": trace, "stats": stats} | ({"msgs": msgs} if msgs else {})
+    data = {"trace": trace, "stats": stats} | ({"msgs": msgs} if msgs else {}) | ({"outcome": outcome} if outcome else {})
     with db() as c:
         return c.execute(  # -> the new turn's id
             "INSERT INTO turns(chat, ord, question, answer, tools, data, web, created) VALUES "
@@ -103,10 +104,34 @@ def turns(chat):
     ]
 
 
-def add_to_history(chat, question, answer, trace, stats, msgs=None):  # -> the turn's id
-    turn = _insert(chat, question, answer, trace, stats, msgs)
+def add_to_history(chat, question, answer, trace, stats, msgs=None, outcome=None):  # -> the turn's id
+    turn = _insert(chat, question, answer, trace, stats, msgs, outcome=outcome)
     index_new()
     return turn
+
+
+def run_failed(chat, question, outcome, detail, seconds):  # a run that ended in "error" or "stopped": no turn is saved, the ledger keeps a row
+    assert outcome in ("error", "stopped"), outcome
+    with db() as c:
+        c.execute("INSERT INTO failed_runs(chat, question, outcome, detail, seconds, created) VALUES (?, ?, ?, ?, ?, ?)",
+                  (chat, question, outcome, detail[:300], seconds, datetime.now(timezone.utc).isoformat(timespec="seconds")))
+
+
+def runs(limit=300):  # the runs ledger, newest first. Saved turns: outcome done/forced, or None for one saved before outcomes were stored; "turn" is its 1-based place among the chat's shown turns (the #chat/<id>/t/<n> anchor), None once compacted. Then the failed and stopped runs, which have no turn. Compaction summaries (empty stats) and forks' copies are not runs
+    names = {c["id"]: c["title"] for c in chats()}
+    out = [
+        {"chat": r[0], "created": r[1], "outcome": r[2], "detail": r[3], "model": r[4], "seconds": r[5], "tokens": r[6], "est": r[7] == 0, "calls": r[8], "turn": r[9], "title": names.get(r[0]) or r[10][:80]}
+        for r in db().execute(
+            "SELECT chat, created, json_extract(data, '$.outcome'), json_extract(data, '$.stats.forced'), json_extract(data, '$.stats.model'), json_extract(data, '$.stats.seconds'), "
+            "json_extract(data, '$.stats.budget.n'), json_extract(data, '$.stats.budget.exact'), "
+            "(SELECT count(*) FROM json_each(t.data, '$.trace') WHERE json_extract(value, '$.type') = 'tool' AND json_extract(value, '$.step') IS NOT NULL), "
+            "CASE WHEN NOT compacted THEN (SELECT count(*) FROM turns u WHERE u.chat = t.chat AND NOT u.compacted AND u.ord <= t.ord) END, question "
+            "FROM turns t WHERE chat != '_memory' AND json_extract(data, '$.stats') != '{}' AND json_extract(data, '$.fork') IS NULL ORDER BY created DESC, id DESC LIMIT ?", (limit,))
+    ] + [
+        {"chat": r[0], "created": r[1], "outcome": r[2], "detail": r[3], "model": None, "seconds": r[4], "tokens": None, "est": False, "calls": None, "turn": None, "title": names.get(r[0]) or r[5][:80]}
+        for r in db().execute("SELECT chat, created, outcome, detail, seconds, question FROM failed_runs ORDER BY created DESC, id DESC LIMIT ?", (limit,))
+    ]
+    return sorted(out, key=lambda r: r["created"], reverse=True)[:limit]
 
 
 def index_new():  # after a save: a failing embedder must not turn the saved answer into an error; the startup backfill retries
@@ -148,6 +173,7 @@ def delete_chat(chat_id):  # an unsaved chat has no turns but may have cache row
         c.execute("DELETE FROM turns WHERE chat = ?", (chat_id,))
         c.execute("DELETE FROM cache WHERE chat = ?", (chat_id,))
         c.execute("DELETE FROM chat_meta WHERE chat = ?", (chat_id,))
+        c.execute("DELETE FROM failed_runs WHERE chat = ?", (chat_id,))
 
 
 META = {"pinned": bool, "title": str, "unread": bool, "archived": bool, "project": str}
@@ -170,7 +196,7 @@ def fork_chat(chat_id):  # -> a new chat with a copy of every turn (ratings rese
     src = next((c for c in chats() if c["id"] == chat_id), {})  # no listed turns (all compacted): no title or project to copy
     with db() as c:  # the insert trigger indexes the copies for keyword search; index_new() embeds them
         c.execute("INSERT INTO turns(chat, ord, question, answer, tools, data, web, compacted, created) "
-                  "SELECT ?, ord, question, answer, tools, data, web, compacted, created FROM turns WHERE chat = ? ORDER BY ord", (new, chat_id))
+                  "SELECT ?, ord, question, answer, tools, json_set(data, '$.fork', 1), web, compacted, created FROM turns WHERE chat = ? ORDER BY ord", (new, chat_id))  # fork: a copy, not a run (the ledger skips it)
     set_meta(new, title=f"{src.get('title', '')} (fork)",**({"project": src["project"]} if "project" in src else {}))
     index_new()
     return new
