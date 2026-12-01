@@ -8,7 +8,6 @@
   .top-t { flex:1 1 16rem; min-width:0 }
   .ttl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .sub { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-  .mode { flex:0 1 auto; min-width:0; max-width:100%; text-align:left; anchor-name:--mode }
   .mode .ic-s { flex:none }
   .mode-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .mode-err { flex:0 1 auto; min-width:0; max-width:24rem; font-size:var(--fs-xs); overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
@@ -124,7 +123,7 @@
   .proj-chip .pc-n { min-width:0; overflow:hidden; text-overflow:ellipsis }  /* the name only; the full path is the tooltip and the aria-label */
   .proj-chip .ic-s { flex:none; color:var(--t-3) }
   .nomodel { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); animation:pop var(--d-enter) var(--eo) both }
-  .bar > .btn:last-child { margin-left:auto }  /* Run / Stop, at the end */
+  .mode { margin-left:auto; max-width:100%; anchor-name:--mode }  /* the model picker, pushed right of the bar so Run / Stop ends it */
   /* drag and drop */
   .drop { position:absolute; inset:var(--s-3); z-index:20; display:grid; place-items:center; border:2px dashed var(--t-3); border-radius:var(--r-xl); background:color-mix(in srgb,var(--bg) 84%,transparent); backdrop-filter:blur(.375rem); pointer-events:none; animation:fade var(--d-hover) both }
   .drop-in { display:flex; flex-direction:column; align-items:center; gap:var(--s-3); text-align:center; animation:pop var(--d-enter) var(--eo) both }
