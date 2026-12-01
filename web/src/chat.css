@@ -47,7 +47,6 @@
   .sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }
   .sig-n { color:var(--t-2) }
   .sig-p, .sig-a { color:var(--t-3) }
-  .step.is-run .sig-n, .step.is-run .sig-a { color:var(--t-hi) }
   /* approval card: neutral, the shield is the only warn color */
   .ask-g > .acc { transition:grid-template-rows var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
   .ask-g:not(.is-open) > .acc { opacity:0 }

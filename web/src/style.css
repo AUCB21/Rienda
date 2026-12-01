@@ -30,7 +30,7 @@
           --eo:cubic-bezier(.22,1,.36,1);
           --fs-xs:.75rem; --fs-sm:.875rem; --fs-md:1rem; --fs-title:1.25rem; --read:var(--fs-sm);  /* type by role: 12 meta and data, 14 body, controls and messages (--read), 16 dialog titles, brand and legends, 20 chat, Settings and answer titles. Only these four */
           --fw-r:400; --fw-m:500; --fw-b:600; --lh-ctl:1; --lh-row:1.3; --lh-body:1.5; --lh-read:1.7;
-          --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.5s; --d-flash:1.4s;  /* press and every close 100ms, menu open 150ms, the switch spring 500ms; see the motion map (ui-plan 2.6) */
+          --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.5s; --d-flash:1.4s; --d-shine:2.2s;  /* press and every close 100ms, menu open 150ms, the switch spring 500ms; see the motion map (ui-plan 2.6) */
           --spring:linear(0, .076 5%, .244 10%, .438 15%, .619 20%, .769 25%, .88 30%, 1.004 40%, 1.037 50%, 1.032 60%, 1.018 70%, 1.006 80%, 1);  /* spring k300 d25 (Animate UI default): a ~4% overshoot, designed for --d-spring (.5s). Only the switch knob for now; collapse, press release and the sliding highlight take it in later phases */
           --rel:var(--d-spring) var(--spring);  /* a pressable's rest timing: the press (.95, 100ms) is in the state layer, the release springs back */
           --ic:1rem; --ic-stroke:1.75; --h-s:28px; --h-m:32px; --t:var(--ink);  /* control heights; the four text roles are --t-hi, --t (= --ink, the base of the hairlines), --t-2, --t-3 */
@@ -73,6 +73,7 @@
   @keyframes vt-in { from { opacity:0 } }
   /* reduced motion, one rule set: no transforms, slides, scale, blur or view transitions; transitions shrink to 100ms opacity/colour fades; the live loops become a slow opacity pulse so "busy" stays visible */
   @keyframes pulse { 50% { opacity:.35 } }
+  @keyframes shine { from { background-position:100% 0 } to { background-position:-150% 0 } }
 }
 @layer base {
   body { margin:0; background:var(--bg); color:var(--t); font:var(--fs-sm)/var(--lh-body) var(--sans); -webkit-font-smoothing:antialiased }
@@ -515,6 +516,9 @@
   @media (hover: none) { .chat-more { opacity:1 } .chat-title, .chat-meta { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) } }  /* touch has no hover */
   @media (hover: hover) { .model:hover { background:var(--hover) } }
   @media (hover: hover) { .rail section.panel:hover { border-color:var(--edge-hi) } }
+  /* shiny text, live states only (thinking label, running tool row, a sidebar row's "answering"): a light band sweeps the text; the gradient clips to the glyphs, so descendants go transparent */
+  .shine, .shine * { color:transparent }
+  .shine { background:linear-gradient(110deg, var(--t-3) 40%, var(--t-hi) 50%, var(--t-3) 60%) 0 0 / 250% 100%; -webkit-background-clip:text; background-clip:text; animation:shine var(--d-shine) linear infinite }
   @media (hover: hover) { .sw:hover:not(:disabled) { background:color-mix(in srgb,var(--off),var(--t-hi) 16%) } .sw[aria-checked=true]:hover:not(:disabled) { background:color-mix(in srgb,var(--on),var(--t-hi) 14%) } }
   @media (hover:hover){.resizer:hover::after{background:var(--line-ui)}}
   .resizer.is-drag::after{background:var(--t-3);transition-delay:0s}
@@ -523,7 +527,7 @@
   @media (prefers-reduced-motion:reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important }
     *, *::before, *::after, ::backdrop { animation:none !important; transition:opacity var(--d-press) linear, color var(--d-press) linear, background-color var(--d-press) linear, border-color var(--d-press) linear !important }
-    .spin, .caret, .is-loading .dot, .pill .dot { animation:pulse 2s ease-in-out infinite !important }
+    .spin, .caret, .shine, .is-loading .dot, .pill .dot { animation:pulse 2s ease-in-out infinite !important }
     .glow { display:none }
     .swt-out { display:none }
     :is(.btn, .iconbtn, button):active { scale:none !important }

@@ -83,7 +83,7 @@ function Think({ it, busy, id }: { it: Item; busy: boolean; id: string }) {
   useEffect(() => { if (body.current && !up.current) body.current.scrollTop = body.current.scrollHeight; }, [it.text]);  // follows the stream
   return <div className={"think" + (open ? " is-open" : "") + (busy ? " is-live" : "")}>
     <button className="ri think-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
-      <Lightbulb className="ic-s think-ic" /><span className="think-l">{busy ? "Thinking" : "Thought"}</span><Chevron className="chev" />
+      <Lightbulb className="ic-s think-ic" /><span className={"think-l" + (busy ? " shine" : "")}>{busy ? "Thinking" : "Thought"}</span><Chevron className="chev" />
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div ref={body} className="panel think-b" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.text}{busy && <span className="caret" aria-hidden />}</div></div></div>
   </div>;
@@ -152,7 +152,7 @@ function Step({ it, link, live }: { it: Item; link: (l: string) => ReactNode; li
   return <div className={"step" + (o ? " is-open" : "") + (live ? " is-run" : "")}>
     <button className="ri" type="button" aria-expanded={o} title={diff ? path : it.text} onClick={() => setO(!o)}>
       {live ? <span className="spin" aria-hidden /> : (diff || it.out != null) && <Check className="step-ok" />}
-      <span className="sig"><span className="sig-n">{name}</span><span className="sig-p">(</span><span className="sig-a">{args}</span><span className="sig-p">)</span></span>
+      <span className={"sig" + (live ? " shine" : "")}><span className="sig-n">{name}</span><span className="sig-p">(</span><span className="sig-a">{args}</span><span className="sig-p">)</span></span>
       {!!adds && <span className="n-add">+{adds}</span>}
       {!!dels && <span className="n-del">-{dels}</span>}
       <Chevron className="chev" />

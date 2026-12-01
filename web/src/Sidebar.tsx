@@ -56,7 +56,7 @@ function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen,
       {renaming ? <RenameInput title={c.title} onDone={onRename} /> : <button className="ri chat-pick" title={c.title} aria-current={active || undefined} onClick={onOpen}>
         {c.unread && <i className="unread-dot" role="img" aria-label="unread" />}
         <span className="chat-title"><Hit text={c.title} q={q} /></span>
-        <span className="chat-meta muted">{meta}</span>
+        <span className={"chat-meta muted" + (answering ? " shine" : "")}>{meta}</span>
       </button>}
       {onMenu && !renaming && <button className="iconbtn chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
         onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(r.right, r.bottom); }}><More className="ic-s" /></button>}
