@@ -1,7 +1,5 @@
 import { Button, IconButton, IconSwap, RenameInput, SwapText, tip, vt } from "./ui";
-import { m } from "motion/react";
-import { OPEN } from "./motion";
-import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { base, get, post, Queued, SearchHit, Status } from "./api";
 import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, Terminal, X } from "./Dialog";
 
@@ -47,7 +45,7 @@ function Hit({ text, q }: { text: string; q: string }) {
 
 function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen, onMenu, onRename }: { i: number; c: Chat; q: string; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: ReactNode; onOpen: () => void; onMenu?: (x: number, y: number) => void; onRename: (v: string | null) => void }) {
   return (
-    <m.div layout={q ? false : "position"} layoutDependency={i} transition={OPEN} className={"chat" + (answering ? " is-wait" : "") + (menuOpen ? " is-menu" : "")}
+    <div style={{ "--vtn": "c-" + CSS.escape(c.id) } as CSSProperties} className={"chat" + (answering ? " is-wait" : "") + (menuOpen ? " is-menu" : "")}
       onContextMenu={onMenu && (e => {
         e.preventDefault();
         (e.currentTarget.querySelector(".chat-pick") as HTMLElement | null)?.focus({ preventScroll: true });  // the menu returns focus here
@@ -60,7 +58,7 @@ function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen,
       </button>}
       {onMenu && !renaming && <button className="iconbtn chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
         onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(r.right, r.bottom); }}><More className="ic-s" /></button>}
-    </m.div>
+    </div>
   );
 }
 

@@ -120,6 +120,10 @@
   ::view-transition-old(rail), ::view-transition-new(rail) { height:100%; object-fit:none; object-position:right top }
   ::view-transition-old(main) { display:none }
   ::view-transition-new(main) { animation:none; height:100%; object-fit:none; object-position:center top }
+  /* sidebar reorder (html.vt-order): each row is its own group; the page itself doesn't crossfade */
+  html.vt-order .chat { view-transition-name:var(--vtn) }
+  html.vt-order::view-transition-old(root) { display:none }
+  html.vt-order::view-transition-new(root) { animation:none; mix-blend-mode:normal }
   html.vt-swap::view-transition-old(root) { animation:vt-out calc(var(--d-open) * .4) var(--eo) both; mix-blend-mode:normal }
   html.vt-swap::view-transition-new(root) { animation:vt-in calc(var(--d-open) * .6) calc(var(--d-open) * .4) var(--eo) both; mix-blend-mode:normal }
 }

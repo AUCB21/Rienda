@@ -1,6 +1,4 @@
 import "./chat.css";
-import { AnimatePresence, m } from "motion/react";
-import { MENU, CLOSE } from "./motion";
 import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, PROVIDER, Queued, Status } from "./api";
@@ -351,7 +349,9 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
     ? hits.map(f => ({ key: f.url, label: f.name, desc: "", pick: () => pick(f.name) }))
     : cmds.map(c => ({ key: c, label: c, desc: CMDS[c], pick: () => pickCmd(c) }));
   const popOpen = list.length > 0;  // no items, no popup: Enter then sends as usual
-  const PopIcon = at ? File : Terminal;
+  const snap = useRef({ list, at });
+  if (popOpen) snap.current = { list, at };  // the closing popup keeps its last rows while it fades
+  const PopIcon = snap.current.at ? File : Terminal;
 
   const modeLabel = [  // "Local · qwen4b", "LAN · host · model", "Remote · Gemini · model"; what isn't known yet is left out
     ...s.mode === "local" ? ["Local", s.running ? s.running.split(/[\\/]/).pop()!.replace(/^run_|\.sh$/g, "") : "no model running"]
@@ -420,14 +420,13 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
         </IconButton>
         <span className="sr" role="status">{running ? "Working…" : msg}</span>  {/* announces transitions only, not the per-second ticker */}
         <div className="box">
-          <AnimatePresence>{popOpen && <m.div className="pop" id="composer-pop" role="listbox" aria-label={at ? "Files" : "Commands"}
-            initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1, transition: MENU }} exit={{ opacity: 0, scale: 0.97, transition: CLOSE }}>
-            <div className="menu-t" aria-hidden>{at ? "Files" : "Commands"}</div>
-            {list.map((it, i) => <button key={it.key} id={"pop-" + i} role="option" aria-selected={i === hi} tabIndex={-1} type="button" className="ri"
+          <div className="pop" id="composer-pop" role="listbox" aria-label={snap.current.at ? "Files" : "Commands"} data-open={popOpen || undefined}>
+            <div className="menu-t" aria-hidden>{snap.current.at ? "Files" : "Commands"}</div>
+            {snap.current.list.map((it, i) => <button key={it.key} id={"pop-" + i} role="option" aria-selected={i === hi} tabIndex={-1} type="button" className="ri"
               onMouseDown={e => { e.preventDefault(); it.pick(); }} onMouseEnter={() => setHi(i)}>
               <PopIcon className="ic-s" /><span className="pop-l">{it.label}</span><span className="pop-d muted">{it.desc}</span>
             </button>)}
-          </m.div>}</AnimatePresence>
+          </div>
           <textarea ref={ta} aria-label="Message" rows={3} value={draft} placeholder="Ask or give a task"
             role="combobox" aria-autocomplete="list" aria-expanded={popOpen} aria-controls={popOpen ? "composer-pop" : undefined} aria-activedescendant={popOpen ? "pop-" + hi : undefined}
             onChange={e => { onDraft(e.target.value); setCaret(e.target.selectionStart); setHi(0); setOff(false); }} onSelect={e => setCaret(e.currentTarget.selectionStart)}
