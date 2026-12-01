@@ -25,10 +25,10 @@ const lines = (text: string, link: (l: string) => ReactNode) =>
   text.split("\n").map((l, i) => <span key={i}>{link(l)}{"\n"}</span>);
 
 type Tool = Item & { step?: number };  // a tool call with a step or an output is a real call; a bare one is a system notice ("compacting context…")
-export const isStep =(it: Item): it is Tool => it.type === "tool" && ((it as Tool).step != null || it.out != null);
+const isStep = (it: Item): it is Tool => it.type === "tool" && ((it as Tool).step != null || it.out != null);
 const grouped = (it: Item) => ["diff", "confirm", "approval"].includes(it.type) || isStep(it);
 // "read_file {...}" -> ["read_file", "{...}"], args on one line
-export const split = (text: string): [string, string] => {
+const split = (text: string): [string, string] => {
   const i = text.indexOf(" ");
   return i < 0 ? [text, ""] : [text.slice(0, i), text.slice(i + 1).replace(/\s*\n\s*/g, " ")];
 };
@@ -55,7 +55,7 @@ const sections = (trace: Item[]) => {
 };
 // old entries have a "reasoning" string instead of a trace
 export const trace = (p: Pair): Item[] => p.trace ?? (p.reasoning ? [{ type: "reasoning", text: p.reasoning }] : []);
-export const dur = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;  // 2m 32s
+const dur = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;  // 2m 32s
 const items = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)")];
 const menuKeys = (e: React.KeyboardEvent<HTMLElement>) => {  // arrows, Home/End move between items
   const it = items(e.currentTarget), i = it.indexOf(document.activeElement as HTMLElement);
@@ -230,8 +230,8 @@ function Steps({ secs, children }: { secs: Item[][]; children: ReactNode }) {
 }
 
 // the sites a saved turn read: its successful fetch_page / browser_navigate calls, one link per hostname
-export const readUrl = (t: Item) => t.type === "tool" && !/^(ERROR|skipped)|### Error/.test(t.out ?? "") ? /^(?:fetch_page|browser_navigate) .*?"url":\s*"(https?:[^"]+)"/s.exec(t.text)?.[1] : undefined;
-function Sources({ items }: { items: Item[] }) {
+const readUrl = (t: Item) => t.type === "tool" && !/^(ERROR|skipped)|### Error/.test(t.out ?? "") ? /^(?:fetch_page|browser_navigate) .*?"url":\s*"(https?:[^"]+)"/s.exec(t.text)?.[1] : undefined;
+export const hostsOf = (items: Item[]) => {  // hostname -> the first page read there
   const hosts = new Map<string, string>();
   for (const t of items) {
     const u = readUrl(t);
@@ -240,6 +240,10 @@ function Sources({ items }: { items: Item[] }) {
       if (!hosts.has(h)) hosts.set(h, u);
     }
   }
+  return hosts;
+};
+function Sources({ items }: { items: Item[] }) {
+  const hosts = hostsOf(items);
   return hosts.size ? <div className="srcs" onClick={openLink}><span>Sources</span>{[...hosts].map(([h, u]) => <a key={h} className="mlink" href={u} target="_blank" rel="noopener">{h}</a>)}</div> : null;
 }
 
