@@ -8,7 +8,7 @@ import RunTab from "./RunTab";
 import Dialog, { Bolt, Chevron, File, Globe, Lock, OpenOut, Terminal, Trash, X } from "./Dialog";
 
 // llama.cpp tags lines with a level letter: " E " = error, " W " = warning
-const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="err">${esc(l)}</span>` : / W /.test(l) ? `<span class="warn">${esc(l)}</span>` : esc(l);
+const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="tone-bad">${esc(l)}</span>` : / W /.test(l) ? `<span class="tone-warn">${esc(l)}</span>` : esc(l);
 
 const TABS = ["Run", "Files", "Machine"] as const;
 const gb = (mb: number) => (mb / 1024).toFixed(1);
@@ -50,12 +50,12 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       <div {...panel("Machine")}>
       {local && <section className="panel">
         <div className="hbar"><Bolt />GPU{g.util != null && <span className="ml">{g.util}%</span>}</div>
-        {g.error && <p className="rp-note rp-bad" role="status">{g.error}</p>}
+        {g.error && <p className="rp-note tone-bad" role="status">{g.error}</p>}
         {g.vram_total != null && <>
           <div className="kv"><span>VRAM</span><b>{gb(g.vram_used!)} / {gb(g.vram_total)} GB</b></div>
           <div className="meter" role="meter" aria-label="VRAM used" aria-valuemin={0} aria-valuemax={g.vram_total} aria-valuenow={g.vram_used!}><i style={{ width: `${100 * g.vram_used! / g.vram_total}%` }} /></div>
           <p className="rp-note">{g.model_vram == null ? "Model not running" : `Model in VRAM: ${gb(g.model_vram)} GB · in system RAM: ${gb(g.model_ram!)} GB`}</p>
-          {g.spill && <p className="rp-note rp-warn">{spillMsg(s)}</p>}  {/* not live: the composer line announces it */}
+          {g.spill && <p className="rp-note tone-warn">{spillMsg(s)}</p>}  {/* not live: the composer line announces it */}
         </>}
       </section>}
 
@@ -72,7 +72,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
           <span className="live ml"><span className={sx.busy ? "is-loading" : sx.up ? "is-running" : ""}><span className="dot" /></span>{sx.busy ? (sx.up ? "stopping" : "starting") : sx.up ? "up" : "stopped"}</span>
           <LaunchBtn label={sx.up ? "Stop search engine" : "Start search engine"} stop={sx.up} busy={sx.busy} onClick={() => launch.searx(!sx.up)} />
         </div>
-        <p className={"rp-note" + (launch.errKey.startsWith("sx:") && launch.err ? " rp-bad" : "")} role="status">{launch.errKey.startsWith("sx:") && launch.err ? launch.err : sx.up ? "SearXNG answers web_search on this PC." : "SearXNG is stopped: web_search finds nothing until it starts."}</p>
+        <p className={"rp-note" + (launch.errKey.startsWith("sx:") && launch.err ? " tone-bad" : "")} role="status">{launch.errKey.startsWith("sx:") && launch.err ? launch.err : sx.up ? "SearXNG answers web_search on this PC." : "SearXNG is stopped: web_search finds nothing until it starts."}</p>
       </section>
 
       <section className="panel">

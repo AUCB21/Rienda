@@ -28,7 +28,7 @@ export default function Advanced({ p }: { p: P }) {
       foot={<><Button icon={RotateCcw} onClick={() => setPrompt(df.system_prompt)}>Reset to default</Button>
         <Button variant="primary" onClick={async () => (await p.sa("system_prompt", prompt)) && setPrompt(undefined)}>Save</Button></>}>
       <textarea aria-label="System prompt" rows={14} value={prompt} onChange={ev => setPrompt(ev.target.value)} />
-      {p.e("system_prompt") && <div className="error" role="alert">{p.e("system_prompt")}</div>}
+      {p.e("system_prompt") && <div className="tone-bad" role="alert">{p.e("system_prompt")}</div>}
     </Dialog>}
   </>;
 }

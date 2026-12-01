@@ -184,7 +184,7 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
           <span className="grp-n">{[...names].map(([k, c]) => c > 1 ? `${k} ×${c}` : k).join(" · ")}</span>
         </>}
       </span>
-      {pending && <span className="wait-chip"><span className="dot" aria-hidden /><span>needs approval</span></span>}
+      {pending && <span className="wait-chip tone-warn"><span className="dot" aria-hidden /><span>needs approval</span></span>}
       {!!adds && <span className="n-add">+{adds}</span>}
       {!!dels && <span className="n-del">-{dels}</span>}
       <Chevron className="chev" />
@@ -253,11 +253,11 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
     if (it.type === "reasoning") return <Think key={j} id={id + "|" + items.filter(x => x.type === "reasoning").indexOf(it)} it={it} busy={running && !!it.open} />;
     if (grouped(it)) return <Group key={j} items={sec} running={running} link={link} choose={choose} />;
     if (it.type === "content") return <div key={j} className="md md-live"><Md text={it.text} />{running && <span className="caret" aria-hidden />}</div>;
-    if (it.type === "error") return <div key={j} className="err-l" role="alert"><Warn className="ic-s" /><span><b>{it.text}</b> This turn wasn't saved. {fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
+    if (it.type === "error") return <div key={j} className="err-l" role="alert"><Warn className="ic-s tone-bad" /><span><b className="tone-bad">{it.text}</b> This turn wasn't saved. {fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
     if (it.type === "stopped") return <div key={j} className="err-l"><span>Stopped. Retry asks the same question again.</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
     if (it.type === "inject") return <div key={j} className="u-wrap"><div className="u is-q">{it.text}</div></div>;
     const m = undo && /^checkpoint (refs\/agent\/\S+) in (.+?) \(undo:/.exec(it.text);  // a write's checkpoint line gets an Undo, offered only while no run is active
-    return <div key={j} className={"ai-nar" + (it.type === "warn" ? " is-warn" : "")}>{it.text} {m && <Button size="s" icon={Undo} arm="Restore files?" {...tip("Restore the project's files to this checkpoint")} onClick={() => undo(m[2], m[1])}>Undo</Button>}</div>;
+    return <div key={j} className={"ai-nar" + (it.type === "warn" ? " tone-warn" : "")}>{it.text} {m && <Button size="s" icon={Undo} arm="Restore files?" {...tip("Restore the project's files to this checkpoint")} onClick={() => undo(m[2], m[1])}>Undo</Button>}</div>;
   }
 }
 
@@ -400,7 +400,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
             })}
             {!s.models.length && <p className="menu-t">No .sh launchers found in llama/</p>}
             {launch.stray && <button type="button" role="menuitem" className="ri" disabled={launch.pend === "stop"} onClick={launch.stop}><span>Model not from this list</span><span className="cm-bad">Stop</span></button>}
-            {launch.err && !launch.errKey.startsWith("sx:") && <p className="menu-t error" role="alert">{launch.err}</p>}
+            {launch.err && !launch.errKey.startsWith("sx:") && <p className="menu-t tone-bad" role="alert">{launch.err}</p>}
           </> : ml?.mode !== s.mode ? <button type="button" role="menuitem" className="ri" disabled>Loading…</button> : ml.error ? <p className="menu-t">{ml.error.startsWith("LAN_URL is not set") ? "No server URL yet" : ml.error}</p>
             : ml.models.map(m => {
               const need = s.mode === "lan" && m.context == null;  // a LAN model needs its context window first (Settings > Model)
@@ -414,11 +414,11 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           <button type="button" role="menuitem" className="ri" disabled={sx.busy} title="The local SearXNG that web_search uses (Docker)" onClick={() => launch.searx(!sx.up)}>
             <span className="live"><span className={sx.up ? "is-running" : ""}><span className="dot" aria-hidden /></span>Search engine · {sx.up ? "up" : "stopped"}</span>
             <span className={sx.up ? "cm-bad" : "cm-ok"}><SwapText text={sx.busy ? (sx.up ? "Stopping…" : "Starting…") : sx.up ? "Stop" : "Start"} /></span></button>
-          {launch.errKey.startsWith("sx:") && <p className="menu-t error" role="alert">{launch.err}</p>}
+          {launch.errKey.startsWith("sx:") && <p className="menu-t tone-bad" role="alert">{launch.err}</p>}
           <hr className="cm-sep" />
           <button type="button" role="menuitem" className="ri" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
         </Menu>
-        {s.last_error && <span className="mode-err" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
+        {s.last_error && <span className="mode-err tone-bad" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
         {(saved || canClear) && <IconButton label="Chat actions" className="top-more" popoverTarget="more-menu" aria-haspopup="menu"><More /></IconButton>}
         <Menu ref={menuRef} id="more-menu" anchor="--more" label="Chat actions"
           onToggle={e => { setArmed(false); if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
@@ -468,7 +468,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
         </IconButton>
         <span className="sr" role="status">{running ? "Working…" : msg}</span>  {/* announces transitions only, not the per-second ticker */}
         {metrics && <div className="status"><span className="spin" aria-hidden />{metricsHead}<span className="dim"> · {metricsTail}</span></div>}
-        {s.mode === "local" && s.gpu.spill && <div className="status is-warn" role="status">{spillMsg(s)}</div>}
+        {s.mode === "local" && s.gpu.spill && <div className="status tone-warn" role="status">{spillMsg(s)}</div>}
         {!metrics && busy && <div className="status" role="status"><span className="spin" aria-hidden />{busy}</div>}
         <div className="box">
           <AnimatePresence>{popOpen && <m.div className="pop" id="composer-pop" role="listbox" aria-label={at ? "Files" : "Commands"}
@@ -511,7 +511,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/"); }}><span>Open in Explorer</span></button>
             </Menu>
             <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
-            {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " is-setup" : "")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
+            {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
               : s.health === "stopped" && s.mode !== "local" ? "Can't reach the LAN server"
               : s.health === "stopped" ? <button type="button" onClick={() => modeRef.current!.click()}>Start model</button>
               : "Model " + s.health}</span>}

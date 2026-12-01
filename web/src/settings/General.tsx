@@ -15,7 +15,7 @@ export default function General({ p }: { p: P }) {
       <div className="muted">The agent keeps these in mind in every chat.</div>
       <textarea aria-label="Instructions" rows={4} key={a.instructions} defaultValue={a.instructions} placeholder="e.g. Answer briefly. I prefer Python."
         onBlur={ev => ev.target.value !== a.instructions && p.sa("instructions", ev.target.value)} />
-      {p.e("instructions") && <div className="error" role="alert">{p.e("instructions")}</div>}
+      {p.e("instructions") && <div className="tone-bad" role="alert">{p.e("instructions")}</div>}
     </Sec>
 
     <Sec name="Memory">
@@ -30,14 +30,14 @@ export default function General({ p }: { p: P }) {
     {sub === "memory" && <Dialog label="Your memory" head className="small" onClose={() => setSub(undefined)}
       foot={close => <><Button type="button" onClick={close}>Cancel</Button><Button variant="primary" onClick={() => done({ memory: list })}>Save</Button></>}>
       <List items={list} set={setList} ph="New fact" />
-      {p.e("memory") && <div className="error" role="alert">{p.e("memory")}</div>}
+      {p.e("memory") && <div className="tone-bad" role="alert">{p.e("memory")}</div>}
     </Dialog>}
 
     {sub === "import" && <Dialog label="Import memory" head className="small" onClose={() => setSub(undefined)}
       foot={close => <><Button type="button" onClick={close}>Cancel</Button>
         <Button variant="primary" onClick={() => done({ memory: [...d.memory, ...text.split("\n").map(l => l.trim()).filter(Boolean)] })}>Add</Button></>}>
       <textarea aria-label="Facts to import" rows={8} autoFocus value={text} onChange={ev => setText(ev.target.value)} placeholder="One fact per line" />
-      {p.e("memory") && <div className="error" role="alert">{p.e("memory")}</div>}
+      {p.e("memory") && <div className="tone-bad" role="alert">{p.e("memory")}</div>}
     </Dialog>}
   </>;
 }

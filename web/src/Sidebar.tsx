@@ -145,7 +145,7 @@ function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: st
       <div className="muted">A folder in {root}</div>
       <div className="row"><input data-focus aria-label="Project name" placeholder="e.g. my-app" value={name} onChange={e => { setName(e.target.value); setErr(""); }} />
         <Button variant="primary" disabled={!name.trim()}>Create</Button></div>
-      <div className="error" role="alert">{err}</div>
+      <div className="tone-bad" role="alert">{err}</div>
     </form>
   </Dialog>;
 }

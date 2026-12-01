@@ -148,7 +148,6 @@
   .ic { flex:none; width:var(--ic); height:var(--ic); stroke-width:var(--ic-stroke) }  /* every icon: 16px, stroke 1.75 (Tabler outline); .ic-s is a marker class with no size of its own */
   .tag { font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--t-2) }
   .muted { color:var(--t-3); font-size:var(--fs-xs) }
-  .error { color:var(--bad); white-space:pre-wrap; overflow-wrap:anywhere }  /* provider messages: newlines kept, long URLs wrap */
   .row { display:flex; align-items:center; gap:var(--s-3); margin-top:var(--pad-row) }
   b { font-weight:var(--fw-b) }  /* weights in use: 400, 500, 600 */
   .live { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); color:var(--t-2) }
@@ -278,8 +277,6 @@
   .urlbar a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--link-hi) }
   img.shot { display:block; width:100%; cursor:zoom-in }
   .term { height:clamp(10rem,24dvh,18rem) }
-  .term .err { color:var(--bad-t) }
-  .term .warn { color:var(--warn-t) }
   .files { padding:0 var(--s-1) var(--s-1) }
   .frow { position:relative; display:flex; align-items:center; gap:var(--s-2); border-radius:var(--r-md) }
   .frow > :is(.n-add, .n-del):last-child { margin-right:var(--s-2) }  /* Run tab rows have no action after the counts */
@@ -295,8 +292,8 @@
   :is(.item, .nf) b { font-size:var(--fs-sm); font-weight:var(--fw-m) }
   .ctl { display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-2); max-width:50% }
   .ctl input[type=number] { width:110px; flex:none }
-  .error:empty { display:none }
-  :is(b, .error) + .btn[data-s=s], .error .btn[data-s=s] { margin:calc(var(--s-1) * -1) 0 calc(var(--s-1) * -1) var(--s-1) }  /* S in a title or error line: the 28px box overhangs the line instead of growing it */
+  .tone-bad:empty { display:none }
+  :is(b, .tone-bad) + .btn[data-s=s], .tone-bad .btn[data-s=s] { margin:calc(var(--s-1) * -1) 0 calc(var(--s-1) * -1) var(--s-1) }  /* S in a title or error line: the 28px box overhangs the line instead of growing it */
   .shot-btn { display:block; width:100%; padding:0; border-radius:0 }
   .field { margin-top:var(--s-3) }
   .rule-path { flex:1; min-width:0; overflow-wrap:anywhere; font-size:var(--fs-sm); font-weight:var(--fw-m) }  /* paths take .mono; "All projects" is prose */
@@ -378,8 +375,8 @@
   .paths { display:flex; flex-direction:column; gap:.125rem; margin-top:var(--s-5); padding-top:var(--s-3); border-top:1px solid var(--line) }
   .paths .muted { font-size:var(--fs-xs); overflow-wrap:anywhere }
   .test-out:empty { display:none }
-  .test-out, .spane .error { overflow:clip; transition:height var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
-  @starting-style { .test-out, .spane .error { height:0; opacity:0 } }
+  .test-out, .spane .tone-bad { overflow:clip; transition:height var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
+  @starting-style { .test-out, .spane .tone-bad { height:0; opacity:0 } }
   /* tooltips (Chromium interest invokers, see tip() in ui.tsx): opens after .5s, closes quickly; anchored above its button, flips below at the viewport edge */
   [interestfor] { interest-delay:.5s .1s }
   .glow{position:fixed;left:0;top:0;z-index:60;width:16rem;height:16rem;margin:-8rem 0 0 -8rem;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--accent-t) 14%,transparent) 0%,transparent 62%);mix-blend-mode:screen;opacity:0;transition:opacity var(--d-enter) var(--eo);will-change:transform}  /* pointer halo: shows where the cursor is (the user asked to keep it) */
@@ -434,11 +431,12 @@
   .legend i { flex:none; width:.625rem; height:.625rem; border-radius:var(--r-xs); background:var(--t-2) }
   .legend b { margin-left:auto; font-weight:var(--fw-m); color:var(--t-hi) }
   .rp-note { margin:0; padding:.125rem var(--s-3) var(--s-3); font-size:var(--fs-xs); color:var(--t-3) }
-  .rp-warn { color:var(--warn-t) }
-  .rp-bad { color:var(--bad-t) }
   .rp-list { list-style:none; margin:0; padding:0 var(--s-3) var(--s-3); display:grid; gap:var(--s-1h); font:var(--fs-xs)/1.4 var(--mono); overflow-wrap:anywhere }
 }
 @layer surfaces {
+  /* status text colors, the only two (R2-3; in this layer so it beats .menu-t and the other text rules): amber for a warning or a wait, red for an error; --ok stays on its own rules. tone-bad also keeps a provider message's newlines and wraps long URLs */
+  .tone-warn { color:var(--warn-t) }
+  .tone-bad { color:var(--bad-t); white-space:pre-wrap; overflow-wrap:anywhere }
   .menu { position:fixed; inset:auto; margin:0; color:var(--t); z-index:70; min-width:13rem; padding:var(--s-1); background:var(--raised); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 1rem 2rem -.5rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
   .menu:not(:popover-open) { opacity:0; scale:.97 }
   /* Menu (ui.tsx): below its anchor, left edges aligned; with no room it flips above, or to the right edge, via the fallbacks (the trigger sets anchor-name; the menu's position-anchor is inline) */

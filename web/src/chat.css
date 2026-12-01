@@ -11,7 +11,7 @@
   .mode { flex:0 1 auto; min-width:0; max-width:100%; text-align:left; anchor-name:--mode }
   .mode .ic-s { flex:none }
   .mode-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  .mode-err { flex:0 1 auto; min-width:0; max-width:24rem; font-size:var(--fs-xs); color:var(--bad-t); overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
+  .mode-err { flex:0 1 auto; min-width:0; max-width:24rem; font-size:var(--fs-xs); overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
   .msgs { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:var(--s-8) var(--pad) var(--s-6) }
   .thread { width:var(--col); margin-inline:auto; display:flex; flex-direction:column; gap:var(--s-6); min-width:0; container-type:inline-size }
   .u-wrap { align-self:flex-end; max-width:min(80%,44rem); min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-1h) }
@@ -20,7 +20,6 @@
   .u.is-q { color:var(--t-3); border-style:dashed; background:none }
   .ai { display:flex; flex-direction:column; gap:var(--s-3); min-width:0 }
   .ai-nar { font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--t-3) }
-  .ai-nar.is-warn { color:var(--warn-t) }
   .srcs { display:flex; flex-wrap:wrap; gap:var(--s-1) var(--s-3); font:var(--fs-xs) var(--mono); color:var(--t-3) }
   .caret { display:inline-block; width:.4375rem; height:1em; margin-left:.125rem; vertical-align:-.15em; border-radius:2px; background:var(--t-2); animation:blink 1s steps(1) infinite }
   .spin { flex:none; width:.875rem; height:.875rem; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin .8s linear infinite }
@@ -49,7 +48,7 @@
   .sig-n { color:var(--t-2) }
   .sig-p, .sig-a { color:var(--t-3) }
   .step.is-run .sig-n, .step.is-run .sig-a { color:var(--t-hi) }
-  .wait-chip { flex:none; display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); color:var(--warn-t) }  /* a warning: dot + text, no pill */
+  .wait-chip { flex:none; display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs) }  /* a warning: dot + text, no pill */
   .wait-chip .dot { background:var(--warn-t); animation:blink 1s steps(1) infinite }
   /* approval card: neutral, the shield is the only warn color */
   .ask { display:grid; gap:var(--s-3); padding:var(--s-3); animation:pop var(--d-enter) var(--eo) both }
@@ -98,9 +97,9 @@
   .top-more { anchor-name:--more }
   .top-t .chat-rename { width:100%; height:1.5em; margin:0; font:var(--fw-b) var(--fs-title) var(--sans) }  /* the title as an input keeps the title's size and line, so the header does not jump */
   .err-l { display:flex; align-items:center; gap:var(--s-2); font-size:var(--fs-sm); color:var(--t-2) }  /* error / stopped: cause + fix + Retry */
-  .err-l>.ic-s { flex:none; color:var(--bad-t) }
+  .err-l>.ic-s { flex:none }
   .err-l>span { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere }
-  .err-l b { font-weight:var(--fw-m); color:var(--bad-t) }
+  .err-l b { font-weight:var(--fw-m) }
   .q-row span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .tag-ok { color:var(--ok) }
   /* empty state */
@@ -116,7 +115,6 @@
   .jump-dot { position:absolute; top:.125rem; right:.125rem; width:.5rem; height:.5rem; border-radius:50%; background:var(--t-hi); box-shadow:0 0 0 2px var(--raised); animation:pop var(--d-enter) var(--eo) both }
   .status { width:var(--col); margin:0 auto var(--s-2); display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; font-size:var(--fs-xs); color:var(--t-2); font-variant-numeric:tabular-nums }
   .status .spin { width:.75rem; height:.75rem }
-  .status.is-warn { color:var(--warn-t) }
   .status .dim { color:var(--t-3); font-size:var(--fs-xs) }
   .box { position:relative; width:var(--col); margin-inline:auto; background:var(--surface); border:1px solid var(--line-ui); border-radius:var(--r-xl); transition:border-color var(--d-hover) var(--eo),box-shadow var(--d-hover) var(--eo) }
   .box:has(textarea:focus) { outline:2px solid var(--ring); outline-offset:2px }  /* the textarea is borderless, so the ring goes on the whole field */
@@ -128,8 +126,7 @@
   .proj-chip { anchor-name:--proj; min-width:0; max-width:min(28rem,100%); font:var(--fs-xs) var(--mono); white-space:nowrap }
   .proj-chip .pc-n { min-width:0; overflow:hidden; text-overflow:ellipsis }  /* the name only; the full path is the tooltip and the aria-label */
   .proj-chip .ic-s { flex:none; color:var(--t-3) }
-  .nomodel { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); color:var(--warn-t); animation:pop var(--d-enter) var(--eo) both }
-  .nomodel.is-setup { color:var(--t-3) }
+  .nomodel { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); animation:pop var(--d-enter) var(--eo) both }
   .bar > .btn:last-child { margin-left:auto }  /* Run / Stop, at the end */
   /* drag and drop */
   .drop { position:absolute; inset:var(--s-3); z-index:20; display:grid; place-items:center; border:2px dashed var(--t-3); border-radius:var(--r-xl); background:color-mix(in srgb,var(--bg) 84%,transparent); backdrop-filter:blur(.375rem); pointer-events:none; animation:fade var(--d-hover) both }

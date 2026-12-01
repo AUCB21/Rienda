@@ -24,7 +24,7 @@ function ModeSwitch({ p }: { p: P }) {
   return <>
     <Tabs label="Mode" items={MODES.map(([m, l]) => [m, l] as const)} value={p.a.mode} onChange={to} />
     <p className="muted">{MODES.find(m => m[0] === p.a.mode)![2]}</p>
-    {p.e("mode") && <div className="error" role="alert">{p.e("mode")}</div>}
+    {p.e("mode") && <div className="tone-bad" role="alert">{p.e("mode")}</div>}
     {ask && <Dialog label="Remote models see your files" head className="small" onClose={() => setAsk(false)}
       foot={close => <><Button type="button" data-focus onClick={close}>Stay local</Button>
         <Button variant="primary" onClick={() => { localStorage.remoteNoticeOk = "1"; setAsk(false); p.sa("mode", "remote"); }}>Use remote</Button></>}>
@@ -69,7 +69,7 @@ function Pick({ p, id, need, children }: { p: P; id: string; need?: boolean; chi
     </div>
     {children}
     {need && <span className="muted mrow-n" id={"need-" + id}>Set its context window to use this model.</span>}
-    {err && <div className="error mrow-n" role="alert">{err}</div>}
+    {err && <div className="tone-bad mrow-n" role="alert">{err}</div>}
   </div>;
 }
 
@@ -85,7 +85,7 @@ function Lan({ p }: { p: P }) {
     <div role="status">
       {!ml || ml.mode !== "lan" ? <p className="muted">Loading the server's models…</p>
         : ml.error?.startsWith("LAN_URL is not set") ? <p className="muted">No server URL yet. <SLink to="providers">Set it in Providers.</SLink></p>  // a setup step, not a failure
-        : ml.error ? <p className="error">{ml.error} <SLink to="providers">Open Providers</SLink> <Button icon={RotateCcw} size="s" type="button" onClick={p.reload}>Try again</Button></p>
+        : ml.error ? <p className="tone-bad">{ml.error} <SLink to="providers">Open Providers</SLink> <Button icon={RotateCcw} size="s" type="button" onClick={p.reload}>Try again</Button></p>
         : !ml.models.length && <p className="muted">The server lists no models.</p>}
     </div>
     {ids && !!ids.length && <div className="list is-lan">
@@ -96,7 +96,7 @@ function Lan({ p }: { p: P }) {
         </Pick>)}
       </div>
     </div>}
-    {ids && a.model && !ids.includes(a.model) && <p className="error" role="alert">The selected model, {a.model}, isn't on the server.</p>}
+    {ids && a.model && !ids.includes(a.model) && <p className="tone-bad" role="alert">The selected model, {a.model}, isn't on the server.</p>}
   </Sec>;
 }
 
@@ -127,7 +127,7 @@ function Remote({ p }: { p: P }) {
         </Pick>)}
       </div>
     </div>
-    {a.model && !a.models.some(m => m.id === a.model) && <p className="error" role="alert">The selected model, {a.model}, isn't in the list.</p>}
+    {a.model && !a.models.some(m => m.id === a.model) && <p className="tone-bad" role="alert">The selected model, {a.model}, isn't in the list.</p>}
     <form className="addm" onSubmit={e => { e.preventDefault(); add(); }}>
       <input aria-label="Model id" placeholder="Model id" list="fetched-ids" value={nid} onChange={e => setNid(e.target.value)} />
       <select aria-label="Provider" value={prov} onChange={e => setProv(e.target.value as keyof typeof PROVIDER)}>
@@ -137,8 +137,8 @@ function Remote({ p }: { p: P }) {
       <Button icon={RefreshCw} type="button" disabled={f.busy} onClick={fetchIds}><SwapText text={f.busy ? "Fetching…" : "Fetch from provider"} /></Button>
     </form>
     <datalist id="fetched-ids">{free.map(i => <option key={i} value={i} />)}</datalist>
-    {p.e("add") && <div className="error" role="alert">{p.e("add")}</div>}
-    <div role="status" className={f.err ? "error" : "muted"}>
+    {p.e("add") && <div className="tone-bad" role="alert">{p.e("add")}</div>}
+    <div role="status" className={f.err ? "tone-bad" : "muted"}>
       {f.busy ? "Asking the provider…" : f.err ?? (f.ids && `${PROVIDER[prov].name} lists ${f.ids.length} models${free.length ? `: type in the id field to pick one.` : ", all already in your list."}`)}
     </div>
   </Sec>;

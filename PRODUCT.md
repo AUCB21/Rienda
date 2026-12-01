@@ -289,7 +289,7 @@ section is the public record of the system and is checked against `style.css`, `
 | Radius | Value (px) | Used by |
 |---|---|---|
 | `--r-xs` `--r-sm` | 3, 4.5 | marks and legend swatches; kbd, inline code, tooltips, S controls |
-| `--r-md` | 6 | M controls and rows: buttons, inputs, nav, chat rows |
+| `--r-md` | 6 | M controls and rows: buttons, inputs, nav, chat rows, code boxes |
 | `--r-lg` `--r-xl` | 9, 12 | menus, cards, dialogs, tabs bar; composer, drop zone, user bubble |
 | `--r-pill` | 999 | chips, switches, meters (circles stay 50%) |
 
@@ -369,7 +369,7 @@ Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set
 | Surfaces | `--bg` `--panel` `--surface` `--raised`; `--sunken` for wells (code, tool I/O, terminal) | neutral ink and paper. Floating shell: the sidebar and rail sit on `--bg` with no separators, the chat and Settings are a stage card (`.main`: 8px top and bottom margin, 1px `--edge`, `--r-lg`, `0 1px 2px var(--shadow)`, fill `--stage` = `--surface` dark / `--raised` light); the user bubble is `--bubble` (= `--bg`), 1px `--edge`, `--r-lg` all round, no tail; on the phone (≤40em) the stage has no margin, border, radius or shadow; `--panel` is for dialogs; fills `--fill` `--fill-2` `--fill-3` for hover, selected, stronger hover |
 | Borders | `--line` (separators, cards; `--line2` `--line3` fainter) · `--line-ui` (fields, composer; opaque, 3:1) | see-through tints of the lightest ink; Text buttons have none; `--edge` = the switch knob's hairline, `--edge-hi` = card hover |
 | Arctic `--accent` | the Primary fill, the focus ring (`--ring`), links, the switch's on track, the text selection (`--accent-s`), the hover and press washes (`--hover` `--press`, being adopted by buttons and rows); the selected row (`--accent-s` fill + 2px `--accent` bar) | never borders, chrome text, spinners, checks, tags, status, data series |
-| Semantic | `--ok` / `--ok-t` start, added lines, success, the live LED (green) · `--bad` / `--bad-t` / `--bad-s` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (amber) · `--sand` / `--rose` series only: the context meter's Tool results and Agent, the rest neutral steps · `--link` / `--link-hi` links, underlined | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
+| Semantic | `--ok` / `--ok-t` start, added lines, success, the live LED (green) · `--bad` / `--bad-t` / `--bad-s` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (amber); status text is `.tone-warn` / `.tone-bad` (errors, provider messages, a wait chip) · `--sand` / `--rose` series only: the context meter's Tool results and Agent, the rest neutral steps · `--link` / `--link-hi` links, underlined | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
 
 No glows, gradients or shimmer: depth comes from surface steps and hairlines; floating menus and dialogs keep a neutral
 black shadow (`--shadow`), dialogs a `--scrim` backdrop. Exception, kept: the pointer halo (`.glow`, `App.tsx`), off under

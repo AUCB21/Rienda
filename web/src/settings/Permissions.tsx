@@ -25,7 +25,7 @@ export default function Permissions({ p }: { p: P }) {
     ))}
     <datalist id="projects">{p.s.projects.filter(x => x.path !== "*").map(x => <option key={x.path} value={x.path} />)}</datalist>
     <Add ph="Add project, e.g. C:/Projects/name" list="projects" onAdd={x => x !== "*" && setPerms({ ...perms, [x]: { allow: [] } })} />
-    {p.e("permissions") && <div className="error" role="alert">{p.e("permissions")}</div>}
+    {p.e("permissions") && <div className="tone-bad" role="alert">{p.e("permissions")}</div>}
     {dirty && <div className="row"><Button variant="primary" onClick={() => p.save("permissions", { permissions: perms })}>Save</Button>
       <Button onClick={() => { setPerms(p.d.permissions); p.clear(); }}>Cancel</Button></div>}
   </Sec>;

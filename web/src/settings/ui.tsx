@@ -38,7 +38,7 @@ export function Row({ id, title, desc, err, reset, children }: { id?: string; ti
   return (
     <div className="item">
       <div><b>{id ? <label htmlFor={id}>{title}</label> : title}</b>{reset && <Button icon={RotateCcw} size="s" type="button" onClick={reset}>Reset</Button>}
-        <div className="muted" id={id && id + "-d"}>{desc}</div>{err && <div className="error" role="alert">{err}</div>}</div>
+        <div className="muted" id={id && id + "-d"}>{desc}</div>{err && <div className="tone-bad" role="alert">{err}</div>}</div>
       {children && <div className="ctl">{children}</div>}
     </div>
   );
@@ -60,7 +60,7 @@ export function Num({ p, spec: [k, label, help, min, max, step], nullable }: { p
     <div><b><label htmlFor={k}>{label}</label></b>{p.reset(k) && <Button icon={RotateCcw} size="s" type="button" onClick={p.reset(k)}>Reset</Button>}</div>
     <input type="number" id={k} aria-describedby={k + "-d"} aria-invalid={!!err || undefined} min={min} max={max} step={step} key={String(v)} defaultValue={v ?? ""} placeholder={nullable ? "Provider default" : undefined}
       onBlur={ev => { const n = nullable && ev.target.value === "" ? null : ev.target.valueAsNumber; n === v ? p.clear() : p.sa(k, n); }} />
-    <div className="muted" id={k + "-d"}>{help}</div>{err && <div className="error" role="alert">{err}</div>}</div>;
+    <div className="muted" id={k + "-d"}>{help}</div>{err && <div className="tone-bad" role="alert">{err}</div>}</div>;
 }
 
 export function Toggle({ p, k, title, desc }: { p: P; k: "use_memory" | "generate_memory" | "all_browser_tools" | "verified_ending"; title: string; desc: ReactNode }) {
@@ -79,7 +79,7 @@ export function TestRow({ what, title, desc, done }: { what: "model" | "search";
   };
   return <>
     <Row title={title} desc={desc}><Button icon={Bolt} disabled={t?.busy} onClick={run}><SwapText text={t?.busy ? "Testing…" : "Test"} /></Button></Row>
-    <div role="status" className={"test-out " + (t?.bad ? "error" : "muted")}>{t?.text}</div>  {/* under the row, full width: a provider's message can be long */}
+    <div role="status" className={"test-out " + (t?.bad ? "tone-bad" : "muted")}>{t?.text}</div>  {/* under the row, full width: a provider's message can be long */}
   </>;
 }
 
