@@ -481,8 +481,11 @@
   .mbody:has(> .list) { padding:var(--s-2) var(--s-2) var(--s-2) var(--s-5) }  /* a list body: its trailing icons line up with the x */
   .foot { flex:none; display:flex; justify-content:flex-end; gap:var(--s-2); padding:var(--s-3) var(--s-4); border-top:1px solid var(--line) }
   dialog.lightbox { background:none; border:0; box-shadow:none; width:auto; max-height:none; cursor:zoom-out }
+  dialog.lightbox[open] { align-items:center; gap:var(--s-3); overflow:visible }
   dialog.lightbox::backdrop { background:var(--scrim) }
   .lightbox img { display:block; max-width:90dvw; max-height:90dvh; border-radius:var(--r-md) }
+  .lb-x { position:fixed; top:var(--s-4); right:var(--s-4); width:2.75rem; height:2.75rem; border-radius:var(--r-pill); background:color-mix(in oklch, var(--bg) 70%, transparent); border:1px solid var(--edge); color:var(--t-hi) }  /* a disc with an edge, so it reads on any image */
+  .lb-cap { margin:0; font:.75rem var(--mono); color:var(--t-2) }
   dialog.preview { width:min(1100px,92dvw); height:88dvh }
   .mhead h1.path { font:500 .8125rem var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:rtl; text-align:left }  /* a path: rtl clips the folder's start and keeps the name */
   .mhead h1.path .dim { color:var(--t-3) }

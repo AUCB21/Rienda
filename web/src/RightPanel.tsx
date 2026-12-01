@@ -5,7 +5,7 @@ import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status } from 
 import { esc } from "./md";
 import { DiffView } from "./Chat";
 import RunTab from "./RunTab";
-import Dialog, { Bolt, Chevron, File, Globe, Lock, OpenOut, Terminal, Trash } from "./Dialog";
+import Dialog, { Bolt, Chevron, File, Globe, Lock, OpenOut, Terminal, Trash, X } from "./Dialog";
 
 // llama.cpp tags lines with a level letter: " E " = error, " W " = warning
 const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="err">${esc(l)}</span>` : / W /.test(l) ? `<span class="warn">${esc(l)}</span>` : esc(l);
@@ -25,7 +25,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
   };
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
   const g = s.gpu, local = s.mode === "local";  // the GPU card and the model terminal are llama-server's: Local only
-  const [zoom, setZoom] = useState(false), [shown, setShown] = useState<string>();  // shown: the file whose changes are open
+  const [zoom, setZoom] = useState(false), [size, setSize] = useState(""), [shown, setShown] = useState<string>();  // shown: the file whose changes are open
   const term = useRef<HTMLPreElement>(null), next = useRef(0);
   // model terminal: fetch only the bytes added to llama.log since last poll; follows the bottom unless you scrolled up
   useEffect(() => {
@@ -125,7 +125,11 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       </section>
       </div>
 
-      {zoom && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}><img src={shot} alt="Agent browser" onClick={() => setZoom(false)} /></Dialog>}
+      {zoom && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}>{close => <>
+        <img src={shot} alt="Agent browser" onClick={close} onLoad={e => setSize(`${e.currentTarget.naturalWidth}×${e.currentTarget.naturalHeight}`)} />
+        <p className="lb-cap">Agent browser{size && ` · ${size}`}</p>
+        <IconButton label="Close" className="lb-x" onClick={close}><X /></IconButton>
+      </>}</Dialog>}
     </aside>
   );
 }
