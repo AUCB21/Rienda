@@ -222,18 +222,18 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
         <button className="ri nav-new" aria-label="New chat" {...tip(icons ? "New chat" : undefined)} onClick={() => onOpen(null)}><Plus /><span className="nav-l hc">New chat</span></button>
         <button className="ri" aria-label="New project" {...tip(icons ? "New project" : "New project: a folder in " + s.roots.local)} onClick={() => setNewProj(true)}><Folder /><span className="nav-l hc">New project</span></button>
         {icons && <>
-          <button className="ri" aria-label="Search chats" {...tip("Search chats (Ctrl+K)")} onClick={openSearch}><Search /></button>
+          <button className="ri" aria-label="Search chats" {...tip("Search chats (/)")} onClick={openSearch}><Search /></button>
         </>}
         <div className="ri nav-search hc">
           <Search />
-          <input ref={search} type="search" placeholder="Search" aria-keyshortcuts="Control+K" title="Search (Ctrl+K)" aria-label="Search chats" autoComplete="off" value={q}
+          <input ref={search} type="search" placeholder="Search" aria-keyshortcuts="/" title="Search (/)" aria-label="Search chats" autoComplete="off" value={q}
             onChange={e => setQ(e.target.value)} onKeyDown={e => {
               const first = () => document.querySelector<HTMLElement>(".side-mid .chat-pick");  // ArrowDown goes into the results, Enter opens the first
               if (e.key === "Escape") setQ("");
               else if (e.key === "ArrowDown") { e.preventDefault(); first()?.focus(); }
               else if (e.key === "Enter") first()?.click();
             }} />
-          {q ? <IconButton label="Clear search" onClick={() => setQ("")}><X className="ic-s" /></IconButton> : <kbd aria-hidden="true">Ctrl K</kbd>}
+          {q ? <IconButton label="Clear search" onClick={() => setQ("")}><X className="ic-s" /></IconButton> : <kbd aria-hidden="true">/</kbd>}
         </div>
       </nav>
 

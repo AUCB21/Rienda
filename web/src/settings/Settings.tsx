@@ -50,6 +50,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
   const cur = pages.find(([k]) => k === id)?.[0] ?? pages[0][0];
   useEffect(() => { if (route && cur !== id) go(cur); }, [cur, id]);  // an unknown or hidden page (reload in Remote at #settings/limits). Not once the hash has left Settings: this component renders once more with the new hash before it unmounts, and go() would write #settings/general back
 
+  useEffect(() => { if (at && cur !== "tuning") setTarget({ page: cur, title: decodeURIComponent(at) }); }, [cur, at]);  // #settings/<page>/<row title>: a palette result or a typed link
   const pick = (page: string, title: string) => { if (page === cur || go(page)) setTarget({ page, title }); };
 
   const save = async (k: string, body: object) => {  // the server answers {ok} or {error}; true when saved

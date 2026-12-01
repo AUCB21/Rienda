@@ -8,6 +8,8 @@ export const useHash = () => useSyncExternalStore(f => (addEventListener("hashch
 export const settingsRoute = (hash: string) => hash.startsWith("#settings") ? hash.split("/").slice(1) : null;  // [page, anchor?], null: the chat
 export const chatRoute = (hash: string) => { const m = hash.match(/^#chat\/([^/]+)(?:\/t\/(\d+))?$/); return m && { id: decodeURIComponent(m[1]), turn: m[2] ? +m[2] : null }; };  // null: not a chat hash
 export const chatHash = (id: string) => "#chat/" + encodeURIComponent(id);
+// a row of Settings from outside it (the command palette): a page change inside Settings, else Settings itself
+export const settingsTo = (to: string) => settingsRoute(location.hash) ? go(to) : openSettings(to);
 // a page with unsaved edits sets this: leaving by go() or closeSettings() asks first (the browser's own Back can't be stopped)
 let unsaved = false;
 export const setUnsaved = (v: boolean) => { unsaved = v; };

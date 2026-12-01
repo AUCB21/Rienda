@@ -6,6 +6,7 @@ import RightPanel from "./RightPanel";
 import Settings from "./settings/Settings";
 import { chatHash, chatRoute, closeSettings, openSettings, settingsRoute, useHash } from "./route";
 import Preview, { IMG } from "./Preview";
+import Palette from "./Palette";
 import { Tip, vt } from "./ui";
 
 const REM = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -33,6 +34,7 @@ export default function App() {
   const [running, setRunning] = useState(false);
   const [think, setThink] = useState(false);
   const [msg, setMsg] = useState("");
+  const [palette, setPalette] = useState(false);  // Ctrl+K
   const [busy, setBusy] = useState<string | null>(null);  // /compact in progress: its status line
   const hash = useHash(), route = settingsRoute(hash);  // #settings/<page>: Settings replaces the chat column
   const [tick, setTick] = useState(0);  // bumped when Settings saves: the model list and the LAN host are read again
@@ -352,11 +354,12 @@ export default function App() {
     if (running) return setQueue([...queue, { chat, text: task }]);  // this window follows another chat's run: start after it
     ask(task, chat);
   };
-  // global shortcuts: Ctrl+K search, Ctrl+L composer, Esc in the composer stops the run (unless Esc belongs to a popup, menu or dialog)
+  // global shortcuts: Ctrl+K the command palette, / the sidebar search (outside a field), Ctrl+L composer, Esc in the composer stops the run (unless Esc belongs to a popup, menu or dialog)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const ta = document.querySelector<HTMLElement>(".box textarea");
-      if (e.ctrlKey && e.key === "k") {
+      if (e.ctrlKey && e.key === "k") { e.preventDefault(); setPalette(true); }
+      else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as Element).closest("input,textarea,select,[contenteditable],dialog[open]")) {
         e.preventDefault();
         if (collapsed) toggle();
         setTimeout(() => document.querySelector<HTMLElement>(".nav-search input")?.focus());
@@ -397,6 +400,7 @@ export default function App() {
       </div>
       <Tip />
       <div className="scrim" hidden={!open} onClick={close} />{/* stays mounted so it can fade out */}
+      {palette && <Palette s={s} files={files} refresh={refresh} onChat={pick(openChat)} onFile={openFile} onClose={run => { setPalette(false); run && setTimeout(run); }} />}
       {preview && <Preview {...preview} onClose={() => setPreview(null)} />}
     </div>
   );
