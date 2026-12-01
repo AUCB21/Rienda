@@ -227,9 +227,11 @@ function Sources({ items }: { items: Item[] }) {
 }
 
 // S4: a forced answer (cap, failures, Answer now) ends with Verified / Not verified lists: they become a two-column card, the rest stays prose. Continue (last turn, nothing running) sends the follow-up
+const verdict = (p: Pair) => { const why = forcedReason(p.trace), end = why ? parseEnding(p.answer) : null; return end ? { why, end } : null; };
 function Answer({ p, file, onContinue }: { p: Pair; file: (c: string) => string | undefined; onContinue?: () => void }) {
-  const why = forcedReason(p.trace), end = why ? parseEnding(p.answer) : null;
-  if (!end) return <div className="md"><Md text={p.answer} file={file} /></div>;
+  const v = verdict(p);
+  if (!v) return <div className="md"><Md text={p.answer} file={file} /></div>;
+  const { why, end } = v;
   return <>
     {end.head && <div className="md"><Md text={end.head} file={file} /></div>}
     <section className="panel verdict" aria-label="Verified and not verified">
@@ -241,6 +243,7 @@ function Answer({ p, file, onContinue }: { p: Pair; file: (c: string) => string 
       </div>
       <div className="verdict-foot tone-warn"><span>Stopped: {why}</span>{onContinue && <Button size="s" type="button" onClick={onContinue}>Continue</Button>}</div>
     </section>
+    {end.tail && <div className="md"><Md text={end.tail} file={file} /></div>}
   </>;
 }
 
@@ -416,7 +419,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           {pairs.map((p, i) => <Fragment key={p.id ?? i}>
             <div className="user-wrap"><div className="user-msg">{p.question}</div></div>
             <article className="reply">
-              <Ai id={chat + "|" + p.question} items={trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
+              <Ai id={chat + "|" + p.question} items={verdict(p) ? trace(p).filter(it => !(it.type === "warn" && forcedReason([it]))) : trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
               <Answer p={p} file={fileUrl} onContinue={i === pairs.length - 1 && !running && !elsewhere ? () => onSubmit("continue from Not verified") : undefined} />
               <Sources items={trace(p)} />
               <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}</div>
