@@ -59,7 +59,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
 
       <div {...panel("Machine")}>
       {local && <section className="card">
-        <div className="card-h"><Bolt />GPU{g.util != null && <span className="ml">{g.util}%</span>}</div>
+        <div className="hbar"><Bolt />GPU{g.util != null && <span className="ml">{g.util}%</span>}</div>
         {g.error && <p className="rp-note rp-bad" role="status">{g.error}</p>}
         {g.vram_total != null && <>
           <div className="kv"><span>VRAM</span><b>{gb(g.vram_used!)} / {gb(g.vram_total)} GB</b></div>
@@ -70,7 +70,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       </section>}
 
       {local && <section className="card">
-        <div className="card-h"><Terminal />Model terminal
+        <div className="hbar"><Terminal />Model terminal
           <span className="live ml"><span className={termDot}><span className="dot" /></span>{termState}</span>
           <IconButton label="Clear terminal" onClick={() => term.current!.innerHTML = ""}><Trash className="ic-s" /></IconButton>
         </div>
@@ -78,7 +78,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       </section>}
 
       <section className="card">
-        <div className="card-h"><Globe />Search engine
+        <div className="hbar"><Globe />Search engine
           <span className="live ml"><span className={sx.busy ? "is-loading" : sx.up ? "is-running" : ""}><span className="dot" /></span>{sx.busy ? (sx.up ? "stopping" : "starting") : sx.up ? "up" : "stopped"}</span>
           <LaunchBtn label={sx.up ? "Stop search engine" : "Start search engine"} stop={sx.up} busy={sx.busy} onClick={() => launch.searx(!sx.up)} />
         </div>
@@ -86,7 +86,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       </section>
 
       <section className="card">
-        <div className="card-h"><Globe />Browser
+        <div className="hbar"><Globe />Browser
           {!!s.shot && <span className="live ml"><span className="is-running"><span className="dot" /></span>Playwright</span>}
         </div>
         {s.shot ? <div className="bframe">
@@ -99,7 +99,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       </section>
 
       {s.servers.length > 0 && <section className="card">
-        <div className="card-h"><Bolt />Servers</div>
+        <div className="hbar"><Bolt />Servers</div>
         <div className="files">
           {s.servers.map(v => (
             <div key={v.id} className={"model" + (v.running ? " is-running" : "")} title={`${v.cwd} · ${v.running ? "running" : "exited"}`}>
@@ -114,7 +114,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
 
       <div {...panel("Files")}>
       <section className="card">
-        <div className="card-h"><File />Recent files</div>
+        <div className="hbar"><File />Recent files</div>
         <div className="files">
           {files.slice(0, 10).map(f => {
             const o = shown === f.path;

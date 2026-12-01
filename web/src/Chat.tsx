@@ -134,7 +134,7 @@ function Done({ it }: { it: Item }) {
 export function DiffView({ text, path, link }: { text: string; path: string; link?: (l: string) => ReactNode }) {
   let n = 0;
   return <div className="cv">
-    <div className="cv-h"><span title={path}>{link ? link("+++ " + path) : path}</span><CopyBtn text={text} label="Copy diff" /></div>
+    <div className="hbar mono"><span title={path}>{link ? link("+++ " + path) : path}</span><CopyBtn text={text} label="Copy diff" /></div>
     <div className="cv-b">{diffBody(text).map((l, j) => {
       const num = l[0] === "-" ? "" : ++n;
       return <div key={j} className={"cl" + (l[0] === "+" ? " add" : l[0] === "-" ? " del" : "")}>

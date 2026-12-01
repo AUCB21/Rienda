@@ -60,8 +60,6 @@
   .step-b { display:grid; gap:var(--pad-row); padding:var(--s-1) 0 var(--s-2) var(--s-6) }
   /* code view (diffs) */
   .cv { border:1px solid var(--line2); border-radius:var(--r-md); overflow:hidden; background:var(--sunken) }
-  .cv-h { display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); min-height:2.25rem; padding:0 var(--s-1) 0 var(--s-3); border-bottom:1px solid var(--line3); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t) }  /* the path: 13 mono */
-  .cv-h span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .cv-b { max-height:min(28rem,50dvh); overflow-y:auto; overflow-x:hidden; padding:var(--s-2) 0; font:var(--fs-xs)/var(--lh-read) var(--mono); color:var(--t) }
   .cl { display:grid; grid-template-columns:3.5rem minmax(0,1fr); border-left:3px solid transparent }
   .cl-n { padding-right:var(--s-4); text-align:right; color:var(--t-3); user-select:none }
@@ -91,10 +89,9 @@
   .md .mtable tbody tr td { border-top:1px solid var(--line3) }
   .mlink code { color:inherit; background:none; padding:0 }  /* a linked file name reads as a link, not a code chip */
   .mcode { margin:var(--s-3) 0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; background:var(--code-bg) }
-  .mcode-h { display:flex; align-items:center; justify-content:space-between; min-height:2.25rem; padding:0 var(--s-1) 0 var(--s-3); border-bottom:1px solid var(--line3); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
   .mcode pre { margin:0; padding:var(--s-3) var(--s-3); font:var(--fs-xs)/1.6 var(--mono); color:var(--code-fg); white-space:pre-wrap; overflow-wrap:anywhere }
   .mcode pre code { background:none; padding:0; font-size:inherit }
-  .mcode-h .copy { position:static; padding:0; min-height:0 }
+  .mcode .hbar .copy { position:static; padding:0; min-height:0 }
   .acts { display:flex; gap:.125rem; opacity:0; transition:opacity var(--d-hover) var(--eo) }
   .ai:focus-within .acts, .acts:focus-within { opacity:1 }
   .copied { color:var(--ok) }

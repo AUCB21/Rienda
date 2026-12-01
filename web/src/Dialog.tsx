@@ -66,7 +66,7 @@ export default function Dialog({ label, head, foot, className = "", onClose, chi
   return (
     <dialog ref={ref} className={"modal " + className} aria-label={label}
       onCancel={e => (e.preventDefault(), shut())} onClick={e => e.target === e.currentTarget && shut()}>
-      {head && <div className="row mhead"><h1>{label}</h1><IconButton label="Close" onClick={shut}><X /></IconButton></div>}
+      {head && <div className="hbar lg"><h1>{label}</h1><IconButton label="Close" onClick={shut}><X /></IconButton></div>}
       {head ? <div className="mbody">{body}</div> : body}
       {foot && <div className="foot">{fill(foot)}</div>}
     </dialog>
