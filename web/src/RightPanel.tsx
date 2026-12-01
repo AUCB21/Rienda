@@ -1,7 +1,8 @@
 import { IconButton } from "./ui";
 import { TabHl } from "./motion";
 import { useEffect, useRef, useState } from "react";
-import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status } from "./api";
+import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status, useLaunch } from "./api";
+import { LaunchBtn } from "./settings/ui";
 import { esc } from "./md";
 import { DiffView } from "./Chat";
 import RunTab from "./RunTab";
@@ -25,6 +26,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
   };
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
   const g = s.gpu, local = s.mode === "local";  // the GPU card and the model terminal are llama-server's: Local only
+  const launch = useLaunch(s, refresh), sx = { up: s.searxng === "up", busy: !!launch.pend?.startsWith("sx:") };
   const [zoom, setZoom] = useState(false), [size, setSize] = useState(""), [shown, setShown] = useState<string>();  // shown: the file whose changes are open
   const term = useRef<HTMLPreElement>(null), next = useRef(0);
   // model terminal: fetch only the bytes added to llama.log since last poll; follows the bottom unless you scrolled up
@@ -74,6 +76,14 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
         </div>
         <pre className="term" ref={term} />
       </section>}
+
+      <section className="card">
+        <div className="card-h"><Globe />Search engine
+          <span className="live ml"><span className={sx.busy ? "is-loading" : sx.up ? "is-running" : ""}><span className="dot" /></span>{sx.busy ? (sx.up ? "stopping" : "starting") : sx.up ? "up" : "stopped"}</span>
+          <LaunchBtn label={sx.up ? "Stop search engine" : "Start search engine"} stop={sx.up} busy={sx.busy} onClick={() => launch.searx(!sx.up)} />
+        </div>
+        <p className={"rp-note" + (launch.errKey.startsWith("sx:") && launch.err ? " rp-bad" : "")} role="status">{launch.errKey.startsWith("sx:") && launch.err ? launch.err : sx.up ? "SearXNG answers web_search on this PC." : "SearXNG is stopped: web_search finds nothing until it starts."}</p>
+      </section>
 
       <section className="card">
         <div className="card-h"><Globe />Browser

@@ -454,6 +454,7 @@
   .cm-i { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); width:100%; min-height:2rem; padding:0 var(--pad-row); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .3125rem)); background:none; color:var(--t-2); font:inherit; font-size:.8125rem; text-align:left; white-space:nowrap; cursor:pointer }
   .cm-i.is-bad { color:var(--bad) }  /* danger: red text, no fill (it keeps the red on hover and focus, state layer) */
   .cm-i[aria-checked=true] { color:var(--t-hi) }
+  .cm-i .live { font-size:inherit; color:inherit }  /* an LED + name in a menu row reads as the row's text */
   .cm-ok, .cm-bad { font-size:.75rem }  /* the trailing status word: Start / Stop */
   .cm-ok { color:var(--ok) }
   .cm-bad { color:var(--bad) }
