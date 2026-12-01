@@ -25,7 +25,7 @@
           --ok:oklch(.824 .168 160.5); --warn:oklch(.708 .15 53.1); --bad:oklch(.712 .181 22.8);
           --bad-t:oklch(.777 .13 20.5); --warn-t:color-mix(in srgb,var(--warn),white 30%); --ok-t:color-mix(in srgb,var(--ok),white 30%);
           --scrim:rgba(3,4,7,.7); --shadow:rgba(0,0,0,.6);
-          --eo:cubic-bezier(.22,1,.36,1); --eio:cubic-bezier(.65,0,.35,1);
+          --eo:cubic-bezier(.22,1,.36,1);
           --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.24s; --d-flash:1.4s;  /* press and every close 100ms, menu open 150ms, dialog and switch spring 240ms; see the motion map (ui-plan 2.6) */
           --spring:linear(0, .017, .062, .124, .197, .274, .352, .428, .5, .567, .628, .683, .732, .775, .813, .845, .873, .897, .917, .933, .947, .959, .968, .976, .982, .987, .991, .994, .996, .998, .999, 1, 1);  /* damping .9, ~0 overshoot, 240ms (--d-spring): only the dialog scale and the switch knob */
           --rel:var(--d-press) ease-out;  /* a pressable's scale timing: 100ms in and out, no spring */
@@ -60,7 +60,6 @@
           --scrim:rgba(15,18,26,.32); --shadow:rgba(15,18,26,.16); }
   @keyframes rise { from { opacity:0; translate:0 .375rem } }
   @keyframes pop { from { opacity:0; transform:scale(.94) } to { opacity:1; transform:none } }
-  @keyframes sweep { from { transform:translateX(-100%) } to { transform:translateX(300%) } }  /* 300% of a 35%-wide bar clears the track (≥286%); 260% left its head stuck at the right edge */
   @keyframes blink { 50% { opacity:0 } }
   @keyframes spin { to { transform:rotate(360deg) } }
   @keyframes fade { from { opacity:0 } to { opacity:1 } }
@@ -536,8 +535,7 @@
   @media (prefers-reduced-motion:reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important }
     *, *::before, *::after, ::backdrop { animation:none !important; transition:opacity var(--d-press) linear, color var(--d-press) linear, background-color var(--d-press) linear, border-color var(--d-press) linear !important }
-    .spin, .caret, .is-loading .dot, .activity::after, .wait-chip .dot { animation:pulse 2s ease-in-out infinite !important }
-    .activity::after { width:100% }
+    .spin, .caret, .is-loading .dot, .wait-chip .dot { animation:pulse 2s ease-in-out infinite !important }
     .glow { display:none }
     .swt-out { display:none }
     :is(button, a.btn, .iconbtn, .btn-s, .run, .jump):active { scale:none !important }

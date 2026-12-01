@@ -191,7 +191,7 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
   const [sn, sa] = spin ? split(last.text) : [];  // running call's signature, same split() as Step's .sig
   return <div className={"grp" + (open ? " is-open" : "") + (pending ? " is-wait" : "") + (spin ? " is-run" : "")}>
     <button className="grp-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
-      {spin ? <span className="spin" aria-hidden /> : <Bolt className="ic-s grp-ic" />}
+      <Bolt className="ic-s grp-ic" />
       <span className="grp-s">
         {spin ? <span className="grp-n">{`${sn}(${sa})`}</span> : <>
           <span className="grp-c">{tools.length} tool call{tools.length === 1 ? "" : "s"}</span>
@@ -413,7 +413,6 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
           <button type="button" role="menuitem" className="cm-i" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
         </div>
         {s.last_error && <span className="mode-err" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
-        {running && <span className="activity" aria-hidden />}
         {!!pairs.length && !running && <Arm Icon={Trash} label="Clear" ask="Clear chat?" title="Delete every turn of this chat and start a new one" onGo={onClear} />}
         <IconButton label="Activity" className="top-act iconbtn-s" aria-expanded={railOpen} aria-controls="rail" onClick={onRail}><Terminal /></IconButton>
       </header>

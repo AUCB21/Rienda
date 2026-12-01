@@ -372,7 +372,7 @@ reduced motion. The status LED (`.is-running .dot`, a steady 6px amber dot) mean
 streaming; it never pulses. Loading and approval-waiting dots blink. What doesn't apply isn't rendered: no "0/x", "n/0" or
 "null"; in Remote, Agent limits, Tuning guide and the GPU/terminal panels disappear.
 
-**Motion.** `--eo` `cubic-bezier(.22,1,.36,1)` is the one easing; `--eio` only for the activity sweep and Jump to latest.
+**Motion.** `--eo` `cubic-bezier(.22,1,.36,1)` is the one easing.
 `--spring` is a damped spring (damping .9, about 0 overshoot) used only by the dialog's scale and the switch knob.
 
 | Token | Value | For |
@@ -389,7 +389,7 @@ What moves: hover = color/background; menu = opacity + scale .97→1 (open `--d-
 `--d-spring`; accordion = grid rows + chevron turn; tab change = the pill slides (`motion`, `TabHl`); label change = the whole
 label cross-fades with a 2px blur (`SwapText`); icon change = blur cross-fade (`IconSwap`); tooltip = .5s delay, fade + 2px
 rise, slides between neighbours; new rail cards rise with a 40ms stagger; Settings page change = fade-through view transition;
-sidebar collapse = a snapshot view transition. **A chat switch is instant.** Live only: spinner, caret, activity sweep, dot blink.
+sidebar collapse = a snapshot view transition. **A chat switch is instant.** Live only: the status-line and step spinners, caret, dot blink (three "working" signals plus the chat-row LED: no header sweep, no tool-group spinner).
 Never: hover lifts (the Run arrow excepted), glows, loops on things that aren't live, motion on streamed text. `filter: blur` ≤ 4px only
 on icon and label swaps. The `motion` library (`LazyMotion`, `domMax`, loaded lazily) does only what CSS can't: the composer
 popup's exit, the tab pill, sidebar chat reordering; its timings live in `motion.tsx` and mirror the tokens.
