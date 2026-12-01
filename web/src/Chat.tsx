@@ -377,6 +377,8 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
   const steer = running && !!draft.trim(), stopping = running && !steer;
   const main = stopping ? "Stop" : steer ? "Steer" : elsewhere ? "Queue" : startM ? "Start " + base(startM).replace(/^run_|\.sh$/g, "") : "Run";
   const start = (m: string) => { localStorage.lastModel = m; launch.start(m); };
+  // S2 (R-D22): where this chat's data goes, per mode, in the header's sub line (the same words as PRODUCT.md's Positioning)
+  const boundary = local ? "Nothing leaves this PC" : s.mode === "lan" ? `Goes to ${lanHost || "the LAN server"} only` : `Goes to ${s.provider && s.provider !== "lan" ? PROVIDER[s.provider].name : "the provider"}`;
   const modeLabel = [  // "Local · qwen4b", "LAN · host · model", "Remote · Gemini · model"; what isn't known yet is left out
     ...s.mode === "local" ? ["Local", s.running ? s.running.split(/[\\/]/).pop()!.replace(/^run_|\.sh$/g, "") : "no model running"]
       : s.mode === "lan" ? ["LAN", lanHost, s.model] : ["Remote", s.provider && s.provider !== "lan" && PROVIDER[s.provider].name, s.model],
@@ -389,7 +391,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
         <div className="top-t">
           {renaming ? <RenameInput title={title!} onDone={rename} /> : <h1 className="page-title">{title ?? "New chat"}</h1>}
-          <div className="sub muted"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
+          <div className="sub muted"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"} · {boundary}</div>
         </div>
         {s.last_error && <span className="mode-err tone-bad" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
         {(saved || canClear) && <IconButton label="Chat actions" className="top-more" popoverTarget="more-menu" aria-haspopup="menu"><More /></IconButton>}
@@ -483,7 +485,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/"); }}><span>Open in Explorer</span></button>
             </Menu>
             <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
-            {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
+            {s.health !== "ready" && !startM && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
               : s.health === "stopped" && s.mode !== "local" ? "Can't reach the LAN server"
               : "Model " + s.health}</span>}
             {running && <Button type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}

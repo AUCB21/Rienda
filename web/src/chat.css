@@ -8,6 +8,7 @@
   .top-t { flex:1 1 16rem; min-width:0 }
   .page-title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .sub { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  @media (max-width:40em) { .sub { white-space:normal } }  /* the data boundary ("Nothing leaves this PC") must not be cut off on the phone */
   .mode .ic-s { flex:none }
   .mode-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .mode-err { flex:0 1 auto; min-width:0; max-width:24rem; font-size:var(--fs-xs); overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
