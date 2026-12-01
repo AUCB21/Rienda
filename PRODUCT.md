@@ -259,7 +259,7 @@ Data flow:
 - `/api/status` polled every 2 s; it carries chats, active runs, models and servers.
 - `ask()` posts `/api/run` (or `/api/attach` on 409 / resume) and reads SSE by hand. One live run is rendered at a time;
   the chat on screen owns the composer only when `live.chat === chat` (`here`). The poll prefers the on-screen chat's run.
-- Keyed by chat: `streaming`, `queue`, `drafts`. Sending while another chat runs queues; Enter during your own run steers.
+- Keyed by chat: `streaming`, `queue`, `drafts`. Sending while another chat runs queues; Enter during your own run steers. The composer's main button says which: Stop, or Steer once text is typed (its click = Enter), Queue, Start <model> (the last started launcher, else the first), Run.
 - localStorage: `sidebar`, `sideW`, `railW`, `railTab`, `theme`, `remoteNoticeOk` (the data-use note was confirmed), `project:<chat>` (pending project of an unsaved chat), `folded` groups.
 - The Files tab refetches `/api/files` on chat switch and after each write in a run; a stale reply for another chat is dropped.
 - Live answers render as markdown while streaming; runs of 4+ plain steps fold into "Steps" (newest 2 stay visible live).
@@ -304,7 +304,7 @@ Touch: under `pointer: coarse` (one block in the `state` layer) every hit area i
 
 | Variant | In code | Look | Used for |
 |---|---|---|---|
-| Primary | `Button variant="primary"` | accent fill, `--on-accent` text, M 32 (`size="s"` = 28); hover brightens 10% | Run, Save (only when dirty), Create, Confirm, Allow once; one per view |
+| Primary | `Button variant="primary"` | accent fill, `--on-accent` text, M 32 (`size="s"` = 28); hover brightens 10% | Run (the composer's main button names what Enter does: Run, Steer with text typed during your own run, Start <model> with none running; Queue is Text, behind another chat's run; Stop is the danger one), Save (only when dirty), Create, Confirm, Allow once; one per view |
 | Stop | `Button variant="danger"` | `--bad-t` on a `--bad-s` tint; hover 28% red | the composer's Stop; dev-server Stop |
 | Text | `Button` (the default `variant="text"`; a bare `<button>` and `a.btn` look the same) | `--t-2` 14/500, no fill or border; hover the `--hover` wash + `--t-hi`; pressed `--press`; an `icon` leads the label in `--t-3` | Cancel, Back to chat, Always allow, Answer now, Deny, Remove, Retry, Reset, Add, Edit, Test, Manage, Import, Export, Fetch |
 | Arm | `Button arm="Restore files?"` | Text; the first click swaps the label for the question and turns it `--bad-t` on `--bad-s` for 3 s, the second runs `onClick` | Undo; Delete and Clear are the same press-twice as a danger row (`.ri.danger`) in a menu |

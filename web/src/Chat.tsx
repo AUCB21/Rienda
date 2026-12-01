@@ -1,6 +1,6 @@
 import "./chat.css";
 import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
+import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, More, Paperclip, Play, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, PROVIDER, Queued, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
@@ -57,7 +57,7 @@ const CMDS: Record<string, string> = { "/compact": "Summarize older turns to fre
 
 type Props = {
   ml?: ModelList; onSaved: () => void; refresh: () => Promise<unknown>; onOpen: (id: string) => void;  // the model list outside Local (the composer's picker switches it); a selection is a settings save
-  s: Status; hidden: boolean; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
+  s: Status; hidden: boolean; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: () => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
   onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
@@ -253,7 +253,7 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
   }
 }
 
-export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, elsewhere, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
   const link = (l: string) => linkLine(l, s.roots, onFile);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
@@ -353,6 +353,11 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
   if (popOpen) snap.current = { list, at };  // the closing popup keeps its last rows while it fades
   const PopIcon = snap.current.at ? File : Terminal;
 
+  // S3: the primary names what Enter/click does. Stop (danger) with nothing typed, Steer with text, Queue behind another chat's run, Start <model> with none running
+  const startM: string | undefined = local && !running && !elsewhere && s.health === "stopped" ? (s.models.includes(localStorage.lastModel) ? localStorage.lastModel : s.models[0]) : undefined;
+  const steer = running && !!draft.trim(), stopping = running && !steer;
+  const main = stopping ? "Stop" : steer ? "Steer" : elsewhere ? "Queue" : startM ? "Start " + base(startM).replace(/^run_|\.sh$/g, "") : "Run";
+  const start = (m: string) => { localStorage.lastModel = m; launch.start(m); };
   const modeLabel = [  // "Local · qwen4b", "LAN · host · model", "Remote · Gemini · model"; what isn't known yet is left out
     ...s.mode === "local" ? ["Local", s.running ? s.running.split(/[\\/]/).pop()!.replace(/^run_|\.sh$/g, "") : "no model running"]
       : s.mode === "lan" ? ["LAN", lanHost, s.model] : ["Remote", s.provider && s.provider !== "lan" && PROVIDER[s.provider].name, s.model],
@@ -461,7 +466,6 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
             <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
             {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
               : s.health === "stopped" && s.mode !== "local" ? "Can't reach the LAN server"
-              : s.health === "stopped" ? <button type="button" onClick={() => modeRef.current!.click()}>Start model</button>
               : "Model " + s.health}</span>}
             {running && <Button type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
               {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></Button>}
@@ -479,7 +483,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               {local ? <>
                 {s.models.map(m => {
                   const on = m === s.running, busy = launch.pend === (on ? "stop" : "start:" + m);
-                  return <button key={m} type="button" role="menuitem" className="ri" title={m} disabled={busy || (!on && (s.health !== "stopped" || !!launch.pend))} onClick={() => on ? launch.stop() : launch.start(m)}>
+                  return <button key={m} type="button" role="menuitem" className="ri" title={m} disabled={busy || (!on && (s.health !== "stopped" || !!launch.pend))} onClick={() => on ? launch.stop() : start(m)}>
                     <span className="mono">{base(m)}</span><span className={on ? "cm-bad" : "cm-ok"}><SwapText text={busy ? (on ? "Stopping…" : "Starting…") : on ? "Stop" : "Start"} /></span></button>;
                 })}
                 {!s.models.length && <p className="menu-t">No .sh launchers found in llama/</p>}
@@ -502,8 +506,9 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               <hr className="cm-sep" />
               <button type="button" role="menuitem" className="ri" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
             </Menu>
-            <Button variant={running ? "danger" : "primary"} type="button" {...tip(running ? "Stop (Esc)" : undefined, !chat)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
-              <IconSwap on={running} a={<ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} /><SwapText text={running ? "Stop" : "Run"} />
+            <Button variant={stopping ? "danger" : main === "Queue" ? "text" : "primary"} type="button" {...tip(stopping ? "Stop (Esc)" : steer ? "Send to the running task (Enter). Esc stops" : undefined, !chat)}
+              disabled={!chat || (startM ? !!launch.pend : !running && s.health !== "ready")} onClick={steer ? onEnter : startM ? () => start(startM) : onSubmit}>
+              <IconSwap on={stopping} a={startM ? <Play className="ic-s" /> : <ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} /><SwapText text={main} />
             </Button>
           </div>
         </div>
