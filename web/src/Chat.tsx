@@ -485,7 +485,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
             </label>
             <button ref={chipRef} className="proj-chip pk pk-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={dir}
               aria-label={`Working folder: ${dir}. Change project`} popoverTarget="proj-menu"><Folder className="ic-s" />
-              <span className="pc-d">{dir.slice(0, -base(dir).length)}</span><span className="pc-n">{base(dir)}</span><Chevron className="chev" /></button>
+              <span className="pc-n">{base(dir)}</span><Chevron className="chev" /></button>
             <div ref={pickRef} id="proj-menu" popover="auto" className="menu proj-menu" role="menu" aria-label="Project" onKeyDown={menuKeys}
               onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== chipRef.current) e.currentTarget.hidePopover(); }}  // Tab out closes it
               onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>

@@ -136,8 +136,7 @@
   .attach { position:relative }
   .attach:focus-within { outline:2px solid var(--accent-t); outline-offset:2px }
   .proj-chip { anchor-name:--proj; min-width:0; max-width:min(28rem,100%); font:.8125rem var(--mono); white-space:nowrap }
-  .proj-chip .pc-d { min-width:0; overflow:hidden; text-overflow:ellipsis }
-  .proj-chip .pc-n { flex:none; margin-left:calc(var(--s-1h) * -1) }  /* the folder name never shrinks; the negative margin cancels the chip gap so the path reads as one */
+  .proj-chip .pc-n { min-width:0; overflow:hidden; text-overflow:ellipsis }  /* the name only; the full path is the tooltip and the aria-label */
   .proj-chip .ic-s { flex:none; color:var(--t-3) }
   .nomodel { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:.75rem; color:var(--warn-t); animation:pop var(--d-enter) var(--eo) both }
   .nomodel.is-setup { color:var(--t-3) }
