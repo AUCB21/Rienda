@@ -200,6 +200,9 @@
   .ri > .ic { color:var(--t-3) }
   .ri.mono, .ri .mono { font-family:var(--mono); font-size:var(--fs-xs) }
   .ri.danger { color:var(--bad-t) }
+  .side-tog { position:relative }
+  .side-tog:is(.is-live, .is-unread)::after { content:''; position:absolute; top:.25rem; right:.25rem; width:.375rem; height:.375rem; border-radius:50%; background:var(--t-hi); box-shadow:0 0 0 2px var(--bg) }
+  .side-tog.is-live::after { background:var(--ok) }  /* the live LED is green; unread is the ink dot */
   .side.collapsed :is(.nav, .side-foot) .ri { width:2.75rem; padding:0; justify-content:center }
   .nav-new { color:var(--t-hi) }
   .nav-l { flex:none }

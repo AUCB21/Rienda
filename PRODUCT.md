@@ -253,7 +253,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 
 Layout (rules in the design system below): sidebar | chat card | activity rail (the thread and composer column is `--col`, 56rem), both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
 localStorage). `NARROW` (≤68em): rail becomes a right drawer, sidebar starts collapsed. `PHONE` (≤40em): sidebar becomes a
-left drawer. The JS and CSS breakpoints are kept in sync by hand. The collapsed sidebar shows icons only.
+left drawer. The JS and CSS breakpoints are kept in sync by hand. The collapsed sidebar is a 64-wide column of icon rows (44 square, one column: toggle, New chat, New project, Search, the model LED, then Settings and theme at the foot); every icon has a tooltip that names its hidden label, focus works as in the open sidebar, and a dot on the toggle (`.side-tog`: `--ok` = a run in another chat, `--t-hi` = unread chats) says there is something to see.
 
 Data flow:
 - `/api/status` polled every 2 s; it carries chats, active runs, models and servers.
@@ -419,7 +419,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 - A tooltip, menu or dialog opens above its trigger in the top layer (popover/`<dialog>`), so overflow can't clip it.
 
 **Known gaps**
-- Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column.
+- Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim.
 - The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.
 - The Search settings index is a static list (`INDEX` in `Find.tsx`): a new Settings row isn't searchable until added there, and a renamed row logs "Settings search: no row titled …" when picked.
 - A sidebar search hit puts its snippet where the state word goes (half the row, truncated): the search results row is unspecified.
