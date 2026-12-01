@@ -121,7 +121,8 @@ export function useSlidingPill(ref: RefObject<HTMLElement | null>, value: unknow
   useLayoutEffect(() => {
     const el = ref.current!;
     const put = () => {
-      const s = el.querySelector<HTMLElement>("[aria-selected=true], [aria-current=page]");
+      if (!el.offsetWidth) return void delete el.dataset.pill;  // hidden (a mounted page behind another): disarm, so the pill doesn't grow from 0 when it is shown again
+      const s =el.querySelector<HTMLElement>("[aria-selected=true], [aria-current=page]");
       for (const [k, v] of [["x", s?.offsetLeft], ["y", s?.offsetTop], ["w", s?.offsetWidth], ["h", s?.offsetHeight]]) el.style.setProperty("--pill-" + k, (v ?? 0) + "px");
       if (s?.offsetWidth && !("pill" in el.dataset)) requestAnimationFrame(() => el.dataset.pill = "");
     };
