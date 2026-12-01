@@ -75,9 +75,10 @@ export function Button({ variant = "text", size = "m", icon: I, arm, href, child
     onClick={e => { if (!arm || armed) { setArmed(false); onClick?.(e); } else { setArmed(true); setTimeout(() => setArmed(false), 3000); } }}>{body}</button>;
 }
 
-// icon-only button: label doubles as aria-label and tooltip unless a separate title is given
-export const IconButton = ({ label, title = label, className = "", ...p }: { label: string; title?: string; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) =>
-  <button {...p} {...tip(title, p.disabled)} className={"iconbtn" + (className && " " + className)} aria-label={label} />;
+// icon-only button, one size (28; 44 on a touch screen): label doubles as aria-label and tooltip unless a separate title is given. className is only for a layout hook (top-menu, pg-new)
+// tone danger turns red on hover; floating = the round edged button over content (Jump to latest, the lightbox close)
+export const IconButton = ({ label, title = label, tone, floating, className = "", ...p }: { label: string; title?: string; tone?: "danger"; floating?: boolean; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) =>
+  <button {...p} {...tip(title, p.disabled)} className={"iconbtn" + (className && " " + className)} data-tone={tone} data-floating={floating || undefined} aria-label={label} />;
 
 // the one switch (design C "Signal", .sw in style.css): a button, so a <label> can point at it
 export const Switch = ({ checked, onChange, ...p }: { checked: boolean; onChange: (on: boolean) => void } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange">) =>

@@ -71,7 +71,7 @@ const svg = (cls: string, I: { d: string[] }) => `<svg class="ic${cls}" viewBox=
 const COPY = svg("", Copy), DONE = svg(" copied", Check);
 const SWAP = `<span class="swap" data-on="false" aria-hidden="true"><span>${COPY}</span><span>${DONE}</span></span>`;  // the same stacked pair as IconSwap in ui.tsx; copyCode flips data-on
 const codeBlock = (lang: string, code: string) =>
-  `<div class="mcode"><div class="mcode-h"><span>${lang || "code"}</span><button class="copy iconbtn iconbtn-s" aria-label="Copy code" title="Copy code">${SWAP}</button></div><pre><code>${code}</code></pre></div>`;
+  `<div class="mcode"><div class="mcode-h"><span>${lang || "code"}</span><button class="copy iconbtn" aria-label="Copy code" title="Copy code">${SWAP}</button></div><pre><code>${code}</code></pre></div>`;
 // split with capture groups: every fenced block comes out as a (lang, code) pair after its preceding text
 const md = (s: string) => {
   const parts = esc(s).split(/^```([^\n]*)\n([\s\S]*?)\n?^```[ \t]*\n?/gm);

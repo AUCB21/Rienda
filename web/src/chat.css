@@ -119,9 +119,9 @@
   .empty p { margin:0; max-width:30rem; color:var(--t-3); text-wrap:pretty }
   /* ---------- composer ---------- */
   .composer { position:relative; padding:var(--pad-row) var(--pad) var(--s-5) }
-  .jump { position:absolute; left:50%; bottom:calc(100% + var(--s-1)); z-index:5; display:grid; place-items:center; width:2.25rem; height:2.25rem; padding:0; border-radius:50%; border:1px solid var(--line); background:var(--raised); color:var(--t-2); cursor:pointer; box-shadow:0 .75rem 1.5rem -.5rem var(--shadow); opacity:0; pointer-events:none; transform:translate(-50%,.5rem) scale(.9); transition:opacity var(--d-open) var(--eo),transform var(--d-open) var(--eo),scale var(--rel),color var(--d-hover) var(--eo),background var(--d-hover) var(--eo) }
-  .jump.is-shown { opacity:1; pointer-events:auto; transform:translate(-50%,0) }
-  .jump.is-shown:active { transform:translate(-50%,0); scale:.97 }
+  /* Jump to latest: the composer's floating IconButton; inert (no unseen text below) = hidden */
+  .composer > .iconbtn[data-floating] { position:absolute; left:50%; bottom:calc(100% + var(--s-1)); z-index:5; transform:translate(-50%,0); transition:opacity var(--d-open) var(--eo), transform var(--d-open) var(--eo), scale var(--rel), color var(--d-hover) var(--eo) }
+  .composer > .iconbtn[data-floating][inert] { opacity:0; pointer-events:none; transform:translate(-50%,.5rem) scale(.9) }
   .jump-dot { position:absolute; top:.125rem; right:.125rem; width:.5rem; height:.5rem; border-radius:50%; background:var(--t-hi); box-shadow:0 0 0 2px var(--raised); animation:pop var(--d-enter) var(--eo) both }
   .status { width:var(--col); margin:0 auto var(--s-2); display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; font-size:var(--fs-xs); color:var(--t-2); font-variant-numeric:tabular-nums }
   .status .spin { width:.75rem; height:.75rem }
@@ -176,6 +176,5 @@
   @media (hover: hover) { .md .mtable tbody tr:hover { background:var(--surface) } }
   @media (hover: hover) { .ai:hover .acts { opacity:1 } }
   @media (hover: none) { .acts { opacity:1 } }
-  @media (hover: hover) { .jump.is-shown:hover { background:var(--fill-2); color:var(--t-hi) } }
   @media (hover: hover) { .box:hover { border-color:var(--t-3) } }
 }

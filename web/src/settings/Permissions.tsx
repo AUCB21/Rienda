@@ -19,7 +19,7 @@ export default function Permissions({ p }: { p: P }) {
           <Switch aria-label={"Trust " + path} title={provText(meta?.trust) || undefined} checked={!!trust} onChange={on => setPerms({ ...perms, [path]: { ...perms[path], trust: on } })} /></Row>}
         <div className="rules">{allow.map((x, i) => (
           <div className="rule" key={i}><code title={[x, provText(meta?.["cmd:" + x])].filter(Boolean).join("\n")}>{x}</code>
-            <IconButton label={"Revoke " + x} className="iconbtn-s dng" onClick={() => setPerms({ ...perms, [path]: { ...perms[path], allow: allow.filter((_, j) => j !== i) } })}><X /></IconButton></div>))}</div>
+            <IconButton label={"Revoke " + x} tone="danger" onClick={() => setPerms({ ...perms, [path]: { ...perms[path], allow: allow.filter((_, j) => j !== i) } })}><X /></IconButton></div>))}</div>
         <Add ph="Add command prefix" onAdd={x => !allow.includes(x) && setPerms({ ...perms, [path]: { ...perms[path], allow: [...allow, x] } })} />
       </div>
     ))}

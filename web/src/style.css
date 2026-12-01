@@ -166,8 +166,9 @@
   .btn[data-v=primary]:disabled { background:var(--fill-3); color:var(--t-3); opacity:1 }
   .btn[data-v=danger] { background:var(--bad-s); color:var(--bad-t) }
   .btn:is([data-v=primary], [data-v=danger]) .ic { color:inherit }
-  .iconbtn { flex:none; width:2.25rem; height:2.25rem; display:grid; place-items:center; border-radius:var(--r-md); color:var(--t-3); padding:0; transition:color var(--d-hover) var(--eo), scale var(--rel) }
-  .iconbtn-s { width:1.75rem; height:1.75rem; min-height:0; border-radius:var(--r-sm) }
+  /* IconButton: one size, 28 (44 on a touch screen, state layer). floating = a round edged button over content; its place is the parent's rule */
+  .iconbtn { flex:none; width:var(--h-s); height:var(--h-s); min-height:0; display:grid; place-items:center; border-radius:var(--r-sm); color:var(--t-3); padding:0; transition:color var(--d-hover) var(--eo), background-color var(--d-hover) var(--eo), scale var(--rel) }
+  .iconbtn[data-floating] { width:var(--h-m); height:var(--h-m); border-radius:var(--r-pill); border:1px solid var(--edge); background:var(--raised); color:var(--t-2); box-shadow:0 .75rem 1.5rem -.5rem var(--shadow) }
   .iconbtn.sic { color:var(--ok) }
   .iconbtn.sic.is-stop { color:var(--bad) }  /* Status icon: no box, hover brightens its own color */
   .sic .spin { border-color:var(--line-ui); border-top-color:var(--t-2) }
@@ -307,7 +308,6 @@
   .chip > :first-child { --edge:calc(var(--r) * (1 - pi / 4) * var(--r) / var(--pill) + .25rem); margin-inline-start:var(--edge) }
   .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
   .chip button { min-width:var(--h-s); min-height:var(--h-s) }
-  .chip .iconbtn { width:var(--h-s); height:var(--h-s) }
   /* Switch: a flat 36x20 track (off --line-ui, on accent: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to the accent in the dark theme); it keeps --spring */
   .sw { --off:var(--line-ui); --on:var(--accent); --p:0; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] { --p:1; background:var(--on) }
@@ -400,7 +400,6 @@
     .rail.is-open { transform:none; visibility:visible; box-shadow:-1rem 0 2rem -1rem var(--shadow); transition:transform var(--d-open) var(--eo) }
   }
   @media (max-width:40em) {
-    .iconbtn { width:2.75rem; height:2.75rem }
     .main { margin:0; border:0; border-radius:0; box-shadow:none }  /* the phone has no card: the chat fills the screen */
     .top-menu { display:grid }
     .top { flex-wrap:wrap }
@@ -468,7 +467,6 @@
   .modal.small { width:min(520px,92dvw); max-height:80dvh }
   /* the dialog shell (Dialog.tsx): head Row 44 with the x 6px from the edge, a body that scrolls, a foot that stays put */
   .mhead { flex:none; min-height:2.75rem; margin:0; padding:0 var(--s-1h) 0 var(--s-5); border-bottom:1px solid var(--line) }
-  .mhead .iconbtn { width:var(--h-m); height:var(--h-m) }
   .mbody { overflow:auto; padding:var(--s-5) }
   .mbody > :first-child { margin-top:0 }
   .mbody > :last-child { margin-bottom:0 }
@@ -478,7 +476,7 @@
   dialog.lightbox[open] { align-items:center; gap:var(--s-3); overflow:visible }
   dialog.lightbox::backdrop { background:var(--scrim) }
   .lightbox img { display:block; max-width:90dvw; max-height:90dvh; border-radius:var(--r-md) }
-  .lb-x { position:fixed; top:var(--s-4); right:var(--s-4); width:2.75rem; height:2.75rem; border-radius:var(--r-pill); background:color-mix(in oklch, var(--bg) 70%, transparent); border:1px solid var(--edge); color:var(--t-hi) }  /* a disc with an edge, so it reads on any image */
+  .lightbox .iconbtn[data-floating] { position:fixed; top:var(--s-4); right:var(--s-4) }
   .lb-cap { margin:0; font:var(--fs-xs) var(--mono); color:var(--t-2) }
   dialog.preview { width:min(1100px,92dvw); height:88dvh }
   .mhead h1.path { font:var(--fw-m) var(--fs-xs) var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:rtl; text-align:left }  /* a path: rtl clips the folder's start and keeps the name */
@@ -505,9 +503,11 @@
   @media (hover: hover) { .btn[data-v=text]:not([data-armed]):hover:not(:disabled, [aria-disabled=true]) { background:var(--hover); color:var(--t-hi) } .btn[data-v=primary]:hover:not(:disabled) { filter:brightness(1.1) } .btn[data-v=danger]:hover:not(:disabled) { background:color-mix(in srgb, var(--bad) 28%, transparent) } }
   /* press (every pressable): scale .95 in 100ms; the rest transition (--rel) springs it back */
   :is(.btn, .iconbtn, button:where(:not([class]), [class=""])):active:not(:disabled, [aria-disabled=true]) { scale:.95; transition:scale var(--d-press) var(--eo), background-color var(--d-press) var(--eo), color var(--d-press) var(--eo) }
-  @media (hover: hover) { .iconbtn:hover { color:var(--t-hi) } }
+  @media (hover: hover) { .iconbtn:hover:not(:disabled) { color:var(--t-hi) } .iconbtn:not([data-floating]):hover:not(:disabled) { background:var(--hover) } }
+  .iconbtn:not([data-floating]):active:not(:disabled) { background:var(--press) }
+  @media (pointer: coarse) { .iconbtn { width:2.75rem; height:2.75rem } }
   @media (hover: hover) { .iconbtn.sic:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.sic.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
-  @media (hover: hover) { .iconbtn.dng:hover:not(:disabled) { color:var(--bad-t) } }  /* Icon danger: x, always visible, red on hover only */
+  @media (hover: hover) { .iconbtn[data-tone=danger]:hover:not(:disabled) { color:var(--bad-t) } }  /* danger: x, always visible, red on hover only */
   @media (hover: hover) { :is(button, a).nav-i:hover, .nav-search:hover { color:var(--t-hi) } }
   @media (hover: hover) { .nav-search:hover input::placeholder { color:var(--t-hi) } }
   @media (hover: hover) { .pg-h:hover .pg-t { color:var(--t-hi) } }

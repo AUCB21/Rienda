@@ -28,7 +28,7 @@ function ThemeBtn() {
     return () => q.removeEventListener("change", f);
   }, []);
   const label = light ? "Switch to dark theme" : "Switch to light theme";
-  return <IconButton label={label} className="iconbtn-s" onClick={() => { localStorage.theme = light ? "dark" : "light"; apply(!light); }}><IconSwap on={light} a={<Sun />} b={<Moon />} /></IconButton>;
+  return <IconButton label={label} onClick={() => { localStorage.theme = light ? "dark" : "light"; apply(!light); }}><IconSwap on={light} a={<Sun />} b={<Moon />} /></IconButton>;
 }
 
 function Section({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
@@ -58,7 +58,7 @@ function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen,
         <span className="chat-title"><Hit text={c.title} q={q} /></span>
         <span className="chat-meta">{meta}</span>
       </button>}
-      {onMenu && !renaming && <button className="iconbtn iconbtn-s chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
+      {onMenu && !renaming && <button className="iconbtn chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
         onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(r.right, r.bottom); }}><More className="ic-s" /></button>}
     </m.div>
   );
@@ -213,7 +213,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
   return (
     <aside className={"side" + (collapsed ? " collapsed" : "")} aria-label="Sidebar" tabIndex={-1}>
       <div className="brand">
-        <IconButton label={collapsed ? "Expand sidebar" : "Collapse sidebar"} className="iconbtn-s" aria-expanded={!collapsed} onClick={onToggle}><SidebarIcon /></IconButton>
+        <IconButton label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={onToggle}><SidebarIcon /></IconButton>
         <span className="mark hc"><Terminal /></span>
         <span className="brand-name hc">Rienda</span>
       </div>
@@ -228,7 +228,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
           <Search />
           <input ref={search} type="search" placeholder="Search" aria-keyshortcuts="Control+K" title="Search (Ctrl+K)" aria-label="Search chats" autoComplete="off" value={q}
             onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === "Escape" && setQ("")} />
-          {q ? <IconButton label="Clear search" className="iconbtn-s" onClick={() => setQ("")}><X className="ic-s" /></IconButton> : <kbd aria-hidden="true">Ctrl K</kbd>}
+          {q ? <IconButton label="Clear search" onClick={() => setQ("")}><X className="ic-s" /></IconButton> : <kbd aria-hidden="true">Ctrl K</kbd>}
         </div>
       </nav>
 
@@ -247,7 +247,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
               <Folder className="pg-ic" /><span className="pg-n">{name}</span>
               <span className="pg-c">{cs.length}</span>
             </button>
-            <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="iconbtn-s pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
+            <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
             {!fixed && <Chevron className="sec-chev" />}{/* after the +, outside the button; the row's ::after makes the whole row the toggle */}
           </div>
           <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{[...pinned, ...others].map(rowOf)}</div></div></div>

@@ -77,7 +77,7 @@ function Rate({ turn, rating }: { turn: number; rating?: number }) {
   const [r, setR] = useState(rating ?? 0);
   const set = (v: number) => { const n = r === v ? 0 : v; setR(n); post("/api/rate", { turn, rating: n }).catch(() => setR(r)); };
   return <>{([[1, "Good answer", ThumbUp], [-1, "Bad answer", ThumbDown]] as const).map(([v, label, Ic]) =>
-    <button key={v} className={"iconbtn iconbtn-s" + (r === v ? " is-on" : "")} type="button" aria-label={label} {...tip(label)} aria-pressed={r === v}
+    <button key={v} className={"iconbtn" + (r === v ? " is-on" : "")} type="button" aria-label={label} {...tip(label)} aria-pressed={r === v}
       onClick={() => set(v)}><Ic className="ic" /></button>)}</>;
 }
 
@@ -382,7 +382,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
     <main className="main" hidden={hidden} onDragEnter={() => { depth.current++; setDragging(true); }} onDragOver={e => e.preventDefault()}
       onDragLeave={() => { if (--depth.current === 0) setDragging(false); }} onDrop={drop}>
       <header className="top">
-        <IconButton label="Menu" className="top-menu iconbtn-s" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
+        <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
         <div className="top-t">
           {renaming ? <RenameInput title={title!} onDone={rename} /> : <h1 className="ttl">{title ?? "New chat"}</h1>}
           <div className="sub"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
@@ -425,7 +425,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           <button type="button" role="menuitem" className="cm-i" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
         </div>
         {s.last_error && <span className="mode-err" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
-        {(saved || canClear) && <IconButton label="Chat actions" className="top-more iconbtn-s" popoverTarget="chat-menu" aria-haspopup="menu"><More /></IconButton>}
+        {(saved || canClear) && <IconButton label="Chat actions" className="top-more" popoverTarget="chat-menu" aria-haspopup="menu"><More /></IconButton>}
         <div ref={menuRef} id="chat-menu" popover="auto" className="menu chat-menu" role="menu" aria-label="Chat actions" onKeyDown={menuKeys}
           onToggle={e => { setArmed(false); if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
           {saved && <button type="button" role="menuitem" className="cm-i" onClick={go(() => setRenaming(true))}><span>Rename</span></button>}
@@ -434,7 +434,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           {canClear && <button type="button" role="menuitem" className="cm-i is-bad" title="Delete every turn of this chat and start a new one" onClick={() => armed ? go(onClear)() : setArmed(true)}>
             <SwapText text={armed ? "Click again to clear" : "Clear chat"} /></button>}
         </div>
-        <IconButton label="Activity" className="top-act iconbtn-s" aria-expanded={railOpen} aria-controls="rail" onClick={onRail}><Terminal /></IconButton>
+        <IconButton label="Activity" className="top-act" aria-expanded={railOpen} aria-controls="rail" onClick={onRail}><Terminal /></IconButton>
       </header>
 
       <div className="msgs" ref={conv} onScroll={onScroll} {...userScroll}>
@@ -462,16 +462,16 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           </Fragment>}
 
           {queue.map((q, i) => <div key={i} className="q-row"><span>{q.text}</span>
-            <button className="iconbtn iconbtn-s dng" type="button" aria-label="Remove from queue" {...tip("Remove")} onClick={() => onUnqueue(q)}><X /></button>
+            <IconButton tone="danger" type="button" label="Remove from queue" title="Remove" onClick={() => onUnqueue(q)}><X /></IconButton>
           </div>)}
         </div>
       </div>
 
       <div className="composer">
-        <button className={"jump" + (away ? " is-shown" : "")} type="button" aria-label="Jump to latest" aria-hidden={!away} inert={!away}
+        <IconButton floating type="button" label="Jump to latest" aria-hidden={!away} inert={!away}
           onClick={() => { stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }}>{/* instant: a smooth scroll aims at the old bottom and drifts back up while text streams in */}
           <ArrowDown />{unseen && <span className="jump-dot" aria-hidden />}
-        </button>
+        </IconButton>
         <span className="sr" role="status">{running ? "Working…" : msg}</span>  {/* announces transitions only, not the per-second ticker */}
         {metrics && <div className="status"><span className="spin" aria-hidden />{metricsHead}<span className="dim"> · {metricsTail}</span></div>}
         {s.mode === "local" && s.gpu.spill && <div className="status is-warn" role="status">{spillMsg(s)}</div>}
@@ -498,7 +498,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter(); }
             }} />
           <div className="bar">
-            <label className="iconbtn iconbtn-s attach" title="Attach files">
+            <label className="iconbtn attach" title="Attach files">
               <Paperclip />
               <input className="sr" type="file" multiple aria-label="Attach files"
                 onChange={e => { const files = [...e.target.files!]; e.target.value = ""; upload(files); }} />

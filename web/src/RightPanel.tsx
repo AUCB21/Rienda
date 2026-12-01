@@ -72,7 +72,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       {local && <section className="card">
         <div className="card-h"><Terminal />Model terminal
           <span className="live ml"><span className={termDot}><span className="dot" /></span>{termState}</span>
-          <IconButton label="Clear terminal" className="iconbtn-s" onClick={() => term.current!.innerHTML = ""}><Trash className="ic-s" /></IconButton>
+          <IconButton label="Clear terminal" onClick={() => term.current!.innerHTML = ""}><Trash className="ic-s" /></IconButton>
         </div>
         <pre className="term" ref={term} />
       </section>}
@@ -121,10 +121,10 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
             return <div key={f.path} className={o ? "is-open" : ""}>
               <div className="frow">
                 <button className="file" title={f.name} onClick={() => onFile(f.name, f.url)}><File /><span className="file-n">{base(f.name)}{f.name.includes("/") && <span className="file-d"> {f.name.slice(0, f.name.lastIndexOf("/"))}</span>}</span></button>
-                <IconButton label={`Open ${f.name} with the default app`} className="iconbtn-s" onClick={() => openOS(f.url)}><OpenOut className="ic-s" /></IconButton>
+                <IconButton label={`Open ${f.name} with the default app`} onClick={() => openOS(f.url)}><OpenOut className="ic-s" /></IconButton>
                 {f.diff != null && <>
                   {!!f.adds && <span className="n-add">+{f.adds}</span>}{!!f.dels && <span className="n-del">-{f.dels}</span>}
-                  <IconButton label={`Show changes in ${f.name}`} className="iconbtn-s" aria-expanded={o} onClick={() => setShown(o ? undefined : f.path)}><Chevron className="chev" /></IconButton>
+                  <IconButton label={`Show changes in ${f.name}`} aria-expanded={o} onClick={() => setShown(o ? undefined : f.path)}><Chevron className="chev" /></IconButton>
                 </>}
               </div>
               {f.diff != null && <div className="acc"><div className="acc-in" inert={!o}><DiffView text={f.diff} path={f.name} /></div></div>}
@@ -138,7 +138,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       {zoom && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}>{close => <>
         <img src={shot} alt="Agent browser" onClick={close} onLoad={e => setSize(`${e.currentTarget.naturalWidth}×${e.currentTarget.naturalHeight}`)} />
         <p className="lb-cap">Agent browser{size && ` · ${size}`}</p>
-        <IconButton label="Close" className="lb-x" onClick={close}><X /></IconButton>
+        <IconButton floating label="Close" onClick={close}><X /></IconButton>
       </>}</Dialog>}
     </aside>
   );

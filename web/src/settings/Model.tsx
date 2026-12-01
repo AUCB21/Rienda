@@ -59,7 +59,7 @@ function Ctx({ id, context, save, clear }: { id: string; context: number | null;
   return context == null
     ? <Button icon={Pencil} size="s" type="button" ref={btn} aria-label={"Set context window for " + id} onClick={open}>Set</Button>
     : <><span className="mono">{context.toLocaleString()}</span>
-      <IconButton ref={btn} label={"Edit context window for " + id} title="Edit" className="iconbtn-s" onClick={open}><Pencil className="ic-s" /></IconButton></>;
+      <IconButton ref={btn} label={"Edit context window for " + id} title="Edit" onClick={open}><Pencil className="ic-s" /></IconButton></>;
 }
 
 // one selectable model: a radio (off while a LAN model still needs its context window), its id, the mode's cells, and a note or error under the row
@@ -126,7 +126,7 @@ function Remote({ p }: { p: P }) {
         {a.models.map(m => <Pick key={m.id} p={p} id={m.id}>
           <Cell label="Provider"><span className="muted">{PROVIDER[m.provider as keyof typeof PROVIDER].name}</span>{keyMissing(p, m.provider) && <SLink to="providers">Key missing</SLink>}</Cell>
           <Cell label="Context window" empty={win.get(m.id) == null}>{win.get(m.id) != null && <span className="muted">{win.get(m.id)!.toLocaleString()} tokens</span>}</Cell>
-          <div className="mcell mact"><IconButton label={"Remove " + m.id} title="Remove" className="iconbtn-s dng" onClick={() => p.save("add", put(a.models.filter(x => x.id !== m.id), a.model === m.id ? { model: "" } : {}))}><X className="ic-s" /></IconButton></div>
+          <div className="mcell mact"><IconButton label={"Remove " + m.id} title="Remove" tone="danger" onClick={() => p.save("add", put(a.models.filter(x => x.id !== m.id), a.model === m.id ? { model: "" } : {}))}><X className="ic-s" /></IconButton></div>
         </Pick>)}
       </div>
     </div>

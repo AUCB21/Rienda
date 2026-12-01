@@ -75,7 +75,7 @@ export default function Dialog({ label, head, foot, className = "", onClose, chi
 // copies text; the icon turns into a check for a moment
 export function CopyBtn({ text, label }: { text: string; label: string }) {
   const [ok, setOk] = useState(false);
-  return <button className="iconbtn iconbtn-s" type="button" aria-label={ok ? "Copied" : label} {...tip(label)}
+  return <button className="iconbtn" type="button" aria-label={ok ? "Copied" : label} {...tip(label)}
     onClick={() => { navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1200); }}>
     <IconSwap on={ok} a={<Copy />} b={<Check className="copied" />} />
   </button>;
