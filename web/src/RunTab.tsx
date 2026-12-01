@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { base, Item, Live, Pair, Status } from "./api";
+import { base, nearStop, Item, Live, Pair, Status } from "./api";
 import { Bolt, File, Globe } from "./Dialog";
 import { openLink } from "./md";
 import { DiffNums } from "./ui";
@@ -15,11 +15,19 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
     files.set(p, { adds: (f?.adds ?? 0) + a, dels: (f?.dels ?? 0) + d, gone: it.text.startsWith("deleted ") });
   }
   const b = live?.budget ?? [...pairs].reverse().find(p => p.stats?.budget)?.stats?.budget;
-  if (!b && !hosts.size && !files.size) return <p className="empty">Nothing yet: context use, sources and files show up here once the agent works in this chat.</p>;
+  const g = live?.signals;
+  if (!b && !g && !hosts.size && !files.size) return <p className="empty">Nothing yet: context use, sources and files show up here once the agent works in this chat.</p>;
   const est = b?.exact === false ? "≈" : "";  // the turn was measured by an estimate (outside Local), whatever the mode is now
   const frac = b ? b.n / b.limit : 0, level = frac >= .9 ? " is-bad" : frac >= .7 ? " is-warn" : "";  // reddens as auto-compact (and a failing run) nears
   const SERIES: Record<string, string> = { "Tool results": "var(--sand)", Agent: "var(--rose)" }, tone = (k: string, i: number) => SERIES[k] ? { background: SERIES[k] } : { background: "var(--t-2)", opacity: 1 - i * .15 };  // neutral steps, sand for tool results and rose for the agent: never the accent
   return <>
+    {g && <section className={"panel ctx" + (nearStop(g) ? " is-bad" : "")}>
+      <div className="hbar"><Bolt />Stop signals</div>
+      <div className="kv"><span>Failure score</span><b>{g.fails} / {g.fail_limit}</b></div>
+      <div className="meter" role="meter" aria-label="Failure score" aria-valuemin={0} aria-valuemax={g.fail_limit} aria-valuenow={g.fails}><i style={{ width: `${100 * g.fails / g.fail_limit}%` }} /></div>
+      {g.max_calls != null && <div className="kv"><span>Tool calls</span><b>{g.calls} / {g.max_calls}</b></div>}
+      {g.repeat && g.repeat.n >= 2 && <div className="kv"><span>Repeat guard</span><b>{g.repeat.name} · {g.repeat.n} of 3</b></div>}
+    </section>}
     {b && <section className={"panel ctx" + level}>
       <div className="hbar"><Bolt />Context<span className="push-end">{est}{Math.round(100 * frac)}%</span></div>
       <div className="meter" role="meter" aria-label="Context used before auto-compact" aria-valuemin={0} aria-valuemax={b.limit} aria-valuenow={b.n}>

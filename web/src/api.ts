@@ -22,6 +22,7 @@ export type Ev =
   | { type: "progress"; phase: "gen"; ctx: number; n_ctx: number; gen: number; tps: number }
   | { type: "stats"; model: string; prompt_tps: number | null; gen_tps: number }  // prompt_tps: null outside Local
   | ({ type: "budget" } & Budget)
+  | ({ type: "signals" } & Signals)
   | { type: "error"; error: string }
   | { type: "done"; turn: number; answer: string; trace: Item[]; chat: string; stats: Stats };
 // the prompt of one step against the auto-compact limit (n_ctx - answer tokens); parts: tokens by source, summing to n
@@ -31,7 +32,10 @@ export type Pair = { id?: number; question: string; answer: string; rating?: num
 export type SearchHit = { chat: string; snippet: string };  // /api/search
 export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segment
 export type FileItem = { name: string; path: string; url: string; adds?: number; dels?: number; diff?: string };  // a file of the chat's workspace (/api/files); the newest 10 changed since the last checkpoint carry their counts and patch
-export type Live = { chat: string; task: string; items: Item[]; budget?: Budget };
+// what ends a run early (the loop's latest step): the failure score against its limit (forces the answer), tool calls against the cap (null: none), the worst repeated call (the guard refuses the 3rd)
+export type Signals = { fails: number; fail_limit: number; calls: number; max_calls: number | null; repeat: { name: string; n: number } | null };
+export const nearStop = (g?: Signals) => !!g && g.fail_limit > 0 && g.fails >= g.fail_limit - 1;  // score 5 of 6: the next failure forces the answer
+export type Live = { chat: string; task: string; items: Item[]; budget?: Budget; signals?: Signals };
 export type Queued = { chat: string; text: string };
 export type Mode = "local" | "lan" | "remote";
 export const PROVIDER = { gemini: { name: "Gemini", key: "GEMINI_API_KEY", live: true }, anthropic: { name: "Anthropic", key: "ANTHROPIC_API_KEY", live: false }, openai: { name: "OpenAI", key: "OPENAI_API_KEY", live: false } } as const;  // Remote's providers; live: has an adapter yet

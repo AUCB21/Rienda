@@ -539,13 +539,14 @@ except AssertionError:
     pass
 q = asyncio.Queue()
 main.RUNS["x"]["subs"].add(q)
-for e in [{"type": "tool"}, {"type": "progress", "gen": 1}, {"type": "progress", "gen": 2}, {"type": "stats"}]:
+for e in [{"type": "tool"}, {"type": "progress", "gen": 1}, {"type": "progress", "gen": 2}, {"type": "stats"}, {"type": "signals", "fails": 1}, {"type": "signals", "fails": 2}]:
     main.emit("x", e)
-assert [e["type"] for e in main.RUNS["x"]["events"]] == ["tool", "progress", "stats"]  # buffer keeps only the latest progress/stats
+assert [e["type"] for e in main.RUNS["x"]["events"]] == ["tool", "progress", "stats", "signals"]  # buffer keeps only the latest progress/stats/signals: a reconnect replays the current score
+assert main.RUNS["x"]["events"][3]["fails"] == 2
 assert main.RUNS["x"]["events"][1]["gen"] == 2
 main.finish("x", {"type": "done"})
 assert "x" not in main.RUNS  # run dropped after finish
-assert [q.get_nowait()["type"] for _ in range(q.qsize())] == ["tool", "progress", "progress", "stats", "done"]  # subs got every event + terminal
+assert [q.get_nowait()["type"] for _ in range(q.qsize())] == ["tool", "progress", "progress", "stats", "signals", "signals", "done"]  # subs got every event + terminal
 # web_search: SearXNG JSON -> numbered hits; per chat, results are cached in the DB (history.cached), 14 days
 n = [0]
 tools.web.urlopen = lambda url, timeout=0: (n.__setitem__(0, n[0] + 1), type("R", (), {"read": lambda s: b'{"results":[{"title":"t","url":"u","content":"c"}]}'})())[1]
@@ -892,6 +893,18 @@ drafts = [e for e in ev if e["type"] == "draft"]
 assert drafts and all(e["step"] == 1 and "<html>\nok".startswith(e["text"]) for e in drafts), drafts
 assert [(e["step"], e["text"]) for e in ev if e["type"] == "tool"] == [(1, "write_file x.html")] and not any(i["type"] == "draft" for i in trace)  # live header: the path, not half the arguments
 assert [i["text"] for i in trace if i["type"] == "tool"] == [r'write_file {"path": "x.html", "content": "<html>\nok"}']
+# signals: one event per step with the failure score, the call count against the cap, and the worst repeat (the tool's name only)
+real_ws = loop.TOOLS["web_search"]
+def fake_ws3(query): return "ERROR: no" if query == "bad" else "hits"
+fake_ws3.schema = real_ws.schema
+loop.TOOLS["web_search"] = fake_ws3
+ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([call(0, "bad")])]), Stream([chunk([call(0, "bad")])]), Stream([chunk([call(0, "ok")])]), Stream([chunk(text="final")])]
+ev[:] = []
+asyncio.run(loop.run("q", emit=lambda e: ev.append(dict(e)), control=ctl, log=lambda s: None))
+sg = [e for e in ev if e["type"] == "signals"]
+assert [(e["fails"], e["calls"], e["repeat"]) for e in sg] == [(1, 1, {"name": "web_search", "n": 1}), (2, 2, {"name": "web_search", "n": 2}), (1, 3, {"name": "web_search", "n": 2})], sg  # a good call lowers the score
+assert sg[0]["fail_limit"] == config.defaults()["fail_limit"] and sg[0]["max_calls"] == 65536 // config.defaults()["tokens_per_call"] and "bad" not in str(sg)  # the cap; no arguments leak
+loop.TOOLS["web_search"] = real_ws
 # at most 3 searches without reading: the 4th is refused; a good read_page or fetch_page resets the count
 real_rp, real_fp = loop.TOOLS["read_page"], loop.TOOLS["fetch_page"]
 def fake_rp(session, start=0, size=None): return "page text"

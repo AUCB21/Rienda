@@ -287,7 +287,7 @@ TERMINAL = ("done", "error", "stopped")
 def emit(chat, e):
     assert e["type"] in C.EVENTS, f"unknown event {e['type']}"
     r = RUNS[chat]
-    if e["type"] in ("progress", "stats", "draft"):  # high-frequency: buffer only the latest of each
+    if e["type"] in ("progress", "stats", "signals", "draft"):  # high-frequency: buffer only the latest of each
         r["events"] = [x for x in r["events"] if x["type"] != e["type"]]
     r["events"].append(e)
     for q in r["subs"]:

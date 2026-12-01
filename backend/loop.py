@@ -93,6 +93,11 @@ def system_prompt(
     return s
 
 
+def signals(fails, fail_limit, calls, max_calls, seen):  # what ends a run early, for the Run tab; repeat names the tool only (its arguments may be file text), the guard refuses the 3rd
+    rep = max(((k[0], v) for k, v in seen.items() if k[0] != "command_output"), key=lambda x: x[1], default=None)
+    return {"type": "signals", "fails": fails, "fail_limit": fail_limit, "calls": calls, "max_calls": max_calls, "repeat": rep and {"name": rep[0], "n": rep[1]}}
+
+
 def budget_parts(msgs, start, tools, n):  # n split by each part's share of characters; start: where this turn's messages begin (after its task)
     size = lambda ms: sum(len(json.dumps(m, ensure_ascii=False)) for m in ms)
     mine = msgs[start - 1 :]  # the task, then everything this turn added
@@ -614,6 +619,7 @@ async def run(
             # writes are scored only now: a step whose check fails made no progress however many edits it had (+1 once), and undoing their -1s afterwards would break on the floor at 0
             fails = fails + 1 if checked and not checked.endswith(": exit 0") else max(fails - len(wrote), 0)
             forced |= 0 < lim["fail_limit"] <= fails
+            emit(signals(fails, lim["fail_limit"], calls, max_calls, seen))
 
 
 async def update_live(

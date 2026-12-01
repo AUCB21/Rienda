@@ -1,5 +1,5 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import { get, Budget, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
+import { get, Budget, Signals, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
@@ -263,8 +263,8 @@ export default function App() {
     let got = false, fin = false;  // fin: the run sent its end (done, stopped or error)
     const items: Item[] = [];
     const push = (it: Item) => (items.push(it), it);
-    let th: Item | undefined, text: Item | undefined, st = "", bud: Budget | undefined;  // current step's thinking block and text: the text is the answer unless a tool call follows it
-    const upd = () => setLive({ chat: forChat, task, items: [...items], budget: bud });
+    let th: Item | undefined, text: Item | undefined, st = "", bud: Budget | undefined, sig: Signals | undefined;  // current step's thinking block and text: the text is the answer unless a tool call follows it
+    const upd = () => setLive({ chat: forChat, task, items: [...items], budget: bud, signals: sig });
     upd();
     const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
     const timer = setInterval(() => setMsg(`working… ${secs()} s${st}`), 1000);
@@ -288,6 +288,7 @@ export default function App() {
         case "nar": case "diff": case "inject": case "warn": push(e); if (e.type === "diff") setWrote(w => w + 1); break;  // checkpoint line, what a write changed, a message sent mid-run, a warning about the answer
         case "draft": call(e).draft = e.text; break;
         case "budget": bud = e; break;
+        case "signals": sig = e; break;
         case "stats": st = ` · ${e.model}${e.prompt_tps != null ? ` · prompt ${e.prompt_tps} t/s` : ""} · gen ${e.gen_tps} t/s`; break;  // no prompt speed outside Local
         case "error": push({ type: "error", text: e.error }); setMsg(`run failed: ${e.error.split("\n")[0]}. Retry from the thread`); notify("✗ ", "Run failed: " + e.error); break;
         case "stopped": push({ type: "stopped", text: "" }); setMsg("stopped"); notify("", "Run stopped"); break;

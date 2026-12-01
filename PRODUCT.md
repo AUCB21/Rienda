@@ -103,7 +103,7 @@ imports stay flat (`import config as C`, `from tools import ...`). `config.HOME`
 | `main.py` | 587 | FastAPI routes, SSE streaming, run orchestration (`RUNS`, `STEER`, `TASKS`), startup, `undo` CLI |
 | `config.py` | 388 | Paths (`C.NAME`), knobs, settings keyed by mode, `.env` keys (`ENV`, never `os.environ`), permissions, web taint, memory facts/notes |
 | `llm.py` | 220 | The model call: `PROVIDERS`, `active()` (provider, model, context, resolved once per run), `window()` (a Remote model's context window read from its provider, cached per process), `verbatim()` (the provider's error message, Gemini's list-shaped body unwrapped), `client()`, `stream()` (normalized deltas), `complete()`, token counts (Local exact, others estimated and calibrated from usage), `get_models()` |
-| `loop.py` | 629 | `run()`, system prompt, context budget (`budget` events), compaction, MCP spawn, tool dispatch, prompt-cache slots (Local) |
+| `loop.py` | 635 | `run()`, system prompt, context budget (`budget` events), compaction, MCP spawn, tool dispatch, prompt-cache slots (Local) |
 | `history.py` | 251 | SQLite chat store, FTS5 search, vector search, hybrid recall, cache, rating, chat meta |
 | `services.py` | 190 | SearXNG start/stop, llama-server start/stop, embedding server, GPU sampler (`GPU`, see "GPU and spill") |
 | `tools/__init__.py` | | Imports all tool modules; exports `TOOLS` dict |
@@ -115,7 +115,7 @@ imports stay flat (`import config as C`, `from tools import ...`). `config.HOME`
 | `tools/shell.py` | 176 | `run_command`, `command_output`, `stop_command`, background dev servers, AGENT.md `check:` |
 | `tools/web.py` | 99 | `web_search` (SearXNG, cached per chat), `fetch_page` (HTTP + trafilatura + BM25 passages, cached per chat), `read_page` (Playwright MCP) |
 | `tools/checkpoint.py` | 148 | Git snapshots before writes (a failed one refuses the write), undo; `ignored()` (what git ignores there) and `changes()` (+N −M and the patch of files against the newest checkpoint, via a temp index) for the Files tab |
-| `test_agent.py` | 1520 | Single-file test suite; must print `ok` (~25 s) |
+| `test_agent.py` | 1547 | Single-file test suite; must print `ok` (~25 s) |
 
 Shared paths/knobs: `import config as C`, tests repoint them (`config.OUT = ...`). Patch a name on the module that owns it.
 
@@ -170,6 +170,10 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
   - Repeat guard: the 3rd identical (tool, args) call is refused. A real file change clears it; a successful
     `BROWSER_ACTIONS` call (click/type/navigate) clears only the `BROWSER_LOOKS` entries
     (snapshot/console/evaluate), so re-looking after a page change is allowed but the same action 3× is not.
+  - After each step the run emits `signals` `{fails, fail_limit, calls, max_calls, repeat}` (`repeat`: the worst
+    repeated call, tool name and count only, since its arguments may be file text). Only the latest is buffered, so a
+    reconnect replays the current score. The Run tab's Stop signals card shows it while the run lasts (the repeat row
+    only at 2 of 3; the calls row only with a cap), and at a score of 5 of 6 the composer's Answer now becomes the primary.
   - Forced final answers: the capped turn tells the model to end with "Verified:" (only what a tool result showed)
     and "Not verified:" lists; when the cap or the failure score (not answer-now) ended the run, a `warn` "answered
     after …: claims may be unverified" goes to the page and the trace.
@@ -238,12 +242,12 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 
 | File | Lines | What it does |
 |---|---|---|
-| `App.tsx` | 396 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the hash routes (`route.ts`: `#chat/<id>[/t/<n>]` is the open chat, a switch pushes an entry and Back/Forward reopen chats; `#settings/…` takes the chat column, `Chat` stays mounted and hidden, so scroll and live state survive; a `/t/<n>` anchor scrolls to turn n and flashes it); the mode's model list (`/api/models`, outside Local) |
+| `App.tsx` | 403 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the hash routes (`route.ts`: `#chat/<id>[/t/<n>]` is the open chat, a switch pushes an entry and Back/Forward reopen chats; `#settings/…` takes the chat column, `Chat` stays mounted and hidden, so scroll and live state survive; a `/t/<n>` anchor scrolls to turn n and flashes it); the mode's model list (`/api/models`, outside Local) |
 | `Chat.tsx` | 547 | Thread (trace, step folding, approval card: a decision folds the card away (grid rows to 0 and opacity out over `--d-open`) and a one-line outcome (`Done`: "Allowed once" or "Denied", the command struck through when denied) fades in after it; under reduced motion it swaps at once), composer (gate: Start model in Local opens the picker's menu, Set up a model elsewhere), the model picker in the composer bar, right of Think and Answer now and before Run (a menu in every mode: LAN and Remote pick a model; Local lists the launchers with Start/Stop, v1.3.45; every mode ends with a "Search" row: SearXNG up/stopped + Start/Stop, the same `useLaunch` as Settings > Search), no stats line (v1.4.62: the composer has no metrics, busy, spill or last-status line: /compact's progress and a refused command or compact result are one muted narration line at the end of the thread, a failed or stopped run is its own error line in the trace, and the spill warning is the Machine card's),  the header ⋯ menu (Rename, Fork, Clear chat: the sidebar row menu's actions on the open chat; Clear is a press-twice danger row and is not shown while the chat runs or when it is empty; `/clear` still works), scroll-stick, `@file` / `/command` popup, working-folder chip (the folder name; the full path is its tooltip and aria-label; the menu has Open folder), spill warning in the Machine card (Local) |
 | `Sidebar.tsx` | 283 | Chats grouped by project ("No project" always last), search, chat menu (fork/pin/unread/archive/rename/delete), a pinned footer (Settings, theme). The Models and SearXNG panels were removed in v1.3.44: model start/stop lives in the chat header menu and Settings > Model, SearXNG in Settings > Search |
 | `settings/` | 12-174 each | Settings as a full page at `#settings/<page>`, centered on the window with the activity rail hidden: `Settings.tsx` (nav, Back to chat, Esc, focus; the hash route lives in `../route.ts`: Back to chat, the browser's Back and Esc return to the open chat; a chat picked from the sidebar replaces the Settings entry), `Find.tsx` (Search settings: a static `INDEX` of every row; a pick opens the page, scrolls, focuses and flashes the row), `ui.tsx` (`Row`, `Num`, `Toggle`, `TestRow`, `SLink`, `LaunchBtn`), one file per page: General, Model (mode switch, Local launcher rows with Start/Stop, per-mode models, sampling, Test), Providers (write-only keys, LAN URL), Search (SearXNG state + Start/Stop, Test), Permissions, Limits (Local and LAN), Tuning (guide, Local and LAN), Advanced. Numbers save on blur; range errors show under the field |
 | `RightPanel.tsx` | 145 | Activity rail, tabs Run / Files / Machine. Files: the 10 newest files with +N −M, their diff and Open (OS default app). Machine: GPU and model terminal (Local only), the search engine (SearXNG state + Start/Stop), browser, dev servers |
-| `RunTab.tsx` | 48 | Run tab: context bar (`budget`, "≈" when `budget.exact` is false: the turn was estimated, not measured), sources (one link per host read, from the successful `fetch_page` / `browser_navigate` calls), files touched, for the chat on screen; a card that does not apply is not rendered. The three rail panels stay mounted |
+| `RunTab.tsx` | 57 | Run tab: the Stop signals card of a live run (failure score, tool calls, repeat guard), context bar (`budget`, "≈" when `budget.exact` is false: the turn was estimated, not measured), sources (one link per host read, from the successful `fetch_page` / `browser_navigate` calls), files touched, for the chat on screen; a card that does not apply is not rendered. The three rail panels stay mounted |
 | `md.tsx` | 104 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
 | `verified.ts` | 25 | Parses the "Verified:" / "Not verified:" lists of a forced answer (no heading, no card; prose after the lists is kept as `tail`) and the forced reason from the trace |
 | `highlight.ts` | 44 | `esc()` and `hl()`: the syntax tokenizer of fenced code blocks (comments, strings, numbers, keywords, calls, properties, types) |

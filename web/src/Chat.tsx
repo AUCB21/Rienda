@@ -1,7 +1,7 @@
 import "./chat.css";
 import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, More, Paperclip, Play, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
-import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, PROVIDER, Queued, Status } from "./api";
+import { base, nearStop, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, PROVIDER, Queued, Status } from "./api";
 import { chatRoute, openSettings, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { forcedReason, parseEnding } from "./verified";
@@ -508,7 +508,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
             {s.health !== "ready" && !startM && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
               : s.health === "stopped" && s.mode !== "local" ? "Can't reach the LAN server"
               : "Model " + s.health}</span>}
-            {running && <Button type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
+            {running && <Button type="button" variant={nearStop(live?.signals) ? "primary" : "text"} disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
               {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></Button>}
             <button ref={modeRef} className="mode picker picker-s" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
               popoverTarget="model-menu" aria-haspopup="menu" aria-expanded={modelOpen}>
