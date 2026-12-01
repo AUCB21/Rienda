@@ -69,8 +69,8 @@
   .cl { display:grid; grid-template-columns:3.5rem minmax(0,1fr); border-left:3px solid transparent }
   .cl-n { padding-right:var(--s-4); text-align:right; color:var(--t-3); user-select:none }
   .cl-t { min-height:1.65em; padding-right:var(--s-3); white-space:pre-wrap; overflow-wrap:anywhere }
-  .cl.add { background:color-mix(in srgb,var(--ok) 16%,transparent); border-left-color:var(--ok) }
-  .cl.del { background:color-mix(in srgb,var(--bad) 13%,transparent); border-left-color:var(--bad) }
+  .cl.add { background:var(--ok-s); border-left-color:var(--ok) }
+  .cl.del { background:var(--bad-s); border-left-color:var(--bad) }
   .cl.add .cl-n { color:var(--ok-t) }
   .cl.del .cl-n { color:var(--bad-t) }
   .io-l { margin-bottom:var(--s-1h); font:500 .75rem var(--mono); color:var(--t-3) }
@@ -92,11 +92,10 @@
   .md .mtable th { background:var(--surface); font:500 .75rem var(--mono); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable td { padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable tbody tr td { border-top:1px solid var(--line3) }
-  .mlink { color:var(--link); text-decoration:none; border-bottom:1px solid color-mix(in srgb,var(--link) 35%,transparent); transition:color var(--d-hover) var(--eo),border-color var(--d-hover) var(--eo) }
   .mlink code { color:inherit; background:none; padding:0 }  /* a linked file name reads as a link, not a code chip */
-  .mcode { margin:var(--s-3) 0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; background:var(--sunken) }
+  .mcode { margin:var(--s-3) 0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; background:var(--code-bg) }
   .mcode-h { display:flex; align-items:center; justify-content:space-between; min-height:2.25rem; padding:0 var(--s-1) 0 var(--s-3); border-bottom:1px solid var(--line3); font:500 .75rem var(--mono); color:var(--t-3) }
-  .mcode pre { margin:0; padding:var(--s-3) var(--s-3); font:.8125rem/1.6 var(--mono); color:var(--t); white-space:pre-wrap; overflow-wrap:anywhere }
+  .mcode pre { margin:0; padding:var(--s-3) var(--s-3); font:.8125rem/1.6 var(--mono); color:var(--code-fg); white-space:pre-wrap; overflow-wrap:anywhere }
   .mcode pre code { background:none; padding:0; font-size:inherit }
   .mcode-h .copy { position:static; padding:0; min-height:0 }
   .acts { display:flex; gap:.125rem; opacity:0; transition:opacity var(--d-hover) var(--eo) }
@@ -107,7 +106,7 @@
   .top-more { anchor-name:--more }
   .top-t .chat-rename { width:100%; height:1.5em; margin:0; font:600 1.125rem var(--sans) }  /* the title as an input keeps the title's size and line, so the header does not jump */
   .ai-nar .arm { min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm) }  /* Undo: Text danger S inside a row */
-  .arm.is-armed { background:color-mix(in srgb,var(--bad) 12%,transparent) }
+  .arm.is-armed { background:var(--bad-s) }
   .err-l { display:flex; align-items:center; gap:var(--s-2); font-size:.8125rem; color:var(--t-2) }  /* error / stopped: cause + fix + Retry */
   .err-l>.ic-s { flex:none; color:var(--bad-t) }
   .err-l>span { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere }
@@ -177,7 +176,6 @@
 @layer state {
   @media (hover: hover) { .q-row:hover { background:var(--fill) } }
   @media (hover: hover) { .md .mtable tbody tr:hover { background:var(--surface) } }
-  @media (hover: hover) { .mlink:hover { color:var(--link-hi); border-color:currentColor } }
   @media (hover: hover) { .ai:hover .acts { opacity:1 } }
   @media (hover: none) { .acts { opacity:1 } }
   @media (hover: hover) { .jump.is-shown:hover { background:var(--fill-2); color:var(--t-hi) } }

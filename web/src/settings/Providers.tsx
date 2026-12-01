@@ -6,7 +6,7 @@ import { Act, P, Row, Sec } from "./ui";
 // a key is write-only: its state is "Set" or "Not set". The typed value lives in the input alone (never in React state) and is emptied once saved
 function KeyRow({ p, name, title, desc }: { p: P; name: string; title: string; desc: ReactNode }) {
   const set = p.d.keys[name], [edit, setEdit] = useState(false), [err, setErr] = useState("");
-  const [typed, setTyped] = useState(false);  // whether the input has text (the text itself is never kept): Save turns amber only then, so a view has one accent
+  const [typed, setTyped] = useState(false);  // whether the input has text (the text itself is never kept): Save turns accent only then, so a view has one accent
   const ref = useRef<HTMLInputElement>(null);
   const put = async (value: string) => {
     const r = await post("/api/keys", { name, value }).catch((x: Error) => ({ error: x.message }));

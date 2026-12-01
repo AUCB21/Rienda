@@ -16,15 +16,17 @@
   @font-face { font-family:"IBM Plex Mono"; font-weight:400; font-display:swap; src:url("/fonts/plex-mono-400-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
   @font-face { font-family:"IBM Plex Mono"; font-weight:500; font-display:swap; src:url("/fonts/plex-mono-500-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
   @font-face { font-family:"IBM Plex Mono"; font-weight:600; font-display:swap; src:url("/fonts/plex-mono-600-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
-  :root { color-scheme:dark; --bg:oklch(.155 .0112 267); --panel:oklch(.173 .0134 267); --surface:oklch(.191 .0151 267); --raised:oklch(.213 .0226 267); --sunken:oklch(.137 .0094 267);
-          --fill:oklch(.209 .0209 267); --fill-2:oklch(.235 .0243 267); --fill-3:oklch(.261 .0295 267);
-          --line:color-mix(in oklch,var(--ink) 11%,transparent); --line2:color-mix(in oklch,var(--ink) 9%,transparent); --line3:color-mix(in oklch,var(--ink) 7%,transparent); --line-ui:oklch(.504 .0334 267); --edge:color-mix(in oklch,var(--ink) 14%,transparent); --edge-hi:color-mix(in oklch,var(--ink) 25%,transparent);
-          --ink:oklch(.932 .0084 267); --t-hi:oklch(.968 .0054 267); --t-2:oklch(.825 .019 267); --t-3:oklch(.67 .0296 267);
-          --link:oklch(.819 .092 255.3); --link-hi:oklch(.91 .044 256.8);
-          --accent:oklch(.776 .148 69.4); --on-accent:oklch(.189 .026 77.5); --accent-t:color-mix(in oklch,var(--accent),white 50%); --accent-s:color-mix(in srgb,var(--accent) 18%,transparent);
-          --ok:oklch(.824 .168 160.5); --warn:oklch(.708 .15 53.1); --bad:oklch(.712 .181 22.8);
-          --bad-t:oklch(.777 .13 20.5); --warn-t:color-mix(in srgb,var(--warn),white 30%); --ok-t:color-mix(in srgb,var(--ok),white 30%);
-          --scrim:rgba(3,4,7,.7); --shadow:rgba(0,0,0,.6);
+  /* Arctic Ice: one cool ramp (#0B2A3D #104E6F #1E7EA0 #4DB6D6 #A9E4F7 #E6F8FF). --accent is a fill, --accent-t is accent as text and the focus ring, amber (--warn) is warnings only, success (--ok) reuses the accent, links are underlined */
+  :root { color-scheme:dark; --bg:#08202F; --panel:#0B2A3D; --surface:#0F3247; --raised:#133A52; --sunken:#061722;
+          --fill:#123850; --fill-2:#164462; --fill-3:#104E6F;
+          --line:rgba(230,248,255,.10); --line2:rgba(230,248,255,.08); --line3:rgba(230,248,255,.06); --line-ui:#467591; --edge:rgba(230,248,255,.14); --edge-hi:rgba(230,248,255,.25);
+          --ink:#D8EAF2; --t-hi:#E6F8FF; --t-2:#B3CBD8; --t-3:#93B1C2;
+          --link:#A9E4F7; --link-hi:#E6F8FF; --link-s:rgba(77,182,214,.22);
+          --accent:#4DB6D6; --on-accent:#0B2A3D; --accent-t:#A9E4F7;
+          --ok:#4DB6D6; --warn:#D5BE4D; --bad:#D54D7B;
+          --ok-t:#A9E4F7; --warn-t:#F7EAA9; --bad-t:#F7A9C3; --ok-s:rgba(77,182,214,.16); --bad-s:rgba(213,77,123,.18);
+          --code-bg:#1E1E1E; --code-fg:#D4D4D4;  /* code blocks read as code, not UI: VS Code Dark+ / Light+ */
+          --scrim:rgba(2,10,16,.70); --shadow:rgba(0,8,14,.60);
           --eo:cubic-bezier(.22,1,.36,1);
           --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.24s; --d-flash:1.4s;  /* press and every close 100ms, menu open 150ms, dialog and switch spring 240ms; see the motion map (ui-plan 2.6) */
           --spring:linear(0, .017, .062, .124, .197, .274, .352, .428, .5, .567, .628, .683, .732, .775, .813, .845, .873, .897, .917, .933, .947, .959, .968, .976, .982, .987, .991, .994, .996, .998, .999, 1, 1);  /* damping .9, ~0 overshoot, 240ms (--d-spring): only the dialog scale and the switch knob */
@@ -47,17 +49,18 @@
   @keyframes fade-x { 0% { --fade-s:0px; --fade-e:16px } 10%, 90% { --fade-s:16px; --fade-e:16px } 100% { --fade-s:16px; --fade-e:0px } }
   @keyframes swt-in { from { opacity:0; filter:blur(2px) } }
   @keyframes swt-out { to { opacity:0; filter:blur(2px) } }
-  /* light: the same tokens on cool slate neutrals; accent/ok/warn are darker so they read as text on white; the -t tints darken instead of lighten */
+  /* light: the same tokens on the pale end of the ramp; --panel sits below --bg on purpose (sidebars under the canvas); fills and the -t text colors darken instead of lighten so they read on white */
   :root[data-theme="light"] { color-scheme:light;
-          --bg:oklch(.974 .0029 267); --panel:oklch(1 0 0); --surface:oklch(.987 .0017 267); --raised:oklch(1 0 0); --sunken:oklch(.957 .0058 267);
-          --fill:oklch(.955 .0058 267); --fill-2:oklch(.931 .0087 267); --fill-3:oklch(.907 .0117 267);
-          --line:color-mix(in oklch,var(--ink) 8%,transparent); --line2:color-mix(in oklch,var(--ink) 5%,transparent); --line3:color-mix(in oklch,var(--ink) 2%,transparent); --line-ui:oklch(.622 .031 267); --edge:color-mix(in oklch,var(--ink) 14%,transparent); --edge-hi:color-mix(in oklch,var(--ink) 30%,transparent);
-          --ink:oklch(.24 .0201 267); --t-hi:oklch(.168 .0135 267); --t-2:oklch(.375 .0274 267); --t-3:oklch(.515 .0292 267);
-          --link:oklch(.498 .172 259.2); --link-hi:oklch(.402 .148 260.7);
-          --accent:oklch(.54 .136 53.9); --on-accent:oklch(1 0 0); --accent-t:color-mix(in oklch,var(--accent),black 12%); --accent-s:color-mix(in srgb,var(--accent) 14%,transparent);
-          --ok:oklch(.513 .111 161.3); --warn:oklch(.555 .146 49); --bad:oklch(.539 .194 26.7);
-          --bad-t:oklch(.472 .171 26.8); --warn-t:color-mix(in srgb,var(--warn),black 12%); --ok-t:color-mix(in srgb,var(--ok),black 12%);
-          --scrim:rgba(15,18,26,.32); --shadow:rgba(15,18,26,.16); }
+          --bg:#ECF7FB; --panel:#E1F1F8; --surface:#F6FBFD; --raised:#FFFFFF; --sunken:#D6ECF5;
+          --fill:#D4EBF5; --fill-2:#C3E3F1; --fill-3:#A9D6EA;
+          --line:rgba(11,42,61,.14); --line2:rgba(11,42,61,.10); --line3:rgba(11,42,61,.06); --line-ui:#6F8DA0; --edge:rgba(11,42,61,.16); --edge-hi:rgba(11,42,61,.32);
+          --ink:#163447; --t-hi:#0B2A3D; --t-2:#2E4D60; --t-3:#44627A;
+          --link:#104E6F; --link-hi:#0B2A3D; --link-s:rgba(30,126,160,.16);
+          --accent:#1E7EA0; --on-accent:#FFFFFF; --accent-t:#104E6F;
+          --ok:#1E7EA0; --warn:#A08A1F; --bad:#A01F4A;
+          --ok-t:#104E6F; --warn-t:#6F6010; --bad-t:#6F1030; --ok-s:rgba(30,126,160,.12); --bad-s:rgba(160,31,74,.12);
+          --code-bg:#FFFFFF; --code-fg:#000000;
+          --scrim:rgba(11,42,61,.32); --shadow:rgba(11,42,61,.16); }
   @keyframes rise { from { opacity:0; translate:0 .375rem } }
   @keyframes pop { from { opacity:0; transform:scale(.94) } to { opacity:1; transform:none } }
   @keyframes blink { 50% { opacity:0 } }
@@ -78,6 +81,8 @@
   }
   body { margin:0; background:var(--bg); color:var(--t); font:15px/1.5 var(--sans); -webkit-font-smoothing:antialiased }
   a { color:var(--link) }
+  /* prose links are underlined; buttons and rows made from an <a> are not */
+  a:where(:not(.btn, .nav-i)) { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; border-radius:var(--r-xs); transition:color var(--d-hover) var(--eo), background-color var(--d-hover) var(--eo), text-decoration-thickness var(--d-hover) var(--eo) }
   code, kbd { font-family:var(--mono) }
   :focus-visible { outline:2px solid var(--accent-t); outline-offset:2px }
   [tabindex="-1"]:focus { outline:0 }  /* a heading the app focuses on a route change is not a control */
@@ -158,7 +163,7 @@
   .dot { position:relative; flex:none; width:.375rem; height:.375rem; border-radius:50%; background:var(--edge-hi); transition:background var(--d-open) var(--eo), box-shadow var(--d-open) var(--eo) }
   .is-running .dot { background:var(--accent) }
   .is-loading .dot { background:var(--t-2); animation:blink 1s steps(1) infinite }
-  /* Primary: the one amber fill (Run, Create, Save, Confirm, Allow once); disabled turns neutral, never faded amber */
+  /* Primary: the one accent fill (Run, Create, Save, Confirm, Allow once); disabled turns neutral, never a faded accent */
   button.primary, .run { background:var(--accent); color:var(--on-accent) }
   :is(button.primary, .run):disabled { background:var(--fill-3); color:var(--t-3); opacity:1 }
   .iconbtn { flex:none; width:2.25rem; height:2.25rem; display:grid; place-items:center; border-radius:var(--r-md); color:var(--t-3); padding:0; transition:color var(--d-hover) var(--eo), scale var(--rel) }
@@ -182,7 +187,7 @@
   /* Danger text (Deny, Remove, Clear, Undo): red at rest; armed adds a tint */
   .rm, .arm { color:var(--bad-t) }
   .spane p, .spane .muted { text-wrap:pretty }
-  pre.code { position:relative; margin:var(--s-2) 0; padding:var(--pad-row) var(--s-3); overflow:auto; background:var(--sunken); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--t-2); font:.75rem/1.5 var(--mono) }
+  pre.code { position:relative; margin:var(--s-2) 0; padding:var(--pad-row) var(--s-3); overflow:auto; background:var(--code-bg); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--code-fg); font:.75rem/1.5 var(--mono) }
   .copy { position:absolute; top:var(--s-1h); right:var(--s-1h); font-size:.6875rem; padding:0 var(--pad-row); min-height:1.5rem }
   /* ---------- layout: sidebar | chat (main, styled in chat.css) | rail ---------- */
   .app { display:flex; height:100dvh; overflow:hidden }
@@ -253,13 +258,13 @@
   .model-name { flex:1; min-width:0; font:500 .8125rem/1.3 var(--mono); color:var(--t-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color var(--d-hover) var(--eo) }
   .is-running .model-name { color:var(--t-hi) }
   /* every Stop button (models, search engine, dev servers, the composer): --bad-t on a 12% red tint, sizes stay per button */
-  button.stop:not(.btn-ic) { background:color-mix(in srgb,var(--bad) 12%,transparent); color:var(--bad-t) }
+  button.stop:not(.btn-ic) { background:var(--bad-s); color:var(--bad-t) }
   .side-dot { display:grid; place-items:center; height:2.25rem }
   .side-mid { flex:1; min-height:0; width:calc(100% + 2 * var(--pad-row)); margin-inline:calc(var(--pad-row) * -1); padding-inline:var(--pad-row); display:flex; flex-direction:column; gap:.125rem; overflow-x:hidden; overflow-y:auto }  /* only the chat list scrolls; the brand, nav and footer stay put */
   .side-foot { display:flex; align-items:center; gap:var(--s-1); width:100%; padding-top:var(--s-3) }
   .side.collapsed .side-foot { flex-direction:column }
   .settings.is-active, .snav [aria-current=page], .sres [aria-selected=true] { color:var(--t-hi) }
-  .settings.is-active::before, .chat.is-active::before, .snav [aria-current=page]::before, .sres [aria-selected=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }  /* the current page: fill + a neutral bar; amber is only Primary, the live LED and the focus ring */
+  .settings.is-active::before, .chat.is-active::before, .snav [aria-current=page]::before, .sres [aria-selected=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }  /* the current page: fill + a neutral bar; the accent is only Primary, the live LED and the focus ring */
   .side .list { gap:.125rem }
   /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--panel); border-left:1px solid var(--line2); overflow-y:auto; overflow-x:hidden }
@@ -276,7 +281,7 @@
   .bframe { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); border:1px solid var(--edge); overflow:hidden; background:var(--bg); animation:pop var(--d-enter) var(--eo) both }
   .urlbar { display:flex; align-items:center; gap:var(--s-2); min-width:0; padding:var(--s-2) var(--pad-row); border-bottom:1px solid var(--line2); font:.75rem var(--mono); color:var(--t-2) }
   .urlbar .ic { width:.75rem; height:.75rem; color:var(--ok) }
-  .urlbar a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--link-hi); text-decoration:none }
+  .urlbar a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--link-hi) }
   img.shot { display:block; width:100%; cursor:zoom-in }
   .term { height:clamp(10rem,24dvh,18rem); margin:0 var(--pad-row) var(--pad-row); padding:var(--pad-row) var(--s-3); overflow-y:auto; overflow-x:hidden; white-space:pre-wrap; overflow-wrap:anywhere; border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); border:1px solid var(--line3); background:var(--sunken); font:.75rem/1.65 var(--mono); color:var(--t-2) }
   .term .err { color:var(--bad-t) }
@@ -315,7 +320,7 @@
   .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
   .chip button { min-width:var(--h-s); min-height:var(--h-s) }
   .chip .iconbtn { width:var(--h-s); height:var(--h-s) }
-  /* Switch: a flat 36x20 track (off --line-ui, on amber: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to amber in the dark theme); it keeps --spring */
+  /* Switch: a flat 36x20 track (off --line-ui, on accent: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to the accent in the dark theme); it keeps --spring */
   .sw { --off:var(--line-ui); --on:var(--accent); --p:0; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] { --p:1; background:var(--on) }
   .sw i { position:absolute; top:2px; left:2px; width:16px; height:16px; box-sizing:border-box; border:1px solid var(--edge); border-radius:50%; pointer-events:none; background:var(--t-hi); translate:calc(var(--p) * 16px) 0; transition:translate var(--d-spring) var(--spring), background var(--d-hover) var(--eo) }
@@ -394,7 +399,7 @@
   .glow{position:fixed;left:0;top:0;z-index:60;width:16rem;height:16rem;margin:-8rem 0 0 -8rem;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--accent-t) 14%,transparent) 0%,transparent 62%);mix-blend-mode:screen;opacity:0;transition:opacity var(--d-enter) var(--eo);will-change:transform}  /* pointer halo: shows where the cursor is (the user asked to keep it) */
   .resizer{position:relative;z-index:6;flex:none;width:.5rem;margin:0 calc(var(--s-2) * -1) 0 0;padding:0;border:0;background:none;cursor:col-resize;touch-action:none}  /* sits right of the border, off the scrollbars on its left (sidebar, chat) */
   .resizer::after{content:'';position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:transparent;transition:background var(--d-hover) var(--eo) var(--d-press)}
-  /* four states: rest = the panel's border only; hover = a 2px line after 100ms (neutral: amber is the focus ring's); drag = a stronger line + the live width; focus-visible = the line is the ring */
+  /* four states: rest = the panel's border only; hover = a 2px line after 100ms (neutral: the accent is the focus ring's); drag = a stronger line + the live width; focus-visible = the line is the ring */
   .resizer.is-drag::before{content:attr(data-w);position:absolute;top:50%;translate:0 -50%;left:var(--s-2);padding:.125rem var(--s-1h);border:1px solid var(--line);border-radius:var(--r-xs);background:var(--raised);font:500 .75rem var(--mono);color:var(--t-hi);pointer-events:none}
   .resizer:focus-visible{outline:0}
   .top-menu, .top-act { display:none }
@@ -505,10 +510,10 @@
 @layer state {
   .is-resizing, .is-resizing * { cursor:col-resize; user-select:none }  /* the state layer outranks every component cursor, so no !important */
   :is([role=menu], [role=listbox]) :focus-visible { outline:0; background:var(--fill-3); color:var(--t-hi) }  /* ring-fill */
-  @media (hover: hover) { a:hover { color:var(--link-hi) } }
+  @media (hover: hover) { a:where(:not(.btn, .nav-i)):hover { color:var(--link-hi); background:var(--link-s); text-decoration-thickness:2px; box-shadow:0 0 0 2px var(--link-s) } }
   @media (hover: hover) { :where(button:hover:not(:disabled)) { color:var(--t-hi) } a.btn:hover { color:var(--t-hi) } }
   @media (hover: hover) { :is(button.primary, .run:not(.stop)):hover:not(:disabled) { background:var(--accent-t); color:var(--on-accent) } }
-  @media (hover: hover) { button.rm:hover:not(:disabled), .arm:hover:not(:disabled) { color:var(--bad-t); background:color-mix(in srgb,var(--bad) 12%,transparent) } }
+  @media (hover: hover) { button.rm:hover:not(:disabled), .arm:hover:not(:disabled) { color:var(--bad-t); background:var(--bad-s) } }
   @media (hover: hover) { .iconbtn:hover { color:var(--t-hi) } }
   @media (hover: hover) { .iconbtn.sic:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.sic.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
   @media (hover: hover) { .iconbtn.dng:hover:not(:disabled) { color:var(--bad-t) } }  /* Icon danger: x, always visible, red on hover only */
