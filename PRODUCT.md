@@ -294,7 +294,7 @@ section is the public record of the system and is checked against `style.css`, `
 | `--r-pill` | 999 | pills, switches, meters (circles stay 50%) |
 
 `--sq` is .75 (the base radii 4, 6, 8, 12 and 16 are multiplied by it): plain round corners, no squircles; circles and pills stay round. Nested corners are concentric: inner = `max(var(--r-xs), outer - inset)`.
-Touch: under `pointer: coarse` every `.iconbtn` grows to 44px, and so do the rows `.ri` (plus the resizer); the other controls are **not built**.
+Touch: under `pointer: coarse` (one block in the `state` layer) every hit area is 44: `.iconbtn` (44 square), the rows `.ri`, buttons, pickers, tabs, section labels, fields and selects grow their real height; the switch keeps its 36x20 look and a `::before` makes its hit area 44; the resizer's hit area is 24 wide.
 
 **Controls** (shared state rules: **disabled** = opacity .45 and `cursor:not-allowed`, Primary instead turns neutral
 `--fill-3` / `--t-3`; **focus** = one rule, `:focus-visible { outline:2px solid var(--ring); outline-offset:2px }` (`--ring` is `--accent` in dark, `--accent-2` in light), for buttons, rows, fields and links alike; offset -2 inside the clipping scrollers (sidebar, Settings column, rail, thread); the exceptions are menu and listbox items (focus is the `--hover` fill), the composer field and the attach label (the ring goes on the container), and the resizer (the line turns the ring color); never removed without a replacement; **busy** = the label cross-fades
@@ -420,7 +420,6 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 
 **Known gaps**
 - Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column.
-- Touch: the `pointer: coarse` 44px hit areas are built for chat rows only (plus the resizer and the ≤40em icon sizing); the other controls are not.
 - The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.
 - The Search settings index is a static list (`INDEX` in `Find.tsx`): a new Settings row isn't searchable until added there, and a renamed row logs "Settings search: no row titled …" when picked.
 - A sidebar search hit puts its snippet where the state word goes (half the row, truncated): the search results row is unspecified.

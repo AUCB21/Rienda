@@ -503,7 +503,6 @@
   :is(.btn, .iconbtn, button:where(:not([class]), [class=""])):active:not(:disabled, [aria-disabled=true]) { scale:.95; transition:scale var(--d-press) var(--eo), background-color var(--d-press) var(--eo), color var(--d-press) var(--eo) }
   @media (hover: hover) { .iconbtn:hover:not(:disabled) { color:var(--t-hi) } .iconbtn:not([data-floating]):hover:not(:disabled) { background:var(--hover) } }
   .iconbtn:not([data-floating]):active:not(:disabled) { background:var(--press) }
-  @media (pointer: coarse) { .iconbtn { width:2.75rem; height:2.75rem } }
   @media (hover: hover) { .iconbtn.sic:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.sic.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
   @media (hover: hover) { .iconbtn[data-tone=danger]:hover:not(:disabled) { color:var(--bad-t) } }  /* danger: x, always visible, red on hover only */
   /* row hover: the accent wash. A span is a static row (Run tab files without a link). A danger row keeps its red */
@@ -516,7 +515,12 @@
   @media (hover: hover) { .pg-h:hover .pg-t { background:var(--hover); color:var(--t-hi) } }
   @media (hover: none) { .pg-new, .pg-h > .chev { opacity:1 } }
   @media (hover: hover) { .label:hover { color:var(--t-2) } }
-  @media (pointer: coarse) { .ri { min-height:2.75rem } }
+  /* touch (T5): every hit area is 44. Controls grow their real height (rows, buttons, tabs, fields; R-D10); the switch keeps its 36x20 look and gets a 44 hit area from ::before */
+  @media (pointer: coarse) {
+    :is(.ri, .btn, .pk, .tab, .label, .sw-l, input:not([type=checkbox], [type=radio]), select) { min-height:2.75rem }
+    .iconbtn { width:2.75rem; height:2.75rem }
+    .sw::before { content:''; position:absolute; left:50%; top:50%; translate:-50% -50%; width:2.75rem; height:2.75rem }
+  }
   @media (hover: none) { .chat-more { opacity:1 } .chat-title, .chat-meta { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) } }  /* touch has no hover */
   @media (hover: hover) { .model:hover { background:var(--hover) } }
   @media (hover: hover) { .rail section.panel:hover { border-color:var(--edge-hi) } }
