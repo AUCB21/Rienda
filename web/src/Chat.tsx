@@ -103,7 +103,7 @@ function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }
     {!it.chosen && <span className="sr" role="alert">Approval needed: {it.text.split("\n")[0]}</span>}
     <div className="ask-t"><Shield className="ic-s" /><span id={id}>Allow this?</span><span className="muted ask-w" title={head}>{head}</span></div>
     <pre className="code"><code>{body || head}</code></pre>
-    {it.chosen ? <span className="tag tag-ok">{it.chosen}</span> :
+    {it.chosen ? <span className="pill tone-ok">{it.chosen}</span> :
       <div className="ask-a">
         <Button ref={first} type="button" variant="primary" title={onceLabel} onClick={() => choose(it, once)}>{onceLabel}</Button>
         {!!always.length && <>
@@ -184,7 +184,7 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
           <span className="grp-n">{[...names].map(([k, c]) => c > 1 ? `${k} ×${c}` : k).join(" · ")}</span>
         </>}
       </span>
-      {pending && <span className="wait-chip tone-warn"><span className="dot" aria-hidden /><span>needs approval</span></span>}
+      {pending && <span className="pill tone-warn"><span className="dot" aria-hidden /><span>needs approval</span></span>}
       {!!adds && <span className="n-add">+{adds}</span>}
       {!!dels && <span className="n-del">-{dels}</span>}
       <Chevron className="chev" />

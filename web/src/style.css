@@ -125,7 +125,7 @@
 }
 @layer components {
   @supports (text-box: trim-both cap alphabetic) {
-    :is(button:where(:not([class]), [class=""]), .btn, .tab):not(:has(.swt)), .ri kbd, .chip > span, .wait-chip > span:not(.dot), .swt-in, .swt-out, .mode-t { text-box:trim-both cap alphabetic }
+    :is(button:where(:not([class]), [class=""]), .btn, .tab):not(:has(.swt)), .ri kbd, .pill > span:not(.dot), .swt-in, .swt-out, .mode-t { text-box:trim-both cap alphabetic }
   }
   @supports (animation-timeline: scroll()) {
     .side-mid, .rail, .pop { mask-image:linear-gradient(to bottom, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-y linear both; animation-timeline:scroll(self y) }
@@ -142,11 +142,14 @@
   .swt-in.go { animation:swt-in var(--d-press) ease-out both }
   .swt-out { animation:swt-out var(--d-press) ease-out both }
   /* ---------- globals ---------- */
+  /* the one pill (R2-3): a small label on --fill; a tone-* class colors the text, an IconButton may trail it, a .dot blinks (a wait). Before .mono so that wins the family */
+  .pill { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:1.25rem; padding:0 var(--s-2); border-radius:var(--r-pill); background:var(--fill); color:var(--t-hi); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans) }
+  .pill > button { margin-right:calc(var(--s-1) * -1) }
+  .pill .dot { background:currentColor; animation:blink 1s steps(1) infinite }
   .mono { font-family:var(--mono) }
   .ml { margin-left:auto }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
   .ic { flex:none; width:var(--ic); height:var(--ic); stroke-width:var(--ic-stroke) }  /* every icon: 16px, stroke 1.75 (Tabler outline); .ic-s is a marker class with no size of its own */
-  .tag { font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--t-2) }
   .muted { color:var(--t-3); font-size:var(--fs-xs) }
   .row { display:flex; align-items:center; gap:var(--s-3); margin-top:var(--pad-row) }
   b { font-weight:var(--fw-b) }  /* weights in use: 400, 500, 600 */
@@ -302,11 +305,6 @@
   .rule { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); transition:background var(--d-hover) var(--eo) }
   .rule code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-xs); color:var(--t-2) }
   .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--s-1h) }
-  /* pill padding: each end gives the round corner its room (--edge on the child at that end): the label gets radius * (1 - pi/4), the trailing button is pulled in to sit concentric with the end. --pill = half the height */
-  .chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + var(--h-s) / 2); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--fill); color:var(--t-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:var(--fs-xs) }
-  .chip > :first-child { --edge:calc(var(--r) * (1 - pi / 4) * var(--r) / var(--pill) + .25rem); margin-inline-start:var(--edge) }
-  .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
-  .chip button { min-width:var(--h-s); min-height:var(--h-s) }
   /* Switch: a flat 36x20 track (off --fill-3, on accent: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to the accent in the dark theme); it keeps --spring */
   .sw { --off:var(--fill-3); --on:var(--accent); --p:0; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] { --p:1; background:var(--on) }
@@ -433,7 +431,8 @@
   .rp-list { list-style:none; margin:0; padding:0 var(--s-3) var(--s-3); display:grid; gap:var(--s-1h); font:var(--fs-xs)/1.4 var(--mono); overflow-wrap:anywhere }
 }
 @layer surfaces {
-  /* status text colors, the only two (R2-3; in this layer so it beats .menu-t and the other text rules): amber for a warning or a wait, red for an error; --ok stays on its own rules. tone-bad also keeps a provider message's newlines and wraps long URLs */
+  /* status text colors, the only two (R2-3; in this layer so it beats .menu-t and the other text rules): amber for a warning or a wait, red for an error, green for a finished choice (the pill); --ok also keeps its own rules. tone-bad also keeps a provider message's newlines and wraps long URLs */
+  .tone-ok { color:var(--ok-t) }
   .tone-warn { color:var(--warn-t) }
   .tone-bad { color:var(--bad-t); white-space:pre-wrap; overflow-wrap:anywhere }
   .menu { position:fixed; inset:auto; margin:0; color:var(--t); z-index:70; min-width:13rem; padding:var(--s-1); background:var(--raised); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 1rem 2rem -.5rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
@@ -526,7 +525,7 @@
   @media (prefers-reduced-motion:reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important }
     *, *::before, *::after, ::backdrop { animation:none !important; transition:opacity var(--d-press) linear, color var(--d-press) linear, background-color var(--d-press) linear, border-color var(--d-press) linear !important }
-    .spin, .caret, .is-loading .dot, .wait-chip .dot { animation:pulse 2s ease-in-out infinite !important }
+    .spin, .caret, .is-loading .dot, .pill .dot { animation:pulse 2s ease-in-out infinite !important }
     .glow { display:none }
     .swt-out { display:none }
     :is(.btn, .iconbtn, button):active { scale:none !important }

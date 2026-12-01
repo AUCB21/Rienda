@@ -48,8 +48,6 @@
   .sig-n { color:var(--t-2) }
   .sig-p, .sig-a { color:var(--t-3) }
   .step.is-run .sig-n, .step.is-run .sig-a { color:var(--t-hi) }
-  .wait-chip { flex:none; display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs) }  /* a warning: dot + text, no pill */
-  .wait-chip .dot { background:var(--warn-t); animation:blink 1s steps(1) infinite }
   /* approval card: neutral, the shield is the only warn color */
   .ask { display:grid; gap:var(--s-3); padding:var(--s-3); animation:pop var(--d-enter) var(--eo) both }
   .ask-t { display:flex; align-items:center; gap:var(--s-2); min-width:0; font-weight:var(--fw-m); font-size:var(--fs-sm); color:var(--t-hi) }
@@ -101,7 +99,6 @@
   .err-l>span { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere }
   .err-l b { font-weight:var(--fw-m) }
   .q-row span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  .tag-ok { color:var(--ok) }
   /* the new-chat landing */
   .welcome { display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--s-3); padding:clamp(var(--s-12),14dvh,9rem) 0 var(--s-6) }
   .welcome h2 { margin:var(--s-1h) 0 0; font-size:var(--fs-title); font-weight:var(--fw-m) }
