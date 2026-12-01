@@ -163,11 +163,11 @@
   .iconbtn.sic.is-stop { color:var(--bad) }  /* Status icon: no box, hover brightens its own color */
   .sic .spin { border-color:var(--line-ui); border-top-color:var(--t-2) }
   .iconbtn-s .ic { width:.875rem; height:.875rem }
-  /* Picker: text + chevron, no box (M 32; .pk-s = S 28). Open (aria-expanded) reads like a selected row: fill, 2px amber bar, --t-hi */
+  /* Picker: text + chevron, no box (M 32; .pk-s = S 28). Open (aria-expanded) reads like a selected row: fill, 2px bar, --t-hi */
   .pk { position:relative; padding-inline:var(--s-2) }
   .pk-s { min-height:var(--h-s); border-radius:var(--r-sm) }
   .pk[aria-expanded=true] { background:var(--fill-2); color:var(--t-hi) }
-  .pk[aria-expanded=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--accent) }
+  .pk[aria-expanded=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }
   .pk[aria-expanded=true] .chev { transform:rotate(180deg) }
   .btn-s { flex:none; min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm); font-size:.75rem }
   /* Action: a Text button led by an icon in the text's color (Settings: Add, Edit, Reset, Import...); hover adds a light fill. Size stays M, or S with .btn-s */
@@ -193,7 +193,6 @@
   .nav-i > .ic { color:var(--t-3) }
   .side.collapsed .nav-i { width:2.75rem; padding:0; justify-content:center }
   .nav-new { color:var(--t-hi) }
-  .nav-new > .ic { color:var(--accent) }  /* the + glyph: amber, no disc */
   .nav-l { flex:none }
   .nav-search { cursor:text }
   .nav-search:focus-within { outline:2px solid var(--accent-t); outline-offset:-2px }
@@ -250,7 +249,7 @@
   .side-foot { display:flex; align-items:center; gap:var(--s-1); width:100%; padding-top:var(--s-3) }
   .side.collapsed .side-foot { flex-direction:column }
   .settings.is-active, .snav [aria-current=page], .sres [aria-selected=true] { color:var(--t-hi) }
-  .settings.is-active::before, .chat.is-active::before, .snav [aria-current=page]::before, .sres [aria-selected=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--accent) }  /* the current page: a bar, no fill (owner 11-28) */
+  .settings.is-active::before, .chat.is-active::before, .snav [aria-current=page]::before, .sres [aria-selected=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }  /* the current page: fill + a neutral bar; amber is only Primary, the live LED and the focus ring */
   .side .list { gap:.125rem }
   /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--panel); border-left:1px solid var(--line2); overflow-y:auto; overflow-x:hidden }
@@ -276,7 +275,7 @@
   .frow { position:relative; display:flex; align-items:center; gap:var(--s-2) }
   .frow > :is(.n-add, .n-del):last-child { margin-right:var(--s-2) }  /* Run tab rows have no action after the counts */
   .is-open > .frow .file { color:var(--t-hi) }
-  .is-open > .frow::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--accent) }  /* the open diff: a bar, no fill */
+  .is-open > .frow::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }  /* the open diff: a bar, no fill */
   .is-open > .frow .chev { transform:rotate(180deg) }
   .file .ic { color:var(--t-3) }
   .file-n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -334,7 +333,7 @@
   .sbody { flex:1; min-height:0; display:flex; width:var(--sw); margin-left:var(--sx) }
   .scol { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-4) var(--pad-row) var(--s-4) 0; border-right:1px solid var(--line2); overflow-y:auto }
   .snav, .sres { display:flex; flex-direction:column; gap:.125rem }
-  .snav [aria-current=page], .sres [aria-selected=true] { background:var(--fill-2) }  /* the current page: the sidebar's selected-chat marker (fill + 2px bar, shared above) */
+  .settings.is-active, .snav [aria-current=page], .sres [aria-selected=true] { background:var(--fill-2) }  /* the current page: the sidebar's selected-chat marker (fill + 2px bar, shared above) */
   .scol .nav-i:focus-visible { outline-offset:-2px }
   .snav-sel { display:none }
   /* Search settings: a field (M 32) with a leading icon; its results are Nav rows with the page name under the title */
