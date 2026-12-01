@@ -122,8 +122,8 @@ function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }
 // the one-line outcome of an approval card, live or saved: what was decided and the command (struck through when denied)
 function Done({ text, label, deny, at }: { text: string; label: string; deny: boolean; at?: string }) {
   const [head, ...rest] = text.split("\n");
-  return <div className={"appr" + (deny ? " is-deny" : "")}><Shield className="ic-s" /><span>{deny ? "Denied" : label.replace(/^(Always a|A)llow /, "$1llowed ")}</span>{/* past tense: "Allow once" -> "Allowed once" */}
-    <span className="appr-c mono">{rest.join(" ") || head}</span>{at && <span className="muted" title={at}>{at.slice(11, 16)}</span>}</div>;
+  return <div className={"decision" + (deny ? " is-deny" : "")}><Shield className="ic-s" /><span>{deny ? "Denied" : label.replace(/^(Always a|A)llow /, "$1llowed ")}</span>{/* past tense: "Allow once" -> "Allowed once" */}
+    <span className="decision-text mono">{rest.join(" ") || head}</span>{at && <span className="muted" title={at}>{at.slice(11, 16)}</span>}</div>;
 }
 
 // a diff as lines with new-side numbers (removed lines get none); link turns the header path into a link
@@ -175,10 +175,10 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
   const diffs = items.filter(i => i.type === "diff");
   const [adds, dels] = diffs.map(i => diffStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
   const [n, noun] = tools.length ? [tools.length, "tool call"] : [diffs.length, "file change"];  // a group of only diffs (the end-of-turn file changes) has no tool calls to count
-  return <div className={"grp" + (open ? " is-open" : "") + (pending ? " is-wait" : "") + (spin ? " is-run" : "")}>
-    <button className="ri grp-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
+  return <div className={"tool-group" + (open ? " is-open" : "") + (pending ? " is-wait" : "") + (spin ? " is-run" : "")}>
+    <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setO(!open)}>
       <Bolt className="ic-s" />
-      <span className="grp-c">{n} {noun}{n === 1 ? "" : "s"}</span>
+      <span className="tool-group-count">{n} {noun}{n === 1 ? "" : "s"}</span>
       {pending && <span className="pill tone-warn"><span className="dot" aria-hidden /><span>needs approval</span></span>}
       <DiffNums adds={adds} dels={dels} />
       <Chevron className="chev" />
@@ -198,10 +198,10 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
 function Steps({ secs, children }: { secs: Item[][]; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const tools = secs.flat().filter(isStep), thoughts = secs.filter(s => s[0].type === "reasoning").length;
-  return <div className={"grp" + (open ? " is-open" : "")}>
-    <button className="ri grp-h" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+  return <div className={"tool-group" + (open ? " is-open" : "")}>
+    <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
       <Bolt className="ic-s" />
-      <span className="grp-c">{tools.length} tool call{tools.length === 1 ? "" : "s"} · {thoughts} thought{thoughts === 1 ? "" : "s"}</span>
+      <span className="tool-group-count">{tools.length} tool call{tools.length === 1 ? "" : "s"} · {thoughts} thought{thoughts === 1 ? "" : "s"}</span>
       <Chevron className="chev" />
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div className="reply">{children}</div></div></div>

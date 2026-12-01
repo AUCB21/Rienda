@@ -16,7 +16,7 @@
   .thread { width:var(--col); margin-inline:auto; display:flex; flex-direction:column; gap:var(--s-6); min-width:0; container-type:inline-size }
   .user-wrap { align-self:flex-end; max-width:min(80%,44rem); min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-1h) }
   .user-msg { font-size:var(--read); background:var(--bubble); border:1px solid var(--edge); padding:var(--s-3) var(--s-4); border-radius:var(--r-lg); color:var(--t-hi); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty; max-width:100% }
-  .queue-row { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); color:var(--t-2); font-size:var(--fs-sm); transition:background var(--d-hover) var(--eo) }
+  .queue-row { display:flex; align-items:center; gap:var(--s-2); min-height:var(--h-m); padding-left:var(--s-2); border-radius:var(--r-sm); color:var(--t-2); font-size:var(--fs-sm); transition:background var(--d-hover) var(--eo) }
   .user-msg.is-q { color:var(--t-3); border-style:dashed; background:none }
   .reply { display:flex; flex-direction:column; gap:var(--s-3); min-width:0 }
   .reply-note { font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--t-3) }
@@ -41,14 +41,14 @@
   .chev { flex:none; width:.875rem; height:.875rem; color:var(--t-3); transform:rotate(var(--r,0deg)); transition:transform var(--d-open) var(--eo) }
   .is-open>button>.chev { --r:180deg }
   /* thread headers (thinking, tool group, step) are .ri rows */
-  .think-h, .grp-h { width:auto; max-width:100% }
+  .think-h, .tool-group-head { width:auto; max-width:100% }
   .think-h { align-self:flex-start }
   .think.is-live .think-l { color:var(--t-hi) }
   .think-b { margin:var(--s-1) 0 var(--s-1) var(--s-6); padding:var(--s-2) var(--s-3); color:var(--t-2); font-size:var(--fs-sm); line-height:1.25rem; white-space:pre-wrap; overflow-wrap:anywhere; max-height:calc(6lh + 2 * var(--s-2) + 2px); overflow-y:auto }  /* 6 lines, then it scrolls (it follows the stream) */
   /* tool activity */
-  .grp { min-width:0 }
-  .grp-c { min-width:0; overflow:hidden; text-overflow:ellipsis }
-  .grp-h, .step > .ri { padding-inline:var(--s-2) }
+  .tool-group { min-width:0 }
+  .tool-group-count { min-width:0; overflow:hidden; text-overflow:ellipsis }
+  .tool-group-head, .step > .ri { padding-inline:var(--s-2) }
   .step > .ri > .step-ok { color:var(--ok) }  /* a finished call */
   .diff-add, .diff-del { flex:none; font:var(--fs-xs) var(--mono); font-variant-numeric:tabular-nums }
   .diff-add { color:var(--ok-t) }
@@ -60,7 +60,7 @@
   /* approval card: neutral, the shield is the only warn color */
   .ask-g > .acc { transition:grid-template-rows var(--rel), opacity var(--d-open) var(--eo) }
   .ask-g:not(.is-open) > .acc { opacity:0 }
-  .ask-g > .appr { animation:fade var(--d-hover) var(--eo) var(--d-spring) both }  /* after the card has folded away */
+  .ask-g > .decision { animation:fade var(--d-hover) var(--eo) var(--d-spring) both }  /* after the card has folded away */
   .ask { display:grid; gap:var(--s-3); padding:var(--s-3); animation:pop var(--d-enter) var(--eo) both }
   .ask-t { display:flex; align-items:center; gap:var(--s-2); min-width:0; font-weight:var(--fw-m); font-size:var(--fs-sm); color:var(--t-hi) }
   .ask-t .ic-s { flex:none; color:var(--warn-t) }
@@ -76,7 +76,7 @@
   .diff-line.del { background:var(--bad-s); border-left-color:var(--bad) }
   .diff-line.add .diff-num { color:var(--ok-t) }
   .diff-line.del .diff-num { color:var(--bad-t) }
-  .io-label { margin-bottom:var(--s-1h); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
+  .io-label { margin-bottom:var(--s-1h); font:var(--fw-m) var(--fs-xs) var(--sans); color:var(--t-3) }
   /* markdown */
   .md { min-width:0; color:var(--t); font-size:var(--read); line-height:var(--lh-read); overflow-wrap:anywhere; text-wrap:pretty }
   .md b { color:var(--t-hi) }
@@ -91,7 +91,7 @@
   .reply .md :is(.code, .mtable-wrap) { width:100cqw }
   .md .mtable-wrap { overflow-x:auto }
   .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; font-size:var(--fs-sm); margin:var(--s-3) 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
-  .md .mtable th { background:var(--surface); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
+  .md .mtable th { background:var(--surface); font:var(--fw-m) var(--fs-xs) var(--sans); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable td { padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable tbody tr td { border-top:1px solid var(--line3) }
   .mlink code { color:inherit; background:none; padding:0 }  /* a linked file name reads as a link, not a code chip */
@@ -141,13 +141,13 @@
   .drop-ic .ic { width:1.5rem; height:1.5rem }
   .drop b { font-size:var(--fs-md); font-weight:var(--fw-m) }
   .drop span { color:var(--t-3); font-size:var(--fs-xs) }
-  .appr { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-3); font-size:var(--fs-xs); color:var(--t-3) }
-  .appr .ic-s { color:var(--ok) }
-  .appr.is-deny, .appr.is-deny .ic-s { color:var(--bad-t) }
-  .appr-c { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--t-2) }
-  .is-deny .appr-c { text-decoration:line-through }
+  .decision { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-3); font-size:var(--fs-xs); color:var(--t-3) }
+  .decision .ic-s { color:var(--ok) }
+  .decision.is-deny, .decision.is-deny .ic-s { color:var(--bad-t) }
+  .decision-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--t-2) }
+  .is-deny .decision-text { text-decoration:line-through }
   .md-live>div { display:contents }  /* streamed answer: markdown renders live; the caret follows the last line */
-  .grp>.acc .reply { padding:var(--s-1) 0 var(--s-1) var(--s-4) }  /* folded step ladder: its list sits indented under the header */
+  .tool-group>.acc .reply { padding:var(--s-1) 0 var(--s-1) var(--s-4) }  /* folded step ladder: its list sits indented under the header */
   .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }  /* the call and its folder, next to "Allow this?" */
 }
 @layer surfaces {

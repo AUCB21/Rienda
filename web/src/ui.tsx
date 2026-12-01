@@ -49,7 +49,7 @@ export function SwapText({ text }: { text: string }) {
   if (last.current !== text) { prev.current = last.current; last.current = text; }
   return <span className="swt"><span className="sr">{text}</span>
     {prev.current != null && <span className="swt-out" key={"o" + prev.current} aria-hidden="true">{prev.current}</span>}
-    <span className={"swt-in" + (prev.current != null ? " go" : "")} key={"i" + text} aria-hidden="true">{text}</span></span>;
+    <span className={"swt-in" + (prev.current != null ? " is-entering" : "")} key={"i" + text} aria-hidden="true">{text}</span></span>;
 }
 
 // a number that counts to its target (expo-out, 800ms) when the target changes after mount; the first render and reduced motion show it at once. One rAF per instance

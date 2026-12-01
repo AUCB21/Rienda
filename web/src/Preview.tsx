@@ -11,7 +11,7 @@ export default function Preview({ name, url, text, onClose }: { name: string; ur
   return (
     <Dialog label={name} className="preview" onClose={onClose}>{close => <>
         <div className="hbar lg">
-          <h1 className="path" title={name}><bdi><span className="dim">{dir}</span>{base}</bdi></h1>
+          <h1 className="path" title={name}><bdi><span className="path-dir">{dir}</span>{base}</bdi></h1>
           {text != null && <CopyBtn text={text} label="Copy file" />}
           <IconButton label="Open with the default app" onClick={() => openOS(url)}><OpenOut /></IconButton>
           <Button href={url} download={base}>Download</Button>

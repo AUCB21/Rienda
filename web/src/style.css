@@ -33,9 +33,9 @@
           --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.5s; --d-flash:1.4s; --d-shine:2.2s; --d-blink:1s; --d-spin:.8s; --d-pulse:2s; --d-stagger:40ms; --d-tip:.5s;  /* press and every close 100ms, menu open 150ms, the switch spring 500ms; see the motion map (ui-plan 2.6) */
           --spring:linear(0, .076 5%, .244 10%, .438 15%, .619 20%, .769 25%, .88 30%, 1.004 40%, 1.037 50%, 1.032 60%, 1.018 70%, 1.006 80%, 1);  /* spring k300 d25 (Animate UI default): a ~4% overshoot, designed for --d-spring (.5s). The switch knob, the sliding highlight, every collapse (.acc) and the press release (--rel) */
           --rel:var(--d-spring) var(--spring);  /* a pressable's rest timing: the press (.95, 100ms) is in the state layer, the release springs back */
-          --ic:1rem; --ic-stroke:1.75; --h-s:28px; --h-m:32px; --t:var(--ink);  /* control heights; the four text roles are --t-hi, --t (= --ink, the base of the hairlines), --t-2, --t-3 */
+          --ic:1rem; --ic-stroke:1.75; --h-s:28px; --h-m:32px; --h-row:2.75rem; --t:var(--ink);  /* control heights (--h-row: the touch row and hit area, 44); the four text roles are --t-hi, --t (= --ink, the base of the hairlines), --t-2, --t-3 */
           --sq:.75; --r-xs:calc(4px * var(--sq)); --r-sm:calc(6px * var(--sq)); --r-md:calc(8px * var(--sq)); --r-lg:calc(12px * var(--sq)); --r-xl:calc(16px * var(--sq)); --r-pill:999px;  /* radius scale: controls 6, cards 9, composer 12 */
-          /* spacing: every padding, margin, gap and inset is one of these. Off the scale on purpose, raw: 1px (.0625rem), 2px (.125rem: list gaps, the chat-more, jump-dot and switch-knob nudges), 3px (.1875rem: the tab rail inset, the switch check), the centring offsets (.chat-more margin-top, .unread-dot margin-top) and the pointer halo (.glow). Roundings made on adoption: 5 to 4, 14 to 12, 15 to 16, 28 to 24 (ties go down) */
+          /* spacing: every padding, margin, gap and inset is one of these. Off the scale on purpose, raw: 1px (.0625rem), 2px (.125rem: list gaps, the chat-more, jump-dot and switch-knob nudges), 3px (.1875rem: the tab rail inset, the switch check), the centring offset (.unread-dot margin-top) and the pointer halo (.glow). Roundings made on adoption: 5 to 4, 14 to 12, 15 to 16, 28 to 24 (ties go down) */
         --s-1:.25rem; --s-1h:.375rem; --s-2:.5rem; --pad-row:.625rem; --s-3:.75rem; --s-4:1rem; --s-5:1.25rem; --s-6:1.5rem; --s-8:2rem; --s-12:3rem;  /* 4 6(icon and its label) 8 10(row inset) 12 16 20 24 32 48 */
         --pad:clamp(1rem,3vw,2.5rem); --col:min(100%,56rem);
           --sans:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace; }
@@ -148,7 +148,7 @@
   .swt { position:relative; display:inline-block }
   .swt-in, .swt-out { display:block; white-space:pre }
   .swt-out { position:absolute; inset:0 auto auto 0; pointer-events:none }
-  .swt-in.go { animation:fade var(--d-press) ease-out both }
+  .swt-in.is-entering { animation:fade var(--d-press) ease-out both }
   .swt-out { animation:swt-out var(--d-press) ease-out both }
   /* ---------- globals ---------- */
   /* the one pill (R2-3): a small label on --fill; a tone-* class colors the text, an IconButton may trail it, a .dot blinks (a wait). Before .mono so that wins the family */
@@ -177,8 +177,8 @@
   /* IconButton: one size, 28 (44 on a touch screen, state layer). floating = a round edged button over content; its place is the parent's rule */
   .iconbtn { flex:none; width:var(--h-s); height:var(--h-s); min-height:0; display:grid; place-items:center; border-radius:var(--r-sm); color:var(--t-3); padding:0; transition:color var(--d-hover) var(--eo), background-color var(--d-hover) var(--eo), scale var(--rel) }
   .iconbtn[data-floating] { width:var(--h-m); height:var(--h-m); border-radius:var(--r-pill); border:1px solid var(--edge); background:var(--raised); color:var(--t-2); box-shadow:0 .75rem 1.5rem -.5rem var(--shadow) }
-  .iconbtn.sic { color:var(--ok) }
-  .iconbtn.sic.is-stop { color:var(--bad) }  /* Status icon: no box, hover brightens its own color */
+  .iconbtn.status-icon { color:var(--ok) }
+  .iconbtn.status-icon.is-stop { color:var(--bad) }  /* Status icon: no box, hover brightens its own color */
   /* Picker: text + chevron, no box (M 32; .picker-s = S 28). Open (aria-expanded) reads as a selected row (state layer) */
   .picker { position:relative; padding-inline:var(--s-2) }
   .picker-s { min-height:var(--h-s); border-radius:var(--r-sm) }
@@ -190,7 +190,7 @@
   .code-kw { color:var(--code-kw) } .code-ctl { color:var(--code-ctl) } .code-str { color:var(--code-str) } .code-num { color:var(--code-num) } .code-com { color:var(--code-com) } .code-type { color:var(--code-type) } .code-fn { color:var(--code-fn) } .code-var { color:var(--code-var) }
   pre.code { position:relative; margin:var(--s-2) 0; padding:var(--pad-row) var(--s-3); overflow:auto }
   .step-b pre.code { margin:0; max-height:min(18rem,35dvh) }
-  .copy { position:absolute; top:var(--s-1h); right:var(--s-1h); font-size:var(--fs-xs); padding:0 var(--pad-row); min-height:1.5rem }
+  .copy { position:absolute; top:var(--s-1h); right:var(--s-1h); font-size:var(--fs-xs); padding:0 var(--pad-row) }
   /* ---------- layout: sidebar | chat (main, styled in chat.css) | rail ---------- */
   .app { display:flex; height:100dvh; overflow:hidden }
   .side { flex:0 0 auto; width:min(var(--side,clamp(15rem,13vw,19rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.125rem; padding:var(--s-3) var(--pad-row); background:var(--bg); overflow:hidden }  /* collapsing runs as a view transition (vt in App.tsx), not a width transition: the chat column isn't re-laid-out every frame */
@@ -255,17 +255,17 @@
   /* a content hit (search): the snippet takes a second line under the title, 12 sans --t-2 (prose, not data); the row grows to fit */
   .chat-pick.is-hit { display:grid; grid-template-columns:minmax(0,1fr); padding-block:var(--s-1h) }
   .chat-meta.is-hit { max-width:none; color:var(--t-2) }
-  .chat-more { position:absolute; right:var(--s-1); top:50%; margin-top:calc(var(--h-s) / -2); opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
+  .chat-more { position:absolute; right:var(--s-1); top:50%; translate:0 -50%; opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
   .chat:is(:hover, :has(:focus-visible), .is-menu) .chat-more { opacity:1 }
   /* the ⋯ overlays the row end: the title and meta fade under it, so nothing reflows */
   .chat:is(:hover, :has(:focus-visible), .is-menu) :is(.chat-title, .chat-meta) { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) }
   .chat.is-menu .chat-more { color:var(--t-hi) }
   .chat-rename { flex:1; height:var(--h-m); margin-right:var(--s-1); padding:0 var(--s-2); font-size:var(--fs-sm) }
-  .model { position:relative; overflow:hidden; display:flex; align-items:center; gap:var(--pad-row); min-width:0; min-height:2.5rem; padding:var(--s-1) var(--s-1) var(--s-1) var(--pad-row); border-radius:var(--r-md); transition:background var(--d-hover) var(--eo) }
+  .model { position:relative; overflow:hidden; display:flex; align-items:center; gap:var(--pad-row); min-width:0; min-height:var(--h-m); padding:var(--s-1) var(--s-1) var(--s-1) var(--pad-row); border-radius:var(--r-md); transition:background var(--d-hover) var(--eo) }
   .model.is-running { background:var(--fill) }
   .model-name { flex:1; min-width:0; font:var(--fw-m) var(--fs-xs)/var(--lh-row) var(--mono); color:var(--t-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color var(--d-hover) var(--eo) }
   .is-running .model-name { color:var(--t-hi) }
-  .side-dot { display:grid; place-items:center; height:2.25rem }
+  .side-dot { display:grid; place-items:center; height:var(--h-m) }
   .side-mid { flex:1; min-height:0; width:calc(100% + 2 * var(--pad-row)); margin-inline:calc(var(--pad-row) * -1); padding-inline:var(--pad-row); display:flex; flex-direction:column; gap:.125rem; overflow-x:hidden; overflow-y:auto }  /* only the chat list scrolls; the brand, nav and footer stay put */
   .side-foot { display:flex; align-items:center; gap:var(--s-1); width:100%; padding-top:var(--s-3) }
   .side.collapsed .side-foot { flex-direction:column }
@@ -365,7 +365,7 @@
   .is-remote { --cols:minmax(0,1fr) 8.5rem 7.5rem 1.75rem }  /* the id gets the room; "Key missing" may wrap in its cell */
   .test-out { padding:var(--s-1) 0 var(--s-2); font-size:var(--fs-xs); text-align:left }
   .model-head, .model-row { display:grid; grid-template-columns:var(--cols); align-items:center; gap:var(--s-1h) var(--s-3) }
-  .model-head { padding:var(--s-1) 0; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
+  .model-head { padding:var(--s-1) 0; font:var(--fw-m) var(--fs-xs) var(--sans); color:var(--t-3) }
   .model-head > :first-child { padding-left:calc(var(--s-4) + var(--s-3)) }
   .model-cell { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-2); min-width:0; font-size:var(--fs-sm) }
   .model-id { gap:var(--s-3) }
@@ -379,14 +379,14 @@
     .model-row > * { grid-column:1/-1 }
     .model-row > .model-id { grid-column:1 } .model-row > .model-act { grid-column:2; grid-row:1 }
     .model-cell.is-empty { display:none }
-    .model-lab { display:inline; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
+    .model-lab { display:inline; font:var(--fw-m) var(--fs-xs) var(--sans); color:var(--t-3) }
   }
   .addm { display:flex; flex-wrap:wrap; gap:var(--s-2); margin-top:var(--s-3) }
   .addm input:not([type=number]) { flex:1 1 12rem }
   .addm select { max-width:none }
   .ttab { width:100%; border-collapse:collapse; font-size:var(--fs-xs) }
   .ttab th, .ttab td { padding:var(--s-2) var(--s-3) var(--s-2) 0; text-align:left; font-weight:var(--fw-r) }
-  .ttab thead th { border-top:0; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
+  .ttab thead th { border-top:0; font:var(--fw-m) var(--fs-xs) var(--sans); color:var(--t-3) }
   .ttab td, .ttab tbody th { font-family:var(--mono); font-weight:var(--fw-m); font-variant-numeric:tabular-nums }
   .paths { display:flex; flex-direction:column; gap:.125rem; margin-top:var(--s-5); padding-top:var(--s-3); border-top:1px solid var(--line) }
   .paths .muted { font-size:var(--fs-xs); overflow-wrap:anywhere }
@@ -493,7 +493,7 @@
   .lb-cap { margin:0; font:var(--fs-xs) var(--mono); color:var(--t-2) }
   dialog.preview { width:min(1100px,92dvw); height:88dvh }
   .hbar h1.path { font:var(--fw-m) var(--fs-xs) var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:rtl; text-align:left }  /* a path: rtl clips the folder's start and keeps the name */
-  .hbar h1.path .dim { color:var(--t-3) }
+  .hbar h1.path .path-dir { color:var(--t-3) }
   .vsep { flex:none; width:1px; height:1rem; background:var(--line) }
   .pvbody { flex:1; min-height:0; overflow:auto; padding:var(--s-4) }
   .pvbody pre.code { margin:0; white-space:pre-wrap }
@@ -520,7 +520,7 @@
   :is(.btn, .iconbtn, button:where(:not([class]), [class=""])):active:not(:disabled, [aria-disabled=true]) { scale:.95; transition:scale var(--d-press) var(--eo), background-color var(--d-press) var(--eo), color var(--d-press) var(--eo) }
   @media (hover: hover) { .iconbtn:hover:not(:disabled) { color:var(--t-hi) } .iconbtn:not([data-floating]):hover:not(:disabled) { background:var(--hover) } }
   .iconbtn:not([data-floating]):active:not(:disabled) { background:var(--press) }
-  @media (hover: hover) { .iconbtn.sic:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.sic.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
+  @media (hover: hover) { .iconbtn.status-icon:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.status-icon.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
   @media (hover: hover) { .iconbtn[data-tone=danger]:hover:not(:disabled) { color:var(--bad-t) } }  /* danger: x, always visible, red on hover only */
   /* row hover: the accent wash. A span is a static row (Run tab files without a link). A danger row keeps its red */
   @media (hover: hover) { .ri:not(span, :disabled):hover, .chat:hover > .chat-pick { background:var(--hover); color:var(--t-hi) } }
@@ -535,9 +535,11 @@
   @media (hover: hover) { .label:hover { color:var(--t-2) } }
   /* touch (T5): every hit area is 44. Controls grow their real height (rows, buttons, tabs, fields; R-D10); the switch keeps its 36x20 look and gets a 44 hit area from ::before */
   @media (pointer: coarse) {
-    :is(.ri, .btn, .picker, .tab, .label, .sw-l, input:not([type=checkbox], [type=radio]), select) { min-height:2.75rem }
-    .iconbtn { width:2.75rem; height:2.75rem }
-    .sw::before { content:''; position:absolute; left:50%; top:50%; translate:-50% -50%; width:2.75rem; height:2.75rem }
+    :is(.ri, .btn, .picker, .tab, .label, .sw-l, input:not([type=checkbox], [type=radio]), select) { min-height:var(--h-row) }
+    .iconbtn { width:var(--h-row); height:var(--h-row) }
+    .sw::before { content:''; position:absolute; left:50%; top:50%; translate:-50% -50%; width:var(--h-row); height:var(--h-row) }
+    a:where(:not(.btn, .ri)) { position:relative }  /* a link inside text can't grow its line: its hit area is a 44 box laid over it (answers, Runs titles, Settings hints) */
+    a:where(:not(.btn, .ri))::after { content:''; position:absolute; inset:calc((var(--ic) - var(--h-row)) / 2) calc(var(--s-1) * -1) }
   }
   @media (hover: none) { .chat-more { opacity:1 } .chat-title, .chat-meta { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) } }  /* touch has no hover */
   @media (hover: hover) { .model:hover { background:var(--hover) } }
@@ -549,7 +551,7 @@
   @media (hover:hover){.resizer:hover::after{background:var(--line-ui)}}
   .resizer.is-drag::after{background:var(--t-3);transition-delay:0s}
   .resizer:focus-visible::after{background:var(--ring)}  /* after hover and drag: the ring wins */
-  @media (pointer:coarse){.resizer{width:1.5rem;margin-right:calc(var(--s-6) * -1)}}  /* hit area only; the line stays 2px */
+  @media (pointer:coarse){.resizer{width:var(--h-row);margin-right:calc(var(--h-row) * -1)}}  /* hit area only, laid over the chat's edge (not the sidebar's buttons); the line stays 2px */
   @media (prefers-reduced-motion:reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important }
     *, *::before, *::after, ::backdrop { animation:none !important; transition:opacity var(--d-press) linear, color var(--d-press) linear, background-color var(--d-press) linear, border-color var(--d-press) linear !important }

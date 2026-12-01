@@ -46,7 +46,7 @@ export function Row({ id, title, desc, err, reset, children }: { id?: string; ti
 
 // Status icon: play (--ok) or stop (--bad), no box; a neutral spinner while busy
 export const LaunchBtn = ({ label, stop, busy, disabled, onClick }: { label: string; stop?: boolean; busy?: boolean; disabled?: boolean; onClick: () => void }) =>
-  <IconButton label={busy ? label.replace(/^Start/, "Starting").replace(/^Stop/, "Stopping") + "…" : label} className={"sic" + (stop ? " is-stop" : "")} disabled={busy || disabled} onClick={onClick}>
+  <IconButton label={busy ? label.replace(/^Start/, "Starting").replace(/^Stop/, "Stopping") + "…" : label} className={"status-icon" + (stop ? " is-stop" : "")} disabled={busy || disabled} onClick={onClick}>
     {busy ? <span className="spin" aria-hidden="true" /> : stop ? <Stop className="ic" /> : <Play className="ic" />}</IconButton>;
 
 export function Sec({ name, children }: { name: string; children: ReactNode }) {

@@ -150,7 +150,7 @@ export default function Model({ p }: { p: P }) {
     <Sec name="Mode"><ModeSwitch p={p} /></Sec>
     {a.mode === "local" && <Sec name="Running model">
       <Row title="Model" desc="Its launch script sets the context window.">
-        <span className="mono" role="status">{s.running ? base(s.running) + (s.n_ctx ? ` · ${s.n_ctx.toLocaleString()} context` : "") : "None running"}</span></Row>
+        <span className={s.running ? "mono" : undefined} role="status">{s.running ? base(s.running) + (s.n_ctx ? ` · ${s.n_ctx.toLocaleString()} context` : "") : "None running"}</span></Row>
       {s.models.map(m => {
         const on = m === s.running, l = p.launch;
         return <Row key={m} title={base(m)} desc={on ? (s.health === "ready" ? "Running" : "Loading…") : "Stopped"} err={l.errKey === (on ? "stop" : "start:" + m) ? l.err : undefined}>
