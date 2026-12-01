@@ -33,11 +33,9 @@ export default function Tuning({ p, at }: { p: P; at?: string }) {
     </Sec>
     <Sec name="Suggested values">
       <div className="muted">The defaults suit the 6 GB setup above. Each setting in Agent limits links to its line.</div>
-      <div>
         <div className="item"><div><b>Context size</b><div className="muted">The largest that fits the table: 64K for Q6_K, 24K for Q8_0. It is set in the launch script.</div></div></div>
         <div className="item"><div><b>Answer token cap: 6,144</b><div className="muted">The room kept free in the context for one reply; the prompt may use the rest.</div></div></div>
         {TIPS.map(([k, name, text]) => <div key={k} id={"tune-" + k} tabIndex={-1} className="item"><div><b>{name}</b><div className="muted">{text}</div></div></div>)}
-      </div>
     </Sec>
   </>;
 }
