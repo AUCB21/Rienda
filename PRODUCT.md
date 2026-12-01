@@ -253,7 +253,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 
 Layout (rules in the design system below): sidebar | chat card | activity rail (the thread and composer column is `--col`, 56rem), both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
 localStorage). `NARROW` (≤68em): rail becomes a right drawer, sidebar starts collapsed. `PHONE` (≤40em): sidebar becomes a
-left drawer. The JS and CSS breakpoints are kept in sync by hand. The collapsed sidebar is a 64-wide column of icon rows (44 square, one column: toggle, New chat, New project, Search, the model LED, then Settings and theme at the foot); every icon has a tooltip that names its hidden label, focus works as in the open sidebar, and a dot on the toggle (`.side-tog`: `--ok` = a run in another chat, `--t-hi` = unread chats) says there is something to see.
+left drawer (width `min(18rem, 85vw)`, `--scrim` behind it; it slides in on `--d-open` and out on `--d-close` through `@starting-style` and `allow-discrete`, the scrim fades with it and stays mounted `hidden` so it can; the toggle turns into a × "Close sidebar"; Esc, the scrim, the × and picking a chat close it, and focus goes back to the Menu button that opened it; a collapsed sidebar on the phone is `.is-closed`, never the icon column). The JS and CSS breakpoints are kept in sync by hand. The collapsed sidebar is a 64-wide column of icon rows (44 square, one column: toggle, New chat, New project, Search, the model LED, then Settings and theme at the foot); every icon has a tooltip that names its hidden label, focus works as in the open sidebar, and a dot on the toggle (`.side-tog`: `--ok` = a run in another chat, `--t-hi` = unread chats) says there is something to see.
 
 Data flow:
 - `/api/status` polled every 2 s; it carries chats, active runs, models and servers.
@@ -387,8 +387,8 @@ streaming; it never pulses. Loading and approval-waiting dots blink. What doesn'
 | `--d-press` | .1s | press, label swaps, every close (`--d-close`, same value) |
 | `--d-hover` | .15s | hover color/background, tooltip fade |
 | `--d-menu` | .15s | menu and popover open |
-| `--d-open` | .25s | dialog open (opacity and scale on `--eo`), accordions, tab pill, icon swaps, view transitions, rail drawer |
-| `--d-enter` | .3s | entering content (6px rise), phone sidebar drawer |
+| `--d-open` | .25s | dialog open (opacity and scale on `--eo`), accordions, tab pill, icon swaps, view transitions, the rail and phone sidebar drawers and the scrim |
+| `--d-enter` | .3s | entering content (6px rise) |
 | `--d-spring` | .5s | the spring: switch knob, sliding pill, collapse, press release (on `--spring`; `--rel` is the pair) |
 | `--d-shine` | 2.2s | the shiny-text sweep |
 | `--d-flash` | 1.4s | the highlight on a picked Settings search result |
@@ -419,7 +419,6 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 - A tooltip, menu or dialog opens above its trigger in the top layer (popover/`<dialog>`), so overflow can't clip it.
 
 **Known gaps**
-- Unspecified surfaces: the phone drawers' edges and scrim.
 - The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.
 - The Search settings index is a static list (`INDEX` in `Find.tsx`): a new Settings row isn't searchable until added there, and a renamed row logs "Settings search: no row titled …" when picked.
 - Sidebar search results: groups stay open with no chevrons; the match is marked (`--fill-3` + `--t-hi`, `--r-xs`) in the title or the snippet; a content hit (`.chat-pick.is-hit`) puts its snippet on a second line under the title, 12 sans `--t-2` (prose, not data), so that row is taller than 32; ArrowDown in the field goes to the first result, Enter opens it, Esc clears; no result says "No chat mentions <query>. Titles and messages were both searched."

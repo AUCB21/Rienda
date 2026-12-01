@@ -66,7 +66,6 @@
   @keyframes spin { to { transform:rotate(360deg) } }
   @keyframes fade { from { opacity:0 } to { opacity:1 } }
   @keyframes flash { from { background:var(--fill-2) } to { background:transparent } }
-  @keyframes drawer { from { transform:translateX(-100%) } }
   /* content swaps (Settings routes via html.vt-swap): fade through, the old view out then the new one in, no overlap */
   @keyframes vt-out { to { opacity:0 } }
   @keyframes vt-in { from { opacity:0 } }
@@ -416,9 +415,10 @@
     .snav-sel { display:block; max-width:none }
     .item:not(.mrow) { flex-direction:column; align-items:stretch }
     .ctl { max-width:none; align-items:flex-start }
-    /* the sidebar is a left drawer: collapsed = gone */
-    .side.collapsed { display:none }
-    .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:1rem 0 2rem -1rem var(--shadow); animation:drawer var(--d-enter) var(--eo) }
+    /* the sidebar is a left drawer: it slides in on --d-open and out on --d-close (display flips at the end of the slide); the scrim fades with it */
+    .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:1rem 0 2rem -1rem var(--shadow); translate:0; transition:translate var(--d-open) var(--eo), display var(--d-open) allow-discrete }
+    .side.is-closed { display:none; translate:-100%; transition:translate var(--d-close) var(--eo), display var(--d-close) allow-discrete }
+    @starting-style { .side:not(.is-closed) { translate:-100% } }
   }
   /* right panel: tabs, meters, key-value rows */
   /* Tabs (ui.tsx) and the Settings nav share the sliding pill (useSlidingPill): the container's ::before is one persistent highlight, sized and moved by --pill-x/y/w/h (measured off the selected item); no transition on first paint (data-pill is set a frame later), and the spring on every move. Tabs: a --fill-2 pill in a --sunken track; the nav: the --accent-s pill */
@@ -495,7 +495,9 @@
     transition:opacity var(--d-hover) var(--eo), translate var(--d-hover) var(--eo), display var(--d-hover) allow-discrete, overlay var(--d-hover) allow-discrete }
   #tip:not(:popover-open) { opacity:0; translate:0 2px }
   @starting-style { #tip:popover-open { opacity:0; translate:0 2px } }
-  .scrim { position:fixed; inset:0; z-index:40; background:var(--scrim) }
+  .scrim { position:fixed; inset:0; z-index:40; background:var(--scrim); transition:opacity var(--d-open) var(--eo), display var(--d-open) allow-discrete }
+  .scrim[hidden] { display:none; opacity:0; transition-duration:var(--d-close) }
+  @starting-style { .scrim { opacity:0 } }
 }
 @layer state {
   .is-resizing, .is-resizing * { cursor:col-resize; user-select:none }  /* the state layer outranks every component cursor, so no !important */

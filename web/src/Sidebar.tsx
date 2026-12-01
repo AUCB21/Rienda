@@ -6,7 +6,7 @@ import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as Si
 type Chat = Status["chats"][0];
 
 type Props = {
-  s: Status; chat: string; drafts: Record<string, string>; queue: Queued[]; liveChat?: string; collapsed: boolean;
+  s: Status; chat: string; drafts: Record<string, string>; queue: Queued[]; liveChat?: string; collapsed: boolean; phone: boolean;
   onToggle: () => void; onOpen: (id: string | null) => void; onDelete: (id: string) => void;
   onSettings: () => void; settingsOpen: boolean; refresh: () => void;
   projectOf: (id: string) => string | null; onNewIn: (path: string | null) => void;
@@ -148,7 +148,7 @@ function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: st
   </Dialog>;
 }
 
-export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, onToggle, onOpen, onDelete, onSettings, settingsOpen, refresh, projectOf, onNewIn }: Props) {
+export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, refresh, projectOf, onNewIn }: Props) {
   const [newProj, setNewProj] = useState(false);  // the "New project" modal is open
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem("folded") ?? "[]"));  // project paths ("" = No project) collapsed by the user
@@ -206,21 +206,22 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
       onOpen={() => open(c)} onMenu={saved ? (x, y) => openMenu(c.id, x, y) : undefined} onRename={v => rename(c, v)} />;
   };
   const state = s.health.split(" ")[0];
-  const flag = !collapsed ? "" : liveChat && liveChat !== chat ? " is-live" : s.chats.some(c => c.unread) ? " is-unread" : "";  // collapsed: a dot on the toggle says there is something to see (a run in another chat, unread chats)
+  const icons = collapsed && !phone;  // the 64-wide icon column; on the phone a collapsed sidebar is a closed drawer, never icons
+  const flag = !icons ? "" : liveChat && liveChat !== chat ? " is-live" : s.chats.some(c => c.unread) ? " is-unread" : "";  // collapsed: a dot on the toggle says there is something to see (a run in another chat, unread chats)
   const openSearch = () => { onToggle(); setTimeout(() => search.current?.focus()); };
 
   return (
-    <aside className={"side" + (collapsed ? " collapsed" : "")} aria-label="Sidebar" tabIndex={-1}>
+    <aside className={"side" + (icons ? " collapsed" : collapsed ? " is-closed" : "")} aria-label="Sidebar" tabIndex={-1}>
       <div className="brand">
-        <IconButton label={collapsed ? "Expand sidebar" : "Collapse sidebar"} className={"side-tog" + flag} aria-expanded={!collapsed} onClick={onToggle}><SidebarIcon /></IconButton>
+        <IconButton label={collapsed ? "Expand sidebar" : phone ? "Close sidebar" : "Collapse sidebar"} className={"side-tog" + flag} aria-expanded={!collapsed} onClick={onToggle}>{phone && !collapsed ? <X /> : <SidebarIcon />}</IconButton>
         <span className="mark hc"><Terminal /></span>
         <span className="brand-name hc">Rienda</span>
       </div>
 
       <nav className="nav">
-        <button className="ri nav-new" aria-label="New chat" {...tip(collapsed ? "New chat" : undefined)} onClick={() => onOpen(null)}><Plus /><span className="nav-l hc">New chat</span></button>
-        <button className="ri" aria-label="New project" {...tip(collapsed ? "New project" : "New project: a folder in " + s.roots.local)} onClick={() => setNewProj(true)}><Folder /><span className="nav-l hc">New project</span></button>
-        {collapsed && <>
+        <button className="ri nav-new" aria-label="New chat" {...tip(icons ? "New chat" : undefined)} onClick={() => onOpen(null)}><Plus /><span className="nav-l hc">New chat</span></button>
+        <button className="ri" aria-label="New project" {...tip(icons ? "New project" : "New project: a folder in " + s.roots.local)} onClick={() => setNewProj(true)}><Folder /><span className="nav-l hc">New project</span></button>
+        {icons && <>
           <button className="ri" aria-label="Search chats" {...tip("Search chats (Ctrl+K)")} onClick={openSearch}><Search /></button>
         </>}
         <div className="ri nav-search hc">
@@ -236,7 +237,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         </div>
       </nav>
 
-      {collapsed && <span className={"side-dot " + (s.health === "ready" ? "is-running" : state === "loading" ? "is-loading" : "")} title={"model " + s.health}><span className="dot" /></span>}
+      {icons && <span className={"side-dot " + (s.health === "ready" ? "is-running" : state === "loading" ? "is-loading" : "")} title={"model " + s.health}><span className="dot" /></span>}
 
       <div className="side-mid">
       {groups.map(({ key, cs }) => {
@@ -279,7 +280,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         onFork={() => fork(menuChat.id)} onDelete={() => onDelete(menuChat.id)} />}
 
       <div className="side-foot">
-        <button className="ri" aria-current={settingsOpen ? "page" : undefined} aria-label="Settings" {...tip(collapsed ? "Settings" : undefined)} onClick={onSettings}><Gear /><span className="nav-l hc">Settings</span></button>
+        <button className="ri" aria-current={settingsOpen ? "page" : undefined} aria-label="Settings" {...tip(icons ? "Settings" : undefined)} onClick={onSettings}><Gear /><span className="nav-l hc">Settings</span></button>
         <ThemeBtn />
       </div>
     </aside>
