@@ -1,9 +1,10 @@
 import { useState } from "react";
 
-export const get = (url: string) => fetch(url).then(r => r.json());
+// a non-2xx answer rejects (a refused assert: {"error"}, 400), so an error body never reaches code that expects data
+const json = async (r: Response) => r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? `HTTP ${r.status}`));
+export const get = (url: string) => fetch(url).then(json);
 export const post = (url: string, body = {}) =>
-  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-    .then(async r => r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? `HTTP ${r.status}`)));  // a refused assert: {"error"}, 400
+  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(json);
 
 export const pickModel = (id: string) => post("/api/settings", { agent: { model: id } });  // LAN and Remote: the selected model is a setting of the mode
 
