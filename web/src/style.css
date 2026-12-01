@@ -465,8 +465,8 @@
   .ri[aria-checked=true] { color:var(--t-hi) }
   .ri .live { font-size:inherit; color:inherit }  /* an LED + name in a menu row reads as the row's text */
   .cm-ok, .cm-bad { font-size:var(--fs-xs) }  /* the trailing status word: Start / Stop */
-  .cm-ok { color:var(--ok) }
-  .cm-bad { color:var(--bad) }
+  .cm-ok { color:var(--ok-t) }
+  .cm-bad { color:var(--bad-t) }
   .ri kbd { font:var(--fs-xs) var(--mono); color:var(--t-3) }
   .cm-sep { height:1px; margin:var(--s-1) calc(var(--s-1) * -1); border:0; background:var(--line) }  /* bleeds to the panel's edge */
   .ri small { color:var(--t-3); font-size:var(--fs-xs) }
@@ -525,6 +525,7 @@
   /* row hover: the accent wash. A span is a static row (Run tab files without a link). A danger row keeps its red */
   @media (hover: hover) { .ri:not(span, :disabled):hover, .chat:hover > .chat-pick { background:var(--hover); color:var(--t-hi) } }
   .ri.danger:is(:hover, :focus-visible):not(:disabled) { color:var(--bad-t) }
+  :is(.ri:is([aria-current], [aria-selected=true]), .ri:hover) :is(.muted, small) { color:var(--t-2) }  /* the wash under a row lowers --t-3 to 3.5:1 in dark: the hint steps up */
   /* selected (R-D11), one rule: a current page or chat (aria-current), a search result or composer-list option (aria-selected), an open picker or diff row (aria-expanded) = --accent-s fill + a 2px --accent bar, 6px in from the top and bottom, + --t-hi. The Settings nav (.snav) is the sliding pill instead. Disclosure heads (thread steps, project groups) use aria-expanded too, so only these names qualify */
   :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:linear-gradient(var(--accent), var(--accent)) left center / 2px calc(100% - 2 * var(--s-1h)) no-repeat, var(--accent-s); color:var(--t-hi) }
   .frow:has([aria-expanded=true]) .file { color:var(--t-hi) }
@@ -567,6 +568,7 @@
     .sw { border:1px solid ButtonText } .sw[aria-checked=true] { background:Highlight } .sw i { background:ButtonText } .sw[aria-checked=true] i { background:HighlightText }
     .meter i { background:ButtonText; border-right:1px solid Canvas }
     .resizer:focus-visible::after, .resizer.is-drag::after { background:Highlight }
+    :is(.dot, .unread-dot, .jump-dot, .caret, .kv i, .vsep, .cm-sep, .side-tog::after, .chat.is-wait .chat-pick::before) { background:CanvasText }  /* marks drawn by a fill alone: the LEDs, the unread and jump dots, the caret, legend swatches, separators */
   }
   @media (hover: hover) { .tab:hover { color:var(--t-hi) } }
 }

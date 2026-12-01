@@ -51,7 +51,7 @@
   .grp-h, .step > .ri { padding-inline:var(--s-2) }
   .step > .ri > .step-ok { color:var(--ok) }  /* a finished call */
   .diff-add, .diff-del { flex:none; font:var(--fs-xs) var(--mono); font-variant-numeric:tabular-nums }
-  .diff-add { color:var(--ok) }
+  .diff-add { color:var(--ok-t) }
   .diff-del { color:var(--bad-t) }
   .steps { margin:.125rem 0 var(--s-1) var(--s-4); padding-left:var(--s-2); border-left:1px solid var(--line); display:flex; flex-direction:column; gap:.125rem }  /* the guide rule: 16 in, rows 8 from it */
   .call-sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }
