@@ -37,14 +37,13 @@
   .think-b { margin:var(--s-1) 0 var(--s-1) var(--s-6); padding:var(--s-2) var(--s-3); color:var(--t-2); font-size:var(--fs-sm); line-height:1.25rem; white-space:pre-wrap; overflow-wrap:anywhere; max-height:calc(6lh + 2 * var(--s-2) + 2px); overflow-y:auto }  /* 6 lines, then it scrolls (it follows the stream) */
   /* tool activity */
   .grp { min-width:0 }
-  .grp-s { display:flex; gap:var(--s-2); min-width:0; overflow:hidden; white-space:nowrap }
-  .grp-c { flex:none }
-  .grp-n { min-width:0; overflow:hidden; text-overflow:ellipsis; font:var(--fs-xs) var(--mono); color:var(--t-2) }
-  .is-run>.grp-h .grp-n { color:var(--t-hi) }
+  .grp-c { min-width:0; overflow:hidden; text-overflow:ellipsis }
+  .grp-h, .step > .ri { padding-inline:var(--s-2) }
+  .step > .ri > .step-ok { color:var(--ok) }  /* a finished call */
   .n-add, .n-del { flex:none; font:var(--fs-xs) var(--mono); font-variant-numeric:tabular-nums }
   .n-add { color:var(--ok) }
   .n-del { color:var(--bad-t) }
-  .steps { margin:.125rem 0 var(--s-1) var(--s-4); display:flex; flex-direction:column; gap:.125rem }
+  .steps { margin:.125rem 0 var(--s-1) var(--s-4); padding-left:var(--s-2); border-left:1px solid var(--line); display:flex; flex-direction:column; gap:.125rem }  /* the guide rule: 16 in, rows 8 from it */
   .sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }
   .sig-n { color:var(--t-2) }
   .sig-p, .sig-a { color:var(--t-3) }

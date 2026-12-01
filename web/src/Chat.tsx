@@ -147,7 +147,7 @@ function Step({ it, link, live }: { it: Item; link: (l: string) => ReactNode; li
   const [adds, dels] = diff ? diffStat(it.text) : [0, 0];
   return <div className={"step" + (o ? " is-open" : "") + (live ? " is-run" : "")}>
     <button className="ri" type="button" aria-expanded={o} title={diff ? path : it.text} onClick={() => setO(!o)}>
-      {live && <span className="spin" aria-hidden />}
+      {live ? <span className="spin" aria-hidden /> : (diff || it.out != null) && <Check className="step-ok" />}
       <span className="sig"><span className="sig-n">{name}</span><span className="sig-p">(</span><span className="sig-a">{args}</span><span className="sig-p">)</span></span>
       {!!adds && <span className="n-add">+{adds}</span>}
       {!!dels && <span className="n-del">-{dels}</span>}
@@ -170,19 +170,13 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
   const pending = items.some(i => i.type === "confirm" && !i.chosen);  // a waiting approval always shows its group open
   const spin = running && !!last;
   const open = pending || (o ?? spin);  // open while its calls run, like a live thinking block, unless toggled
-  const names = new Map<string, number>();
-  tools.forEach(t => { const k = split(t.text)[0]; names.set(k, (names.get(k) ?? 0) + 1); });
-  const [adds, dels] = items.filter(i => i.type === "diff").map(i => diffStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
-  const [sn, sa] = spin ? split(last.text) : [];  // running call's signature, same split() as Step's .sig
+  const diffs = items.filter(i => i.type === "diff");
+  const [adds, dels] = diffs.map(i => diffStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
+  const [n, noun] = tools.length ? [tools.length, "tool call"] : [diffs.length, "file change"];  // a group of only diffs (the end-of-turn file changes) has no tool calls to count
   return <div className={"grp" + (open ? " is-open" : "") + (pending ? " is-wait" : "") + (spin ? " is-run" : "")}>
     <button className="ri grp-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
       <Bolt className="ic-s" />
-      <span className="grp-s">
-        {spin ? <span className="grp-n">{`${sn}(${sa})`}</span> : <>
-          <span className="grp-c">{tools.length} tool call{tools.length === 1 ? "" : "s"}</span>
-          <span className="grp-n">{[...names].map(([k, c]) => c > 1 ? `${k} ×${c}` : k).join(" · ")}</span>
-        </>}
-      </span>
+      <span className="grp-c">{n} {noun}{n === 1 ? "" : "s"}</span>
       {pending && <span className="pill tone-warn"><span className="dot" aria-hidden /><span>needs approval</span></span>}
       {!!adds && <span className="n-add">+{adds}</span>}
       {!!dels && <span className="n-del">-{dels}</span>}
@@ -203,11 +197,10 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
 function Steps({ secs, children }: { secs: Item[][]; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const tools = secs.flat().filter(isStep), thoughts = secs.filter(s => s[0].type === "reasoning").length;
-  const names = [...new Set(tools.map(t => split(t.text)[0]))].join(" · ");
   return <div className={"grp" + (open ? " is-open" : "")}>
     <button className="ri grp-h" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
       <Bolt className="ic-s" />
-      <span className="grp-s"><span className="grp-c">{tools.length} tool call{tools.length === 1 ? "" : "s"} · {thoughts} thought{thoughts === 1 ? "" : "s"}</span><span className="grp-n">{names}</span></span>
+      <span className="grp-c">{tools.length} tool call{tools.length === 1 ? "" : "s"} · {thoughts} thought{thoughts === 1 ? "" : "s"}</span>
       <Chevron className="chev" />
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div className="ai">{children}</div></div></div>
