@@ -62,7 +62,7 @@ function Ctx({ id, context, save, clear }: { id: string; context: number | null;
 // one selectable model: a radio (off while a LAN model still needs its context window), its id, the mode's cells, and a note or error under the row
 function Pick({ p, id, need, children }: { p: P; id: string; need?: boolean; children?: React.ReactNode }) {
   const err = p.e("ctx:" + id);
-  return <div className="mrow">
+  return <div className="item mrow">
     <div className="mcell mmodel">
       <input type="radio" name="model" id={"m-" + id} checked={p.a.model === id} disabled={need} onChange={() => p.sa("model", id)} />
       <label htmlFor={"m-" + id} className="mono">{id}</label>

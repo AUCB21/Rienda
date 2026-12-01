@@ -24,7 +24,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
       <div className="meter" role="meter" aria-label="Context used before auto-compact" aria-valuemin={0} aria-valuemax={b.limit} aria-valuenow={b.n}>
         {Object.entries(b.parts).map(([k, v], i) => <i key={k} style={{ width: `${100 * v / b.limit}%`, ...tone(k, i) }} />)}
       </div>
-      <ul className="legend">{Object.entries(b.parts).map(([k, v], i) => v > 0 && <li key={k}><i style={tone(k, i)} />{k}<b>{v.toLocaleString()}</b></li>)}</ul>
+      <ul className="legend">{Object.entries(b.parts).map(([k, v], i) => v > 0 && <li key={k} className="kv"><i style={tone(k, i)} />{k}<b>{v.toLocaleString()}</b></li>)}</ul>
       <p className="muted">{est}{b.n.toLocaleString()} / {b.limit.toLocaleString()} tokens · auto-compacts at 100%</p>
     </section>}
     {!!hosts.size && <section className="panel">

@@ -289,7 +289,10 @@
   .fset { min-width:0; margin:var(--s-6) 0 0; padding:0; border:0 }
   .fset legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-b); color:var(--t-hi) }
   .fset > .muted + textarea { margin-top:var(--s-2) }
-  .item { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); padding:var(--s-3) 0; border-top:1px solid var(--line) }
+  /* the one bordered list row (R2-3): a hairline above, 12 of room. A Settings row, a model row (.item.mrow), a tuning note, a trusted command; the tuning table's cells share the hairline */
+  .item, .ttab :is(th, td) { border-top:1px solid var(--line) }
+  .item { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); padding:var(--s-3) 0 }
+  .item > code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-xs); color:var(--t-2) }
   legend + .item, legend + .grid2 { border-top:0 }
   .item .muted { font-size:var(--fs-xs) }
   :is(.item, .nf) b { font-size:var(--fs-sm); font-weight:var(--fw-m) }
@@ -301,8 +304,6 @@
   .field { margin-top:var(--s-3) }
   .rule-path { flex:1; min-width:0; overflow-wrap:anywhere; font-size:var(--fs-sm); font-weight:var(--fw-m) }  /* paths take .mono; "All projects" is prose */
   .rules { margin-top:var(--s-1h) }
-  .rule { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); transition:background var(--d-hover) var(--eo) }
-  .rule code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-xs); color:var(--t-2) }
   .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--s-1h) }
   /* Switch: a flat 36x20 track (off --fill-3, on accent: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to the accent in the dark theme); it keeps --spring */
   .sw { --off:var(--fill-3); --on:var(--accent); --p:0; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
@@ -346,7 +347,6 @@
   .mhdr, .mrow { display:grid; grid-template-columns:var(--cols); align-items:center; gap:var(--s-1h) var(--s-3) }
   .mhdr { padding:var(--s-1) 0; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
   .mhdr > :first-child { padding-left:calc(var(--s-4) + var(--s-3)) }
-  .mrow { padding:var(--s-2) 0; border-top:1px solid var(--line) }
   .mcell { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-2); min-width:0; font-size:var(--fs-sm) }
   .mmodel { gap:var(--s-3) }
   .mmodel > label { flex:1; min-width:0; overflow-wrap:anywhere }
@@ -365,10 +365,9 @@
   .addm input:not([type=number]) { flex:1 1 12rem }
   .addm select { max-width:none }
   .ttab { width:100%; border-collapse:collapse; font-size:var(--fs-xs) }
-  .ttab th, .ttab td { padding:var(--s-2) var(--s-3) var(--s-2) 0; text-align:left; font-weight:var(--fw-r); border-top:1px solid var(--line) }
+  .ttab th, .ttab td { padding:var(--s-2) var(--s-3) var(--s-2) 0; text-align:left; font-weight:var(--fw-r) }
   .ttab thead th { border-top:0; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
   .ttab td, .ttab tbody th { font-family:var(--mono); font-weight:var(--fw-m); font-variant-numeric:tabular-nums }
-  .tune { padding:var(--s-3) 0; border-top:1px solid var(--line) }
   .paths { display:flex; flex-direction:column; gap:.125rem; margin-top:var(--s-5); padding-top:var(--s-3); border-top:1px solid var(--line) }
   .paths .muted { font-size:var(--fs-xs); overflow-wrap:anywhere }
   .test-out:empty { display:none }
@@ -401,7 +400,7 @@
     .scol { width:auto; padding:var(--s-3) var(--pad) 0; border-right:0; overflow:visible }
     .snav { display:none }
     .snav-sel { display:block; max-width:none }
-    .item { flex-direction:column; align-items:stretch }
+    .item:not(.mrow) { flex-direction:column; align-items:stretch }
     .ctl { max-width:none; align-items:flex-start }
     /* the sidebar is a left drawer: collapsed = gone */
     .side.collapsed { display:none }
@@ -421,12 +420,11 @@
   .ctx.is-bad .ml { color:var(--bad-t) }
   .meter { display:flex; height:.5rem; margin:var(--s-1) var(--s-3) var(--s-2); overflow:hidden; border-radius:var(--r-pill); background:var(--sunken); border:1px solid var(--line3) }
   .meter i { display:block; height:100%; background:var(--t-2); box-shadow:inset -1px 0 var(--surface) }
-  .kv { display:flex; justify-content:space-between; gap:var(--s-3); padding:var(--s-1) var(--s-3); font:var(--fs-xs) var(--sans); color:var(--t-3); font-variant-numeric:tabular-nums }
-  .kv b { font:var(--fw-r) var(--fs-xs) var(--mono); color:var(--t) }
-  .legend { list-style:none; margin:0; padding:var(--s-1) var(--s-3); display:grid; gap:.125rem; font:var(--fs-xs) var(--mono); color:var(--t-2) }
-  .legend li { display:flex; align-items:center; gap:var(--s-2) }
-  .legend i { flex:none; width:.625rem; height:.625rem; border-radius:var(--r-xs); background:var(--t-2) }
-  .legend b { margin-left:auto; font-weight:var(--fw-m); color:var(--t-hi) }
+  /* the one key-value row (R2-3): label (+ a leading swatch) left, value right in mono; the legend's li are .kv too */
+  .kv { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-3); font:var(--fs-xs) var(--sans); color:var(--t-3); font-variant-numeric:tabular-nums }
+  .kv b { margin-left:auto; font:var(--fw-r) var(--fs-xs) var(--mono); color:var(--t) }
+  .kv i { flex:none; width:.625rem; height:.625rem; border-radius:var(--r-xs); background:var(--t-2) }
+  .legend { list-style:none; margin:0; padding:0 }
   .rp-list { list-style:none; margin:0; padding:0 var(--s-3) var(--s-3); display:grid; gap:var(--s-1h); font:var(--fs-xs)/1.4 var(--mono); overflow-wrap:anywhere }
 }
 @layer surfaces {
@@ -515,7 +513,6 @@
   @media (hover: none) { .chat-more { opacity:1 } .chat-title, .chat-meta { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) } }  /* touch has no hover */
   @media (hover: hover) { .model:hover { background:var(--hover) } }
   @media (hover: hover) { .rail section.panel:hover { border-color:var(--edge-hi) } }
-  @media (hover: hover) { .rule:hover { background:var(--hover) } }
   @media (hover: hover) { .sw:hover:not(:disabled) { background:color-mix(in srgb,var(--off),var(--t-hi) 16%) } .sw[aria-checked=true]:hover:not(:disabled) { background:color-mix(in srgb,var(--on),var(--t-hi) 14%) } }
   @media (hover:hover){.resizer:hover::after{background:var(--line-ui)}}
   .resizer.is-drag::after{background:var(--t-3);transition-delay:0s}
