@@ -246,7 +246,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `RunTab.tsx` | 48 | Run tab: context bar (`budget`, "≈" when `budget.exact` is false: the turn was estimated, not measured), sources (one link per host read, from the successful `fetch_page` / `browser_navigate` calls), files touched, for the chat on screen; a card that does not apply is not rendered. The three rail panels stay mounted |
 | `md.tsx` | 104 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
 | `Dialog.tsx` | 82 | Icons, the one native `<dialog>` shell (`head`, `foot`, function children), `CopyBtn` |
-| `Preview.tsx`, `api.ts` | 28, 75 | File preview dialog: the head is `.mhead` with the path in 13 mono (folder `--t-3`, name `--t-hi`, the folder clipped first), Copy, Open with the default app, Download (Secondary), a divider, ×; `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
+| `Preview.tsx`, `api.ts` | 28, 75 | File preview dialog: the head is `.mhead` with the path in 12 mono (folder `--t-3`, name `--t-hi`, the folder clipped first), Copy, Open with the default app, Download (Secondary), a divider, ×; `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
 | `ui.tsx` | 71 | `IconButton`, `IconSwap`, `SwapText`, `Switch`, `RenameInput` (the sidebar row and the header title), `tip()` + `Tip` (tooltips), `vt()` (view transitions; one skipped by a newer one is expected, not an error) |
 | `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens, `TabHl` (the sliding tab pill); the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
 | `style.css`, `chat.css` | 547, 186 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
@@ -303,8 +303,8 @@ Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit area
 |---|---|---|---|
 | Primary | `button.primary`, `.run` | accent fill, `--on-accent` text, M; hover `--accent-t` | Run, Save (only when dirty), Create, Confirm, Allow once; one per view |
 | Stop | `button.stop`, `.run.stop` | `--bad-t` on a 12% red tint, M | the composer's Stop; model, SearXNG and dev-server Stop |
-| Secondary | `.secondary` (with `.btn-s` = S) | `--fill` + 1px `--edge` at rest, `--t-2` 13/500, M or S 28; hover `--fill-2`, `--t-hi` | standalone non-primary actions: Back to chat, Cancel, Always allow, Answer now, the dialog actions |
-| Text | a bare `<button>`, `a.btn`; `.btn-s` = S | `--t-2` 13/500, no box; hover `--t-hi` | in-row actions: Retry, Reset links, Set up a model, Start model |
+| Secondary | `.secondary` (with `.btn-s` = S) | `--fill` + 1px `--edge` at rest, `--t-2` 14/500, M or S 28; hover `--fill-2`, `--t-hi` | standalone non-primary actions: Back to chat, Cancel, Always allow, Answer now, the dialog actions |
+| Text | a bare `<button>`, `a.btn`; `.btn-s` = S | `--t-2` 14/500, no box; hover `--t-hi` | in-row actions: Retry, Reset links, Set up a model, Start model |
 | Text danger | `.arm` (two-click), `.rm` | like Text but `--bad-t` at rest; hover adds a 12% red tint; armed: tint + label cross-fade ("Restore files?") | Undo, Deny, Remove project; Delete and Clear are the same press-twice as a danger row (`.cm-i.is-bad`) in a menu |
 | Action | `Act` (`settings/ui.tsx`), `.act` | a Secondary led by an icon in the text's color; S with `.btn-s`; `Act` with `.reset` is Text (`--fill` on hover) | Settings: Add, Edit, Test, Manage, Import, Export, Fetch (Reset is the Text one) |
 | Icon | `IconButton` (`ui.tsx`), `.iconbtn.iconbtn-s` | 16px icon `--t-3`, S 28; hover `--t-hi`; `aria-pressed` = `--t-hi`, not the accent | copy, rate, open, row ⋯, collapse, theme, attach |
@@ -322,31 +322,30 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 
 | Row | Class | Height / content |
 |---|---|---|
-| Nav (sidebar top and footer, Settings page nav) | `.nav-i` | 32; 16px icon `--t-3` + 13/400 label `--t-2`; current = `--fill-2` + 2px `--t-hi` bar + `--t-hi` (Settings nav); the New chat + is `--t-3` like every nav icon |
-| Group (a project) | `.pg-h` `.pg-t` | 32; folder 18 (so the name starts where the nav labels do, x 44), name, count 11 mono, "+", chevron (the whole row toggles); "+" and chevron on hover/focus, always on touch |
+| Nav (sidebar top and footer, Settings page nav) | `.nav-i` | 32; 16px icon `--t-3` + 14/400 label `--t-2`; current = `--fill-2` + 2px `--t-hi` bar + `--t-hi` (Settings nav); the New chat + is `--t-3` like every nav icon |
+| Group (a project) | `.pg-h` `.pg-t` | 32; folder 18 (so the name starts where the nav labels do, x 44), name, count 12 mono, "+", chevron (the whole row toggles); "+" and chevron on hover/focus, always on touch |
 | Section label | `.label` | 32; 12/500 sans `--t-3` + chevron |
-| Chat | `.chat` | 32 (44 under `pointer: coarse`), one line: title 13 `--t-2` and, right-aligned, a state word only in 12 sans `--t-3` (pinned, answering, queued N, draft; nothing otherwise). Chats are indented under their project: titles start at x 52, the second text edge after the labels at 44; selected = `--fill-2` + 2px `--t-hi` bar; live LED / unread dot in the left gutter (unread: the title is 500 `--t-hi`); ⋯ on hover |
-| Model (Local) | `.model` | LED + script name 13 mono + Status icon; running = accent LED, title `--t-hi` (40px: the one row off the 32 grid) |
-| Menu (panel + rows) | `.menu`, `.pop`; `.cm-i`, `.pop-i`; `.menu-label`, `.menu-note`; `.cm-sep` | one geometry for the chat-row, model, folder and composer menus: panel pad 4, `--r-lg`, 1px `--line`, `--raised`; row 32, pad-x 10, radius 7 (concentric), text 13 `--t-2`; hover and focus `--fill-3` + `--t-hi` (ring-fill); label and note 12 `--t-3` at the row text's inset; separator 1px `--line` bleeding to the panel edge; trailing slot: key hint 11 mono, check 16, status word (Start / Stop) 12; model ids and paths 12 mono; danger = `--bad` text, no fill, kept on hover; disabled = the one .45 rule |
+| Chat | `.chat` | 32 (44 under `pointer: coarse`), one line: title 14 `--t-2` and, right-aligned, a state word only in 12 sans `--t-3` (pinned, answering, queued N, draft; nothing otherwise). Chats are indented under their project: titles start at x 52, the second text edge after the labels at 44; selected = `--fill-2` + 2px `--t-hi` bar; live LED / unread dot in the left gutter (unread: the title is 500 `--t-hi`); ⋯ on hover |
+| Model (Local) | `.model` | LED + script name 12 mono + Status icon; running = accent LED, title `--t-hi` (40px: the one row off the 32 grid) |
+| Menu (panel + rows) | `.menu`, `.pop`; `.cm-i`, `.pop-i`; `.menu-label`, `.menu-note`; `.cm-sep` | one geometry for the chat-row, model, folder and composer menus: panel pad 4, `--r-lg`, 1px `--line`, `--raised`; row 32, pad-x 10, radius 7 (concentric), text 14 `--t-2`; hover and focus `--fill-3` + `--t-hi` (ring-fill); label and note 12 `--t-3` at the row text's inset; separator 1px `--line` bleeding to the panel edge; trailing slot: key hint 11 mono, check 16, status word (Start / Stop) 12; model ids and paths 12 mono; danger = `--bad` text, no fill, kept on hover; disabled = the one .45 rule |
 | Dialog | `Dialog` (`Dialog.tsx`): `.mhead`, `.mbody`, `.foot` | one shell, three shapes. Head Row 44: title 18/600 `--t-hi`, × an `iconbtn` 32 six px from the edge, hairline below. Body pad 20 and the only part that scrolls (a list body, e.g. Memory, is 8/8/8/20 so its trailing icons line up with the ×). Foot pad 12 16, end-aligned, gap 8, Secondary then Primary (Cancel, Save). **Standard** 800 (Memory, System prompt, Import); **small** 520 (New project: one field with Create inline, disabled until a name is typed; the Remote data-use notice: "Stay local" Secondary, focused, then "Use remote" Primary, shown on the first switch to Remote and remembered in `remoteNoticeOk`); **notice** = small with a foot. Deletes have no dialog: they keep the menu's press-twice. `[data-focus]` takes the focus on open |
 | Lightbox | `dialog.lightbox` (`RightPanel.tsx`) | the agent-browser screenshot enlarged. A 44 pill × (`.lb-x`) fixed top right on a 70% `--bg` disc with a hairline edge, so it reads on any image; caption below the image, "Agent browser · 1280×800", 12 mono `--t-2`. × , Esc, a backdrop click and a click on the image (cursor `zoom-out`) all close through the dialog's `shut()`, so the exit transition runs |
-| Settings row | `.item` (`Row`) | title 13/500 + description 12 `--t-3`; control right; page title 18/600 |
-| Rule (Trust) | `.rule` | 32; prefix 13 mono; Icon danger always visible |
+| Settings row | `.item` (`Row`) | title 14/500 + description 12 `--t-3`; control right; page title 22/600, section legends 16/600 |
+| Rule (Trust) | `.rule` | 32; prefix 12 mono; Icon danger always visible |
 | KV (Run tab) | `.kv` | key 12 `--t-3`, value 12 mono `--t` |
-| File | `.file` `.frow` | 32; icon + name 13 mono + dir 12 mono + `+N −M` (a zero side isn't shown); open diff = 2px bar |
-| Thread header (thinking, tool group, step) | `.grp-h` and kin | 32; icon + label 13 + mono signature + `+N −M` + chevron; "N tool calls" takes the row's colour (`--t-2`, `--t-hi` on hover), not link blue |
+| File | `.file` `.frow` | 32; icon + name 12 mono + dir 12 mono + `+N −M` (a zero side isn't shown); open diff = 2px bar |
+| Thread header (thinking, tool group, step) | `.grp-h` and kin | 32; icon + label 14 + mono signature + `+N −M` + chevron; "N tool calls" takes the row's colour (`--t-2`, `--t-hi` on hover), not link blue |
 | Rail card | `.card` `.card-h` | `--surface`, `--line` border (hover `--edge-hi`); head 32 in 12/500 sans `--t-3` |
 
-**Type.** Integer scale 11 · 12 · 13 · 15 · 18 · 26, weights 400/500/600.
+**Type.** Five sizes by role, all tokens (`--fs-xs/sm/md/xl/2xl`, no 11, 13, 15 or 26); weights 400/500/600 (`--fw-r/m/b`); line heights `--lh-ctl` 1, `--lh-row` 1.3, `--lh-body` 1.5, `--lh-read` 1.65.
 
-| Size | Role |
-|---|---|
-| 11 mono | counts, key hints (key hints are plain text, no key caps) |
-| 12 mono / 12 sans | meta, output, KV values, file dirs / descriptions (400), section labels (500) |
-| 13 | rows (400), buttons and tabs (500), paths, rules, model ids (mono) |
-| 15/24 | body, answers, composer (no larger size on wide screens); answer prose stops at 72ch, code blocks and tables keep the full column |
-| 18/600 | bar titles (chat header, dialog headers), Settings sections, answer h2; answer h3 and below are 15/600 |
-| 26/500 | empty-state heading |
+| Size | Token | Role |
+|---|---|---|
+| 22 | `--fs-2xl` | answer h1/h2, page titles (Settings, empty-state heading) |
+| 18 | `--fs-xl` | dialog titles |
+| 16 | `--fs-md` | chat header title, brand, Settings section legends, answer h3 and below |
+| 14 | `--fs-sm` | body, answers (72ch measure; code blocks and tables keep the full column), composer, controls, buttons, rows, nav, menu items, inputs |
+| 12 | `--fs-xs` | meta, rail panel data, mono data (paths, model ids, signatures, tables, code blocks), counts, key hints (plain text, no key caps), chips |
 
 Mono only for code, paths, counts, IDs and keycaps. Fonts: IBM Plex Sans (variable) and Plex Mono, self-hosted in `web/public/fonts`.
 `text-wrap: balance` on headings, `pretty` on answers. Single-line labels trim to cap height (`text-box`, with `--trim` giving the padding back).

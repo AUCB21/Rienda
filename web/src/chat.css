@@ -6,21 +6,21 @@
   .top { position:relative; display:flex; align-items:center; gap:var(--s-3); flex-wrap:wrap; padding:var(--s-3) var(--pad); border-bottom:1px solid var(--line2) }
   .top-t { flex:1 1 16rem; min-width:0 }
   .ttl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-  .sub { font-size:.75rem; color:var(--t-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .sub { font-size:var(--fs-xs); color:var(--t-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .mode { flex:0 1 auto; min-width:0; max-width:100%; text-align:left; anchor-name:--mode }
   .mode .ic-s { flex:none }
   .mode-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  .mode-err { flex:0 1 auto; min-width:0; max-width:24rem; font-size:.75rem; color:var(--bad-t); overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
+  .mode-err { flex:0 1 auto; min-width:0; max-width:24rem; font-size:var(--fs-xs); color:var(--bad-t); overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
   .msgs { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:var(--s-8) var(--pad) var(--s-6) }
   .thread { width:var(--col); margin-inline:auto; display:flex; flex-direction:column; gap:var(--s-6); min-width:0; container-type:inline-size }
   .u-wrap { align-self:flex-end; max-width:min(80%,44rem); min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-1h) }
   .u { background:var(--raised); border:1px solid var(--edge); padding:var(--s-3) var(--s-4); border-radius:var(--r-xl) var(--r-xl) var(--r-xs) var(--r-xl); color:var(--t-hi); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty; max-width:100% }
-  .q-row { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); color:var(--t-2); font-size:.8125rem; transition:background var(--d-hover) var(--eo) }
+  .q-row { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); color:var(--t-2); font-size:var(--fs-sm); transition:background var(--d-hover) var(--eo) }
   .u.is-q { color:var(--t-3); border-style:dashed; background:none }
   .ai { display:flex; flex-direction:column; gap:var(--s-3); min-width:0 }
-  .ai-nar { font-size:.8125rem; line-height:1.5; color:var(--t-3) }
+  .ai-nar { font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--t-3) }
   .ai-nar.is-warn { color:var(--warn-t) }
-  .srcs { display:flex; flex-wrap:wrap; gap:var(--s-1) var(--s-3); font:.75rem var(--mono); color:var(--t-3) }
+  .srcs { display:flex; flex-wrap:wrap; gap:var(--s-1) var(--s-3); font:var(--fs-xs) var(--mono); color:var(--t-3) }
   .caret { display:inline-block; width:.4375rem; height:1em; margin-left:.125rem; vertical-align:-.15em; border-radius:2px; background:var(--t-2); animation:blink 1s steps(1) infinite }
   .spin { flex:none; width:.875rem; height:.875rem; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin .8s linear infinite }
   /* shared disclosure */
@@ -34,38 +34,38 @@
   .think-h { align-self:flex-start }
   .think.is-live .think-l { color:var(--t-hi) }
   .think-h .chev, .grp-h .chev, .step-h .chev { color:var(--t-3) }
-  .think-b { margin:var(--s-1) 0 var(--s-1) var(--s-6); padding:var(--s-2) var(--s-3); border-radius:var(--r-md); background:var(--surface); border:1px solid var(--line); color:var(--t-2); font-size:.8125rem; line-height:1.25rem; white-space:pre-wrap; overflow-wrap:anywhere; max-height:calc(6lh + 2 * var(--s-2) + 2px); overflow-y:auto }  /* 6 lines, then it scrolls (it follows the stream) */
+  .think-b { margin:var(--s-1) 0 var(--s-1) var(--s-6); padding:var(--s-2) var(--s-3); border-radius:var(--r-md); background:var(--surface); border:1px solid var(--line); color:var(--t-2); font-size:var(--fs-sm); line-height:1.25rem; white-space:pre-wrap; overflow-wrap:anywhere; max-height:calc(6lh + 2 * var(--s-2) + 2px); overflow-y:auto }  /* 6 lines, then it scrolls (it follows the stream) */
   /* tool activity */
   .grp { min-width:0 }
   .grp-h { max-width:100% }
   .grp-ic { color:var(--t-3) }
   .grp-s { display:flex; gap:var(--s-2); min-width:0; overflow:hidden; white-space:nowrap }
   .grp-c { flex:none }
-  .grp-n { min-width:0; overflow:hidden; text-overflow:ellipsis; font-family:var(--mono); color:var(--t-2) }
+  .grp-n { min-width:0; overflow:hidden; text-overflow:ellipsis; font:var(--fs-xs) var(--mono); color:var(--t-2) }
   .is-run>.grp-h .grp-n { color:var(--t-hi) }
-  .n-add, .n-del { flex:none; font:.75rem var(--mono); font-variant-numeric:tabular-nums }
+  .n-add, .n-del { flex:none; font:var(--fs-xs) var(--mono); font-variant-numeric:tabular-nums }
   .n-add { color:var(--ok) }
   .n-del { color:var(--bad-t) }
   .steps { margin:.125rem 0 var(--s-1) var(--s-4); display:flex; flex-direction:column; gap:.125rem }
   .step-h { width:100% }
-  .sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:.8125rem var(--mono) }
+  .sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }
   .sig-n { color:var(--t-2) }
   .sig-p, .sig-a { color:var(--t-3) }
   .step.is-run .sig-n, .step.is-run .sig-a { color:var(--t-hi) }
-  .wait-chip { flex:none; display:inline-flex; align-items:center; gap:var(--s-1h); font-size:.75rem; color:var(--warn-t) }  /* a warning: dot + text, no pill */
+  .wait-chip { flex:none; display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); color:var(--warn-t) }  /* a warning: dot + text, no pill */
   .wait-chip .dot { background:var(--warn-t); animation:blink 1s steps(1) infinite }
   /* approval card: neutral, the shield is the only warn color */
   .ask { display:grid; gap:var(--s-3); padding:var(--s-3); border-radius:var(--r-lg); border:1px solid var(--line); background:var(--surface); animation:pop var(--d-enter) var(--eo) both }
-  .ask-t { display:flex; align-items:center; gap:var(--s-2); min-width:0; font-weight:500; font-size:.8125rem; color:var(--t-hi) }
+  .ask-t { display:flex; align-items:center; gap:var(--s-2); min-width:0; font-weight:var(--fw-m); font-size:var(--fs-sm); color:var(--t-hi) }
   .ask-t .ic-s { flex:none; color:var(--warn-t) }
   .ask-a { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-1) }
   .ask-a .rm { margin-left:auto }
   .step-b { display:grid; gap:var(--pad-row); padding:var(--s-1) 0 var(--s-2) var(--s-6) }
   /* code view (diffs) */
   .cv { border:1px solid var(--line2); border-radius:var(--r-md); overflow:hidden; background:var(--sunken) }
-  .cv-h { display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); min-height:2.25rem; padding:0 var(--s-1) 0 var(--s-3); border-bottom:1px solid var(--line3); font:500 .8125rem var(--mono); color:var(--t) }  /* the path: 13 mono */
+  .cv-h { display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); min-height:2.25rem; padding:0 var(--s-1) 0 var(--s-3); border-bottom:1px solid var(--line3); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t) }  /* the path: 13 mono */
   .cv-h span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  .cv-b { max-height:min(28rem,50dvh); overflow-y:auto; overflow-x:hidden; padding:var(--s-2) 0; font:.75rem/1.65 var(--mono); color:var(--t) }
+  .cv-b { max-height:min(28rem,50dvh); overflow-y:auto; overflow-x:hidden; padding:var(--s-2) 0; font:var(--fs-xs)/var(--lh-read) var(--mono); color:var(--t) }
   .cl { display:grid; grid-template-columns:3.5rem minmax(0,1fr); border-left:3px solid transparent }
   .cl-n { padding-right:var(--s-4); text-align:right; color:var(--t-3); user-select:none }
   .cl-t { min-height:1.65em; padding-right:var(--s-3); white-space:pre-wrap; overflow-wrap:anywhere }
@@ -73,29 +73,29 @@
   .cl.del { background:var(--bad-s); border-left-color:var(--bad) }
   .cl.add .cl-n { color:var(--ok-t) }
   .cl.del .cl-n { color:var(--bad-t) }
-  .io-l { margin-bottom:var(--s-1h); font:500 .75rem var(--mono); color:var(--t-3) }
-  .io-p { margin:0; padding:var(--pad-row) var(--s-3); border-radius:var(--r-md); background:var(--sunken); border:1px solid var(--line3); font:.75rem/1.6 var(--mono); color:var(--t-2); white-space:pre-wrap; overflow-wrap:anywhere; max-height:min(18rem,35dvh); overflow-y:auto }
+  .io-l { margin-bottom:var(--s-1h); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
+  .io-p { margin:0; padding:var(--pad-row) var(--s-3); border-radius:var(--r-md); background:var(--sunken); border:1px solid var(--line3); font:var(--fs-xs)/1.6 var(--mono); color:var(--t-2); white-space:pre-wrap; overflow-wrap:anywhere; max-height:min(18rem,35dvh); overflow-y:auto }
   /* markdown */
-  .md { min-width:0; color:var(--t); font-size:.9375rem; line-height:1.65; overflow-wrap:anywhere; text-wrap:pretty }
+  .md { min-width:0; color:var(--t); font-size:var(--fs-sm); line-height:var(--lh-read); overflow-wrap:anywhere; text-wrap:pretty }
   .md b { color:var(--t-hi) }
-  .mh { margin:var(--s-6) 0 var(--pad-row); color:var(--t-hi); font-size:1em; font-weight:600; line-height:1.3 }
-  h2.mh { font-size:1.2em }
-  .mh:first-child { margin-top:0 }  /* 18 / 15 / 15 over a 15px body: h2 is the only step up, h3+ are told from prose by weight and margin */
-  .md code { font:.86em var(--mono); color:var(--t); background:var(--raised); padding:.1em .4em; border-radius:var(--r-sm) }
+  .mh { margin:var(--s-6) 0 var(--pad-row); color:var(--t-hi); font-size:var(--fs-md); font-weight:var(--fw-b); line-height:var(--lh-row) }
+  h2.mh { font-size:var(--fs-2xl) }
+  .mh:first-child { margin-top:0 }  /* 22 / 16 over a 14px body: h1 and h2 are 22, h3+ are 16 and told from prose by size and weight */
+  .md code { font:var(--fs-xs) var(--mono); color:var(--t); background:var(--raised); padding:.1em .4em; border-radius:var(--r-sm) }
   .md em { color:var(--t-hi); font-style:italic }
   .md hr { border:0; border-top:1px solid var(--line); margin:var(--s-5) 0 }
   .md .mq { margin:var(--s-3) 0; padding:var(--s-3) var(--s-4); border-radius:var(--r-lg); background:var(--surface); border:1px solid var(--edge); color:var(--t-2) }
   .ai .md { max-width:72ch }  /* prose measure; the Md text is bare nodes, so the cap sits on the box and the wide blocks step back out to the column (cqw = .thread) */
   .ai .md :is(.mcode, .mtable-wrap) { width:100cqw }
   .md .mtable-wrap { overflow-x:auto }
-  .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; font-size:.8125rem; margin:var(--s-3) 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
-  .md .mtable th { background:var(--surface); font:500 .75rem var(--mono); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
+  .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; font-size:var(--fs-xs); margin:var(--s-3) 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
+  .md .mtable th { background:var(--surface); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable td { padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable tbody tr td { border-top:1px solid var(--line3) }
   .mlink code { color:inherit; background:none; padding:0 }  /* a linked file name reads as a link, not a code chip */
   .mcode { margin:var(--s-3) 0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; background:var(--code-bg) }
-  .mcode-h { display:flex; align-items:center; justify-content:space-between; min-height:2.25rem; padding:0 var(--s-1) 0 var(--s-3); border-bottom:1px solid var(--line3); font:500 .75rem var(--mono); color:var(--t-3) }
-  .mcode pre { margin:0; padding:var(--s-3) var(--s-3); font:.8125rem/1.6 var(--mono); color:var(--code-fg); white-space:pre-wrap; overflow-wrap:anywhere }
+  .mcode-h { display:flex; align-items:center; justify-content:space-between; min-height:2.25rem; padding:0 var(--s-1) 0 var(--s-3); border-bottom:1px solid var(--line3); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
+  .mcode pre { margin:0; padding:var(--s-3) var(--s-3); font:var(--fs-xs)/1.6 var(--mono); color:var(--code-fg); white-space:pre-wrap; overflow-wrap:anywhere }
   .mcode pre code { background:none; padding:0; font-size:inherit }
   .mcode-h .copy { position:static; padding:0; min-height:0 }
   .acts { display:flex; gap:.125rem; opacity:0; transition:opacity var(--d-hover) var(--eo) }
@@ -104,18 +104,18 @@
   .acts .is-on { color:var(--t-hi) }
   .acts:has(.is-on) { opacity:1 }
   .top-more { anchor-name:--more }
-  .top-t .chat-rename { width:100%; height:1.5em; margin:0; font:600 1.125rem var(--sans) }  /* the title as an input keeps the title's size and line, so the header does not jump */
+  .top-t .chat-rename { width:100%; height:1.5em; margin:0; font:var(--fw-b) var(--fs-md) var(--sans) }  /* the title as an input keeps the title's size and line, so the header does not jump */
   .ai-nar .arm { min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm) }  /* Undo: Text danger S inside a row */
   .arm.is-armed { background:var(--bad-s) }
-  .err-l { display:flex; align-items:center; gap:var(--s-2); font-size:.8125rem; color:var(--t-2) }  /* error / stopped: cause + fix + Retry */
+  .err-l { display:flex; align-items:center; gap:var(--s-2); font-size:var(--fs-sm); color:var(--t-2) }  /* error / stopped: cause + fix + Retry */
   .err-l>.ic-s { flex:none; color:var(--bad-t) }
   .err-l>span { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere }
-  .err-l b { font-weight:500; color:var(--bad-t) }
+  .err-l b { font-weight:var(--fw-m); color:var(--bad-t) }
   .q-row span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .tag-ok { color:var(--ok) }
   /* empty state */
   .empty { display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--s-3); padding:clamp(var(--s-12),14dvh,9rem) 0 var(--s-6) }
-  .empty h2 { margin:var(--s-1h) 0 0; font-size:1.625rem; font-weight:500 }
+  .empty h2 { margin:var(--s-1h) 0 0; font-size:var(--fs-2xl); font-weight:var(--fw-m) }
   .empty h2 .ic { width:1.5rem; height:1.5rem; margin-right:var(--pad-row); vertical-align:-.2em; color:var(--t-3) }  /* the app's prompt glyph inline with the text, not boxed above it: on a phone it stays on the first line when the heading wraps */
   .empty p { margin:0; max-width:30rem; color:var(--t-3); text-wrap:pretty }
   /* ---------- composer ---------- */
@@ -124,21 +124,21 @@
   .jump.is-shown { opacity:1; pointer-events:auto; transform:translate(-50%,0) }
   .jump.is-shown:active { transform:translate(-50%,0); scale:.97 }
   .jump-dot { position:absolute; top:.125rem; right:.125rem; width:.5rem; height:.5rem; border-radius:50%; background:var(--t-hi); box-shadow:0 0 0 2px var(--raised); animation:pop var(--d-enter) var(--eo) both }
-  .status { width:var(--col); margin:0 auto var(--s-2); display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; font-size:.8125rem; color:var(--t-2); font-variant-numeric:tabular-nums }
+  .status { width:var(--col); margin:0 auto var(--s-2); display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; font-size:var(--fs-xs); color:var(--t-2); font-variant-numeric:tabular-nums }
   .status .spin { width:.75rem; height:.75rem }
   .status.is-warn { color:var(--warn-t) }
-  .status .dim { color:var(--t-3); font-size:.75rem }
+  .status .dim { color:var(--t-3); font-size:var(--fs-xs) }
   .box { position:relative; width:var(--col); margin-inline:auto; background:var(--surface); border:1px solid var(--line-ui); border-radius:var(--r-xl); transition:border-color var(--d-hover) var(--eo),box-shadow var(--d-hover) var(--eo) }
   .box:has(textarea:focus) { outline:2px solid var(--accent-t); outline-offset:2px }  /* the standard focus ring */
-  .box textarea { display:block; width:100%; min-height:4.25rem; max-height:min(14rem,30dvh); resize:none; background:transparent; border:0; outline:0; color:var(--t); font:inherit; font-size:.9375rem; line-height:1.5rem; padding:var(--s-3) var(--s-4) var(--s-1); caret-color:var(--accent-t) }
+  .box textarea { display:block; width:100%; min-height:4.25rem; max-height:min(14rem,30dvh); resize:none; background:transparent; border:0; outline:0; color:var(--t); font:inherit; font-size:var(--fs-sm); line-height:1.5rem; padding:var(--s-3) var(--s-4) var(--s-1); caret-color:var(--accent-t) }
   .box textarea::placeholder { color:var(--t-3) }
   .bar { display:flex; align-items:center; gap:var(--s-1h); flex-wrap:wrap; padding:var(--s-1h) var(--pad-row) var(--pad-row) }
   .attach { position:relative }
   .attach:focus-within { outline:2px solid var(--accent-t); outline-offset:2px }
-  .proj-chip { anchor-name:--proj; min-width:0; max-width:min(28rem,100%); font:.8125rem var(--mono); white-space:nowrap }
+  .proj-chip { anchor-name:--proj; min-width:0; max-width:min(28rem,100%); font:var(--fs-xs) var(--mono); white-space:nowrap }
   .proj-chip .pc-n { min-width:0; overflow:hidden; text-overflow:ellipsis }  /* the name only; the full path is the tooltip and the aria-label */
   .proj-chip .ic-s { flex:none; color:var(--t-3) }
-  .nomodel { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:.75rem; color:var(--warn-t); animation:pop var(--d-enter) var(--eo) both }
+  .nomodel { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); color:var(--warn-t); animation:pop var(--d-enter) var(--eo) both }
   .nomodel.is-setup { color:var(--t-3) }
   .run { margin-left:auto }
   .run .ic-s { transition:translate var(--d-hover) var(--eo) }
@@ -147,31 +147,31 @@
   .drop-in { display:flex; flex-direction:column; align-items:center; gap:var(--s-3); text-align:center; animation:pop var(--d-enter) var(--eo) both }
   .drop-ic { display:grid; place-items:center; width:3.5rem; height:3.5rem; border-radius:var(--r-lg); background:var(--raised); border:1px solid var(--line); color:var(--t-2) }
   .drop-ic .ic { width:1.5rem; height:1.5rem }
-  .drop b { font-size:1.125rem; font-weight:500 }
-  .drop span { color:var(--t-3); font-size:.8125rem }
-  .appr { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-3); font-size:.75rem; color:var(--t-3) }
+  .drop b { font-size:var(--fs-md); font-weight:var(--fw-m) }
+  .drop span { color:var(--t-3); font-size:var(--fs-xs) }
+  .appr { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-3); font-size:var(--fs-xs); color:var(--t-3) }
   .appr .ic-s { color:var(--ok) }
   .appr.is-deny, .appr.is-deny .ic-s { color:var(--bad-t) }
   .foot-msg { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }  /* long status truncates instead of wrapping Run to a new line */
   .md-live>div { display:contents }  /* streamed answer: markdown renders live; the caret follows the last line */
   .grp>.acc .ai { padding:var(--s-1) 0 var(--s-1) var(--s-4) }  /* folded step ladder: its list sits indented under the header */
-  .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:.75rem var(--mono) }  /* the call and its folder, next to "Allow this?" */
+  .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }  /* the call and its folder, next to "Allow this?" */
 }
 @layer surfaces {
   .menu.chat-menu { position-anchor:--more; right:anchor(right); top:anchor(bottom); margin-top:var(--s-1h); min-width:12rem }  /* top layer, under the ⋯, end-aligned */
   .menu.mode-menu { position-anchor:--mode; right:anchor(right); top:anchor(bottom); margin-top:var(--s-1h); min-width:14rem }  /* top layer, under the chip, end-aligned */
-  .menu-note, .menu-label { margin:0; padding:var(--s-1h) var(--pad-row); font-size:.75rem; color:var(--t-3); overflow-wrap:anywhere }  /* both sit at the row text's inset */
-  .menu-label { padding-top:var(--s-2); padding-bottom:var(--s-1); font-weight:500 }  /* a group label: Local, Files, Commands */
+  .menu-note, .menu-label { margin:0; padding:var(--s-1h) var(--pad-row); font-size:var(--fs-xs); color:var(--t-3); overflow-wrap:anywhere }  /* both sit at the row text's inset */
+  .menu-label { padding-top:var(--s-2); padding-bottom:var(--s-1); font-weight:var(--fw-m) }  /* a group label: Local, Files, Commands */
   .menu.ask-menu { left:anchor(left); top:anchor(bottom); margin-top:var(--s-1); position-try-fallbacks:flip-block }  /* top layer under "Always allow" (position-anchor is set inline: one name per card) */
   .menu.proj-menu { position-anchor:--proj; left:anchor(left); bottom:anchor(top); margin-bottom:var(--s-1h); min-width:14rem }  /* top layer, above the chip */
   /* @ and / popup */
   .pop { position:absolute; left:0; right:0; bottom:calc(100% + var(--s-2)); z-index:10; max-height:min(24rem,45dvh); overflow-y:auto; padding:var(--s-1); border-radius:var(--r-lg); border:1px solid var(--line); background:var(--raised); box-shadow:0 1rem 2rem -.5rem var(--shadow); transform-origin:bottom left }  /* enters and exits via motion (Chat.tsx) */
-  .pop-i { display:flex; align-items:center; gap:var(--pad-row); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--pad-row); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .3125rem)); background:none; color:var(--t-2); font:inherit; font-size:.8125rem; text-align:left; cursor:pointer; transition:background var(--d-hover) var(--eo) }
+  .pop-i { display:flex; align-items:center; gap:var(--pad-row); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--pad-row); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .3125rem)); background:none; color:var(--t-2); font:inherit; font-size:var(--fs-sm); text-align:left; cursor:pointer; transition:background var(--d-hover) var(--eo) }
   .pop-i.is-hl { background:var(--fill-3); color:var(--t-hi) }
   .pop-i .ic-s { color:var(--t-3) }
   .pop-i.is-hl .ic-s { color:var(--t-2) }
-  .pop-l { min-width:0; flex:0 1 auto; font:.75rem var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  .pop-d { min-width:0; flex:1 1 0; margin-left:auto; text-align:right; color:var(--t-3); font-size:.75rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .pop-l { min-width:0; flex:0 1 auto; font:var(--fs-xs) var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .pop-d { min-width:0; flex:1 1 0; margin-left:auto; text-align:right; color:var(--t-3); font-size:var(--fs-xs); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 }
 @layer state {
   @media (hover: hover) { .q-row:hover { background:var(--fill) } }

@@ -28,6 +28,8 @@
           --code-bg:#1E1E1E; --code-fg:#D4D4D4;  /* code blocks read as code, not UI: VS Code Dark+ / Light+ */
           --scrim:rgba(2,10,16,.70); --shadow:rgba(0,8,14,.60);
           --eo:cubic-bezier(.22,1,.36,1);
+          --fs-xs:.75rem; --fs-sm:.875rem; --fs-md:1rem; --fs-xl:1.125rem; --fs-2xl:1.375rem;  /* type by role: 12 meta and data, 14 body and controls, 16 header and legends, 18 dialog titles, 22 page and answer titles. No 11, 13, 15 */
+          --fw-r:400; --fw-m:500; --fw-b:600; --lh-ctl:1; --lh-row:1.3; --lh-body:1.5; --lh-read:1.65;
           --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.24s; --d-flash:1.4s;  /* press and every close 100ms, menu open 150ms, dialog and switch spring 240ms; see the motion map (ui-plan 2.6) */
           --spring:linear(0, .017, .062, .124, .197, .274, .352, .428, .5, .567, .628, .683, .732, .775, .813, .845, .873, .897, .917, .933, .947, .959, .968, .976, .982, .987, .991, .994, .996, .998, .999, 1, 1);  /* damping .9, ~0 overshoot, 240ms (--d-spring): only the dialog scale and the switch knob */
           --rel:var(--d-press) ease-out;  /* a pressable's scale timing: 100ms in and out, no spring */
@@ -79,7 +81,7 @@
     *, ::before, ::after { corner-shape:squircle }
     .dot, .chat-pick::before, .unread-dot, .chip, .sw, .sw *, .glow, .meter, .spin, .wait-chip, .jump, .jump-dot, .track, .knob, ::-webkit-scrollbar-thumb { corner-shape:round }
   }
-  body { margin:0; background:var(--bg); color:var(--t); font:15px/1.5 var(--sans); -webkit-font-smoothing:antialiased }
+  body { margin:0; background:var(--bg); color:var(--t); font:var(--fs-sm)/var(--lh-body) var(--sans); -webkit-font-smoothing:antialiased }
   a { color:var(--link) }
   /* prose links are underlined; buttons and rows made from an <a> are not */
   a:where(:not(.btn, .nav-i)) { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; border-radius:var(--r-xs); transition:color var(--d-hover) var(--eo), background-color var(--d-hover) var(--eo), text-decoration-thickness var(--d-hover) var(--eo) }
@@ -95,15 +97,17 @@
   ::-webkit-scrollbar-thumb { background:var(--edge-hi); border-radius:var(--r-pill); border:3px solid transparent; background-clip:padding-box }
   ::-webkit-scrollbar-thumb:hover { background-color:var(--t-3) }
   ::-webkit-scrollbar-track { background:transparent }
-  h1 { font-size:1.125rem; font-weight:600; color:var(--t-hi) }  /* bar titles: the chat header, dialog headers */
+  h1 { font-size:var(--fs-md); font-weight:var(--fw-b); color:var(--t-hi) }  /* bar titles: the chat header 16, dialog headers 18 (.mhead), the Settings page 22 (.spage) */
+  .mhead h1 { font-size:var(--fs-xl) }
+  .spage h1 { font-size:var(--fs-2xl) }
   :where(h1) { margin:0; flex:1 }
   h1, h2, h3, h4, h5, h6, legend { text-wrap:balance }
-  :where(button, a.btn) { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:var(--h-m); padding-inline:var(--s-3); border-radius:var(--r-md); color:var(--t-2); font:500 .8125rem/1 var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
+  :where(button, a.btn) { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:var(--h-m); padding-inline:var(--s-3); border-radius:var(--r-md); color:var(--t-2); font:var(--fw-m) var(--fs-sm)/var(--lh-ctl) var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
   a.btn { color:var(--t-2) }  /* beats the global a { color:var(--link) } */
   :is(button:where(:not([class]), [class=""], .primary, .run, .rm, .arm, .btn-s, .secondary, .iconbtn, .act), a.btn):active:not(:disabled) { scale:.97 }
   button:disabled, a.btn[aria-disabled=true] { opacity:.45; cursor:not-allowed }  /* the one disabled look */
   input, textarea, select { font:inherit; color:var(--t); border:1px solid var(--line-ui); border-radius:var(--r-md); background:var(--bg) }
-  input:not([type=radio], [type=checkbox]), select { font-size:.8125rem }
+  input:not([type=radio], [type=checkbox]), select { font-size:var(--fs-sm) }
   /* field layout lives at zero specificity: any class outranks it. Fields are M 32; the textarea keeps its own height */
   :where(input, textarea, select) { padding:var(--s-1h) var(--pad-row) }
   :where(input:not([type=radio], [type=checkbox]), select) { height:var(--h-m); padding-block:0 }
@@ -154,12 +158,12 @@
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
   .ic { flex:none; width:1.125rem; height:1.125rem }
   .ic-s { width:.9375rem; height:.9375rem }
-  .tag { font:500 .6875rem/1 var(--mono); color:var(--accent-t) }
-  .muted { color:var(--t-3); font-size:.8125rem }
+  .tag { font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--accent-t) }
+  .muted { color:var(--t-3); font-size:var(--fs-xs) }
   .error { color:var(--bad); white-space:pre-wrap; overflow-wrap:anywhere }  /* provider messages: newlines kept, long URLs wrap */
   .row { display:flex; align-items:center; gap:var(--s-3); margin-top:var(--pad-row) }
-  b { font-weight:600 }  /* weights in use: 400, 500, 600 */
-  .live { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:.6875rem; color:var(--t-2) }
+  b { font-weight:var(--fw-b) }  /* weights in use: 400, 500, 600 */
+  .live { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); color:var(--t-2) }
   .dot { position:relative; flex:none; width:.375rem; height:.375rem; border-radius:50%; background:var(--edge-hi); transition:background var(--d-open) var(--eo), box-shadow var(--d-open) var(--eo) }
   .is-running .dot { background:var(--accent) }
   .is-loading .dot { background:var(--t-2); animation:blink 1s steps(1) infinite }
@@ -179,7 +183,7 @@
   .pk[aria-expanded=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }
   .pk[aria-expanded=true] .chev { transform:rotate(180deg) }
   .act { border-radius:var(--r-md) }
-  .btn-s { flex:none; min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm); font-size:.75rem }
+  .btn-s { flex:none; min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm); font-size:var(--fs-xs) }
   /* Secondary: a resting shape (--fill + 1px --edge) for standalone non-primary actions, hover a step stronger. M, or S with .btn-s.
      Action (.act) is a Secondary led by an icon in the text's color; .reset Actions stay Text (a link in a row) with only a hover fill */
   .secondary, .act:not(.reset) { background:var(--fill); border:1px solid var(--edge) }
@@ -187,8 +191,8 @@
   /* Danger text (Deny, Remove, Clear, Undo): red at rest; armed adds a tint */
   .rm, .arm { color:var(--bad-t) }
   .spane p, .spane .muted { text-wrap:pretty }
-  pre.code { position:relative; margin:var(--s-2) 0; padding:var(--pad-row) var(--s-3); overflow:auto; background:var(--code-bg); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--code-fg); font:.75rem/1.5 var(--mono) }
-  .copy { position:absolute; top:var(--s-1h); right:var(--s-1h); font-size:.6875rem; padding:0 var(--pad-row); min-height:1.5rem }
+  pre.code { position:relative; margin:var(--s-2) 0; padding:var(--pad-row) var(--s-3); overflow:auto; background:var(--code-bg); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--code-fg); font:var(--fs-xs)/var(--lh-body) var(--mono) }
+  .copy { position:absolute; top:var(--s-1h); right:var(--s-1h); font-size:var(--fs-xs); padding:0 var(--pad-row); min-height:1.5rem }
   /* ---------- layout: sidebar | chat (main, styled in chat.css) | rail ---------- */
   .app { display:flex; height:100dvh; overflow:hidden }
   .side { flex:0 0 auto; width:min(var(--side,clamp(15rem,13vw,19rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.125rem; padding:var(--s-3) var(--pad-row); background:var(--panel); border-right:1px solid var(--line2); overflow:hidden }  /* collapsing runs as a view transition (vt in App.tsx), not a width transition: the chat column isn't re-laid-out every frame */
@@ -199,19 +203,19 @@
   .side.collapsed .brand { justify-content:center }
   .mark { flex:none; width:1.875rem; height:1.875rem; border-radius:var(--r-md); background:var(--raised); border:1px solid var(--line); display:grid; place-items:center; color:var(--t-2) }
   .mark .ic { width:1rem; height:1rem }
-  .brand-name { flex:1; min-width:0; font-weight:500; font-size:.9375rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .brand-name { flex:1; min-width:0; font-weight:var(--fw-m); font-size:var(--fs-md); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .nav { display:flex; flex-direction:column; gap:.125rem; width:100% }
-  .nav-i { text-decoration:none; position:relative; display:flex; align-items:center; gap:var(--s-2); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); white-space:nowrap; border:0; border-radius:var(--r-md); background:none; color:var(--t-2); font:400 .8125rem/1.3 var(--sans); text-align:left; cursor:pointer; transition:color var(--d-hover) var(--eo) }
+  .nav-i { text-decoration:none; position:relative; display:flex; align-items:center; gap:var(--s-2); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); white-space:nowrap; border:0; border-radius:var(--r-md); background:none; color:var(--t-2); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left; cursor:pointer; transition:color var(--d-hover) var(--eo) }
   .nav-i > .ic { color:var(--t-3) }
   .side.collapsed .nav-i { width:2.75rem; padding:0; justify-content:center }
   .nav-new { color:var(--t-hi) }
   .nav-l { flex:none }
   .nav-search { cursor:text }
-  .nav-search input { flex:1; min-width:0; height:var(--h-m); padding:0; border:0; outline:0; background:none; color:var(--t); font-size:.8125rem; caret-color:var(--accent-t) }
+  .nav-search input { flex:1; min-width:0; height:var(--h-m); padding:0; border:0; outline:0; background:none; color:var(--t); font-size:var(--fs-sm); caret-color:var(--accent-t) }
   .nav-search input::placeholder { color:var(--t-2) }
   .nav-search input::-webkit-search-cancel-button { display:none }
-  .empty kbd { font:.75rem var(--mono); color:var(--t-2) }  /* key hints: plain mono, no cap */
-  .nav-search kbd { flex:none; font:.6875rem/1 var(--mono); color:var(--t-3) }  /* plain muted text, no key cap */
+  .empty kbd { font:var(--fs-xs) var(--mono); color:var(--t-2) }  /* key hints: plain mono, no cap */
+  .nav-search kbd { flex:none; font:var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--t-3) }  /* plain muted text, no key cap */
   .sec { width:100% }
   .sec-chev { flex:none; width:.875rem; height:.875rem; color:var(--t-3); transition:transform var(--d-open) var(--eo) }
   .sec:not(.is-open) .sec-chev { transform:rotate(-90deg) }
@@ -221,41 +225,41 @@
   /* project groups: header in sans, its chats indented under it */
   .pg-h { position:relative; display:flex; align-items:center; gap:.125rem; margin-top:var(--s-2) }
   .pg-t::after { content:''; position:absolute; inset:0; border-radius:var(--r-md) }  /* the whole row toggles, the + (above it) and the chevron included */
-  .pg-t { display:flex; align-items:center; gap:var(--s-2); flex:1; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); border-radius:var(--r-md); color:var(--t); font:400 .8125rem/1.3 var(--sans); text-align:left; white-space:nowrap; cursor:pointer }
+  .pg-t { display:flex; align-items:center; gap:var(--s-2); flex:1; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); border-radius:var(--r-md); color:var(--t); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left; white-space:nowrap; cursor:pointer }
   .pg-ic { flex:none; width:1.125rem; height:1.125rem; color:var(--t-3) }  /* 18 like the nav icons: project names start at the nav labels (x 44) */
   .pg-n { min-width:0; overflow:hidden; text-overflow:ellipsis }
-  .pg-c { flex:none; font:.6875rem/1 var(--mono); color:var(--t-3) }
+  .pg-c { flex:none; font:var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--t-3) }
   .pg-h > .sec-chev { margin-right:var(--s-2); pointer-events:none }  /* row order: name, count, +, chevron */
   .pg-new { position:relative; z-index:1 }
   .pg-list { margin:.125rem 0 var(--s-1h) var(--s-8); padding-left:.125rem }  /* the second text edge: chat titles start at x 52 */
   /* the + and the chevron show on hover or keyboard focus, always on touch */
   .pg-new, .pg-h > .sec-chev { opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel), transform var(--d-open) var(--eo) }
   .pg-h:is(:hover, :has(:focus-visible)) :is(.pg-new, .sec-chev) { opacity:1 }
-  .label { display:flex; align-items:center; gap:var(--s-1h); width:100%; min-height:var(--h-m); margin-top:var(--s-3); padding:0 var(--s-2); border-radius:var(--r-md); color:var(--t-3); font:500 .75rem/1 var(--sans); white-space:nowrap; cursor:pointer; transition:color var(--d-hover) var(--eo) }
-  .side-empty { margin:0; padding:var(--s-1) var(--pad-row); font-size:.8125rem; color:var(--t-3) }
+  .label { display:flex; align-items:center; gap:var(--s-1h); width:100%; min-height:var(--h-m); margin-top:var(--s-3); padding:0 var(--s-2); border-radius:var(--r-md); color:var(--t-3); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); white-space:nowrap; cursor:pointer; transition:color var(--d-hover) var(--eo) }
+  .side-empty { margin:0; padding:var(--s-1) var(--pad-row); font-size:var(--fs-sm); color:var(--t-3) }
   .chat { position:relative; display:flex; align-items:center; gap:var(--s-2); min-width:0; min-height:var(--h-m); padding:0 var(--s-1) 0 var(--s-2); border-radius:var(--r-md); transition:background var(--d-hover) var(--eo) }
   .chat.is-active { background:var(--fill-2) }  /* its bar is shared with .settings.is-active above */
   .chat.is-active .chat-title { color:var(--t-hi) }
-  .chat-pick { flex:1; align-self:stretch; display:flex; align-items:center; gap:var(--s-2); min-width:0; min-height:0; padding:0; border-radius:var(--r-md); color:var(--t-2); font:400 .8125rem/1.3 var(--sans); text-align:left }
+  .chat-pick { flex:1; align-self:stretch; display:flex; align-items:center; gap:var(--s-2); min-width:0; min-height:0; padding:0; border-radius:var(--r-md); color:var(--t-2); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left }
   /* the LED and the unread dot sit in the gutter left of the row (inside the group's indent), so titles always start at the same x */
   .chat-pick > .unread-dot, .chat.is-wait .chat-pick::before { position:absolute; left:calc(var(--s-2) * -1); top:50%; margin-top:-.1875rem; width:.375rem; height:.375rem; border-radius:50% }
   .chat.is-wait .chat-pick::before { content:''; background:var(--accent) }  /* the live LED */
   .chat.is-wait .unread-dot { display:none }
   .unread-dot { background:var(--t-hi) }
-  .chat:has(.unread-dot) .chat-title { font-weight:500; color:var(--t-hi) }  /* unread: the dot plus a heavier title */
+  .chat:has(.unread-dot) .chat-title { font-weight:var(--fw-m); color:var(--t-hi) }  /* unread: the dot plus a heavier title */
   .chat mark { padding:0 .0625rem; border-radius:var(--r-xs); background:var(--fill-3); color:var(--t-hi) }
   .chat-title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color var(--d-hover) var(--eo) }
-  .chat-meta { flex:none; max-width:50%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:.75rem/1.3 var(--sans); color:var(--t-3) }  /* state only: answering, queued, draft, pinned */
+  .chat-meta { flex:none; max-width:50%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs)/var(--lh-row) var(--sans); color:var(--t-3) }  /* state only: answering, queued, draft, pinned */
   .chat-meta:empty { display:none }
   .chat-more { position:absolute; right:.25rem; top:50%; margin-top:-.875rem; opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
   .chat:is(:hover, :has(:focus-visible), .is-menu) .chat-more { opacity:1 }
   /* the ⋯ overlays the row end: the title and meta fade under it, so nothing reflows */
   .chat:is(:hover, :has(:focus-visible), .is-menu) :is(.chat-title, .chat-meta) { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) }
   .chat.is-menu .chat-more { color:var(--t-hi) }
-  .chat-rename { flex:1; height:var(--h-m); margin-right:var(--s-1); padding:0 var(--s-2); font-size:.8125rem }
+  .chat-rename { flex:1; height:var(--h-m); margin-right:var(--s-1); padding:0 var(--s-2); font-size:var(--fs-sm) }
   .model { position:relative; overflow:hidden; display:flex; align-items:center; gap:var(--pad-row); min-width:0; min-height:2.5rem; padding:var(--s-1) var(--s-1) var(--s-1) var(--pad-row); border-radius:var(--r-md); transition:background var(--d-hover) var(--eo) }
   .model.is-running { background:color-mix(in srgb,var(--accent) 5%,transparent) }
-  .model-name { flex:1; min-width:0; font:500 .8125rem/1.3 var(--mono); color:var(--t-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color var(--d-hover) var(--eo) }
+  .model-name { flex:1; min-width:0; font:var(--fw-m) var(--fs-xs)/var(--lh-row) var(--mono); color:var(--t-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color var(--d-hover) var(--eo) }
   .is-running .model-name { color:var(--t-hi) }
   /* every Stop button (models, search engine, dev servers, the composer): --bad-t on a 12% red tint, sizes stay per button */
   button.stop:not(.btn-ic) { background:var(--bad-s); color:var(--bad-t) }
@@ -270,24 +274,24 @@
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--panel); border-left:1px solid var(--line2); overflow-y:auto; overflow-x:hidden }
   .card { min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; transition:border-color var(--d-hover) var(--eo) }
   .card:not([data-seen]) { animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms) }  /* once per card: RightPanel marks it seen when the rise ends, because [hidden] (display:none) restarts a running-or-finished animation on every tab visit */
-  .card-h { display:flex; align-items:center; gap:var(--s-2); min-height:var(--h-m); padding:0 var(--s-3); font:500 .75rem/1 var(--sans); color:var(--t-3) }  /* Row 32 */
+  .card-h { display:flex; align-items:center; gap:var(--s-2); min-height:var(--h-m); padding:0 var(--s-3); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); color:var(--t-3) }  /* Row 32 */
   .card-h .iconbtn { margin-right:calc(var(--s-2) * -1) }
   .card-h .ic { width:.875rem; height:.875rem; color:var(--t-2) }
-  .vempty { margin:0; padding:0 var(--s-3) var(--s-4); color:var(--t-3); font-size:.8125rem; text-wrap:pretty }
+  .vempty { margin:0; padding:0 var(--s-3) var(--s-4); color:var(--t-3); font-size:var(--fs-sm); text-wrap:pretty }
   .bempty { display:flex; align-items:center; gap:var(--s-3); padding:var(--s-1) var(--s-3) var(--s-4) }
   .ring { flex:none; width:2.5rem; height:2.5rem; border-radius:var(--r-lg); border:1px dashed var(--line-ui); display:grid; place-items:center; color:var(--t-3) }
-  .bempty b { display:block; font-size:.8125rem; font-weight:500; color:var(--t) }
-  .bempty span { font-size:.75rem; color:var(--t-3) }
+  .bempty b { display:block; font-size:var(--fs-sm); font-weight:var(--fw-m); color:var(--t) }
+  .bempty span { font-size:var(--fs-xs); color:var(--t-3) }
   .bframe { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); border:1px solid var(--edge); overflow:hidden; background:var(--bg); animation:pop var(--d-enter) var(--eo) both }
-  .urlbar { display:flex; align-items:center; gap:var(--s-2); min-width:0; padding:var(--s-2) var(--pad-row); border-bottom:1px solid var(--line2); font:.75rem var(--mono); color:var(--t-2) }
+  .urlbar { display:flex; align-items:center; gap:var(--s-2); min-width:0; padding:var(--s-2) var(--pad-row); border-bottom:1px solid var(--line2); font:var(--fs-xs) var(--mono); color:var(--t-2) }
   .urlbar .ic { width:.75rem; height:.75rem; color:var(--ok) }
   .urlbar a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--link-hi) }
   img.shot { display:block; width:100%; cursor:zoom-in }
-  .term { height:clamp(10rem,24dvh,18rem); margin:0 var(--pad-row) var(--pad-row); padding:var(--pad-row) var(--s-3); overflow-y:auto; overflow-x:hidden; white-space:pre-wrap; overflow-wrap:anywhere; border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); border:1px solid var(--line3); background:var(--sunken); font:.75rem/1.65 var(--mono); color:var(--t-2) }
+  .term { height:clamp(10rem,24dvh,18rem); margin:0 var(--pad-row) var(--pad-row); padding:var(--pad-row) var(--s-3); overflow-y:auto; overflow-x:hidden; white-space:pre-wrap; overflow-wrap:anywhere; border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); border:1px solid var(--line3); background:var(--sunken); font:var(--fs-xs)/var(--lh-read) var(--mono); color:var(--t-2) }
   .term .err { color:var(--bad-t) }
   .term .warn { color:var(--warn-t) }
   .files { padding:0 var(--s-1) var(--s-1) }
-  .file { display:flex; align-items:center; gap:var(--s-2); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); border:0; border-radius:var(--r-md); background:none; color:var(--t-2); font:.8125rem var(--mono); text-align:left; cursor:pointer; transition:color var(--d-hover) var(--eo) }
+  .file { display:flex; align-items:center; gap:var(--s-2); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); border:0; border-radius:var(--r-md); background:none; color:var(--t-2); font:var(--fs-xs) var(--mono); text-align:left; cursor:pointer; transition:color var(--d-hover) var(--eo) }
   .frow { position:relative; display:flex; align-items:center; gap:var(--s-2) }
   .frow > :is(.n-add, .n-del):last-child { margin-right:var(--s-2) }  /* Run tab rows have no action after the counts */
   .is-open > .frow .file { color:var(--t-hi) }
@@ -295,27 +299,27 @@
   .is-open > .frow .chev { transform:rotate(180deg) }
   .file .ic { color:var(--t-3) }
   .file-n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  .file-d { color:var(--t-3); font-size:.75rem }  /* the folder after the name, like a changes list */
+  .file-d { color:var(--t-3); font-size:var(--fs-xs) }  /* the folder after the name, like a changes list */
   .fset { min-width:0; margin:var(--s-6) 0 0; padding:0; border:0 }
-  .fset legend { padding:0 0 var(--s-2); font-size:1.125rem; font-weight:600; color:var(--t-hi) }
+  .fset legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-b); color:var(--t-hi) }
   .fset > .muted + textarea { margin-top:var(--s-2) }
   .item { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); padding:var(--s-3) 0; border-top:1px solid var(--line) }
   legend + .item, legend + .grid2 { border-top:0 }
-  .item .muted { font-size:.75rem }
-  :is(.item, .nf) b { font-size:.8125rem; font-weight:500 }
+  .item .muted { font-size:var(--fs-xs) }
+  :is(.item, .nf) b { font-size:var(--fs-sm); font-weight:var(--fw-m) }
   .ctl { display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-2); max-width:50% }
   .ctl input[type=number] { width:110px; flex:none }
   .error:empty { display:none }
   .reset { margin:calc(var(--s-1) * -1) 0 calc(var(--s-1) * -1) var(--s-1) }  /* Text S in a title line: the 28px box overhangs the line instead of growing it */
   .shot-btn { display:block; width:100%; padding:0; border-radius:0 }
   .field { margin-top:var(--s-3) }
-  .rule-path { flex:1; min-width:0; overflow-wrap:anywhere; font-size:.8125rem; font-weight:500 }  /* paths take .mono; "All projects" is prose */
+  .rule-path { flex:1; min-width:0; overflow-wrap:anywhere; font-size:var(--fs-sm); font-weight:var(--fw-m) }  /* paths take .mono; "All projects" is prose */
   .rules { margin-top:var(--s-1h) }
   .rule { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); transition:background var(--d-hover) var(--eo) }
-  .rule code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.8125rem; color:var(--t-2) }
+  .rule code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-xs); color:var(--t-2) }
   .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--s-1h) }
   /* pill padding: each end gives the round corner its room (--edge on the child at that end): the label gets radius * (1 - pi/4), the trailing button is pulled in to sit concentric with the end. --pill = half the height */
-  .chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + var(--h-s) / 2); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--fill); color:var(--t-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:.75rem }
+  .chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + var(--h-s) / 2); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--fill); color:var(--t-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:var(--fs-xs) }
   .chip > :first-child { --edge:calc(var(--r) * (1 - pi / 4) * var(--r) / var(--pill) + .25rem); margin-inline-start:var(--edge) }
   .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
   .chip button { min-width:var(--h-s); min-height:var(--h-s) }
@@ -326,14 +330,14 @@
   .sw i { position:absolute; top:2px; left:2px; width:16px; height:16px; box-sizing:border-box; border:1px solid var(--edge); border-radius:50%; pointer-events:none; background:var(--t-hi); translate:calc(var(--p) * 16px) 0; transition:translate var(--d-spring) var(--spring), background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] i { background:var(--on-accent) }
   :root[data-theme="light"] .sw:not([aria-checked=true]) i { background:var(--raised) }  /* light: --t-hi is near-black, and a dark knob on the grey track reads as "on" */
-  .sw-l { display:inline-flex; align-items:center; gap:var(--s-2); min-height:var(--h-s); font:500 .8125rem var(--sans); color:var(--t-2); cursor:pointer }
+  .sw-l { display:inline-flex; align-items:center; gap:var(--s-2); min-height:var(--h-s); font:var(--fw-m) var(--fs-sm) var(--sans); color:var(--t-2); cursor:pointer }
   .list { display:flex; flex-direction:column }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--s-3) var(--s-5); padding:var(--s-3) 0; border-top:1px solid var(--line) }
   @media (max-width:40rem) { .grid2 { grid-template-columns:1fr } }
   .nf { display:flex; flex-direction:column; gap:var(--s-1); min-width:0 }
   .nf input { flex:none; width:100%; max-width:10rem }
-  .nf .muted { font-size:.75rem }
-  .ctl [role=status] { max-width:100%; font-size:.75rem; text-align:right; overflow-wrap:anywhere }
+  .nf .muted { font-size:var(--fs-xs) }
+  .ctl [role=status] { max-width:100%; font-size:var(--fs-xs); text-align:right; overflow-wrap:anywhere }
   /* settings page: the left nav and the page, in the chat column; at <=40em the nav is a select */
   /* nav and page are one block centered on the window, not on this column (100vw - 100% is the sidebar). --sw: its width, up to 1000px, narrowing to 720px to stay centered;
      --sx: its left offset in this column, never under the page margin (a window too narrow to center on starts the block there). The header's content lines up with it */
@@ -349,7 +353,7 @@
   .sfind .ic-s { position:absolute; left:var(--pad-row); color:var(--t-3); pointer-events:none }
   .sfind input { padding-left:var(--s-8) }
   .opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:var(--s-1h); white-space:normal; cursor:pointer }
-  .opt-pg { font-size:.75rem; color:var(--t-3) }
+  .opt-pg { font-size:var(--fs-xs); color:var(--t-3) }
   .flash { animation:flash var(--d-flash) var(--eo) }
   .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) var(--s-12) }
   .spane-in { max-width:46rem; margin-inline:auto }
@@ -362,35 +366,35 @@
   .ctl > input:not([type=checkbox]) { flex:none; width:14rem; max-width:100% }
   .is-lan { --cols:minmax(0,1fr) 11rem }
   .is-remote { --cols:minmax(0,1fr) 8.5rem 7.5rem 1.75rem }  /* the id gets the room; "Key missing" may wrap in its cell */
-  .test-out { padding:var(--s-1) 0 var(--s-2); font-size:.8125rem; text-align:left }
+  .test-out { padding:var(--s-1) 0 var(--s-2); font-size:var(--fs-xs); text-align:left }
   .mhdr, .mrow { display:grid; grid-template-columns:var(--cols); align-items:center; gap:var(--s-1h) var(--s-3) }
-  .mhdr { padding:var(--s-1) 0; font:500 .75rem var(--mono); color:var(--t-3) }
+  .mhdr { padding:var(--s-1) 0; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
   .mhdr > :first-child { padding-left:calc(var(--s-4) + var(--s-3)) }
   .mrow { padding:var(--s-2) 0; border-top:1px solid var(--line) }
-  .mcell { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-2); min-width:0; font-size:.8125rem }
+  .mcell { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-2); min-width:0; font-size:var(--fs-sm) }
   .mmodel { gap:var(--s-3) }
   .mmodel > label { flex:1; min-width:0; overflow-wrap:anywhere }
   .mlab { display:none }
   .mcell input[type=number] { flex:none; width:8.5rem }
-  .mrow-n { grid-column:1/-1; padding-left:calc(var(--s-4) + var(--s-3)); font-size:.75rem }
+  .mrow-n { grid-column:1/-1; padding-left:calc(var(--s-4) + var(--s-3)); font-size:var(--fs-xs) }
   @media (max-width:40em) {
     .mhdr { display:none }
     .mrow { grid-template-columns:minmax(0,1fr) auto }  /* the model and its remove button on the first line, the other cells below */
     .mrow > * { grid-column:1/-1 }
     .mrow > .mmodel { grid-column:1 } .mrow > .mact { grid-column:2; grid-row:1 }
     .mcell.is-empty { display:none }
-    .mlab { display:inline; font:500 .75rem var(--mono); color:var(--t-3) }
+    .mlab { display:inline; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
   }
   .addm { display:flex; flex-wrap:wrap; gap:var(--s-2); margin-top:var(--s-3) }
   .addm input:not([type=number]) { flex:1 1 12rem }
   .addm select { max-width:none }
-  .ttab { width:100%; border-collapse:collapse; font-size:.8125rem }
-  .ttab th, .ttab td { padding:var(--s-2) var(--s-3) var(--s-2) 0; text-align:left; font-weight:400; border-top:1px solid var(--line) }
-  .ttab thead th { border-top:0; font:500 .75rem var(--mono); color:var(--t-3) }
-  .ttab td, .ttab tbody th { font-family:var(--mono); font-weight:500; font-variant-numeric:tabular-nums }
+  .ttab { width:100%; border-collapse:collapse; font-size:var(--fs-xs) }
+  .ttab th, .ttab td { padding:var(--s-2) var(--s-3) var(--s-2) 0; text-align:left; font-weight:var(--fw-r); border-top:1px solid var(--line) }
+  .ttab thead th { border-top:0; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
+  .ttab td, .ttab tbody th { font-family:var(--mono); font-weight:var(--fw-m); font-variant-numeric:tabular-nums }
   .tune { padding:var(--s-3) 0; border-top:1px solid var(--line) }
   .paths { display:flex; flex-direction:column; gap:.125rem; margin-top:var(--s-5); padding-top:var(--s-3); border-top:1px solid var(--line) }
-  .paths .muted { font-size:.75rem; overflow-wrap:anywhere }
+  .paths .muted { font-size:var(--fs-xs); overflow-wrap:anywhere }
   .test-out:empty { display:none }
   .test-out, .spane .error { overflow:clip; transition:height var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
   @starting-style { .test-out, .spane .error { height:0; opacity:0 } }
@@ -400,7 +404,7 @@
   .resizer{position:relative;z-index:6;flex:none;width:.5rem;margin:0 calc(var(--s-2) * -1) 0 0;padding:0;border:0;background:none;cursor:col-resize;touch-action:none}  /* sits right of the border, off the scrollbars on its left (sidebar, chat) */
   .resizer::after{content:'';position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:transparent;transition:background var(--d-hover) var(--eo) var(--d-press)}
   /* four states: rest = the panel's border only; hover = a 2px line after 100ms (neutral: the accent is the focus ring's); drag = a stronger line + the live width; focus-visible = the line is the ring */
-  .resizer.is-drag::before{content:attr(data-w);position:absolute;top:50%;translate:0 -50%;left:var(--s-2);padding:.125rem var(--s-1h);border:1px solid var(--line);border-radius:var(--r-xs);background:var(--raised);font:500 .75rem var(--mono);color:var(--t-hi);pointer-events:none}
+  .resizer.is-drag::before{content:attr(data-w);position:absolute;top:50%;translate:0 -50%;left:var(--s-2);padding:.125rem var(--s-1h);border:1px solid var(--line);border-radius:var(--r-xs);background:var(--raised);font:var(--fw-m) var(--fs-xs) var(--mono);color:var(--t-hi);pointer-events:none}
   .resizer:focus-visible{outline:0}
   .top-menu, .top-act { display:none }
   @media (max-width:68em) {
@@ -429,7 +433,7 @@
   }
   /* right panel: tabs, meters, key-value rows */
   .tabs { display:flex; gap:var(--s-1); padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
-  .tab { flex:1; justify-content:center; min-height:var(--h-m); font-size:.75rem; padding:0 var(--s-2); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
+  .tab { flex:1; justify-content:center; min-height:var(--h-m); font-size:var(--fs-xs); padding:0 var(--s-2); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
   .tab[aria-selected=true], .tab[aria-pressed=true] { color:var(--t-hi) }
   .tab { position:relative }
   .tab-hl { position:absolute; inset:0; border-radius:inherit; background:var(--raised) }  /* the selected tab's slide-along background (motion layoutId, motion.tsx) */
@@ -440,34 +444,34 @@
   .ctx.is-bad { --c:var(--bad) }
   .meter { display:flex; height:.5rem; margin:var(--s-1) var(--s-3) var(--s-2); overflow:hidden; border-radius:var(--r-pill); background:var(--sunken); border:1px solid var(--line3) }
   .meter i { display:block; height:100%; background:var(--c,var(--accent)); box-shadow:inset -1px 0 var(--surface) }
-  .kv { display:flex; justify-content:space-between; gap:var(--s-3); padding:var(--s-1) var(--s-3); font:.75rem var(--sans); color:var(--t-3); font-variant-numeric:tabular-nums }
-  .kv b { font:400 .75rem var(--mono); color:var(--t) }
-  .legend { list-style:none; margin:0; padding:var(--s-1) var(--s-3); display:grid; gap:.125rem; font:.75rem var(--mono); color:var(--t-2) }
+  .kv { display:flex; justify-content:space-between; gap:var(--s-3); padding:var(--s-1) var(--s-3); font:var(--fs-xs) var(--sans); color:var(--t-3); font-variant-numeric:tabular-nums }
+  .kv b { font:var(--fw-r) var(--fs-xs) var(--mono); color:var(--t) }
+  .legend { list-style:none; margin:0; padding:var(--s-1) var(--s-3); display:grid; gap:.125rem; font:var(--fs-xs) var(--mono); color:var(--t-2) }
   .legend li { display:flex; align-items:center; gap:var(--s-2) }
   .legend i { flex:none; width:.625rem; height:.625rem; border-radius:var(--r-xs); background:var(--c) }
-  .legend b { margin-left:auto; font-weight:500; color:var(--t-hi) }
-  .rp-note { margin:0; padding:.125rem var(--s-3) var(--s-3); font-size:.75rem; color:var(--t-3) }
+  .legend b { margin-left:auto; font-weight:var(--fw-m); color:var(--t-hi) }
+  .rp-note { margin:0; padding:.125rem var(--s-3) var(--s-3); font-size:var(--fs-xs); color:var(--t-3) }
   .rp-warn { color:var(--warn-t) }
   .rp-bad { color:var(--bad-t) }
-  .rp-list { list-style:none; margin:0; padding:0 var(--s-3) var(--s-3); display:grid; gap:var(--s-1h); font:.75rem/1.4 var(--mono); overflow-wrap:anywhere }
+  .rp-list { list-style:none; margin:0; padding:0 var(--s-3) var(--s-3); display:grid; gap:var(--s-1h); font:var(--fs-xs)/1.4 var(--mono); overflow-wrap:anywhere }
 }
 @layer surfaces {
   .menu { position:fixed; inset:auto; margin:0; color:var(--t); z-index:70; min-width:13rem; padding:var(--s-1); background:var(--raised); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 1rem 2rem -.5rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
   .menu:not(:popover-open) { opacity:0; scale:.97 }
   .menu:popover-open { transition:opacity var(--d-menu) var(--eo), scale var(--d-menu) var(--eo), display var(--d-menu) allow-discrete, overlay var(--d-menu) allow-discrete }
   @starting-style { .menu:popover-open { opacity:0; scale:.97 } }
-  .cm-i { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); width:100%; min-height:2rem; padding:0 var(--pad-row); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .3125rem)); background:none; color:var(--t-2); font:inherit; font-size:.8125rem; text-align:left; white-space:nowrap; cursor:pointer }
+  .cm-i { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); width:100%; min-height:2rem; padding:0 var(--pad-row); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .3125rem)); background:none; color:var(--t-2); font:inherit; font-size:var(--fs-sm); text-align:left; white-space:nowrap; cursor:pointer }
   .cm-i.is-bad { color:var(--bad) }  /* danger: red text, no fill (it keeps the red on hover and focus, state layer) */
   .cm-i[aria-checked=true] { color:var(--t-hi) }
   .cm-i .live { font-size:inherit; color:inherit }  /* an LED + name in a menu row reads as the row's text */
-  .cm-ok, .cm-bad { font-size:.75rem }  /* the trailing status word: Start / Stop */
+  .cm-ok, .cm-bad { font-size:var(--fs-xs) }  /* the trailing status word: Start / Stop */
   .cm-ok { color:var(--ok) }
   .cm-bad { color:var(--bad) }
-  .cm-i kbd { font:.6875rem var(--mono); color:var(--t-3) }
+  .cm-i kbd { font:var(--fs-xs) var(--mono); color:var(--t-3) }
   .cm-i .ic { flex:none; width:1rem; height:1rem; color:var(--t-2) }  /* the trailing check */
-  .cm-i .mono { font:.75rem var(--mono) }  /* model ids and paths */
+  .cm-i .mono { font:var(--fs-xs) var(--mono) }  /* model ids and paths */
   .cm-sep { height:1px; margin:var(--s-1) calc(var(--s-1) * -1); border:0; background:var(--line) }  /* bleeds to the panel's edge */
-  .cm-i small { color:var(--t-3); font-size:.75rem }
+  .cm-i small { color:var(--t-3); font-size:var(--fs-xs) }
   /* ---------- dialogs (settings, preview, lightbox) ---------- */
   dialog.modal { padding:0; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel); color:inherit; width:min(800px,92dvw); max-width:none; max-height:88dvh; box-shadow:0 2rem 4rem -1rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
   dialog.modal:not([open]) { opacity:0; scale:.97 }
@@ -492,16 +496,16 @@
   dialog.lightbox::backdrop { background:var(--scrim) }
   .lightbox img { display:block; max-width:90dvw; max-height:90dvh; border-radius:var(--r-md) }
   .lb-x { position:fixed; top:var(--s-4); right:var(--s-4); width:2.75rem; height:2.75rem; border-radius:var(--r-pill); background:color-mix(in oklch, var(--bg) 70%, transparent); border:1px solid var(--edge); color:var(--t-hi) }  /* a disc with an edge, so it reads on any image */
-  .lb-cap { margin:0; font:.75rem var(--mono); color:var(--t-2) }
+  .lb-cap { margin:0; font:var(--fs-xs) var(--mono); color:var(--t-2) }
   dialog.preview { width:min(1100px,92dvw); height:88dvh }
-  .mhead h1.path { font:500 .8125rem var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:rtl; text-align:left }  /* a path: rtl clips the folder's start and keeps the name */
+  .mhead h1.path { font:var(--fw-m) var(--fs-xs) var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:rtl; text-align:left }  /* a path: rtl clips the folder's start and keeps the name */
   .mhead h1.path .dim { color:var(--t-3) }
   .vsep { flex:none; width:1px; height:1rem; background:var(--line) }
   .pvbody { flex:1; min-height:0; overflow:auto; padding:var(--s-4) }
   .pvbody pre.code { margin:0; white-space:pre-wrap }
   .pvbody img { display:block; margin:auto; max-width:100%; max-height:100% }
   .pvbody iframe { width:100%; height:100%; border:1px solid var(--line); border-radius:var(--r-md); background:#fff }
-  #tip { position:fixed; inset:auto; position-area:top; position-try-fallbacks:flip-block; margin:var(--s-1h) 0; width:max-content; max-width:18rem; padding:var(--s-1) var(--s-2); overflow:visible; pointer-events:none; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--raised); color:var(--t); font:400 .75rem/1.35 var(--sans); box-shadow:0 .5rem 1rem -.5rem var(--shadow);
+  #tip { position:fixed; inset:auto; position-area:top; position-try-fallbacks:flip-block; margin:var(--s-1h) 0; width:max-content; max-width:18rem; padding:var(--s-1) var(--s-2); overflow:visible; pointer-events:none; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--raised); color:var(--t); font:var(--fw-r) var(--fs-xs)/1.35 var(--sans); box-shadow:0 .5rem 1rem -.5rem var(--shadow);
     transition:opacity var(--d-hover) var(--eo), translate var(--d-hover) var(--eo), display var(--d-hover) allow-discrete, overlay var(--d-hover) allow-discrete }
   #tip:not(:popover-open) { opacity:0; translate:0 2px }
   @starting-style { #tip:popover-open { opacity:0; translate:0 2px } }
