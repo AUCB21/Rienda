@@ -33,7 +33,7 @@ const cells = (l: string) => {
   return out.map(c => inlineNoBr(c.trim()));
 };
 const table = (head: string[], rows: string[][]) =>
-  `<div class="mtable-wrap"><table class="panel mtable"><thead><tr>${head.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  `<div class="mtable-wrap" role="region" aria-label="Table" tabindex="0"><table class="panel mtable"><thead><tr>${head.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 // block pass over one text part: tables, quotes and hr become block HTML; everything else goes through inline() with <br>
 const text = (t: string) => {
   const lines = t.split("\n");

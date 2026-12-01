@@ -552,6 +552,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
   panel's border only; hover = a 2px `--line-ui` line after 100ms; drag = a `--t-3` line and a live width readout (12 mono, px);
   focus-visible = the line turns the ring colour (`--ring`), ← → move 16px, Home (or a double-click) resets to the default width.
   Under `pointer: coarse` the hit area is 44 wide (`--h-row`), laid over the chat's edge, not the sidebar's buttons; the line stays 2px. Edges that scroll fade 24px (`.side-mid`, `.rail`, `.pop`; code blocks 16px sideways).
+- A scroller that holds text (the model terminal, a wide answer table) is a labelled `role=region` with `tabindex=0`, so the keyboard can scroll it (axe: `scrollable-region-focusable`).
 - **Settings** replaces the chat column at `#settings/<page>`; the rail is hidden there (kept mounted, so the chat's scroll and
   live state survive). The nav starts at the page margin, next to the app sidebar; the page is at most 44rem wide and centered on the window (not the pane),
   starting right beside the nav when the window is too narrow for that. **Back to chat** (a size-s Text button beside the 20/600 title, hairlined below) returns to the open chat (history Back, or home if Settings was opened by a

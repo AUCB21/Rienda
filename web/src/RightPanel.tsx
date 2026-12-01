@@ -64,7 +64,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, project,
           <span className="live push-end"><span className={termDot}><span className="dot" /></span>{termState}</span>
           <IconButton label="Clear terminal" onClick={() => term.current!.innerHTML = ""}><Trash className="ic-s" /></IconButton>
         </div>
-        <pre className="code io inset term" ref={term} />
+        <pre className="code io inset term" ref={term} role="region" aria-label="Model terminal output" tabIndex={0} />
       </section>}
 
       <section className="panel">
