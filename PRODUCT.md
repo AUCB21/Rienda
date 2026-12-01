@@ -405,8 +405,8 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
   focus-visible = the line turns the ring colour (`--ring`), ← → move 16px, Home (or a double-click) resets to the default width.
   Under `pointer: coarse` the hit area is 24px wide; the line stays 2px. Edges that scroll fade 24px (`.side-mid`, `.rail`, `.pop`; code blocks 16px sideways).
 - **Settings** replaces the chat column at `#settings/<page>`; the rail is hidden there (kept mounted, so the chat's scroll and
-  live state survive). Nav and page start at the page margin, next to the app sidebar; the page is at most 44rem wide, so a wide
-  window keeps its spare room on the right. **Back to chat** returns to the open chat (history Back, or home if Settings was opened by a
+  live state survive). The nav starts at the page margin, next to the app sidebar; the page is at most 44rem wide and centered in the space
+  beside the nav. **Back to chat** returns to the open chat (history Back, or home if Settings was opened by a
   reload). Esc does the same unless it belongs to a field, dialog or menu. **Search settings** (`settings/Find.tsx`) is a field above
   the page list; picking a result opens its page, scrolls to the row, focuses its control and flashes it.
 - `NARROW` (≤68em): the rail is a right drawer and the sidebar starts collapsed. `PHONE` (≤40em): the sidebar is a left drawer,
