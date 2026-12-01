@@ -47,8 +47,7 @@
   @property --fade-e { syntax:"<length>"; inherits:false; initial-value:0px }
   @keyframes fade-y { 0% { --fade-s:0px; --fade-e:24px } 10%, 90% { --fade-s:24px; --fade-e:24px } 100% { --fade-s:24px; --fade-e:0px } }
   @keyframes fade-x { 0% { --fade-s:0px; --fade-e:16px } 10%, 90% { --fade-s:16px; --fade-e:16px } 100% { --fade-s:16px; --fade-e:0px } }
-  @keyframes swt-in { from { opacity:0; filter:blur(2px) } }
-  @keyframes swt-out { to { opacity:0; filter:blur(2px) } }
+  @keyframes swt-out { to { opacity:0 } }
   /* light: the same tokens on the pale end of the ramp; --panel sits below --bg on purpose (sidebars under the canvas); fills and the -t text colors darken instead of lighten so they read on white */
   :root[data-theme="light"] { color-scheme:light;
           --bg:#F4F6F8; --panel:#E6E9ED; --surface:#FBFCFD; --raised:#FFFFFF; --sunken:#E8EBEF;
@@ -132,15 +131,15 @@
     .side-mid, .rail, .pop { mask-image:linear-gradient(to bottom, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-y linear both; animation-timeline:scroll(self y) }
     pre.code { mask-image:linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-x linear both; animation-timeline:scroll(self x) }
   }
-  /* icon swaps (IconSwap in ui.tsx): two icons stacked in one box; the one not shown fades out with scale and blur (blur only here, <= 4px). Reduced motion: the transition kill switch makes it a plain swap */
+  /* icon swaps (IconSwap in ui.tsx): two icons stacked in one box; the one not shown fades out (opacity only). Reduced motion: the transition kill switch makes it a plain swap */
   .swap { display:inline-grid; place-items:center }
-  .swap > * { grid-area:1 / 1; display:grid; transition:opacity var(--d-open) var(--eo), scale var(--d-open) var(--eo), filter var(--d-open) var(--eo) }
-  .swap[data-on=false] > :last-child, .swap[data-on=true] > :first-child { opacity:0; scale:.8; filter:blur(4px) }
-  /* label swaps (SwapText in ui.tsx): the whole label cross-fades with a 2px blur, 100ms. Reduced motion: no animation, the old layer is hidden */
+  .swap > * { grid-area:1 / 1; display:grid; transition:opacity var(--d-open) var(--eo) }
+  .swap[data-on=false] > :last-child, .swap[data-on=true] > :first-child { opacity:0 }
+  /* label swaps (SwapText in ui.tsx): the whole label cross-fades, opacity only, 100ms. Reduced motion: no animation, the old layer is hidden */
   .swt { position:relative; display:inline-block }
   .swt-in, .swt-out { display:block; white-space:pre }
   .swt-out { position:absolute; inset:0 auto auto 0; pointer-events:none }
-  .swt-in.go { animation:swt-in var(--d-press) ease-out both }
+  .swt-in.go { animation:fade var(--d-press) ease-out both }
   .swt-out { animation:swt-out var(--d-press) ease-out both }
   /* ---------- globals ---------- */
   /* the one pill (R2-3): a small label on --fill; a tone-* class colors the text, an IconButton may trail it, a .dot blinks (a wait). Before .mono so that wins the family */

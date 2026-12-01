@@ -39,11 +39,11 @@ export function Tip() {
   return HAS_INTEREST ? <div ref={ref} id="tip" role="tooltip" {...{ popover: "hint" }} /> : null;
 }
 
-// two icons stacked in one box: `on` shows b, else a; the other fades out with scale and blur (.swap in style.css). Decorative: the button's name carries the meaning
+// two icons stacked in one box: `on` shows b, else a; the other fades out (.swap in style.css, opacity only). Decorative: the button's name carries the meaning
 export const IconSwap = ({ on, a, b }: { on: boolean; a: ReactNode; b: ReactNode }) =>
   <span className="swap" data-on={on} aria-hidden="true"><span>{a}</span><span>{b}</span></span>;
 
-// a label that changes in place: the old text blurs out while the new one blurs in, 100ms (.swt in style.css). The full text sits once in a visually hidden span, the two layers are decorative. Not for body or streaming text
+// a label that changes in place: the old text fades out while the new one fades in, 100ms (.swt in style.css). The full text sits once in a visually hidden span, the two layers are decorative. Not for body or streaming text
 export function SwapText({ text }: { text: string }) {
   const last = useRef(text), prev = useRef<string>(undefined);
   if (last.current !== text) { prev.current = last.current; last.current = text; }
