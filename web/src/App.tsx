@@ -381,7 +381,7 @@ export default function App() {
     post("/api/steer", { chat, message: text });
   };
 
-  if (!s) return <div className="app" role="status" style={{ alignItems: "center", justifyContent: "center", gap: ".625rem" }}><span className="spin" aria-hidden /><span className="muted">Connecting to the agent…</span></div>;
+  if (!s) return <div className="app" role="status" style={{ alignItems: "center", justifyContent: "center", gap: "var(--pad-row)" }}><span className="spin" aria-hidden /><span className="muted">Connecting to the agent…</span></div>;
   return (
     <div className="app" ref={app} onPointerMove={onMove} onPointerLeave={onLeave}
       style={{ "--side": sideW && sideW + "rem", "--rail": railW && railW + "rem" } as CSSProperties}>

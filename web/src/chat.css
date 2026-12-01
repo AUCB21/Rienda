@@ -31,8 +31,8 @@
   .verdict-dash { flex:none; width:var(--ic); text-align:center; color:var(--t-3) }
   .verdict li > .tone-ok { color:var(--ok-t) }
   .verdict-foot { display:flex; align-items:center; justify-content:space-between; gap:var(--s-3); padding:var(--s-2) var(--s-4); border-top:1px solid var(--line); font-size:var(--fs-sm) }
-  .caret { display:inline-block; width:.4375rem; height:1em; margin-left:.125rem; vertical-align:-.15em; border-radius:2px; background:var(--t-2); animation:blink 1s steps(1) infinite }
-  .spin { flex:none; width:1em; height:1em; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin .8s linear infinite }
+  .caret { display:inline-block; width:.4375rem; height:1em; margin-left:.125rem; vertical-align:-.15em; border-radius:var(--r-xs); background:var(--t-2); animation:blink var(--d-blink) steps(1) infinite }
+  .spin { flex:none; width:1em; height:1em; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin var(--d-spin) linear infinite }
   /* shared disclosure */
   .acc { display:grid; grid-template-rows:0fr; transition:grid-template-rows var(--rel) }
   .is-open>.acc { grid-template-rows:1fr }

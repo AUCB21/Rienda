@@ -30,7 +30,7 @@
           --eo:cubic-bezier(.22,1,.36,1);
           --fs-xs:.75rem; --fs-sm:.875rem; --fs-md:1rem; --fs-title:1.25rem; --read:var(--fs-sm);  /* type by role: 12 meta and data, 14 body, controls and messages (--read), 16 dialog titles, brand and legends, 20 chat, Settings and answer titles. Only these four */
           --fw-r:400; --fw-m:500; --fw-b:600; --lh-ctl:1; --lh-row:1.3; --lh-body:1.5; --lh-read:1.7;
-          --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.5s; --d-flash:1.4s; --d-shine:2.2s;  /* press and every close 100ms, menu open 150ms, the switch spring 500ms; see the motion map (ui-plan 2.6) */
+          --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.5s; --d-flash:1.4s; --d-shine:2.2s; --d-blink:1s; --d-spin:.8s; --d-pulse:2s; --d-stagger:40ms; --d-tip:.5s;  /* press and every close 100ms, menu open 150ms, the switch spring 500ms; see the motion map (ui-plan 2.6) */
           --spring:linear(0, .076 5%, .244 10%, .438 15%, .619 20%, .769 25%, .88 30%, 1.004 40%, 1.037 50%, 1.032 60%, 1.018 70%, 1.006 80%, 1);  /* spring k300 d25 (Animate UI default): a ~4% overshoot, designed for --d-spring (.5s). The switch knob, the sliding highlight, every collapse (.acc) and the press release (--rel) */
           --rel:var(--d-spring) var(--spring);  /* a pressable's rest timing: the press (.95, 100ms) is in the state layer, the release springs back */
           --ic:1rem; --ic-stroke:1.75; --h-s:28px; --h-m:32px; --t:var(--ink);  /* control heights; the four text roles are --t-hi, --t (= --ink, the base of the hairlines), --t-2, --t-3 */
@@ -154,7 +154,7 @@
   /* the one pill (R2-3): a small label on --fill; a tone-* class colors the text, an IconButton may trail it, a .dot blinks (a wait). Before .mono so that wins the family */
   .pill { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:1.25rem; padding:0 var(--s-2); border-radius:var(--r-pill); background:var(--fill); color:var(--t-hi); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans) }
   .pill > button { margin-right:calc(var(--s-1) * -1) }
-  .pill .dot { background:currentColor; animation:blink 1s steps(1) infinite }
+  .pill .dot { background:currentColor; animation:blink var(--d-blink) steps(1) infinite }
   .mono { font-family:var(--mono) }
   .push-end { margin-left:auto }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
@@ -165,7 +165,7 @@
   .live { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); color:var(--t-2) }
   .dot { position:relative; flex:none; width:.375rem; height:.375rem; border-radius:50%; background:var(--edge-hi); transition:background var(--d-open) var(--eo), box-shadow var(--d-open) var(--eo) }
   .is-running .dot { background:var(--ok) }  /* the live LED */
-  .is-loading .dot { background:var(--t-2); animation:blink 1s steps(1) infinite }
+  .is-loading .dot { background:var(--t-2); animation:blink var(--d-blink) steps(1) infinite }
   /* Button (ui.tsx), data-v x data-s. Text (the base, no fill) · Primary: the one accent fill (Run, Create, Save, Confirm, Allow once); disabled turns neutral, never a faded accent · danger: the two Stops, the only tint */
   .btn { white-space:nowrap }  /* a label never wraps: a squeezed Settings row control stacks its buttons instead */
   .btn[data-s=s] { min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm) }
@@ -208,7 +208,7 @@
   .ri.mono, .ri .mono { font-family:var(--mono); font-size:var(--fs-xs) }
   .ri.danger { color:var(--bad-t) }
   .side-tog { position:relative }
-  .side-tog:is(.is-live, .is-unread)::after { content:''; position:absolute; top:.25rem; right:.25rem; width:.375rem; height:.375rem; border-radius:50%; background:var(--t-hi); box-shadow:0 0 0 2px var(--bg) }
+  .side-tog:is(.is-live, .is-unread)::after { content:''; position:absolute; top:var(--s-1); right:var(--s-1); width:.375rem; height:.375rem; border-radius:50%; background:var(--t-hi); box-shadow:0 0 0 2px var(--bg) }
   .side-tog.is-live::after { background:var(--ok) }  /* the live LED is green; unread is the ink dot */
   .side.collapsed :is(.nav, .side-foot) .ri { width:2.75rem; padding:0; justify-content:center }
   .nav-new { color:var(--t-hi) }
@@ -255,7 +255,7 @@
   /* a content hit (search): the snippet takes a second line under the title, 12 sans --t-2 (prose, not data); the row grows to fit */
   .chat-pick.is-hit { display:grid; grid-template-columns:minmax(0,1fr); padding-block:var(--s-1h) }
   .chat-meta.is-hit { max-width:none; color:var(--t-2) }
-  .chat-more { position:absolute; right:.25rem; top:50%; margin-top:-.875rem; opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
+  .chat-more { position:absolute; right:var(--s-1); top:50%; margin-top:calc(var(--h-s) / -2); opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
   .chat:is(:hover, :has(:focus-visible), .is-menu) .chat-more { opacity:1 }
   /* the ⋯ overlays the row end: the title and meta fade under it, so nothing reflows */
   .chat:is(:hover, :has(:focus-visible), .is-menu) :is(.chat-title, .chat-meta) { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) }
@@ -274,9 +274,9 @@
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--bg); overflow-y:auto; overflow-x:hidden }
   /* the one bordered surface (R2-3): approval card, thinking text, quote, table, rail cards. Layout stays on the user's own class (.ask, .think-b, .md-quote, .mtable); .inset = a panel set into a card (the browser frame) */
   .panel { min-width:0; overflow:hidden; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg) }
-  .inset { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)) }
+  .inset { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--pad-row) - 1px)) }
   .rail section.panel { transition:border-color var(--d-hover) var(--eo) }
-  .rail section.panel:not([data-seen]) { animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms) }  /* once per card: RightPanel marks it seen when the rise ends, because [hidden] (display:none) restarts a running-or-finished animation on every tab visit */
+  .rail section.panel:not([data-seen]) { animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * var(--d-stagger)) }  /* once per card: RightPanel marks it seen when the rise ends, because [hidden] (display:none) restarts a running-or-finished animation on every tab visit */
   /* the one header bar (R-D15): 32; .lg = the dialog head, 44; .mono = a path or a language label. Cards, code views and dialogs hairline it below; its trailing icon button sits 4px from the edge */
   .hbar { flex:none; display:flex; align-items:center; gap:var(--s-2); min-height:var(--h-m); margin:0; padding:0 var(--s-3); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); color:var(--t-3) }
   .hbar.mono { justify-content:space-between; font-family:var(--mono); color:var(--t-2) }
@@ -394,7 +394,7 @@
   .test-out, .spane .tone-bad { overflow:clip; transition:height var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
   @starting-style { .test-out, .spane .tone-bad { height:0; opacity:0 } }
   /* tooltips (Chromium interest invokers, see tip() in ui.tsx): opens after .5s, closes quickly; anchored above its button, flips below at the viewport edge */
-  [interestfor] { interest-delay:.5s .1s }
+  [interestfor] { interest-delay:var(--d-tip) var(--d-close) }
   .glow{position:fixed;left:0;top:0;z-index:60;width:16rem;height:16rem;margin:-8rem 0 0 -8rem;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--accent-t) 14%,transparent) 0%,transparent 62%);mix-blend-mode:screen;opacity:0;transition:opacity var(--d-enter) var(--eo);will-change:transform}  /* pointer halo: shows where the cursor is (the user asked to keep it) */
   .resizer{position:relative;z-index:6;flex:none;width:.5rem;margin:0 calc(var(--s-2) * -1) 0 0;padding:0;border:0;background:none;cursor:col-resize;touch-action:none}  /* sits right of the border, off the scrollbars on its left (sidebar, chat) */
   .resizer::after{content:'';position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:transparent;transition:background var(--d-hover) var(--eo) var(--d-press)}
@@ -434,9 +434,9 @@
   .tabs { position:relative; display:flex; gap:var(--s-1); padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
   :is(.tabs, .snav)::before { content:''; position:absolute; left:0; top:0; width:var(--pill-w,0); height:var(--pill-h,0); translate:var(--pill-x,0) var(--pill-y,0); pointer-events:none }
   :is(.tabs, .snav)[data-pill]::before { transition:translate var(--rel), width var(--rel), height var(--rel) }
-  .tabs::before { background:var(--fill-2); border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)) }
+  .tabs::before { background:var(--fill-2); border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--s-1))) }
   .snav::before { background:var(--accent-s); border-radius:var(--r-md) }
-  .tab { position:relative; flex:1; justify-content:center; min-height:var(--h-m); font-size:var(--fs-xs); padding:0 var(--s-2); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:color var(--d-hover) var(--eo) }
+  .tab { position:relative; flex:1; justify-content:center; min-height:var(--h-m); font-size:var(--fs-xs); padding:0 var(--s-2); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--s-1))); background:none; color:var(--t-3); transition:color var(--d-hover) var(--eo) }
   .tab[aria-selected=true], .snav [aria-current=page] { color:var(--t-hi) }
   .rail-panel:not([hidden]) { display:flex; flex-direction:column; gap:var(--s-3) }
   .ctx.is-warn .push-end { color:var(--warn-t) }  /* nearing auto-compact: the percentage warns, the series stay neutral + sand + rose */
@@ -552,7 +552,7 @@
   @media (prefers-reduced-motion:reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important }
     *, *::before, *::after, ::backdrop { animation:none !important; transition:opacity var(--d-press) linear, color var(--d-press) linear, background-color var(--d-press) linear, border-color var(--d-press) linear !important }
-    .spin, .caret, .shine, .is-loading .dot, .pill .dot { animation:pulse 2s ease-in-out infinite !important }
+    .spin, .caret, .shine, .is-loading .dot, .pill .dot { animation:pulse var(--d-pulse) ease-in-out infinite !important }
     .glow { display:none }
     .swt-out { display:none }
     :is(.btn, .iconbtn, button):active { scale:none !important }

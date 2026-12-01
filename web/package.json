@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "lint:css": "node scripts/lint-css.mjs",
+    "tokens": "node scripts/tokens.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
