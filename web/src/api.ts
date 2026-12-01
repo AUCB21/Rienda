@@ -40,7 +40,7 @@ export type ModelEntry = { id: string; context?: number | null; provider?: keyof
 export type ModelList = { mode: Mode; model: string | null; models: ModelEntry[]; error?: string };
 export type Status = {
   models: string[]; running: string | null; health: string; mode: Mode; n_ctx: number | null; model: string | null; provider: keyof typeof PROVIDER | "lan" | null; last_error: string | null; searxng: string; chat: string; shot: number; url: string;
-  chats: { id: string; title: string; count: number; pinned?: boolean; unread?: boolean; archived?: boolean; project?: string }[];
+  chats: { id: string; title: string; count: number; web?: boolean; pinned?: boolean; unread?: boolean; archived?: boolean; project?: string }[];
   servers: { id: string; command: string; cwd: string; running: boolean }[];
   projects: { path: string; writable: boolean; trusted: boolean }[];
   roots: { out: string; local: string };

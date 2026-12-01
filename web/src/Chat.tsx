@@ -405,7 +405,13 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
         <div className="top-t">
           {renaming ? <RenameInput title={title!} onDone={rename} /> : <h1 className="page-title">{title ?? "New chat"}</h1>}
-          <div className="sub muted"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"} · {boundary}</div>
+          <div className="sub muted"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"} · {boundary} {s.chats.find(c => c.id === chat)?.web && <button type="button" className="pill" popoverTarget="web-menu" aria-haspopup="menu" style={{ anchorName: "--web" } as CSSProperties}>Web content in this chat</button>}</div>
+          {s.chats.find(c => c.id === chat)?.web && (
+            <Menu id="web-menu" anchor="--web" label="Web content" minWidth="16rem">
+              <div className="menu-t">This chat has read the web, so trust is paused: commands ask before they run, even in a trusted project.</div>
+              <button type="button" role="menuitem" className="ri" onClick={() => { document.getElementById("web-menu")!.hidePopover(); openSettings("permissions"); }}><span>Trust settings</span></button>
+            </Menu>
+          )}
         </div>
         {s.last_error && <span className="mode-err tone-bad" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
         {(saved || canClear) && <IconButton label="Chat actions" className="top-more" popoverTarget="more-menu" aria-haspopup="menu"><More /></IconButton>}

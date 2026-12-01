@@ -85,12 +85,12 @@ def _insert(chat, question, answer, trace, stats, msgs, ord=None, web=None):  # 
         ).lastrowid
 
 
-def chats():  # newest first; count and title ignore compacted turns; a renamed chat's title and its other sidebar flags come from chat_meta
+def chats():  # newest first; count and title ignore compacted turns; web: some turn used a web tool (trust is paused in that chat); a renamed chat's title and its other sidebar flags come from chat_meta
     meta = {c: json.loads(d) for c, d in db().execute("SELECT chat, data FROM chat_meta")}
     return [
-        {"id": r[0], "title": r[1][:80] + "…" * (len(r[1]) > 80), "count": r[2]} | meta.get(r[0], {})
+        {"id": r[0], "title": r[1][:80] + "…" * (len(r[1]) > 80), "count": r[2], "web": bool(r[3])} | meta.get(r[0], {})
         for r in db().execute(
-            "SELECT chat, (SELECT question FROM turns u WHERE u.chat = t.chat AND NOT compacted ORDER BY ord LIMIT 1), count(*) "
+            "SELECT chat, (SELECT question FROM turns u WHERE u.chat = t.chat AND NOT compacted ORDER BY ord LIMIT 1), count(*), max(web) "
             "FROM turns t WHERE NOT compacted AND chat != '_memory' GROUP BY chat ORDER BY CAST(chat AS INTEGER) DESC"
         )
     ]

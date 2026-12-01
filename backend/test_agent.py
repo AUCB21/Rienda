@@ -336,7 +336,9 @@ except AssertionError:
 history.add_to_history("8", "first zebra", "a", [], {}), [history.add_to_history("8", f"k{i}", "a", [], {}) for i in range(3)]  # compact: hidden but searchable
 history.compact_chat("8", "SUMMARY", 2)
 assert [t["question"] for t in history.turns("8")] == ["first zebra", "k1", "k2"] and history.turns("8")[0]["answer"] == "SUMMARY"
-assert [c for c in history.chats() if c["id"] == "8"] == [{"id": "8", "title": "first zebra", "count": 3}] and history.search("k0")[0]["chat"] == "8"
+assert [c for c in history.chats() if c["id"] == "8"] == [{"id": "8", "title": "first zebra", "count": 3, "web": False}] and history.search("k0")[0]["chat"] == "8"
+history.add_to_history("8", "w", "a", [], {}, [{"role": "assistant", "tool_calls": [{"function": {"name": "web_search", "arguments": "{}"}}]}])
+assert [c["web"] for c in history.chats() if c["id"] == "8"] == [True]  # one web turn marks the chat
 history.delete_chat("8")
 assert history.search("zebra") == [] and history.search("SUMMARY") == []
 history.add_to_history("r1", "quokka habitat", "plain answer", [], {}), history.add_to_history("r2", "quokka diet", "web answer", [], {}, [{"role": "assistant", "content": None, "tool_calls": [call("c8", "read_page", "{}")]}])

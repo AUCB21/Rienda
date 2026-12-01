@@ -151,7 +151,7 @@
   .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }  /* the call and its folder, next to "Allow this?" */
 }
 @layer surfaces {
-  .menu-t { margin:0; padding:var(--s-1h) var(--pad-row); font-size:var(--fs-xs); font-weight:var(--fw-m); color:var(--t-3); overflow-wrap:anywhere }  /* a group label or a note in a menu, at the row text's inset */
+  .menu-t { margin:0; padding:var(--s-1h) var(--pad-row); font-size:var(--fs-xs); font-weight:var(--fw-m); color:var(--t-3); overflow-wrap:anywhere; max-width:20rem }  /* a group label or a note in a menu, at the row text's inset; a long note wraps instead of stretching the menu */
   /* @ and / popup */
   .pop { position:absolute; left:0; right:0; bottom:calc(100% + var(--s-2)); z-index:10; max-height:min(24rem,45dvh); overflow-y:auto; padding:var(--s-1); border-radius:var(--r-lg); border:1px solid var(--line); background:var(--raised); box-shadow:0 1rem 2rem -.5rem var(--shadow); transform-origin:bottom left; transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete }  /* always mounted: closed = display none, so it fades out too (Chat.tsx keeps its rows) */
   .pop:not([data-open]) { display:none; opacity:0; scale:.97 }

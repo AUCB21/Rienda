@@ -197,7 +197,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/api/status` | Health, mode, `last_error` (the newest provider error, until the next success), models, chats list, active runs, servers (model and SearXNG probed concurrently: ~2 s when both are down), the latest GPU reading; each call keeps the GPU sampler awake. Health per mode: Local probes llama-server, LAN `GET {LAN_URL}/models`, Remote never touches the network (`ready` when the key is set, else `not set up`) |
+| GET | `/api/status` | Health, mode, `last_error` (the newest provider error, until the next success), models, chats list (each with `web`: some turn used a web tool, so trust is paused there; the header shows a "Web content in this chat" pill whose popover says so and opens Settings > Permissions), active runs, servers (model and SearXNG probed concurrently: ~2 s when both are down), the latest GPU reading; each call keeps the GPU sampler awake. Health per mode: Local probes llama-server, LAN `GET {LAN_URL}/models`, Remote never touches the network (`ready` when the key is set, else `not set up`) |
 | GET | `/api/models` | The active mode's models: Local the launch scripts, LAN the server's ids with their context from settings (null until set), Remote the saved list with `key_missing` and `context` (the window a Test or run has read, else null; no network call) |
 | GET | `/api/files?project=` | The chat's workspace (its project folder, or `out/`): newest 300 of the first 5000 files, gitignored and secret-looking ones left out. In a project the top 10 carry `adds`/`dels`/`diff` against the newest checkpoint |
 | GET | `/api/search?q=` | FTS5 keyword search over past turns |
