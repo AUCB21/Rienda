@@ -94,7 +94,8 @@ code, kbd { font-family:var(--mono) }
 .muted { color:var(--muted); font-size:.8125rem }
 .error { color:var(--bad); white-space:pre-wrap; overflow-wrap:anywhere }  /* provider messages: newlines kept, long URLs wrap */
 .row { display:flex; align-items:center; gap:.75rem; margin-top:.625rem }
-h1 { font-size:1rem; font-weight:600; color:var(--ink-hi); margin:0; flex:1 }  /* bar titles: the chat header, dialog headers */
+h1 { font-size:1rem; font-weight:600; color:var(--ink-hi) }  /* bar titles: the chat header, dialog headers */
+:where(h1) { margin:0; flex:1 }
 h1, h2, h3, h4, h5, h6, legend { text-wrap:balance } b { font-weight:600 }  /* weights in use: 400, 500, 600 */
 .live { display:inline-flex; align-items:center; gap:.375rem; font-size:.6875rem; color:var(--ink3) }
 .dot { position:relative; flex:none; width:.375rem; height:.375rem; border-radius:50%; background:var(--edge-hi); transition:background var(--d-open) var(--eo), box-shadow var(--d-open) var(--eo) }
@@ -131,13 +132,16 @@ button.primary, .run { background:var(--accent); color:var(--on-accent) }
 /* Action: a Text button led by an icon in the text's color (Settings: Add, Edit, Reset, Import...); hover adds a light fill. Size stays M, or S with .btn-s */
 .act { border-radius:var(--r-md) } .act .ic-s { flex:none }
 @media (hover: hover) { .act:hover:not(:disabled, [aria-disabled=true]) { background:var(--fill) } }
-input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:var(--r-md); padding:.4rem .6rem; background:var(--bg) }
-input:not([type=radio], [type=checkbox]), select { height:var(--h-m); padding-block:0; font-size:.8125rem }  /* fields are M 32; the textarea keeps its own height */
+input, textarea, select { font:inherit; color:var(--ink); border:1px solid var(--line-ui); border-radius:var(--r-md); background:var(--bg) }
+input:not([type=radio], [type=checkbox]), select { font-size:.8125rem }
+/* field layout lives at zero specificity: any class outranks it. Fields are M 32; the textarea keeps its own height */
+:where(input, textarea, select) { padding:.4rem .6rem }
+:where(input:not([type=radio], [type=checkbox]), select) { height:var(--h-m); padding-block:0 }
 ::placeholder { color:var(--ink3); opacity:1 }  /* the browser's #757575 is 4.3:1 on the light background; --ink3 is above 4.5:1 in both themes */
 .spane p, .spane .muted { text-wrap:pretty }
-input:not([type=checkbox]) { flex:1; min-width:0 }
-textarea { width:100%; resize:vertical }
-select { padding-inline:.4rem; max-width:50% }
+:where(input:not([type=checkbox])) { flex:1; min-width:0 }
+:where(textarea) { width:100%; resize:vertical }
+:where(select) { padding-inline:.4rem; max-width:50% }
 pre.code { position:relative; margin:.5rem 0; padding:.625rem .75rem; overflow:auto; background:var(--sunken); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--ink2); font:.75rem/1.5 var(--mono) }
 .copy { position:absolute; top:.375rem; right:.375rem; font-size:.6875rem; padding:0 .625rem; min-height:1.5rem }
 
@@ -344,7 +348,7 @@ legend + .item, legend + .grid2 { border-top:0 } .item .muted { font-size:.75rem
 .spane .tabs { max-width:24rem }
 .ctl .mono { white-space:nowrap }
 .item > :first-child { min-width:0 } .ctl .row { margin-top:0 } .ctl .row input:not([type=checkbox]) { flex:none; width:11rem; max-width:100% } .ctl > input:not([type=checkbox]) { flex:none; width:14rem; max-width:100% }
-input[type=radio] { flex:none; width:1rem; height:1rem; margin:0; padding:0; accent-color:var(--accent) }
+:where(input[type=radio]) { flex:none; width:1rem; height:1rem; margin:0; padding:0; accent-color:var(--accent) }
 .is-lan { --cols:minmax(0,1fr) 11rem } .is-remote { --cols:minmax(0,1fr) 8.5rem 7.5rem 1.75rem }  /* the id gets the room; "Key missing" may wrap in its cell */
 .test-out { padding:.25rem 0 .5rem; font-size:.8125rem; text-align:left }
 .mhdr, .mrow { display:grid; grid-template-columns:var(--cols); align-items:center; gap:.375rem .75rem }
