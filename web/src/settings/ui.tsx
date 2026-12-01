@@ -50,7 +50,7 @@ export const LaunchBtn = ({ label, stop, busy, disabled, onClick }: { label: str
     {busy ? <span className="spin" aria-hidden="true" /> : stop ? <Stop className="ic" /> : <Play className="ic" />}</IconButton>;
 
 export function Sec({ name, children }: { name: string; children: ReactNode }) {
-  return <fieldset className="fset"><legend>{name}</legend>{children}</fieldset>;
+  return <fieldset className="fset"><legend>{name}</legend><div className="panel fset-b">{children}</div></fieldset>;
 }
 
 // a number saved on blur; nullable: empty means null (not sent), shown as the placeholder

@@ -125,7 +125,7 @@
 }
 @layer components {
   @supports (text-box: trim-both cap alphabetic) {
-    :is(button:where(:not([class]), [class=""]), .btn, .tab):not(:has(.swt)), .ri kbd, .pill > span:not(.dot), .swt-in, .swt-out, .mode-t { text-box:trim-both cap alphabetic }
+    :is(button:where(:not([class]), [class=""]), .btn, .tab):not(:has(.swt)), .ri kbd, .pill > span:not(.dot), .swt-in, .swt-out { text-box:trim-both cap alphabetic }
   }
   @supports (animation-timeline: scroll()) {
     .side-mid, .rail, .pop { mask-image:linear-gradient(to bottom, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-y linear both; animation-timeline:scroll(self y) }
@@ -288,13 +288,14 @@
   .file-d { color:var(--t-3); font-size:var(--fs-xs) }  /* the folder after the name, like a changes list */
   .fset { min-width:0; margin:var(--s-6) 0 0; padding:0; border:0 }
   .fset legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-b); color:var(--t-hi) }
-  .fset > .muted + textarea { margin-top:var(--s-2) }
-  /* the one bordered list row (R2-3): a hairline above, 12 of room. A Settings row, a model row (.item.mrow), a tuning note, a trusted command; the tuning table's cells share the hairline */
-  .item, .ttab :is(th, td) { border-top:1px solid var(--line) }
-  .item { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); padding:var(--s-3) 0 }
+  .fset-b { padding:var(--s-2) var(--s-4) }  /* a Settings section is a .panel card under its 16/600 title (R-D16); rows sit 16 in */
+  .fset-b > .muted + textarea { margin-top:var(--s-2) }
+  /* the one bordered list row (R2-3): a --line2 hairline above, at least 60 tall with 10 of room. A Settings row, a model row (.item.mrow), a tuning note, a trusted command; the tuning table's cells share the hairline */
+  .item, .ttab :is(th, td) { border-top:1px solid var(--line2) }
+  .item { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); min-height:3.75rem; padding:var(--pad-row) 0 }
   .item > code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-xs); color:var(--t-2) }
-  legend + .item, legend + .grid2 { border-top:0 }
-  .item .muted { font-size:var(--fs-xs) }
+  .fset-b > :is(.item, .grid2):first-child { border-top:0 }
+  :is(.item, .nf) .muted { font-size:var(--fs-sm) }
   :is(.item, .nf) b { font-size:var(--fs-sm); font-weight:var(--fw-m) }
   .ctl { display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-2); max-width:50% }
   .ctl input[type=number] { width:110px; flex:none }
@@ -313,11 +314,10 @@
   :root[data-theme="light"] .sw:not([aria-checked=true]) i { background:var(--raised) }  /* light: --t-hi is near-black, and a dark knob on the grey track reads as "on" */
   .sw-l { display:inline-flex; align-items:center; gap:var(--s-2); min-height:var(--h-s); font:var(--fw-m) var(--fs-sm) var(--sans); color:var(--t-2); cursor:pointer }
   .list { display:flex; flex-direction:column }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--s-3) var(--s-5); padding:var(--s-3) 0; border-top:1px solid var(--line) }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--s-3) var(--s-5); padding:var(--s-3) 0; border-top:1px solid var(--line2) }
   @media (max-width:40rem) { .grid2 { grid-template-columns:1fr } }
   .nf { display:flex; flex-direction:column; gap:var(--s-1); min-width:0 }
   .nf input { flex:none; width:100%; max-width:10rem }
-  .nf .muted { font-size:var(--fs-xs) }
   .ctl [role=status] { max-width:100%; font-size:var(--fs-xs); text-align:right; overflow-wrap:anywhere }
   /* settings page: the left nav and the page, in the chat column; at <=40em the nav is a select */
   /* the nav starts at the page margin, right next to the app sidebar; the page (.spane-in, 44rem) is centered in the space beside it */
@@ -329,7 +329,7 @@
   /* Search settings: a field (M 32) with a leading icon; its results are Nav rows with the page name under the title */
   .sfind { position:relative; display:flex; align-items:center }
   .sfind .ic-s { position:absolute; left:var(--pad-row); color:var(--t-3); pointer-events:none }
-  .sfind input { padding-left:var(--s-8) }
+  .sfind input { padding-left:var(--s-8); background:var(--sunken); border-color:var(--line2) }
   .opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:var(--s-1h); white-space:normal }
   .flash { animation:flash var(--d-flash) var(--eo) }
   .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) var(--s-12) }
