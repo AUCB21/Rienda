@@ -390,12 +390,13 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
         <div ref={modelRef} id="model-menu" popover="auto" className="menu mode-menu" role="menu" aria-label="Model" onKeyDown={menuKeys}
           onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== modeRef.current) e.currentTarget.hidePopover(); }}
           onToggle={e => { setModelOpen(e.newState === "open"); if (e.newState === "open") (e.currentTarget.querySelector<HTMLElement>("[aria-checked=true]") ?? items(e.currentTarget)[0])?.focus(); }}>
+          <div className="menu-label" role="presentation">{s.mode === "lan" ? "LAN" : local ? "Local" : "Remote"}</div>
           {s.mode === "remote" && <p className="menu-note">Code and files you send leave this PC</p>}
           {local ? <>
             {s.models.map(m => {
               const on = m === s.running, busy = launch.pend === (on ? "stop" : "start:" + m);
               return <button key={m} type="button" role="menuitem" className="cm-i" title={m} disabled={busy || (!on && (s.health !== "stopped" || !!launch.pend))} onClick={() => on ? launch.stop() : launch.start(m)}>
-                <span>{base(m)}</span><span className={on ? "cm-bad" : "cm-ok"}><SwapText text={busy ? (on ? "Stopping…" : "Starting…") : on ? "Stop" : "Start"} /></span></button>;
+                <span className="mono">{base(m)}</span><span className={on ? "cm-bad" : "cm-ok"}><SwapText text={busy ? (on ? "Stopping…" : "Starting…") : on ? "Stop" : "Start"} /></span></button>;
             })}
             {!s.models.length && <p className="menu-note">No .sh launchers found in llama/</p>}
             {launch.stray && <button type="button" role="menuitem" className="cm-i" disabled={launch.pend === "stop"} onClick={launch.stop}><span>Model not from this list</span><span className="cm-bad">Stop</span></button>}
@@ -404,7 +405,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
             : ml.models.map(m => {
               const need = s.mode === "lan" && m.context == null;  // a LAN model needs its context window first (Settings > Model)
               return <button key={m.id} type="button" role="menuitemradio" aria-checked={m.id === s.model} className="cm-i" onClick={() => need ? (modelRef.current!.hidePopover(), openSettings("model")) : pickModelId(m.id)}>
-                <span>{m.id}{m.key_missing && <small className="flag"> key missing</small>}{need && <small className="flag"> needs context</small>}</span>{m.id === s.model && <Check className="ic-s" />}
+                <span><span className="mono">{m.id}</span>{m.key_missing && <small className="flag"> key missing</small>}{need && <small className="flag"> needs context</small>}</span>{m.id === s.model && <Check className="ic-s" />}
               </button>;
             })}
           {ml?.mode === s.mode && !ml.error && !ml.models.length && <p className="menu-note">{s.mode === "lan" ? "The server lists no models" : "No models in your list"}</p>}
@@ -459,7 +460,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
         <div className="box">
           <AnimatePresence>{popOpen && <m.div className="pop" id="composer-pop" role="listbox" aria-label={at ? "Files" : "Commands"}
             initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1, transition: MENU }} exit={{ opacity: 0, scale: 0.97, transition: CLOSE }}>
-            <div className="pop-g" aria-hidden>{at ? "Files" : "Commands"}</div>
+            <div className="menu-label" aria-hidden>{at ? "Files" : "Commands"}</div>
             {list.map((it, i) => <button key={it.key} id={"pop-" + i} role="option" aria-selected={i === hi} tabIndex={-1} type="button" className={"pop-i" + (i === hi ? " is-hl" : "")}
               onMouseDown={e => { e.preventDefault(); it.pick(); }} onMouseEnter={() => setHi(i)}>
               <PopIcon className="ic-s" /><span className="pop-l">{it.label}</span><span className="pop-d">{it.desc}</span>
@@ -491,7 +492,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
               onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
               <button type="button" role="menuitem" className="cm-i" onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
               {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="cm-i" title={p.path} onClick={() => pickProject(p.path)}>
-                <span>{base(p.path)}{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
+                <span><span className="mono">{base(p.path)}</span>{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
               </button>)}
               <hr className="cm-sep" />
               <button type="button" role="menuitem" className="cm-i" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/"); }}><span>Open in Explorer</span></button>

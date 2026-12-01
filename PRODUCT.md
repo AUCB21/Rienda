@@ -327,7 +327,7 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | Section label | `.label` | 32; 12/500 sans `--t-3` + chevron |
 | Chat | `.chat` | 44; one-line title 13 `--t-2` + "N questions" 12 mono; selected = `--fill-2` + 2px `--t-hi` bar; live LED / unread dot in the left gutter (unread: the title is 500 `--t-hi`); ⋯ on hover |
 | Model (Local) | `.model` | LED + script name 13 mono + Status icon; running = LED amber, title `--t-hi` (40px: the one row off the 32 grid) |
-| Menu item | `.cm-i`, `.pop-i` | 32; label 13 + key hint 11 mono; hover `--fill-3` |
+| Menu (panel + rows) | `.menu`, `.pop`; `.cm-i`, `.pop-i`; `.menu-label`, `.menu-note`; `.cm-sep` | one geometry for the chat-row, model, folder and composer menus: panel pad 4, `--r-lg`, 1px `--line`, `--raised`; row 32, pad-x 10, radius 7 (concentric), text 13 `--t-2`; hover and focus `--fill-3` + `--t-hi` (ring-fill); label and note 12 `--t-3` at the row text's inset; separator 1px `--line` bleeding to the panel edge; trailing slot: key hint 11 mono, check 16, status word (Start / Stop) 12; model ids and paths 12 mono; danger = `--bad` text, no fill, kept on hover; disabled = the one .45 rule |
 | Settings row | `.item` (`Row`) | title 13/500 + description 12 `--t-3`; control right; page title 18/600 |
 | Rule (Trust) | `.rule` | 32; prefix 13 mono; Icon danger always visible |
 | KV (Run tab) | `.kv` | key 12 `--t-3`, value 12 mono `--t` |
@@ -409,7 +409,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 
 **Known gaps**
 - The color palette is not defined (see Palette above): the color tokens wait for it.
-- Menus and dialogs (file Preview, Memory manager, the Remote data-use notice) have not been checked against this catalog.
+- Dialogs (file Preview, Memory manager, the Remote data-use notice) have not been checked against this catalog.
 - Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column, the lightbox, the resizer handles.
 - Touch: the `pointer: coarse` 44px hit areas are not built (only the ≤40em icon sizing).
 - The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.

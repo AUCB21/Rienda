@@ -128,7 +128,7 @@ function ChatMenu({ c, x, y, canDelete, canMove, project, projects, onClose, onM
   if (moving) return (
     <div {...pop} aria-label="Move to project">
       {[null, ...projects].map(p => <button key={p ?? ""} role="menuitem" className="cm-i" title={p ?? undefined}
-        onClick={act(() => p !== project && onMeta({ project: p ?? "" }))}><span>{p ? base(p) : "No project"}</span>{p === project && <Check className="ic-s" />}</button>)}
+        onClick={act(() => p !== project && onMeta({ project: p ?? "" }))}><span className={p ? "mono" : ""}>{p ? base(p) : "No project"}</span>{p === project && <Check className="ic-s" />}</button>)}
     </div>
   );
   return (
@@ -269,7 +269,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
       {empty.length > 0 && <Section title={`Other projects (${empty.length})`} {...sec("other")}>
         <div className="list">{empty.map(p => {
           const tag = tagOf(s.projects.find(x => x.path === p));
-          return <button key={p} className="cm-i" title={[p, tag].filter(Boolean).join(" · ")} aria-label={`New chat in ${base(p)}`} onClick={() => onNewIn(p)}><span>{base(p)}</span></button>;
+          return <button key={p} className="cm-i" title={[p, tag].filter(Boolean).join(" · ")} aria-label={`New chat in ${base(p)}`} onClick={() => onNewIn(p)}><span className="mono">{base(p)}</span></button>;
         })}</div>
       </Section>}
 
