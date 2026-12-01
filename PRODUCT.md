@@ -249,7 +249,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `Preview.tsx`, `api.ts` | 27, 75 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
 | `ui.tsx` | 61 | `IconButton`, `IconSwap`, `SwapText`, `Switch`, `tip()` + `Tip` (tooltips), `vt()` (view transitions; one skipped by a newer one is expected, not an error) |
 | `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens, `TabHl` (the sliding tab pill); the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
-| `style.css`, `chat.css` | 482, 187 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
+| `style.css`, `chat.css` | 481, 187 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
 
 Layout (rules in the design system below): sidebar | chat | activity rail, both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
 localStorage). `NARROW` (≤68em): rail becomes a right drawer, sidebar starts collapsed. `PHONE` (≤40em): sidebar becomes a
@@ -270,7 +270,7 @@ Data flow:
 
 After editing `web/src`, run `npm run build` in `web/`: the backend serves `web/dist`.
 
-### UI design system (as built, v1.4.0)
+### UI design system (as built)
 
 Direction: a private coding agent on your own GPU. Exact, quiet, a little mechanical; a workbench at night (terminal logs,
 instrument readouts, a status LED). Chrome stays quiet: a control is text or an icon whose color does the work, and a
