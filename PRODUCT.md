@@ -374,16 +374,16 @@ streaming; it never pulses. Loading and approval-waiting dots blink. What doesn'
 "null"; in Remote, Agent limits, Tuning guide and the GPU/terminal panels disappear.
 
 **Motion.** `--eo` `cubic-bezier(.22,1,.36,1)` is the one easing.
-`--spring` is a damped spring (damping .9, about 0 overshoot) used only by the dialog's scale and the switch knob.
+`--spring` is the Animate UI spring (stiffness 300, damping 25; about 4% overshoot, settles in .5s). Today only the switch knob uses it; the sliding highlight, collapse and press release take it as they are built. The dialog scales on `--eo`.
 
 | Token | Value | For |
 |---|---|---|
 | `--d-press` | .1s | press, label swaps, every close (`--d-close`, same value) |
 | `--d-hover` | .15s | hover color/background, tooltip fade |
 | `--d-menu` | .15s | menu and popover open |
-| `--d-open` | .25s | accordions, tab pill, icon swaps, view transitions, rail drawer |
+| `--d-open` | .25s | dialog open (opacity and scale on `--eo`), accordions, tab pill, icon swaps, view transitions, rail drawer |
 | `--d-enter` | .3s | entering content (6px rise), phone sidebar drawer |
-| `--d-spring` | .24s | dialog open (opacity `--eo`, scale on `--spring`), switch knob |
+| `--d-spring` | .5s | switch knob (on `--spring`) |
 | `--d-flash` | 1.4s | the highlight on a picked Settings search result |
 
 What moves: hover = color/background; menu = opacity + scale .97→1 (open `--d-menu`, close `--d-close`); dialog = the same on
