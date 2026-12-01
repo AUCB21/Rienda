@@ -47,13 +47,13 @@ function Hit({ text, q }: { text: string; q: string }) {
 
 function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen, onMenu, onRename }: { i: number; c: Chat; q: string; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: ReactNode; onOpen: () => void; onMenu?: (x: number, y: number) => void; onRename: (v: string | null) => void }) {
   return (
-    <m.div layout={q ? false : "position"} layoutDependency={i} transition={OPEN} className={"chat" + (active ? " is-active" : "") + (answering ? " is-wait" : "") + (menuOpen ? " is-menu" : "")}
+    <m.div layout={q ? false : "position"} layoutDependency={i} transition={OPEN} className={"chat" + (answering ? " is-wait" : "") + (menuOpen ? " is-menu" : "")}
       onContextMenu={onMenu && (e => {
         e.preventDefault();
         (e.currentTarget.querySelector(".chat-pick") as HTMLElement | null)?.focus({ preventScroll: true });  // the menu returns focus here
         onMenu(e.clientX, e.clientY);
       })}>
-      {renaming ? <RenameInput title={c.title} onDone={onRename} /> : <button className="chat-pick" title={c.title} aria-current={active || undefined} onClick={onOpen}>
+      {renaming ? <RenameInput title={c.title} onDone={onRename} /> : <button className="ri chat-pick" title={c.title} aria-current={active || undefined} onClick={onOpen}>
         {c.unread && <i className="unread-dot" role="img" aria-label="unread" />}
         <span className="chat-title"><Hit text={c.title} q={q} /></span>
         <span className="chat-meta">{meta}</span>
@@ -275,7 +275,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         onFork={() => fork(menuChat.id)} onDelete={() => onDelete(menuChat.id)} />}
 
       <div className="side-foot">
-        <button className={"ri settings" +(settingsOpen ? " is-active" : "")} aria-label="Settings" onClick={onSettings}><Gear /><span className="nav-l hc">Settings</span></button>
+        <button className="ri" aria-current={settingsOpen ? "page" : undefined} aria-label="Settings" onClick={onSettings}><Gear /><span className="nav-l hc">Settings</span></button>
         <ThemeBtn />
       </div>
     </aside>

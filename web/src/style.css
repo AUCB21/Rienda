@@ -85,7 +85,6 @@
   [tabindex="-1"]:focus { outline:0 }  /* a heading the app focuses on a route change is not a control */
   /* inside a clipping scroller the ring moves in; the state layer has the menu and listbox fill */
   :where(.side, .scol, .rail, .msgs) :focus-visible { outline-offset:-2px }
-  .chat:has(.chat-pick:focus-visible) { outline:2px solid var(--ring); outline-offset:-2px } .chat .chat-pick:focus-visible { outline:0 }  /* ring-in on the whole row: the title starts at the button's own edge, so a ring there cuts the first letter */
   ::-webkit-scrollbar { width:.625rem; height:.625rem }
   ::-webkit-scrollbar-thumb { background:var(--edge-hi); border-radius:var(--r-pill); border:3px solid transparent; background-clip:padding-box }
   ::-webkit-scrollbar-thumb:hover { background-color:var(--t-3) }
@@ -170,11 +169,9 @@
   .iconbtn.sic { color:var(--ok) }
   .iconbtn.sic.is-stop { color:var(--bad) }  /* Status icon: no box, hover brightens its own color */
   .sic .spin { border-color:var(--line-ui); border-top-color:var(--t-2) }
-  /* Picker: text + chevron, no box (M 32; .pk-s = S 28). Open (aria-expanded) reads like a selected row: fill, 2px bar, --t-hi */
+  /* Picker: text + chevron, no box (M 32; .pk-s = S 28). Open (aria-expanded) reads as a selected row (state layer) */
   .pk { position:relative; padding-inline:var(--s-2) }
   .pk-s { min-height:var(--h-s); border-radius:var(--r-sm) }
-  .pk[aria-expanded=true] { background:var(--fill-2); color:var(--t-hi) }
-  .pk[aria-expanded=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }
   .pk[aria-expanded=true] .chev { transform:rotate(180deg) }
   .spane p, .spane .muted { text-wrap:pretty }
   pre.code { position:relative; margin:var(--s-2) 0; padding:var(--pad-row) var(--s-3); overflow:auto; background:var(--code-bg); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--code-fg); font:var(--fs-xs)/var(--lh-body) var(--mono) }
@@ -224,10 +221,8 @@
   .pg-h:is(:hover, :has(:focus-visible)) :is(.pg-new, .sec-chev) { opacity:1 }
   .label { display:flex; align-items:center; gap:var(--s-1h); width:100%; min-height:var(--h-m); margin-top:var(--s-3); padding:0 var(--s-2); border-radius:var(--r-md); color:var(--t-3); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); white-space:nowrap; cursor:pointer; transition:color var(--d-hover) var(--eo) }
   .side-empty { margin:0; padding:var(--s-1) var(--pad-row); font-size:var(--fs-sm); color:var(--t-3) }
-  .chat { position:relative; display:flex; align-items:center; gap:var(--s-2); min-width:0; min-height:var(--h-m); padding:0 var(--s-1) 0 var(--s-2); border-radius:var(--r-md); transition:background var(--d-hover) var(--eo) }
-  .chat.is-active { background:var(--fill-2) }  /* its bar is shared with .settings.is-active above */
-  .chat.is-active .chat-title { color:var(--t-hi) }
-  .chat-pick { flex:1; align-self:stretch; display:flex; align-items:center; gap:var(--s-2); min-width:0; min-height:0; padding:0; border-radius:var(--r-md); color:var(--t-2); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left }
+  .chat { position:relative; display:flex; align-items:center; min-width:0 }  /* the row's wrapper: the pick button is the .ri row, the ⋯ overlays its end */
+  .chat-pick { flex:1 }
   /* the LED and the unread dot sit in the gutter left of the row (inside the group's indent), so titles always start at the same x */
   .chat-pick > .unread-dot, .chat.is-wait .chat-pick::before { position:absolute; left:calc(var(--s-2) * -1); top:50%; margin-top:-.1875rem; width:.375rem; height:.375rem; border-radius:50% }
   .chat.is-wait .chat-pick::before { content:''; background:var(--ok) }  /* the live LED */
@@ -252,8 +247,6 @@
   .side-mid { flex:1; min-height:0; width:calc(100% + 2 * var(--pad-row)); margin-inline:calc(var(--pad-row) * -1); padding-inline:var(--pad-row); display:flex; flex-direction:column; gap:.125rem; overflow-x:hidden; overflow-y:auto }  /* only the chat list scrolls; the brand, nav and footer stay put */
   .side-foot { display:flex; align-items:center; gap:var(--s-1); width:100%; padding-top:var(--s-3) }
   .side.collapsed .side-foot { flex-direction:column }
-  .settings.is-active, .snav [aria-current=page], .sres [aria-selected=true] { color:var(--t-hi) }
-  .settings.is-active::before, .chat.is-active::before, .snav [aria-current=page]::before, .sres [aria-selected=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }  /* the current page: fill + a neutral bar; the accent is only Primary, the live LED and the focus ring */
   .side .list { gap:.125rem }
   /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--bg); overflow-y:auto; overflow-x:hidden }
@@ -276,10 +269,8 @@
   .term .err { color:var(--bad-t) }
   .term .warn { color:var(--warn-t) }
   .files { padding:0 var(--s-1) var(--s-1) }
-  .frow { position:relative; display:flex; align-items:center; gap:var(--s-2) }
+  .frow { position:relative; display:flex; align-items:center; gap:var(--s-2); border-radius:var(--r-md) }
   .frow > :is(.n-add, .n-del):last-child { margin-right:var(--s-2) }  /* Run tab rows have no action after the counts */
-  .is-open > .frow .file { color:var(--t-hi) }
-  .is-open > .frow::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }  /* the open diff: a bar, no fill */
   .is-open > .frow .chev { transform:rotate(180deg) }
   .file-n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .file-d { color:var(--t-3); font-size:var(--fs-xs) }  /* the folder after the name, like a changes list */
@@ -326,7 +317,7 @@
   .sbody { flex:1; min-height:0; display:flex; padding-left:var(--pad) }
   .scol { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-4) var(--pad-row) var(--s-4) 0; border-right:1px solid var(--line2); overflow-y:auto }
   .snav, .sres { display:flex; flex-direction:column; gap:.125rem }
-  .settings.is-active, .snav [aria-current=page], .sres [aria-selected=true] { background:var(--fill-2) }  /* the current page: the sidebar's selected-chat marker (fill + 2px bar, shared above) */
+  .snav [aria-current=page] { background:var(--accent-s); color:var(--t-hi) }  /* until the sliding pill */
   .snav-sel { display:none }
   /* Search settings: a field (M 32) with a leading icon; its results are Nav rows with the page name under the title */
   .sfind { position:relative; display:flex; align-items:center }
@@ -502,14 +493,16 @@
   @media (hover: hover) { .iconbtn.sic:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.sic.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
   @media (hover: hover) { .iconbtn[data-tone=danger]:hover:not(:disabled) { color:var(--bad-t) } }  /* danger: x, always visible, red on hover only */
   /* row hover: the accent wash. A span is a static row (Run tab files without a link). A danger row keeps its red */
-  @media (hover: hover) { .ri:not(span, :disabled):hover { background:var(--hover); color:var(--t-hi) } }
+  @media (hover: hover) { .ri:not(span, :disabled):hover, .chat:hover > .chat-pick { background:var(--hover); color:var(--t-hi) } }
   .ri.danger:is(:hover, :focus-visible):not(:disabled) { color:var(--bad-t) }
+  /* selected (R-D11), one rule: a current page or chat (aria-current), a search result or composer-list option (aria-selected), an open picker or diff row (aria-expanded) = --accent-s fill + a 2px --accent bar, 6px in from the top and bottom, + --t-hi. The Settings nav (.snav) is the sliding pill instead. Disclosure heads (thread steps, project groups) use aria-expanded too, so only these names qualify */
+  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .pk[aria-expanded=true], .frow:has([aria-expanded=true])) { background:linear-gradient(var(--accent), var(--accent)) left center / 2px calc(100% - 2 * var(--s-1h)) no-repeat, var(--accent-s); color:var(--t-hi) }
+  .frow:has([aria-expanded=true]) .file { color:var(--t-hi) }
   @media (hover: hover) { .nav-search:hover input::placeholder { color:var(--t-hi) } }
   @media (hover: hover) { .pg-h:hover .pg-t { background:var(--hover); color:var(--t-hi) } }
   @media (hover: none) { .pg-new, .pg-h > .sec-chev { opacity:1 } }
   @media (hover: hover) { .label:hover { color:var(--t-2) } }
-  @media (hover: hover) { .chat:hover { background:var(--hover) } .chat:hover .chat-title { color:var(--t-hi) } }
-  @media (pointer: coarse) { .chat { min-height:2.75rem } }
+  @media (pointer: coarse) { .ri { min-height:2.75rem } }
   @media (hover: none) { .chat-more { opacity:1 } .chat-title, .chat-meta { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) } }  /* touch has no hover */
   @media (hover: hover) { .model:hover { background:var(--hover) } }
   @media (hover: hover) { .card:hover { border-color:var(--edge-hi) } }

@@ -480,7 +480,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           <AnimatePresence>{popOpen && <m.div className="pop" id="composer-pop" role="listbox" aria-label={at ? "Files" : "Commands"}
             initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1, transition: MENU }} exit={{ opacity: 0, scale: 0.97, transition: CLOSE }}>
             <div className="menu-label" aria-hidden>{at ? "Files" : "Commands"}</div>
-            {list.map((it, i) => <button key={it.key} id={"pop-" + i} role="option" aria-selected={i === hi} tabIndex={-1} type="button" className={"ri" + (i === hi ? " is-hl" : "")}
+            {list.map((it, i) => <button key={it.key} id={"pop-" + i} role="option" aria-selected={i === hi} tabIndex={-1} type="button" className="ri"
               onMouseDown={e => { e.preventDefault(); it.pick(); }} onMouseEnter={() => setHi(i)}>
               <PopIcon className="ic-s" /><span className="pop-l">{it.label}</span><span className="pop-d">{it.desc}</span>
             </button>)}

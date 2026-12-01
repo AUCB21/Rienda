@@ -160,7 +160,6 @@
   .menu.proj-menu { position-anchor:--proj; left:anchor(left); bottom:anchor(top); margin-bottom:var(--s-1h); min-width:14rem }  /* top layer, above the chip */
   /* @ and / popup */
   .pop { position:absolute; left:0; right:0; bottom:calc(100% + var(--s-2)); z-index:10; max-height:min(24rem,45dvh); overflow-y:auto; padding:var(--s-1); border-radius:var(--r-lg); border:1px solid var(--line); background:var(--raised); box-shadow:0 1rem 2rem -.5rem var(--shadow); transform-origin:bottom left }  /* enters and exits via motion (Chat.tsx) */
-  .ri.is-hl { background:var(--fill-3); color:var(--t-hi) }
   .pop-l { min-width:0; flex:0 1 auto; font:var(--fs-xs) var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .pop-d { min-width:0; flex:1 1 0; margin-left:auto; text-align:right; color:var(--t-3); font-size:var(--fs-xs); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 }
