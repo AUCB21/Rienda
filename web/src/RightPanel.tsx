@@ -50,12 +50,12 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       <div {...panel("Machine")}>
       {local && <section className="panel">
         <div className="hbar"><Bolt />GPU{g.util != null && <span className="ml">{g.util}%</span>}</div>
-        {g.error && <p className="rp-note tone-bad" role="status">{g.error}</p>}
+        {g.error && <p className="muted tone-bad" role="status">{g.error}</p>}
         {g.vram_total != null && <>
           <div className="kv"><span>VRAM</span><b>{gb(g.vram_used!)} / {gb(g.vram_total)} GB</b></div>
           <div className="meter" role="meter" aria-label="VRAM used" aria-valuemin={0} aria-valuemax={g.vram_total} aria-valuenow={g.vram_used!}><i style={{ width: `${100 * g.vram_used! / g.vram_total}%` }} /></div>
-          <p className="rp-note">{g.model_vram == null ? "Model not running" : `Model in VRAM: ${gb(g.model_vram)} GB · in system RAM: ${gb(g.model_ram!)} GB`}</p>
-          {g.spill && <p className="rp-note tone-warn">{spillMsg(s)}</p>}  {/* not live: the composer line announces it */}
+          <p className="muted">{g.model_vram == null ? "Model not running" : `Model in VRAM: ${gb(g.model_vram)} GB · in system RAM: ${gb(g.model_ram!)} GB`}</p>
+          {g.spill && <p className="muted tone-warn">{spillMsg(s)}</p>}  {/* not live: the composer line announces it */}
         </>}
       </section>}
 
@@ -72,7 +72,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
           <span className="live ml"><span className={sx.busy ? "is-loading" : sx.up ? "is-running" : ""}><span className="dot" /></span>{sx.busy ? (sx.up ? "stopping" : "starting") : sx.up ? "up" : "stopped"}</span>
           <LaunchBtn label={sx.up ? "Stop search engine" : "Start search engine"} stop={sx.up} busy={sx.busy} onClick={() => launch.searx(!sx.up)} />
         </div>
-        <p className={"rp-note" + (launch.errKey.startsWith("sx:") && launch.err ? " tone-bad" : "")} role="status">{launch.errKey.startsWith("sx:") && launch.err ? launch.err : sx.up ? "SearXNG answers web_search on this PC." : "SearXNG is stopped: web_search finds nothing until it starts."}</p>
+        <p className={"muted" + (launch.errKey.startsWith("sx:") && launch.err ? " tone-bad" : "")} role="status">{launch.errKey.startsWith("sx:") && launch.err ? launch.err : sx.up ? "SearXNG answers web_search on this PC." : "SearXNG is stopped: web_search finds nothing until it starts."}</p>
       </section>
 
       <section className="panel">
@@ -82,10 +82,10 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
         {s.shot ? <div className="panel inset bframe">
           <div className="urlbar"><Lock /><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a></div>
           <button type="button" className="shot-btn" aria-label="Enlarge agent browser" onClick={() => setZoom(true)}><img className="shot" src={shot} alt="" /></button>
-        </div> : <div className="bempty">
+        </div> : <div className="empty">
           <span className="ring"><Globe /></span><div><b>No browsing yet</b><span>A live preview opens here when the agent visits a page.</span></div>
         </div>}
-        {!s.shot && s.url && <p className="vempty mono" style={{ overflowWrap: "anywhere" }}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a></p>}
+        {!s.shot && s.url && <p className="empty mono" style={{ overflowWrap: "anywhere" }}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a></p>}
       </section>
 
       {s.servers.length > 0 && <section className="panel">
@@ -120,7 +120,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
               {f.diff != null && <div className="acc"><div className="acc-in" inert={!o}><DiffView text={f.diff} path={f.name} /></div></div>}
             </div>;
           })}
-          {!files.length && <p className="vempty">No files in this folder yet.</p>}
+          {!files.length && <p className="empty">No files in this folder yet.</p>}
         </div>
       </section>
       </div>

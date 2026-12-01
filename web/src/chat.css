@@ -7,7 +7,7 @@
   .top { position:relative; display:flex; align-items:center; gap:var(--s-3); flex-wrap:wrap; padding:var(--s-3) var(--pad); border-bottom:1px solid var(--edge) }
   .top-t { flex:1 1 16rem; min-width:0 }
   .ttl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-  .sub { font-size:var(--fs-xs); color:var(--t-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .sub { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .mode { flex:0 1 auto; min-width:0; max-width:100%; text-align:left; anchor-name:--mode }
   .mode .ic-s { flex:none }
   .mode-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -102,11 +102,11 @@
   .err-l b { font-weight:var(--fw-m) }
   .q-row span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .tag-ok { color:var(--ok) }
-  /* empty state */
-  .empty { display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--s-3); padding:clamp(var(--s-12),14dvh,9rem) 0 var(--s-6) }
-  .empty h2 { margin:var(--s-1h) 0 0; font-size:var(--fs-title); font-weight:var(--fw-m) }
-  .empty h2 .ic { width:1.5rem; height:1.5rem; margin-right:var(--pad-row); vertical-align:-.2em; color:var(--t-3) }  /* the app's prompt glyph inline with the text, not boxed above it: on a phone it stays on the first line when the heading wraps */
-  .empty p { margin:0; max-width:30rem; color:var(--t-3); text-wrap:pretty }
+  /* the new-chat landing */
+  .welcome { display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--s-3); padding:clamp(var(--s-12),14dvh,9rem) 0 var(--s-6) }
+  .welcome h2 { margin:var(--s-1h) 0 0; font-size:var(--fs-title); font-weight:var(--fw-m) }
+  .welcome h2 .ic { width:1.5rem; height:1.5rem; margin-right:var(--pad-row); vertical-align:-.2em; color:var(--t-3) }  /* the app's prompt glyph inline with the text, not boxed above it: on a phone it stays on the first line when the heading wraps */
+  .welcome p { margin:0; max-width:30rem; color:var(--t-3); text-wrap:pretty }
   /* ---------- composer ---------- */
   .composer { position:relative; padding:var(--pad-row) var(--pad) var(--s-5) }
   /* Jump to latest: the composer's floating IconButton; inert (no unseen text below) = hidden */
@@ -148,7 +148,7 @@
   /* @ and / popup */
   .pop { position:absolute; left:0; right:0; bottom:calc(100% + var(--s-2)); z-index:10; max-height:min(24rem,45dvh); overflow-y:auto; padding:var(--s-1); border-radius:var(--r-lg); border:1px solid var(--line); background:var(--raised); box-shadow:0 1rem 2rem -.5rem var(--shadow); transform-origin:bottom left }  /* enters and exits via motion (Chat.tsx) */
   .pop-l { min-width:0; flex:0 1 auto; font:var(--fs-xs) var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  .pop-d { min-width:0; flex:1 1 0; margin-left:auto; text-align:right; color:var(--t-3); font-size:var(--fs-xs); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .pop-d { min-width:0; flex:1 1 0; margin-left:auto; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 }
 @layer state {
   @media (hover: hover) { .q-row:hover { background:var(--hover) } }

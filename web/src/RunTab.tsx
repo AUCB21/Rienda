@@ -14,7 +14,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
     files.set(p, { adds: (f?.adds ?? 0) + a, dels: (f?.dels ?? 0) + d, gone: it.text.startsWith("deleted ") });
   }
   const b = live?.budget ?? [...pairs].reverse().find(p => p.stats?.budget)?.stats?.budget;
-  if (!b && !hosts.size && !files.size) return <p className="vempty">Nothing yet: context use, sources and files show up here once the agent works in this chat.</p>;
+  if (!b && !hosts.size && !files.size) return <p className="empty">Nothing yet: context use, sources and files show up here once the agent works in this chat.</p>;
   const est = b?.exact === false ? "≈" : "";  // the turn was measured by an estimate (outside Local), whatever the mode is now
   const frac = b ? b.n / b.limit : 0, level = frac >= .9 ? " is-bad" : frac >= .7 ? " is-warn" : "";  // reddens as auto-compact (and a failing run) nears
   const SERIES: Record<string, string> = { "Tool results": "var(--sand)", Agent: "var(--rose)" }, tone = (k: string, i: number) => SERIES[k] ? { background: SERIES[k] } : { background: "var(--t-2)", opacity: 1 - i * .15 };  // neutral steps, sand for tool results and rose for the agent: never the accent
@@ -25,7 +25,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
         {Object.entries(b.parts).map(([k, v], i) => <i key={k} style={{ width: `${100 * v / b.limit}%`, ...tone(k, i) }} />)}
       </div>
       <ul className="legend">{Object.entries(b.parts).map(([k, v], i) => v > 0 && <li key={k}><i style={tone(k, i)} />{k}<b>{v.toLocaleString()}</b></li>)}</ul>
-      <p className="rp-note">{est}{b.n.toLocaleString()} / {b.limit.toLocaleString()} tokens · auto-compacts at 100%</p>
+      <p className="muted">{est}{b.n.toLocaleString()} / {b.limit.toLocaleString()} tokens · auto-compacts at 100%</p>
     </section>}
     {!!hosts.size && <section className="panel">
       <div className="hbar"><Globe />Sources</div>

@@ -56,7 +56,7 @@ function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen,
       {renaming ? <RenameInput title={c.title} onDone={onRename} /> : <button className="ri chat-pick" title={c.title} aria-current={active || undefined} onClick={onOpen}>
         {c.unread && <i className="unread-dot" role="img" aria-label="unread" />}
         <span className="chat-title"><Hit text={c.title} q={q} /></span>
-        <span className="chat-meta">{meta}</span>
+        <span className="chat-meta muted">{meta}</span>
       </button>}
       {onMenu && !renaming && <button className="iconbtn chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
         onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(r.right, r.bottom); }}><More className="ic-s" /></button>}
@@ -253,7 +253,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
           <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{[...pinned, ...others].map(rowOf)}</div></div></div>
         </div>;
       })}
-      {!shown.length && <p className="side-empty">{q ? "No matches" : "No chats yet"}</p>}
+      {!shown.length && <p className="empty">{q ? "No matches" : "No chats yet"}</p>}
 
       {empty.length > 0 && <Section title={`Other projects (${empty.length})`} {...sec("other")}>
         <div className="list">{empty.map(p => {

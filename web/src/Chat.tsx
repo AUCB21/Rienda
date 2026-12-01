@@ -379,7 +379,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
         <div className="top-t">
           {renaming ? <RenameInput title={title!} onDone={rename} /> : <h1 className="ttl">{title ?? "New chat"}</h1>}
-          <div className="sub"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
+          <div className="sub muted"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
         </div>
         <button ref={modeRef} className="mode pk" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
           popoverTarget="model-menu" aria-haspopup="menu" aria-expanded={modelOpen}>
@@ -433,7 +433,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
 
       <div className="msgs" ref={conv} onScroll={onScroll} {...userScroll}>
         <div key={chat} className="thread">
-          {!pairs.length && !live && <div className="empty">
+          {!pairs.length && !live && <div className="welcome">
             <h2><Terminal className="ic" />What should we work on?</h2>
             <p>Type <kbd>@</kbd> to tag a workspace file, <kbd>/</kbd> for commands, or drop text files anywhere here.</p>
           </div>}
@@ -476,7 +476,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
             <div className="menu-t" aria-hidden>{at ? "Files" : "Commands"}</div>
             {list.map((it, i) => <button key={it.key} id={"pop-" + i} role="option" aria-selected={i === hi} tabIndex={-1} type="button" className="ri"
               onMouseDown={e => { e.preventDefault(); it.pick(); }} onMouseEnter={() => setHi(i)}>
-              <PopIcon className="ic-s" /><span className="pop-l">{it.label}</span><span className="pop-d">{it.desc}</span>
+              <PopIcon className="ic-s" /><span className="pop-l">{it.label}</span><span className="pop-d muted">{it.desc}</span>
             </button>)}
           </m.div>}</AnimatePresence>
           <textarea ref={ta} aria-label="Message" rows={3} value={draft} placeholder="Ask or give a task"
