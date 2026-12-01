@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { tip } from "../ui";
+import { Button, tip } from "../ui";
 import Dialog, { Download, Sliders, Upload } from "../Dialog";
-import { Act, List, P, Row, Sec, Toggle } from "./ui";
+import { List, P, Row, Sec, Toggle } from "./ui";
 
 export default function General({ p }: { p: P }) {
   const { d, a } = p;
@@ -21,21 +21,21 @@ export default function General({ p }: { p: P }) {
     <Sec name="Memory">
       <Toggle p={p} k="use_memory" title="Use memory" desc="Give the agent what it remembers about you in every chat." />
       <Toggle p={p} k="generate_memory" title="Generate memory from chats" desc="Let the agent save facts about you while you talk." />
-      <Row title="Your memory" desc="See, add to, edit, or delete what's in memory."><Act icon={Sliders} onClick={() => open("memory", d.memory)}>Manage</Act></Row>
-      <Row title="Import memory" desc="Paste facts, one per line, to add them to memory."><Act icon={Upload} onClick={() => open("import")}>Import</Act></Row>
+      <Row title="Your memory" desc="See, add to, edit, or delete what's in memory."><Button icon={Sliders} onClick={() => open("memory", d.memory)}>Manage</Button></Row>
+      <Row title="Import memory" desc="Paste facts, one per line, to add them to memory."><Button icon={Upload} onClick={() => open("import")}>Import</Button></Row>
       <Row title="Export memory" desc="Download your memory as a Markdown file.">
-        <a className="btn act" href="/out/memory.md" download onClick={e => d.memory.length || e.preventDefault()} aria-disabled={!d.memory.length} {...tip(d.memory.length ? undefined : "Nothing in memory to export")}><Download className="ic-s" />Export</a></Row>
+        <Button icon={Download} href="/out/memory.md" download="memory.md" onClick={e => d.memory.length || e.preventDefault()} aria-disabled={!d.memory.length} {...tip(d.memory.length ? undefined : "Nothing in memory to export")}>Export</Button></Row>
     </Sec>
 
     {sub === "memory" && <Dialog label="Your memory" head className="small" onClose={() => setSub(undefined)}
-      foot={close => <><button type="button" className="secondary" onClick={close}>Cancel</button><button className="primary" onClick={() => done({ memory: list })}>Save</button></>}>
+      foot={close => <><Button type="button" onClick={close}>Cancel</Button><Button variant="primary" onClick={() => done({ memory: list })}>Save</Button></>}>
       <List items={list} set={setList} ph="New fact" />
       {p.e("memory") && <div className="error" role="alert">{p.e("memory")}</div>}
     </Dialog>}
 
     {sub === "import" && <Dialog label="Import memory" head className="small" onClose={() => setSub(undefined)}
-      foot={close => <><button type="button" className="secondary" onClick={close}>Cancel</button>
-        <button className="primary" onClick={() => done({ memory: [...d.memory, ...text.split("\n").map(l => l.trim()).filter(Boolean)] })}>Add</button></>}>
+      foot={close => <><Button type="button" onClick={close}>Cancel</Button>
+        <Button variant="primary" onClick={() => done({ memory: [...d.memory, ...text.split("\n").map(l => l.trim()).filter(Boolean)] })}>Add</Button></>}>
       <textarea aria-label="Facts to import" rows={8} autoFocus value={text} onChange={ev => setText(ev.target.value)} placeholder="One fact per line" />
       {p.e("memory") && <div className="error" role="alert">{p.e("memory")}</div>}
     </Dialog>}

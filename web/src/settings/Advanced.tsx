@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Act, Add, Num, P, Row, Sec, Spec } from "./ui";
-import { IconButton } from "../ui";
+import { Add, Num, P, Row, Sec, Spec } from "./ui";
+import { Button, IconButton } from "../ui";
 import Dialog, { Pencil, RotateCcw, X } from "../Dialog";
 
 const NUMS: Spec[] = [
@@ -21,12 +21,12 @@ export default function Advanced({ p }: { p: P }) {
       </Row>
       <div className="grid2">{NUMS.map(sp => <Num key={sp[0]} p={p} spec={sp} />)}</div>
       <Row title="System prompt" desc="The base instructions the agent starts every chat with." err={p.e("system_prompt")} reset={p.reset("system_prompt")}>
-        <Act icon={Pencil} onClick={() => { setPrompt(a.system_prompt); p.clear(); }}>Edit</Act></Row>
+        <Button icon={Pencil} onClick={() => { setPrompt(a.system_prompt); p.clear(); }}>Edit</Button></Row>
     </Sec>
     <div className="paths">{Object.entries(d.paths).map(([l, x]) => <div className="muted" key={l}>{l}: <span className="mono">{x}</span></div>)}</div>
     {prompt != null && <Dialog label="System prompt" head onClose={() => setPrompt(undefined)}
-      foot={<><Act icon={RotateCcw} onClick={() => setPrompt(df.system_prompt)}>Reset to default</Act>
-        <button className="primary" onClick={async () => (await p.sa("system_prompt", prompt)) && setPrompt(undefined)}>Save</button></>}>
+      foot={<><Button icon={RotateCcw} onClick={() => setPrompt(df.system_prompt)}>Reset to default</Button>
+        <Button variant="primary" onClick={async () => (await p.sa("system_prompt", prompt)) && setPrompt(undefined)}>Save</Button></>}>
       <textarea aria-label="System prompt" rows={14} value={prompt} onChange={ev => setPrompt(ev.target.value)} />
       {p.e("system_prompt") && <div className="error" role="alert">{p.e("system_prompt")}</div>}
     </Dialog>}

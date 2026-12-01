@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder,
 import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
-import { IconButton, IconSwap, RenameInput, SwapText, Switch, tip } from "./ui";
+import { Button, IconButton, IconSwap, RenameInput, SwapText, Switch, tip } from "./ui";
 
 // timeline item: thinking (collapsible), tool call, narration, approval card...; live items also use content/error/stopped
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -81,14 +81,6 @@ function Rate({ turn, rating }: { turn: number; rating?: number }) {
       onClick={() => set(v)}><Ic className="ic" /></button>)}</>;
 }
 
-// two-click Text danger button (Clear, Undo): the first click arms it for 3 s and asks `ask`, the second runs onGo
-function Arm({ Icon, label, ask, title, onGo }: { Icon: typeof Undo; label: string; ask: string; title: string; onGo: () => void }) {
-  const [armed, setArmed] = useState(false);
-  return <button className={"arm" + (armed ? " is-armed" : "")} type="button" {...tip(title)}
-    onBlur={() => setArmed(false)} onClick={() => armed ? (setArmed(false), onGo()) : (setArmed(true), setTimeout(() => setArmed(false), 3000))}>
-    <Icon className="ic-s" /><SwapText text={armed ? ask : label} /></button>;
-}
-
 const thinkOpen = new Map<string, boolean>();  // ponytail: in-memory, lost on reload; keyed chat|question|nth thought so the saved turn reopens as its live block was
 function Think({ it, busy, id }: { it: Item; busy: boolean; id: string }) {
   const [o, setS] = useState(() => thinkOpen.get(id)), setO = (v: boolean) => { thinkOpen.set(id, v); setS(v); };
@@ -119,14 +111,14 @@ function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }
     <pre className="code"><code>{body || head}</code></pre>
     {it.chosen ? <span className="tag tag-ok">{it.chosen}</span> :
       <div className="ask-a">
-        <button ref={first} type="button" className="primary" title={onceLabel} onClick={() => choose(it, once)}>{onceLabel}</button>
+        <Button ref={first} type="button" variant="primary" title={onceLabel} onClick={() => choose(it, once)}>{onceLabel}</Button>
         {!!always.length && <>
-          <button type="button" className="secondary" aria-haspopup="menu" popoverTarget={id + "m"} style={{ anchorName: a } as CSSProperties}>Always allow<Chevron className="chev" /></button>
+          <Button type="button" aria-haspopup="menu" popoverTarget={id + "m"} style={{ anchorName: a } as CSSProperties}>Always allow<Chevron className="chev" /></Button>
           <div id={id + "m"} popover="auto" className="menu ask-menu" role="menu" aria-label="Always allow" style={{ positionAnchor: a } as CSSProperties} onKeyDown={menuKeys}
             onToggle={e => { if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
             {always.map(([v, label]) => <button key={v} type="button" role="menuitem" className="cm-i" title={label} onClick={() => choose(it, v)}>{short(label)}</button>)}
           </div></>}
-        {more.filter(([v]) => v === "deny").map(([v, label]) => <button key={v} type="button" className="rm" title={label} onClick={() => choose(it, v)}>{label}</button>)}
+        {more.filter(([v]) => v === "deny").map(([v, label]) => <Button key={v} type="button" title={label} onClick={() => choose(it, v)}>{label}</Button>)}
       </div>}
   </div>;
 }
@@ -267,11 +259,11 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
     if (it.type === "reasoning") return <Think key={j} id={id + "|" + items.filter(x => x.type === "reasoning").indexOf(it)} it={it} busy={running && !!it.open} />;
     if (grouped(it)) return <Group key={j} items={sec} running={running} link={link} choose={choose} />;
     if (it.type === "content") return <div key={j} className="md md-live"><Md text={it.text} />{running && <span className="caret" aria-hidden />}</div>;
-    if (it.type === "error") return <div key={j} className="err-l" role="alert"><Warn className="ic-s" /><span><b>{it.text}</b> This turn wasn't saved. {fix}</span>{retry && <button className="btn-s" type="button" onClick={retry}>Retry</button>}</div>;
-    if (it.type === "stopped") return <div key={j} className="err-l"><span>Stopped. Retry asks the same question again.</span>{retry && <button className="btn-s" type="button" onClick={retry}>Retry</button>}</div>;
+    if (it.type === "error") return <div key={j} className="err-l" role="alert"><Warn className="ic-s" /><span><b>{it.text}</b> This turn wasn't saved. {fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
+    if (it.type === "stopped") return <div key={j} className="err-l"><span>Stopped. Retry asks the same question again.</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
     if (it.type === "inject") return <div key={j} className="u-wrap"><div className="u is-q">{it.text}</div></div>;
     const m = undo && /^checkpoint (refs\/agent\/\S+) in (.+?) \(undo:/.exec(it.text);  // a write's checkpoint line gets an Undo, offered only while no run is active
-    return <div key={j} className={"ai-nar" + (it.type === "warn" ? " is-warn" : "")}>{it.text} {m && <Arm Icon={Undo} label="Undo" ask="Restore files?" title="Restore the project's files to this checkpoint" onGo={() => undo(m[2], m[1])} />}</div>;
+    return <div key={j} className={"ai-nar" + (it.type === "warn" ? " is-warn" : "")}>{it.text} {m && <Button size="s" icon={Undo} arm="Restore files?" {...tip("Restore the project's files to this checkpoint")} onClick={() => undo(m[2], m[1])}>Undo</Button>}</div>;
   }
 }
 
@@ -530,11 +522,11 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               : s.health === "stopped" ? <button type="button" onClick={() => modeRef.current!.click()}>Start model</button>
               : "Model " + s.health}</span>}
             {!metrics && <span className="muted foot-msg" title={msg}>{msg}</span>}  {/* the live metrics line above covers a running turn; msg only shows the final status */}
-            {running && <button type="button" className="secondary" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
-              {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></button>}
-            <button className={"run" + (running ? " stop" : "")} type="button" {...tip(running ? "Stop (Esc)" : undefined, !chat)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
+            {running && <Button type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
+              {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></Button>}
+            <Button variant={running ? "danger" : "primary"} type="button" {...tip(running ? "Stop (Esc)" : undefined, !chat)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
               <IconSwap on={running} a={<ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} /><SwapText text={running ? "Stop" : "Run"} />
-            </button>
+            </Button>
           </div>
         </div>
       </div>

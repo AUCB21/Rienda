@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ComponentType, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { EASE, HOVER } from "./motion";
 
@@ -60,6 +60,19 @@ export function RenameInput({ title, onDone }: { title: string; onDone: (v: stri
   return <input className="chat-rename" aria-label="Chat name" defaultValue={title} autoFocus onFocus={e => e.currentTarget.select()}
     onBlur={e => finish(e.currentTarget.value)}
     onKeyDown={e => { if (e.key === "Enter") finish(e.currentTarget.value); if (e.key === "Escape") finish(null); }} />;
+}
+
+// the one text button (.btn in style.css). variant: text (default: no fill, a hover wash), primary (the view's one accent fill), danger (the two Stops); size m 32 or s 28; icon leads the label.
+// arm = the question shown after the first click (children is the resting label): a second click within 3 s runs onClick. href renders a link with the same look. type is left to the caller (a button in a form submits)
+export function Button({ variant = "text", size = "m", icon: I, arm, href, children, onClick, onBlur, ...p }: {
+  variant?: "text" | "primary" | "danger"; size?: "m" | "s"; icon?: ComponentType<{ className?: string }>; arm?: string; href?: string; download?: string; ref?: Ref<HTMLButtonElement>;
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className">) {
+  const [armed, setArmed] = useState(false);
+  const c = { className: "btn", "data-v": variant, "data-s": size };
+  const body = <>{I && <I />}{arm ? <SwapText text={armed ? arm : children as string} /> : children}</>;
+  if (href) return <a {...{ ...p, onClick } as unknown as AnchorHTMLAttributes<HTMLAnchorElement>} {...c} href={href}>{body}</a>;
+  return <button {...p} {...c} data-armed={armed || undefined} onBlur={e => { setArmed(false); onBlur?.(e); }}
+    onClick={e => { if (!arm || armed) { setArmed(false); onClick?.(e); } else { setArmed(true); setTimeout(() => setArmed(false), 3000); } }}>{body}</button>;
 }
 
 // icon-only button: label doubles as aria-label and tooltip unless a separate title is given

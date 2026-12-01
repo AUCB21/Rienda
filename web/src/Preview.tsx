@@ -1,7 +1,7 @@
 import { Md } from "./md";
 import Dialog, { CopyBtn, OpenOut, X } from "./Dialog";
 import { openOS } from "./api";
-import { IconButton } from "./ui";
+import { Button, IconButton } from "./ui";
 
 export const IMG = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i;  // shown as <img>: openFile skips fetching their text
 
@@ -14,7 +14,7 @@ export default function Preview({ name, url, text, onClose }: { name: string; ur
           <h1 className="path" title={name}><bdi><span className="dim">{dir}</span>{base}</bdi></h1>
           {text != null && <CopyBtn text={text} label="Copy file" />}
           <IconButton label="Open with the default app" onClick={() => openOS(url)}><OpenOut /></IconButton>
-          <a className="btn secondary" href={url} download={base}>Download</a>
+          <Button href={url} download={base}>Download</Button>
           <span className="vsep" /><IconButton label="Close" onClick={close}><X /></IconButton></div>
         <div className="pvbody">
           {/\.html?$/i.test(name) ? <iframe sandbox="allow-scripts" src={url} />

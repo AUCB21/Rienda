@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { base, Mode, PROVIDER, post } from "../api";
 import Dialog, { Pencil, Plus, RefreshCw, RotateCcw, X } from "../Dialog";
-import { IconButton, SwapText } from "../ui";
+import { Button, IconButton, SwapText } from "../ui";
 import { TabHl } from "../motion";
-import { Act, LaunchBtn, Num, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
+import { LaunchBtn, Num, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
 
 const SAMPLING: Spec[] = [
   ["temperature", "Temperature", "Sampling randomness when Think is off. Lower keeps code and tool calls deterministic.", 0, 2, 0.05],
@@ -29,8 +29,8 @@ function ModeSwitch({ p }: { p: P }) {
     <p className="muted">{MODES.find(m => m[0] === p.a.mode)![2]}</p>
     {p.e("mode") && <div className="error" role="alert">{p.e("mode")}</div>}
     {ask && <Dialog label="Remote models see your files" head className="small" onClose={() => setAsk(false)}
-      foot={close => <><button type="button" className="secondary" data-focus onClick={close}>Stay local</button>
-        <button className="primary" onClick={() => { localStorage.remoteNoticeOk = "1"; setAsk(false); p.sa("mode", "remote"); }}>Use remote</button></>}>
+      foot={close => <><Button type="button" data-focus onClick={close}>Stay local</Button>
+        <Button variant="primary" onClick={() => { localStorage.remoteNoticeOk = "1"; setAsk(false); p.sa("mode", "remote"); }}>Use remote</Button></>}>
       <p>Messages and any file the agent reads are sent to the provider. Local models keep everything on this machine.</p>
       <p>On Gemini's free tier, Google may use them to improve its products, and human reviewers may read them. Don't send anything sensitive.</p>
     </Dialog>}
@@ -57,7 +57,7 @@ function Ctx({ id, context, save, clear }: { id: string; context: number | null;
     onFocus={ev => ev.target.select()} onBlur={ev => commit(ev.target, false)}
     onKeyDown={ev => { if (ev.key === "Enter") { ev.preventDefault(); commit(ev.currentTarget, true); } else if (ev.key === "Escape") { ev.stopPropagation(); busy.current = true; close(true); } }} />;
   return context == null
-    ? <Act icon={Pencil} type="button" ref={btn} className="btn-s" aria-label={"Set context window for " + id} onClick={open}>Set</Act>
+    ? <Button icon={Pencil} size="s" type="button" ref={btn} aria-label={"Set context window for " + id} onClick={open}>Set</Button>
     : <><span className="mono">{context.toLocaleString()}</span>
       <IconButton ref={btn} label={"Edit context window for " + id} title="Edit" className="iconbtn-s" onClick={open}><Pencil className="ic-s" /></IconButton></>;
 }
@@ -88,7 +88,7 @@ function Lan({ p }: { p: P }) {
     <div role="status">
       {!ml || ml.mode !== "lan" ? <p className="muted">Loading the server's models…</p>
         : ml.error?.startsWith("LAN_URL is not set") ? <p className="muted">No server URL yet. <SLink to="providers">Set it in Providers.</SLink></p>  // a setup step, not a failure
-        : ml.error ? <p className="error">{ml.error} <SLink to="providers">Open Providers</SLink> <Act icon={RotateCcw} type="button" className="btn-s reset" onClick={p.reload}>Try again</Act></p>
+        : ml.error ? <p className="error">{ml.error} <SLink to="providers">Open Providers</SLink> <Button icon={RotateCcw} size="s" type="button" onClick={p.reload}>Try again</Button></p>
         : !ml.models.length && <p className="muted">The server lists no models.</p>}
     </div>
     {ids && !!ids.length && <div className="list is-lan">
@@ -136,8 +136,8 @@ function Remote({ p }: { p: P }) {
       <select aria-label="Provider" value={prov} onChange={e => setProv(e.target.value as keyof typeof PROVIDER)}>
         {Object.entries(PROVIDER).map(([k, v]) => <option key={k} value={k} disabled={!v.live}>{v.name}{v.live ? "" : " (coming later)"}</option>)}
       </select>
-      <Act icon={Plus} disabled={!nid.trim()}>Add</Act>
-      <Act icon={RefreshCw} type="button" disabled={f.busy} onClick={fetchIds}><SwapText text={f.busy ? "Fetching…" : "Fetch from provider"} /></Act>
+      <Button icon={Plus} disabled={!nid.trim()}>Add</Button>
+      <Button icon={RefreshCw} type="button" disabled={f.busy} onClick={fetchIds}><SwapText text={f.busy ? "Fetching…" : "Fetch from provider"} /></Button>
     </form>
     <datalist id="fetched-ids">{free.map(i => <option key={i} value={i} />)}</datalist>
     {p.e("add") && <div className="error" role="alert">{p.e("add")}</div>}

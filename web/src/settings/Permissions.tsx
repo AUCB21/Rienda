@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { setUnsaved } from "./route";
-import { IconButton, Switch } from "../ui";
+import { Button, IconButton, Switch } from "../ui";
 import { X } from "../Dialog";
 import { Add, Grant, P, provText, Row, Sec } from "./ui";
 
@@ -14,7 +14,7 @@ export default function Permissions({ p }: { p: P }) {
     {Object.entries({ "*": { allow: [] }, ...perms } as Record<string, Grant>).map(([path, { allow, trust, meta }]) => (
       <div key={path} className="field">
         <div className="row"><b className={"rule-path" + (path === "*" ? "" : " mono")} title={provText(meta?.write) || undefined}>{path === "*" ? "All projects" : path}</b>
-          {path !== "*" && <button className="rm" onClick={() => setPerms(Object.fromEntries(Object.entries(perms).filter(([k]) => k !== path)))}>Remove project</button>}</div>
+          {path !== "*" && <Button onClick={() => setPerms(Object.fromEntries(Object.entries(perms).filter(([k]) => k !== path)))}>Remove project</Button>}</div>
         {path !== "*" && <Row title="Trust" desc="Commands run without asking in this project until the chat has browsed the web. A git checkpoint is taken before the first change of each run.">
           <Switch aria-label={"Trust " + path} title={provText(meta?.trust) || undefined} checked={!!trust} onChange={on => setPerms({ ...perms, [path]: { ...perms[path], trust: on } })} /></Row>}
         <div className="rules">{allow.map((x, i) => (
@@ -26,7 +26,7 @@ export default function Permissions({ p }: { p: P }) {
     <datalist id="projects">{p.s.projects.filter(x => x.path !== "*").map(x => <option key={x.path} value={x.path} />)}</datalist>
     <Add ph="Add project, e.g. C:/Projects/name" list="projects" onAdd={x => x !== "*" && setPerms({ ...perms, [x]: { allow: [] } })} />
     {p.e("permissions") && <div className="error" role="alert">{p.e("permissions")}</div>}
-    {dirty && <div className="row"><button className="primary" onClick={() => p.save("permissions", { permissions: perms })}>Save</button>
-      <button className="secondary" onClick={() => { setPerms(p.d.permissions); p.clear(); }}>Cancel</button></div>}
+    {dirty && <div className="row"><Button variant="primary" onClick={() => p.save("permissions", { permissions: perms })}>Save</Button>
+      <Button onClick={() => { setPerms(p.d.permissions); p.clear(); }}>Cancel</Button></div>}
   </Sec>;
 }

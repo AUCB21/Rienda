@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { get, ModelList, post, Status, useLaunch } from "../api";
-import { IconButton } from "../ui";
+import { Button, IconButton } from "../ui";
 import { ArrowLeft, Sidebar as SidebarIcon } from "../Dialog";
 import { closeSettings, go, settingsRoute, useHash } from "./route";
 import { Data, P } from "./ui";
@@ -76,7 +76,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
     <main className="main spage">
       <header className="top">
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><SidebarIcon /></IconButton>
-        <button className="btn-s secondary" onClick={closeSettings}><ArrowLeft className="ic-s" />Back to chat</button>
+        <Button icon={ArrowLeft} onClick={closeSettings}>Back to chat</Button>
         <h1 ref={h1} tabIndex={-1} className="ttl">Settings</h1>
       </header>
       <div className="sbody">

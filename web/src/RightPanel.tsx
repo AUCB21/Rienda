@@ -1,4 +1,4 @@
-import { IconButton } from "./ui";
+import { Button, IconButton } from "./ui";
 import { TabHl } from "./motion";
 import { useEffect, useRef, useState } from "react";
 import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status, useLaunch } from "./api";
@@ -105,7 +105,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
             <div key={v.id} className={"model" + (v.running ? " is-running" : "")} title={`${v.cwd} · ${v.running ? "running" : "exited"}`}>
               <span className="dot" aria-hidden="true" />
               <span className="model-name">{v.command}<span className="muted" style={{ display: "block" }}>{base(v.cwd)} · {v.running ? "running" : "exited"}</span></span>
-              <button className="btn-s stop" onClick={async () => { await post("/api/server/stop", { id: v.id }); refresh(); }}>Stop</button>
+              <Button size="s" variant="danger" onClick={async () => { await post("/api/server/stop", { id: v.id }); refresh(); }}>Stop</Button>
             </div>
           ))}
         </div>

@@ -1,4 +1,4 @@
-import { IconButton, IconSwap, RenameInput, SwapText, tip, vt } from "./ui";
+import { Button, IconButton, IconSwap, RenameInput, SwapText, tip, vt } from "./ui";
 import { m } from "motion/react";
 import { OPEN } from "./motion";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -144,7 +144,7 @@ function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: st
     <form onSubmit={e => { e.preventDefault(); post("/api/project", { name: name.trim() }).then(r => onDone(r.path), (x: Error) => setErr(x.message)); }}>
       <div className="muted">A folder in {root}</div>
       <div className="row"><input data-focus aria-label="Project name" placeholder="e.g. my-app" value={name} onChange={e => { setName(e.target.value); setErr(""); }} />
-        <button className="primary" disabled={!name.trim()}>Create</button></div>
+        <Button variant="primary" disabled={!name.trim()}>Create</Button></div>
       <div className="error" role="alert">{err}</div>
     </form>
   </Dialog>;
