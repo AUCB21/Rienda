@@ -214,15 +214,17 @@
   .sec > .acc { display:grid; grid-template-rows:1fr; transition:grid-template-rows var(--d-open) var(--eo) }
   .sec:not(.is-open) > .acc { grid-template-rows:0fr }
   /* project groups: header in sans, its chats indented under it */
-  .pg-h { display:flex; align-items:center; gap:.125rem; margin-top:var(--s-2) }
+  .pg-h { position:relative; display:flex; align-items:center; gap:.125rem; margin-top:var(--s-2) }
+  .pg-t::after { content:''; position:absolute; inset:0; border-radius:var(--r-md) }  /* the whole row toggles, the + (above it) and the chevron included */
   .pg-t { display:flex; align-items:center; gap:var(--s-2); flex:1; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); border-radius:var(--r-md); color:var(--t); font:400 .8125rem/1.3 var(--sans); text-align:left; white-space:nowrap; cursor:pointer }
   .pg-ic { flex:none; width:1rem; height:1rem; color:var(--t-3) }
   .pg-n { min-width:0; overflow:hidden; text-overflow:ellipsis }
   .pg-c { flex:none; font:.6875rem/1 var(--mono); color:var(--t-3) }
-  .pg-t .sec-chev { margin-left:auto }
+  .pg-h > .sec-chev { margin-right:var(--s-2); pointer-events:none }  /* row order: name, count, +, chevron */
+  .pg-new { position:relative; z-index:1 }
   .pg-list { margin:.125rem 0 var(--s-1h) var(--s-4); padding-left:var(--s-1) }
   /* the + and the chevron show on hover or keyboard focus, always on touch */
-  .pg-new, .pg-t .sec-chev { opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel), transform var(--d-open) var(--eo) }
+  .pg-new, .pg-h > .sec-chev { opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel), transform var(--d-open) var(--eo) }
   .pg-h:is(:hover, :has(:focus-visible)) :is(.pg-new, .sec-chev) { opacity:1 }
   .label { display:flex; align-items:center; gap:var(--s-1h); width:100%; min-height:var(--h-m); margin-top:var(--s-3); padding:0 var(--s-2); border-radius:var(--r-md); color:var(--t-3); font:500 .75rem/1 var(--sans); white-space:nowrap; cursor:pointer; transition:color var(--d-hover) var(--eo) }
   .side-empty { margin:0; padding:var(--s-1) var(--pad-row); font-size:.8125rem; color:var(--t-3) }
@@ -235,6 +237,7 @@
   .chat.is-wait .chat-pick::before { content:''; background:var(--accent) }  /* the live LED */
   .chat.is-wait .unread-dot { display:none }
   .unread-dot { background:var(--t-hi) }
+  .chat:has(.unread-dot) .chat-title { font-weight:500; color:var(--t-hi) }  /* unread: the dot plus a heavier title */
   .chat mark { padding:0 .0625rem; border-radius:var(--r-xs); background:var(--fill-3); color:var(--t-hi) }
   .chat-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color var(--d-hover) var(--eo) }
   .chat-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:.75rem/1.3 var(--mono); color:var(--t-3) }
@@ -299,17 +302,17 @@
   .reset { margin:calc(var(--s-1) * -1) 0 calc(var(--s-1) * -1) var(--s-1) }  /* Text S in a title line: the 28px box overhangs the line instead of growing it */
   .shot-btn { display:block; width:100%; padding:0; border-radius:0 }
   .field { margin-top:var(--s-3) }
-  .rule-path { flex:1; min-width:0; overflow-wrap:anywhere }
+  .rule-path { flex:1; min-width:0; overflow-wrap:anywhere; font-size:.8125rem; font-weight:500 }  /* paths take .mono; "All projects" is prose */
   .rules { margin-top:var(--s-1h) }
   .rule { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); transition:background var(--d-hover) var(--eo) }
   .rule code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.8125rem; color:var(--t-2) }
   .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--s-1h) }
   /* pill padding: each end gives the round corner its room (--edge on the child at that end): the label gets radius * (1 - pi/4), the trailing button is pulled in to sit concentric with the end. --pill = half the height */
-  .chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + .75rem); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--accent-s); color:var(--t-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:.75rem }
+  .chip { --py:.0625rem; --px:.25rem; --pill:calc(var(--py) + var(--h-s) / 2); --r:var(--pill); display:inline-flex; align-items:center; gap:.25rem; background:var(--accent-s); color:var(--t-hi); border-radius:var(--r-pill); padding:var(--py) var(--px); font-size:.75rem }
   .chip > :first-child { --edge:calc(var(--r) * (1 - pi / 4) * var(--r) / var(--pill) + .25rem); margin-inline-start:var(--edge) }
   .chip > :last-child { --edge:calc(var(--py) - var(--px)); margin-inline-end:var(--edge) }
-  .chip button { min-width:1.5rem; min-height:1.5rem }
-  .chip .iconbtn { width:1.5rem; height:1.5rem }
+  .chip button { min-width:var(--h-s); min-height:var(--h-s) }
+  .chip .iconbtn { width:var(--h-s); height:var(--h-s) }
   /* Switch: a flat 36x20 track (off --line-ui, on amber: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to amber in the dark theme); it keeps --spring */
   .sw { --off:var(--line-ui); --on:var(--accent); --p:0; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] { --p:1; background:var(--on) }
@@ -495,7 +498,7 @@
   @media (hover: hover) { :is(button, a).nav-i:hover, .nav-search:hover { color:var(--t-hi) } }
   @media (hover: hover) { .nav-search:hover input::placeholder { color:var(--t-hi) } }
   @media (hover: hover) { .pg-h:hover .pg-t { color:var(--t-hi) } }
-  @media (hover: none) { .pg-new, .pg-t .sec-chev { opacity:1 } }
+  @media (hover: none) { .pg-new, .pg-h > .sec-chev { opacity:1 } }
   @media (hover: hover) { .label:hover { color:var(--t-2) } }
   @media (hover: hover) { .chat:hover { background:var(--fill) } .chat:hover .chat-title { color:var(--t-hi) } }
   @media (hover: none) { .chat-more { opacity:1 } .chat-title, .chat-meta { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) } }  /* touch has no hover */

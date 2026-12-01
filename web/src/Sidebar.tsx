@@ -256,9 +256,10 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
           <div className="pg-h">
             <button className="pg-t" aria-expanded={open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={fixed ? undefined : () => toggleFold(k)}>
               <Folder className="pg-ic" /><span className="pg-n">{name}</span>
-              <span className="pg-c">{cs.length}</span>{!fixed && <Chevron className="sec-chev" />}
+              <span className="pg-c">{cs.length}</span>
             </button>
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="iconbtn-s pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
+            {!fixed && <Chevron className="sec-chev" />}{/* after the +, outside the button; the row's ::after makes the whole row the toggle */}
           </div>
           <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{[...pinned, ...others].map(rowOf)}</div></div></div>
         </div>;

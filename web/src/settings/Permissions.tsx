@@ -13,7 +13,7 @@ export default function Permissions({ p }: { p: P }) {
     <div className="muted">Folders the agent may write to, and commands it may run there without asking.</div>
     {Object.entries({ "*": { allow: [] }, ...perms } as Record<string, Grant>).map(([path, { allow, trust, meta }]) => (
       <div key={path} className="field">
-        <div className="row"><b className="rule-path" title={provText(meta?.write) || undefined}>{path === "*" ? "All projects" : path}</b>
+        <div className="row"><b className={"rule-path" + (path === "*" ? "" : " mono")} title={provText(meta?.write) || undefined}>{path === "*" ? "All projects" : path}</b>
           {path !== "*" && <button className="rm" onClick={() => setPerms(Object.fromEntries(Object.entries(perms).filter(([k]) => k !== path)))}>Remove project</button>}</div>
         {path !== "*" && <Row title="Trust" desc="Commands run without asking in this project until the chat has browsed the web. A git checkpoint is taken before the first change of each run.">
           <Switch aria-label={"Trust " + path} title={provText(meta?.trust) || undefined} checked={!!trust} onChange={on => setPerms({ ...perms, [path]: { ...perms[path], trust: on } })} /></Row>}

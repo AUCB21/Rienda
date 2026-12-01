@@ -323,9 +323,9 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | Row | Class | Height / content |
 |---|---|---|
 | Nav (sidebar top and footer, Settings page nav) | `.nav-i` | 32; 16px icon `--t-3` + 13/400 label `--t-2`; current = `--fill-2` + 2px `--t-hi` bar + `--t-hi` (Settings nav); the New chat + is `--t-3` like every nav icon |
-| Group (a project) | `.pg-h` `.pg-t` | 32; folder, name, count 11 mono, chevron; "+" and chevron on hover/focus, always on touch |
+| Group (a project) | `.pg-h` `.pg-t` | 32; folder, name, count 11 mono, "+", chevron (the whole row toggles); "+" and chevron on hover/focus, always on touch |
 | Section label | `.label` | 32; 12/500 sans `--t-3` + chevron |
-| Chat | `.chat` | 44; one-line title 13 `--t-2` + "N questions" 12 mono; selected = `--fill-2` + 2px `--t-hi` bar; live LED / unread dot in the left gutter; ⋯ on hover |
+| Chat | `.chat` | 44; one-line title 13 `--t-2` + "N questions" 12 mono; selected = `--fill-2` + 2px `--t-hi` bar; live LED / unread dot in the left gutter (unread: the title is 500 `--t-hi`); ⋯ on hover |
 | Model (Local) | `.model` | LED + script name 13 mono + Status icon; running = LED amber, title `--t-hi` (40px: the one row off the 32 grid) |
 | Menu item | `.cm-i`, `.pop-i` | 32; label 13 + key hint 11 mono; hover `--fill-3` |
 | Settings row | `.item` (`Row`) | title 13/500 + description 12 `--t-3`; control right; page title 18/600 |
@@ -415,7 +415,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 - The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.
 - The `Act` (icon + text) action is used in Settings only; Retry and model-menu items stay plain Text, the other standalone actions are Secondary.
 - The Search settings index is a static list (`INDEX` in `Find.tsx`): a new Settings row isn't searchable until added there, and a renamed row logs "Settings search: no row titled …" when picked.
-- Minor: the Local model row is 40px; Permissions project headings are 15/600 sans (paths should be mono); the sidebar group row shows the chevron before "+"; unread chats are marked by the dot alone.
+- Minor: the Local model row is 40px.
 
 
 ## Data

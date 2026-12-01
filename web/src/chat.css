@@ -65,7 +65,7 @@
   .step-b { display:grid; gap:var(--pad-row); padding:var(--s-1) 0 var(--s-2) var(--s-6) }
   /* code view (diffs) */
   .cv { border:1px solid var(--line2); border-radius:var(--r-md); overflow:hidden; background:var(--sunken) }
-  .cv-h { display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); min-height:2.25rem; padding:0 var(--s-1) 0 var(--s-3); border-bottom:1px solid var(--line3); font-size:.75rem; font-weight:500; color:var(--t) }
+  .cv-h { display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); min-height:2.25rem; padding:0 var(--s-1) 0 var(--s-3); border-bottom:1px solid var(--line3); font:500 .8125rem var(--mono); color:var(--t) }  /* the path: 13 mono */
   .cv-h span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .cv-b { max-height:min(28rem,50dvh); overflow-y:auto; overflow-x:hidden; padding:var(--s-2) 0; font:.75rem/1.65 var(--mono); color:var(--t) }
   .cl { display:grid; grid-template-columns:3.5rem minmax(0,1fr); border-left:3px solid transparent }
