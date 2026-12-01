@@ -249,7 +249,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `Preview.tsx`, `api.ts` | 27, 75 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
 | `ui.tsx` | 61 | `IconButton`, `IconSwap`, `SwapText`, `Switch`, `tip()` + `Tip` (tooltips), `vt()` (view transitions; one skipped by a newer one is expected, not an error) |
 | `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens, `TabHl` (the sliding tab pill); the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
-| `style.css`, `chat.css` | 529, 189 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
+| `style.css`, `chat.css` | 531, 189 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
 
 Layout (rules in the design system below): sidebar | chat | activity rail, both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
 localStorage). `NARROW` (≤68em): rail becomes a right drawer, sidebar starts collapsed. `PHONE` (≤40em): sidebar becomes a
@@ -279,6 +279,8 @@ live state carry the color. The working plan and the approved specimen sheet are
 section is the public record of the system and is checked against `style.css`, `chat.css` and `web/src`.
 
 **Cascade layers.** Every rule of `style.css` and `chat.css` is in one of six layers, weakest first: `reset`, `tokens`, `base` (elements, the Text button, fields), `components`, `surfaces` (menus, popups, dialogs, tooltip), `state` (hover and touch media, reduced motion, the resize cursor). A later layer wins whatever the specificity, so a hover rule can't be outranked by a variant. `!important` remains only in `[hidden]` and the reduced-motion block.
+
+**Spacing.** Every padding, margin, gap and inset is a token: `--s-1` 4 · `--s-2` 8 · `--s-3` 12 · `--s-4` 16 · `--s-5` 20 · `--s-6` 24 · `--s-8` 32 · `--s-12` 48 (rem), plus two named exceptions, `--s-1h` 6 (an icon and its label) and `--pad-row` 10 (row padding, the menu-row inset). `--pad` (the page gutter, a clamp) is separate. 1-3px nudges stay raw; a few centring offsets stay raw (comment at the top of the tokens).
 
 **Sizes.** Control heights `--h-s` 28 (S) and `--h-m` 32 (M); row heights 32 (one-line rows) and 44 (sidebar chats).
 
