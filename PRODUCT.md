@@ -419,10 +419,10 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 - A tooltip, menu or dialog opens above its trigger in the top layer (popover/`<dialog>`), so overflow can't clip it.
 
 **Known gaps**
-- Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim.
+- Unspecified surfaces: the phone drawers' edges and scrim.
 - The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.
 - The Search settings index is a static list (`INDEX` in `Find.tsx`): a new Settings row isn't searchable until added there, and a renamed row logs "Settings search: no row titled …" when picked.
-- A sidebar search hit puts its snippet where the state word goes (half the row, truncated): the search results row is unspecified.
+- Sidebar search results: groups stay open with no chevrons; the match is marked (`--fill-3` + `--t-hi`, `--r-xs`) in the title or the snippet; a content hit (`.chat-pick.is-hit`) puts its snippet on a second line under the title, 12 sans `--t-2` (prose, not data), so that row is taller than 32; ArrowDown in the field goes to the first result, Enter opens it, Esc clears; no result says "No chat mentions <query>. Titles and messages were both searched."
 - The SearXNG controls in the model menu, the Machine card and Settings each hold their own pending state (the polled status settles all three).
 - Minor: the Local model row is 40px.
 

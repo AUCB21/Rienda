@@ -43,7 +43,7 @@ function Hit({ text, q }: { text: string; q: string }) {
   return i < 0 ? <>{text}</> : <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
 }
 
-function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen, onMenu, onRename }: { i: number; c: Chat; q: string; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: ReactNode; onOpen: () => void; onMenu?: (x: number, y: number) => void; onRename: (v: string | null) => void }) {
+function ChatRow({ i, c, q, hit, active, answering, renaming, menuOpen, meta, onOpen, onMenu, onRename }: { i: number; c: Chat; q: string; hit: boolean; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: ReactNode; onOpen: () => void; onMenu?: (x: number, y: number) => void; onRename: (v: string | null) => void }) {
   return (
     <div style={{ "--vtn": "c-" + CSS.escape(c.id) } as CSSProperties} className={"chat" + (answering ? " is-wait" : "") + (menuOpen ? " is-menu" : "")}
       onContextMenu={onMenu && (e => {
@@ -51,10 +51,10 @@ function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen,
         (e.currentTarget.querySelector(".chat-pick") as HTMLElement | null)?.focus({ preventScroll: true });  // the menu returns focus here
         onMenu(e.clientX, e.clientY);
       })}>
-      {renaming ? <RenameInput title={c.title} onDone={onRename} /> : <button className="ri chat-pick" title={c.title} aria-current={active || undefined} onClick={onOpen}>
+      {renaming ? <RenameInput title={c.title} onDone={onRename} /> : <button className={"ri chat-pick" + (hit ? " is-hit" : "")} title={c.title} aria-current={active || undefined} onClick={onOpen}>
         {c.unread && <i className="unread-dot" role="img" aria-label="unread" />}
         <span className="chat-title"><Hit text={c.title} q={q} /></span>
-        <span className={"chat-meta muted" + (answering ? " shine" : "")}>{meta}</span>
+        <span className={"chat-meta muted" + (answering ? " shine" : "") + (hit ? " is-hit" : "")}>{meta}</span>
       </button>}
       {onMenu && !renaming && <button className="iconbtn chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
         onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(r.right, r.bottom); }}><More className="ic-s" /></button>}
@@ -201,7 +201,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
     const meta = [c.pinned && "pinned", answering && "answering", nq > 0 && `${nq} queued`, draft && "draft"].filter(Boolean).join(" · ");
     const h = q && hitOf(c.id);  // a content match shows where it matched; the search marks it with [ ]
     const saved = s.chats.some(x => x.id === c.id);  // the unsaved "New chat" row has no menu
-    return <ChatRow key={c.id} i={i} c={c} q={q} active={c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
+    return <ChatRow key={c.id} i={i} c={c} q={q} hit={!!h} active={c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
       meta={h ? <>{h.snippet.split(/\[(.*?)\]/).map((p, i) => i % 2 ? <mark key={i}>{p}</mark> : p)}</> : meta}
       onOpen={() => open(c)} onMenu={saved ? (x, y) => openMenu(c.id, x, y) : undefined} onRename={v => rename(c, v)} />;
   };
@@ -226,7 +226,12 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         <div className="ri nav-search hc">
           <Search />
           <input ref={search} type="search" placeholder="Search" aria-keyshortcuts="Control+K" title="Search (Ctrl+K)" aria-label="Search chats" autoComplete="off" value={q}
-            onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === "Escape" && setQ("")} />
+            onChange={e => setQ(e.target.value)} onKeyDown={e => {
+              const first = () => document.querySelector<HTMLElement>(".side-mid .chat-pick");  // ArrowDown goes into the results, Enter opens the first
+              if (e.key === "Escape") setQ("");
+              else if (e.key === "ArrowDown") { e.preventDefault(); first()?.focus(); }
+              else if (e.key === "Enter") first()?.click();
+            }} />
           {q ? <IconButton label="Clear search" onClick={() => setQ("")}><X className="ic-s" /></IconButton> : <kbd aria-hidden="true">Ctrl K</kbd>}
         </div>
       </nav>
@@ -252,7 +257,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
           <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{[...pinned, ...others].map(rowOf)}</div></div></div>
         </div>;
       })}
-      {!shown.length && <p className="empty">{q ? "No matches" : "No chats yet"}</p>}
+      {!shown.length && <p className="empty">{q ? <>No chat mentions <b>{q}</b>. Titles and messages were both searched.</> : "No chats yet"}</p>}
 
       {empty.length > 0 && <Section title={`Other projects (${empty.length})`} {...sec("other")}>
         <div className="list">{empty.map(p => {

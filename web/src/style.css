@@ -231,7 +231,8 @@
   .pg-new, .pg-h > .chev { opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel), transform var(--d-open) var(--eo) }
   .pg-h:is(:hover, :has(:focus-visible)) :is(.pg-new, .chev) { opacity:1 }
   .label { display:flex; align-items:center; gap:var(--s-1h); width:100%; min-height:var(--h-m); margin-top:var(--s-3); padding:0 var(--s-2); border-radius:var(--r-md); color:var(--t-3); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); white-space:nowrap; cursor:pointer; transition:color var(--d-hover) var(--eo) }
-  .side .empty { padding:var(--s-1) var(--pad-row) }
+  .side .empty { display:block; padding:var(--s-1) var(--pad-row) }  /* the no-results line: block, so the quoted query flows inline */
+  .side .empty b { display:inline; color:var(--t-2) }
   .chat { position:relative; display:flex; align-items:center; min-width:0 }  /* the row's wrapper: the pick button is the .ri row, the ⋯ overlays its end */
   .chat-pick { flex:1 }
   /* the LED and the unread dot sit in the gutter left of the row (inside the group's indent), so titles always start at the same x */
@@ -244,6 +245,9 @@
   .chat-title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color var(--d-hover) var(--eo) }
   .chat-meta { flex:none; max-width:50%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }  /* state only: answering, queued, draft, pinned; a .muted span */
   .chat-meta:empty { display:none }
+  /* a content hit (search): the snippet takes a second line under the title, 12 sans --t-2 (prose, not data); the row grows to fit */
+  .chat-pick.is-hit { display:grid; grid-template-columns:minmax(0,1fr); padding-block:var(--s-1h) }
+  .chat-meta.is-hit { max-width:none; color:var(--t-2) }
   .chat-more { position:absolute; right:.25rem; top:50%; margin-top:-.875rem; opacity:0; transition:opacity var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
   .chat:is(:hover, :has(:focus-visible), .is-menu) .chat-more { opacity:1 }
   /* the ⋯ overlays the row end: the title and meta fade under it, so nothing reflows */
