@@ -478,7 +478,7 @@ excluded on purpose. Bursts of agent searches get brave / google cse suspended a
 - **Short facts**: `out/memory.md` (`- fact` per line), loaded into the system prompt.
 - **Longer notes**: `out/memory_notes.md` (`## title` / body blocks), indexed as `turns` rows with `chat='_memory'`
   so FTS5, vectors and `recall` find them automatically. `remember` auto-routes facts >200 chars or with newlines to notes.
-- The Run tab's **Memory card** (`Memory.tsx`, R-D25) lists the facts with their token cost (≈ off Local), Move to notes, Remove and Add; the project's AGENT.md cost is read-only. Settings › General only keeps Use memory, Generate memory, Import and Export.
+- The Run tab's **Memory card** (`Memory.tsx`, R-D25) lists the facts with their token cost (≈ off Local), Move to notes, Remove (asks first: it can't be undone) and Add; the project's AGENT.md cost is read-only. Settings › General only keeps Use memory, Generate memory, Import and Export.
 - `config.memory_facts()` / `save_memory()` for short facts. `config.memory_notes()` / `save_memory_note()` / `delete_memory_note()` for notes.
 
 ### Other files
