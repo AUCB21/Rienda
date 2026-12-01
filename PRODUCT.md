@@ -234,7 +234,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 
 A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post()` rejects with that message.
 
-## UI (`web/src`, React 19 + Vite, no UI library; `motion` for the few things CSS can't do)
+## UI (`web/src`, React 19 + Vite, no UI library, no animation library: motion is CSS, view transitions and a few rAF/WAAPI lines)
 
 | File | Lines | What it does |
 |---|---|---|
@@ -248,7 +248,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `Dialog.tsx` | 82 | Icons, the one native `<dialog>` shell (`head`, `foot`, function children), `CopyBtn` |
 | `Preview.tsx`, `api.ts` | 28, 75 | File preview dialog: the head is `.hbar.lg` with the path in 12 mono (folder `--t-3`, name `--t-hi`, the folder clipped first), Copy, Open with the default app, Download (Text), a divider, ×; `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
 | `ui.tsx` | 84 | `Button`, `IconButton`, `IconSwap`, `SwapText`, `Switch`, `RenameInput` (the sidebar row and the header title), `tip()` + `Tip` (tooltips), `vt()` (view transitions; one skipped by a newer one is expected, not an error) |
-| `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens; the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
+| `main.tsx` | 5 | Mounts `App` |
 | `style.css`, `chat.css` | 547, 186 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
 
 Layout (rules in the design system below): sidebar | chat card | activity rail (the thread and composer column is `--col`, 56rem), both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
@@ -373,14 +373,14 @@ Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set
 | Arctic `--accent` | the Primary fill, the focus ring (`--ring`), links, the switch's on track, the text selection (`--accent-s`), the hover and press washes (`--hover` `--press`, being adopted by buttons and rows); the selected row (`--accent-s` fill + 2px `--accent` bar) | never borders, chrome text, spinners, checks, tags, status, data series |
 | Semantic | `--ok` / `--ok-t` start, added lines, success, the live LED (green) · `--bad` / `--bad-t` / `--bad-s` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (amber); status text is `.tone-warn` / `.tone-bad` / `.tone-ok` (errors, provider messages, a pill) · `--sand` / `--rose` series only: the context meter's Tool results and Agent, the rest neutral steps · `--link` / `--link-hi` links, underlined | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
 
-No glows, gradients or shimmer: depth comes from surface steps and hairlines; floating menus and dialogs keep a neutral
+No glows: depth comes from surface steps and hairlines; floating menus and dialogs keep a neutral
 black shadow (`--shadow`), dialogs a `--scrim` backdrop. Exception, kept: the pointer halo (`.glow`, `App.tsx`), off under
 reduced motion. The status LED (`.is-running .dot`, a steady 6px `--ok` dot) means "live": model running, SearXNG up, a chat
 streaming; it never pulses. Loading and approval-waiting dots blink. What doesn't apply isn't rendered: no "0/x", "n/0" or
 "null"; in Remote, Agent limits, Tuning guide and the GPU/terminal panels disappear.
 
 **Motion.** `--eo` `cubic-bezier(.22,1,.36,1)` is the one easing.
-`--spring` is the Animate UI spring (stiffness 300, damping 25; about 4% overshoot, settles in .5s). The switch knob and the sliding pill use it; collapse takes it as it is built. The dialog scales on `--eo`.
+`--spring` is the Animate UI spring (stiffness 300, damping 25; about 4% overshoot, settles in .5s). One spring serves the switch (knob move and press-stretch), the sliding pill, every collapse and the press release. The dialog scales on `--eo`.
 
 | Token | Value | For |
 |---|---|---|
@@ -389,19 +389,18 @@ streaming; it never pulses. Loading and approval-waiting dots blink. What doesn'
 | `--d-menu` | .15s | menu and popover open |
 | `--d-open` | .25s | dialog open (opacity and scale on `--eo`), accordions, tab pill, icon swaps, view transitions, rail drawer |
 | `--d-enter` | .3s | entering content (6px rise), phone sidebar drawer |
-| `--d-spring` | .5s | switch knob (on `--spring`) |
+| `--d-spring` | .5s | the spring: switch knob, sliding pill, collapse, press release (on `--spring`; `--rel` is the pair) |
+| `--d-shine` | 2.2s | the shiny-text sweep |
 | `--d-flash` | 1.4s | the highlight on a picked Settings search result |
 
 What moves: hover = color/background; menu = opacity + scale .97→1 (open `--d-menu`, close `--d-close`); dialog = the same on
-`--d-spring`; accordion = grid rows + chevron turn; tab and Settings page change = the pill slides on the spring (`useSlidingPill`); the Settings page body fades in (no view transition between pages, it would hide the pill); label change = the whole
-label cross-fades with a 2px blur (`SwapText`); icon change = blur cross-fade (`IconSwap`); tooltip = .5s delay, fade + 2px
+`--d-spring`; collapse = grid rows on the spring + chevron turn; tab and Settings page change = the pill slides on the spring (`useSlidingPill`); the Settings page body fades in (no view transition between pages, it would hide the pill); label change = the whole
+label cross-fades (`SwapText`); icon change = cross-fade (`IconSwap`); both are opacity only; tooltip = .5s delay, fade + 2px
 rise, slides between neighbours; new rail cards rise with a 40ms stagger, once each (`data-seen` is set when the rise ends: `display:none` on a tab restarts an animation, so a mounted-but-hidden panel would replay it on every visit); Settings page change = fade-through view transition;
-sidebar collapse = a snapshot view transition. **A chat switch is instant.** Live only: the step spinners, caret, dot blink (three "working" signals plus the chat-row LED: no header sweep, no tool-group spinner).
-Never: hover lifts (the Run arrow excepted), glows, loops on things that aren't live, motion on streamed text. `filter: blur` ≤ 4px only
-on icon and label swaps. The `motion` library (`LazyMotion`, `domMax`, loaded lazily) does only what CSS can't: the composer
-popup's exit and sidebar chat reordering; its timings live in `motion.tsx` and mirror the tokens.
+sidebar collapse = a snapshot view transition; a reordered chat list = a view transition with one name per row (`html.vt-order`); the composer popup is always mounted and fades out (`@starting-style`, `allow-discrete`); the switch knob stretches 16 to 19 while pressed; diff counts (`+n -n`) count up when they change (`useCount`, `DiffNums`). **A chat switch is instant.** Live only: shiny text (`.shine`: a `--t-3`/`--t-hi` band sweeps the thinking label, the running tool row and a sidebar row's "answering"), the step spinners, caret, dot blink (three "working" signals plus the chat-row LED: no header sweep, no tool-group spinner).
+Never: hover lifts, glows, loops on things that aren't live, blur or scale in a swap, motion on streamed text.
 **Reduced motion** is one rule set at the end of `style.css`: no animations, view transitions or transforms; transitions shrink
-to 100ms opacity/color fades; the live loops become a slow opacity pulse so "busy" stays visible; the scroll-edge fade stays (it
+to 100ms opacity/color fades; the live loops, shiny text included, become a slow opacity pulse so "busy" stays visible; counts jump; the scroll-edge fade stays (it
 isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, one `#tip` popover); elsewhere the native `title`.
 
 **Layout rules**
