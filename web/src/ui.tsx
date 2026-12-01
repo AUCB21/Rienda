@@ -52,6 +52,28 @@ export function SwapText({ text }: { text: string }) {
     <span className={"swt-in" + (prev.current != null ? " go" : "")} key={"i" + text} aria-hidden="true">{text}</span></span>;
 }
 
+// a number that counts to its target (expo-out, 800ms) when the target changes after mount; the first render and reduced motion show it at once. One rAF per instance
+export function useCount(target: number) {
+  const [n, setN] = useState(target), cur = useRef(target);
+  useEffect(() => {
+    if (cur.current === target) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { cur.current = target; return setN(target); }
+    const from = cur.current, t0 = performance.now();
+    let id = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / 800);
+      setN(cur.current = t === 1 ? target : Math.round(from + (target - from) * (1 - 2 ** (-10 * t))));
+      if (t < 1) id = requestAnimationFrame(step);
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, [target]);
+  return n;
+}
+const Num = ({ n, sign }: { n: number; sign: string }) => <span className={sign === "+" ? "n-add" : "n-del"}>{sign}{useCount(n)}</span>;
+// a diff's +adds -dels, each hidden at 0 and counting when it changes
+export const DiffNums = ({ adds, dels }: { adds?: number; dels?: number }) => <>{!!adds && <Num n={adds} sign="+" />}{!!dels && <Num n={dels} sign="-" />}</>;
+
 // the chat title as an input (the sidebar row and the chat header)
 // inline rename; Enter or blur saves, Escape cancels (null). done stops the blur after Enter/Escape from saving twice
 export function RenameInput({ title, onDone }: { title: string; onDone: (v: string | null) => void }) {

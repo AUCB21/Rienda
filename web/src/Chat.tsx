@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder,
 import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, PROVIDER, Queued, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
-import { Button, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
+import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
 
 // timeline item: thinking (collapsible), tool call, narration, approval card...; live items also use content/error/stopped
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -153,8 +153,7 @@ function Step({ it, link, live }: { it: Item; link: (l: string) => ReactNode; li
     <button className="ri" type="button" aria-expanded={o} title={diff ? path : it.text} onClick={() => setO(!o)}>
       {live ? <span className="spin" aria-hidden /> : (diff || it.out != null) && <Check className="step-ok" />}
       <span className={"sig" + (live ? " shine" : "")}><span className="sig-n">{name}</span><span className="sig-p">(</span><span className="sig-a">{args}</span><span className="sig-p">)</span></span>
-      {!!adds && <span className="n-add">+{adds}</span>}
-      {!!dels && <span className="n-del">-{dels}</span>}
+      <DiffNums adds={adds} dels={dels} />
       <Chevron className="chev" />
     </button>
     {it.draft != null && it.out == null && <div className="step-b"><pre ref={pre} className="code io" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.draft}</pre></div>}
@@ -182,8 +181,7 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
       <Bolt className="ic-s" />
       <span className="grp-c">{n} {noun}{n === 1 ? "" : "s"}</span>
       {pending && <span className="pill tone-warn"><span className="dot" aria-hidden /><span>needs approval</span></span>}
-      {!!adds && <span className="n-add">+{adds}</span>}
-      {!!dels && <span className="n-del">-{dels}</span>}
+      <DiffNums adds={adds} dels={dels} />
       <Chevron className="chev" />
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div className="steps">

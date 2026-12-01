@@ -1,4 +1,4 @@
-import { Button, IconButton, Tabs } from "./ui";
+import { Button, DiffNums, IconButton, Tabs } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status, useLaunch } from "./api";
 import { LaunchBtn } from "./settings/ui";
@@ -113,7 +113,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
                 <button className="ri mono file" title={f.name} onClick={() => onFile(f.name, f.url)}><File /><span className="file-n">{base(f.name)}{f.name.includes("/") && <span className="file-d"> {f.name.slice(0, f.name.lastIndexOf("/"))}</span>}</span></button>
                 <IconButton label={`Open ${f.name} with the default app`} onClick={() => openOS(f.url)}><OpenOut className="ic-s" /></IconButton>
                 {f.diff != null && <>
-                  {!!f.adds && <span className="n-add">+{f.adds}</span>}{!!f.dels && <span className="n-del">-{f.dels}</span>}
+                  <DiffNums adds={f.adds} dels={f.dels} />
                   <IconButton label={`Show changes in ${f.name}`} aria-expanded={o} onClick={() => setShown(o ? undefined : f.path)}><Chevron className="chev" /></IconButton>
                 </>}
               </div>

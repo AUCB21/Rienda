@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { base, Item, Live, Pair, Status } from "./api";
 import { Bolt, File, Globe } from "./Dialog";
 import { openLink } from "./md";
+import { DiffNums } from "./ui";
 import { diffPath, diffStat, hostsOf, rootUrl, trace } from "./Chat";
 
 // what the chat on screen has done so far: its saved turns plus the live run
@@ -40,7 +41,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
         return <div key={p} className="frow">
           {r ? <button className="ri mono file" title={p} onClick={() => onFile(...r)}><File /><span className="file-n">{base(p)}</span></button>
             : <span className="ri mono file" title={p}><File /><span className="file-n">{base(p)}</span></span>}
-          {f.gone ? <span className="n-del">deleted</span> : <>{!!f.adds && <span className="n-add">+{f.adds}</span>}{!!f.dels && <span className="n-del">-{f.dels}</span>}</>}
+          {f.gone ? <span className="n-del">deleted</span> : <DiffNums adds={f.adds} dels={f.dels} />}
         </div>;
       })}</div>
     </section>}
