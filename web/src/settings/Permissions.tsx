@@ -27,6 +27,6 @@ export default function Permissions({ p }: { p: P }) {
     <Add ph="Add project, e.g. C:/Projects/name" list="projects" onAdd={x => x !== "*" && setPerms({ ...perms, [x]: { allow: [] } })} />
     {p.e("permissions") && <div className="error" role="alert">{p.e("permissions")}</div>}
     {dirty && <div className="row"><button className="primary" onClick={() => p.save("permissions", { permissions: perms })}>Save</button>
-      <button onClick={() => { setPerms(p.d.permissions); p.clear(); }}>Cancel</button></div>}
+      <button className="secondary" onClick={() => { setPerms(p.d.permissions); p.clear(); }}>Cancel</button></div>}
   </Sec>;
 }

@@ -95,7 +95,7 @@
   h1, h2, h3, h4, h5, h6, legend { text-wrap:balance }
   :where(button, a.btn) { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:var(--h-m); padding-inline:var(--s-3); border-radius:var(--r-md); color:var(--t-2); font:500 .8125rem/1 var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
   a.btn { color:var(--t-2) }  /* beats the global a { color:var(--link) } */
-  :is(button:where(:not([class]), [class=""], .primary, .run, .rm, .arm, .btn-s, .iconbtn, .act), a.btn):active:not(:disabled) { scale:.97 }
+  :is(button:where(:not([class]), [class=""], .primary, .run, .rm, .arm, .btn-s, .secondary, .iconbtn, .act), a.btn):active:not(:disabled) { scale:.97 }
   button:disabled, a.btn[aria-disabled=true] { opacity:.45; cursor:not-allowed }  /* the one disabled look */
   input, textarea, select { font:inherit; color:var(--t); border:1px solid var(--line-ui); border-radius:var(--r-md); background:var(--bg) }
   input:not([type=radio], [type=checkbox]), select { font-size:.8125rem }
@@ -127,7 +127,7 @@
 }
 @layer components {
   @supports (text-box: trim-both cap alphabetic) {
-    :is(button:where(:not([class]), [class=""], .primary), a.btn, .btn-s, .tab):not(:has(.swt)), .cm-i kbd, .chip > span, .wait-chip > span:not(.dot), .swt-in, .swt-out, .mode-t { text-box:trim-both cap alphabetic }
+    :is(button:where(:not([class]), [class=""], .primary, .secondary), a.btn, .btn-s, .tab):not(:has(.swt)), .cm-i kbd, .chip > span, .wait-chip > span:not(.dot), .swt-in, .swt-out, .mode-t { text-box:trim-both cap alphabetic }
   }
   @supports (animation-timeline: scroll()) {
     .side-mid, .rail, .pop { mask-image:linear-gradient(to bottom, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-y linear both; animation-timeline:scroll(self y) }
@@ -173,10 +173,14 @@
   .pk[aria-expanded=true] { background:var(--fill-2); color:var(--t-hi) }
   .pk[aria-expanded=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }
   .pk[aria-expanded=true] .chev { transform:rotate(180deg) }
-  .btn-s { flex:none; min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm); font-size:.75rem }
-  /* Action: a Text button led by an icon in the text's color (Settings: Add, Edit, Reset, Import...); hover adds a light fill. Size stays M, or S with .btn-s */
   .act { border-radius:var(--r-md) }
+  .btn-s { flex:none; min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm); font-size:.75rem }
+  /* Secondary: a resting shape (--fill + 1px --edge) for standalone non-primary actions, hover a step stronger. M, or S with .btn-s.
+     Action (.act) is a Secondary led by an icon in the text's color; .reset Actions stay Text (a link in a row) with only a hover fill */
+  .secondary, .act:not(.reset) { background:var(--fill); border:1px solid var(--edge) }
   .act .ic-s { flex:none }
+  /* Danger text (Deny, Remove, Clear, Undo): red at rest; armed adds a tint */
+  .rm, .arm { color:var(--bad-t) }
   .spane p, .spane .muted { text-wrap:pretty }
   pre.code { position:relative; margin:var(--s-2) 0; padding:var(--pad-row) var(--s-3); overflow:auto; background:var(--sunken); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--t-2); font:.75rem/1.5 var(--mono) }
   .copy { position:absolute; top:var(--s-1h); right:var(--s-1h); font-size:.6875rem; padding:0 var(--pad-row); min-height:1.5rem }
@@ -490,11 +494,11 @@
   @media (hover: hover) { a:hover { color:var(--link-hi) } }
   @media (hover: hover) { :where(button:hover:not(:disabled)) { color:var(--t-hi) } a.btn:hover { color:var(--t-hi) } }
   @media (hover: hover) { :is(button.primary, .run:not(.stop)):hover:not(:disabled) { background:var(--accent-t); color:var(--on-accent) } }
-  @media (hover: hover) { button.rm:hover { color:var(--bad-t) } }
+  @media (hover: hover) { button.rm:hover:not(:disabled), .arm:hover:not(:disabled) { color:var(--bad-t); background:color-mix(in srgb,var(--bad) 12%,transparent) } }
   @media (hover: hover) { .iconbtn:hover { color:var(--t-hi) } }
   @media (hover: hover) { .iconbtn.sic:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.sic.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
   @media (hover: hover) { .iconbtn.dng:hover:not(:disabled) { color:var(--bad-t) } }  /* Icon danger: x, always visible, red on hover only */
-  @media (hover: hover) { .act:hover:not(:disabled, [aria-disabled=true]) { background:var(--fill) } }
+  @media (hover: hover) { .act:hover:not(:disabled, [aria-disabled=true]) { background:var(--fill) } .secondary:hover:not(:disabled), .act:not(.reset):hover:not(:disabled, [aria-disabled=true]) { background:var(--fill-2) } }
   @media (hover: hover) { :is(button, a).nav-i:hover, .nav-search:hover { color:var(--t-hi) } }
   @media (hover: hover) { .nav-search:hover input::placeholder { color:var(--t-hi) } }
   @media (hover: hover) { .pg-h:hover .pg-t { color:var(--t-hi) } }

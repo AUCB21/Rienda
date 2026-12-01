@@ -121,7 +121,7 @@ function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }
       <div className="ask-a">
         <button ref={first} type="button" className="primary" title={onceLabel} onClick={() => choose(it, once)}>{onceLabel}</button>
         {!!always.length && <>
-          <button type="button" aria-haspopup="menu" popoverTarget={id + "m"} style={{ anchorName: a } as CSSProperties}>Always allow<Chevron className="chev" /></button>
+          <button type="button" className="secondary" aria-haspopup="menu" popoverTarget={id + "m"} style={{ anchorName: a } as CSSProperties}>Always allow<Chevron className="chev" /></button>
           <div id={id + "m"} popover="auto" className="menu ask-menu" role="menu" aria-label="Always allow" style={{ positionAnchor: a } as CSSProperties} onKeyDown={menuKeys}
             onToggle={e => { if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
             {always.map(([v, label]) => <button key={v} type="button" role="menuitem" className="cm-i" title={label} onClick={() => choose(it, v)}>{short(label)}</button>)}
@@ -502,7 +502,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
               : s.health === "stopped" ? <button type="button" onClick={() => modeRef.current!.click()}>Start model</button>
               : "Model " + s.health}</span>}
             {!metrics && <span className="muted foot-msg" title={msg}>{msg}</span>}  {/* the live metrics line above covers a running turn; msg only shows the final status */}
-            {running && <button type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
+            {running && <button type="button" className="secondary" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
               {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></button>}
             <button className={"run" + (running ? " stop" : "")} type="button" {...tip(running ? "Stop (Esc)" : undefined, !chat)} disabled={!chat || (!running && s.health !== "ready")} onClick={onSubmit}>
               <IconSwap on={running} a={<ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} /><SwapText text={running ? "Stop" : "Run"} />

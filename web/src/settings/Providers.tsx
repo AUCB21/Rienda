@@ -21,8 +21,8 @@ function KeyRow({ p, name, title, desc }: { p: P; name: string; title: string; d
   return <Row id={editing ? name : undefined} title={title} desc={<>{desc} <b>{set ? "Set" : "Not set"}.</b></>} err={err}>
     {editing ? <form className="row" onSubmit={e => { e.preventDefault(); ref.current!.value && put(ref.current!.value); }}>
       <input ref={ref} id={name} type="password" autoComplete="off" aria-describedby={name + "-d"} placeholder={set ? "New key" : "Paste the key"} onChange={e => setTyped(!!e.target.value)} />
-      <button className={typed ? "primary" : ""}>Save</button>
-      {set && <button type="button" onClick={() => { ref.current!.value = ""; setTyped(false); setEdit(false); setErr(""); }}>Cancel</button>}
+      <button className={typed ? "primary" : "secondary"}>Save</button>
+      {set && <button type="button" className="secondary" onClick={() => { ref.current!.value = ""; setTyped(false); setEdit(false); setErr(""); }}>Cancel</button>}
     </form> : <div className="row">
       <Act icon={Pencil} onClick={() => setEdit(true)}>Replace</Act>
       <button className="rm" onClick={() => confirm(`Remove the ${title} key?`) && put("")}>Remove</button>

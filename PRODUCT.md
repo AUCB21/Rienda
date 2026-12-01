@@ -297,15 +297,16 @@ Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit area
 
 **Controls** (shared state rules: **disabled** = opacity .45 and `cursor:not-allowed`, Primary instead turns neutral
 `--fill-3` / `--t-3`; **focus** = one colour (`--accent-t`), 2px, three named rings: `ring` outside at +2 (the default), `ring-in` at -2 where a parent clips (sidebar, Settings column, rail, search field), `ring-fill` (no outline: the `--fill-3` hover look) inside `role=menu` / `listbox`; fields ring on their own edge (-1); never removed without a replacement; **busy** = the label cross-fades
-("Saving…"), plus disabled; spinners are neutral). Text buttons and icons change color only on hover.
+("Saving…"), plus disabled; spinners are neutral). Text buttons and icons change color only on hover; Secondary steps its fill.
 
 | Variant | In code | Look | Used for |
 |---|---|---|---|
 | Primary | `button.primary`, `.run` | amber fill, `--on-accent` text, M; hover `--accent-t` | Run, Save (only when dirty), Create, Confirm, Allow once; one per view |
 | Stop | `button.stop`, `.run.stop` | `--bad-t` on a 12% red tint, M | the composer's Stop; model, SearXNG and dev-server Stop |
-| Text | a bare `<button>`, `a.btn`; `.btn-s` = S | `--t-2` 13/500, no box; hover `--t-hi` | Back to chat, Manage, Import, Test, Cancel, Retry, Answer now, Always allow |
-| Text danger | `.arm` (two-click), `.rm` | like Text; hover `--bad-t`; armed: `--bad-t` + label cross-fade ("Clear chat?") | Clear, Delete, Undo, Deny, Remove project |
-| Action | `Act` (`settings/ui.tsx`), `.act` | a Text button led by an icon in the text's color; hover adds `--fill`; S with `.btn-s` | Settings only: Add, Edit, Test, Reset, Import, Export |
+| Secondary | `.secondary` (with `.btn-s` = S) | `--fill` + 1px `--edge` at rest, `--t-2` 13/500, M or S 28; hover `--fill-2`, `--t-hi` | standalone non-primary actions: Back to chat, Cancel, Always allow, Answer now, the dialog actions |
+| Text | a bare `<button>`, `a.btn`; `.btn-s` = S | `--t-2` 13/500, no box; hover `--t-hi` | in-row actions: Retry, Reset links, Set up a model, Start model |
+| Text danger | `.arm` (two-click), `.rm` | like Text but `--bad-t` at rest; hover adds a 12% red tint; armed: tint + label cross-fade ("Clear chat?") | Clear, Delete, Undo, Deny, Remove project |
+| Action | `Act` (`settings/ui.tsx`), `.act` | a Secondary led by an icon in the text's color; S with `.btn-s`; `Act` with `.reset` is Text (`--fill` on hover) | Settings: Add, Edit, Test, Manage, Import, Export, Fetch (Reset is the Text one) |
 | Icon | `IconButton` (`ui.tsx`), `.iconbtn.iconbtn-s` | 16px icon `--t-3`, S 28; hover `--t-hi`; `aria-pressed` = `--t-hi`, not amber | copy, rate, open, row ⋯, collapse, theme, attach |
 | Icon danger | `.iconbtn.dng` | × `--t-3`, always visible; hover `--bad-t` | revoke a rule, remove a queued message or model |
 | Status icon | `.iconbtn.sic` (+ `.is-stop`), `LaunchBtn` | play `--ok` / stop `--bad`, no box; busy: a neutral spinner | Start/Stop model and SearXNG |
@@ -314,7 +315,7 @@ Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit area
 | Tabs | `.tabs` `.tab` + `TabHl` | sans 13/500 `--t-3`, M, one `--raised` pill that slides | rail Run/Files/Machine, Settings Mode |
 | Floating | `.jump` | 36 round, `--raised` + `--line` + shadow | Jump to latest only |
 
-Pressing a bare button, `.primary`, `.run`, `.rm`, `.arm`, `.btn-s`, `.iconbtn` or `.act` scales it to .97 in `--d-press`, in and out, with no spring.
+Pressing a bare button, `.primary`, `.run`, `.rm`, `.arm`, `.btn-s`, `.secondary`, `.iconbtn` or `.act` scales it to .97 in `--d-press`, in and out, with no spring.
 Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height); borders `--line-ui`.
 
 **Rows**
@@ -412,7 +413,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 - Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column, the lightbox, the resizer handles.
 - Touch: the `pointer: coarse` 44px hit areas are not built (only the ≤40em icon sizing).
 - The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.
-- The `Act` (icon + text) action is used in Settings only; Retry, Answer now, model-menu items and dialog actions stay plain Text.
+- The `Act` (icon + text) action is used in Settings only; Retry and model-menu items stay plain Text, the other standalone actions are Secondary.
 - The Search settings index is a static list (`INDEX` in `Find.tsx`): a new Settings row isn't searchable until added there, and a renamed row logs "Settings search: no row titled …" when picked.
 - Minor: the Local model row is 40px; Permissions project headings are 15/600 sans (paths should be mono); the sidebar group row shows the chevron before "+"; unread chats are marked by the dot alone.
 

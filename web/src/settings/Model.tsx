@@ -32,7 +32,7 @@ function ModeSwitch({ p }: { p: P }) {
       <p>On Gemini's free tier, Google may use your prompts and responses to improve its products, and human reviewers may read them.</p>
       <p>Don't send sensitive, confidential or personal information.</p>
       <div className="row"><button className="primary" onClick={() => { localStorage.remoteNoticeOk = "1"; setAsk(false); p.sa("mode", "remote"); }}>Confirm</button>
-        <button onClick={() => setAsk(false)}>Cancel</button></div>
+        <button className="secondary" onClick={() => setAsk(false)}>Cancel</button></div>
     </div></Dialog>}
   </>;
 }

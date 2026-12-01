@@ -13,7 +13,7 @@ export default function Preview({ name, url, text, onClose }: { name: string; ur
         <div className="row"><h1 style={{ overflowWrap: "anywhere" }}>{name}</h1>
           {text != null && <CopyBtn text={text} label="Copy file" />}
           <IconButton label="Open with the default app" onClick={() => openOS(url)}><OpenOut /></IconButton>
-          <a className="btn" href={url} download={name.split("/").pop()}>Download</a><IconButton label="Close" onClick={onClose}><X /></IconButton></div>
+          <a className="btn secondary" href={url} download={name.split("/").pop()}>Download</a><IconButton label="Close" onClick={onClose}><X /></IconButton></div>
         <div className="pvbody">
           {/\.html?$/i.test(name) ? <iframe sandbox="allow-scripts" src={url} />
             : IMG.test(name) ? <img src={url} alt={name} />

@@ -107,7 +107,7 @@
   .acts:has(.is-on) { opacity:1 }
   .top .arm { margin-left:auto }
   .ai-nar .arm { min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm) }  /* Undo: Text danger S inside a row */
-  .arm.is-armed { color:var(--bad-t) }
+  .arm.is-armed { background:color-mix(in srgb,var(--bad) 12%,transparent) }
   .err-l { display:flex; align-items:center; gap:var(--s-2); font-size:.8125rem; color:var(--t-2) }  /* error / stopped: cause + fix + Retry */
   .err-l>.ic-s { flex:none; color:var(--bad-t) }
   .err-l>span { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere }
@@ -181,7 +181,6 @@
   @media (hover: hover) { .mlink:hover { color:var(--link-hi); border-color:currentColor } }
   @media (hover: hover) { .ai:hover .acts { opacity:1 } }
   @media (hover: none) { .acts { opacity:1 } }
-  @media (hover: hover) { .arm:hover { color:var(--bad-t) } }
   @media (hover: hover) { .jump.is-shown:hover { background:var(--fill-2); color:var(--t-hi) } }
   @media (hover: hover) { .box:hover { border-color:var(--t-3) } }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) { .run:not(.stop):hover:not(:disabled) .ic-s { translate:0 -2px } }

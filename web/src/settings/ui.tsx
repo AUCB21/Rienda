@@ -38,7 +38,7 @@ export function Modal({ title, small, onClose, children }: { title: string; smal
 }
 
 // title, grey description, the control on the right; "Reset" shows only when given; id: the control's id, which names it (title) and is described by desc
-// an action: Text button with a leading icon and a fill on hover (.act). Not for Primary, Cancel or danger
+// an action: a Secondary button with a leading icon (.act); with className "reset" it is a Text link in a row. Not for Primary, Cancel or danger
 export const Act = ({ icon: I, className = "", children, ...p }: { icon: ComponentType<{ className?: string }>; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) =>
   <button {...p} className={"act " + className}><I className="ic-s" />{children}</button>;
 
