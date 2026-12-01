@@ -4,7 +4,7 @@ import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
 import Settings from "./settings/Settings";
-import { closeSettings, openSettings, settingsRoute, useHash } from "./settings/route";
+import { chatHash, chatRoute, closeSettings, openSettings, settingsRoute, useHash } from "./route";
 import Preview, { IMG } from "./Preview";
 import { Tip, vt } from "./ui";
 
@@ -34,7 +34,7 @@ export default function App() {
   const [think, setThink] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState<string | null>(null);  // /compact in progress: its status line
-  const route = settingsRoute(useHash());  // #settings/<page>: Settings replaces the chat column
+  const hash = useHash(), route = settingsRoute(hash);  // #settings/<page>: Settings replaces the chat column
   const [tick, setTick] = useState(0);  // bumped when Settings saves: the model list and the LAN host are read again
   const [ml, setMl] = useState<ModelList>();  // the active mode's models outside Local (/api/models is a network call in LAN, so not on the 2 s poll)
   const [preview, setPreview] = useState<{ name: string; url: string; text: string | null } | null>(null);
@@ -82,11 +82,23 @@ export default function App() {
     return r.chat as string;
   }
   useEffect(() => {
-    refresh().then(r => openChat(r.chats.some(c => c.id === r.chat) ? r.chat : null, localStorage.getItem("project:" + r.chat)));
+    const want = chatRoute(location.hash)?.id;  // a reload on #chat/<id> reopens that chat when it is saved
+    refresh().then(r => { const id = r.chats.some(c => c.id === want) ? want! : r.chats.some(c => c.id === r.chat) ? r.chat : null; return openChat(id, localStorage.getItem("project:" + (id ?? r.chat))); });
     let flying = false;  // skip a tick while the previous poll is still in flight
     const down = "can't reach the agent server: check that it is running";  // a failed poll says so (cleared by the next good one) instead of leaving stale state looking live
     const t = setInterval(() => { if (!flying) { flying = true; refresh().then(() => setMsg(m => m === down ? "" : m), () => setMsg(down)).finally(() => flying = false); } }, 2000);
     return () => clearInterval(t);
+  }, []);
+
+  // the open chat is the hash: a switch pushes an entry (an empty hash, the first load or a Settings exit is replaced); Back and Forward between chats reopen them
+  useEffect(() => {
+    if (!chat || route) return;
+    if (chatRoute(hash)?.id !== chat) { history[hash ? "pushState" : "replaceState"](null, "", chatHash(chat)); dispatchEvent(new HashChangeEvent("hashchange")); }
+  }, [chat, route]);
+  useEffect(() => {
+    const f = () => { const at = chatRoute(location.hash); if (at && at.id !== L.current.chat) openChat(at.id).catch(() => history.replaceState(null, "", chatHash(L.current.chat))); };  // an unknown id typed in the URL: back to the open chat
+    addEventListener("popstate", f);
+    return () => removeEventListener("popstate", f);
   }, []);
 
   // projects used to live in localStorage only: a saved chat without one on the server takes its local one (the key goes once saved);
@@ -209,7 +221,7 @@ export default function App() {
     addEventListener("keydown", esc);
     return () => { removeEventListener("keydown", esc); back.focus(); };
   }, [open]);
-  const pick = <F extends (...a: any[]) => any>(f: F) => (...a: Parameters<F>) => { if (phone) setCollapsed(true); if (route) closeSettings(); return f(...a); };  // a sidebar action on a chat also leaves Settings
+  const pick = <F extends (...a: any[]) => any>(f: F) => (...a: Parameters<F>) => { if (phone) setCollapsed(true); if (route) closeSettings((f === openChat && a[0]) || null); return f(...a); };  // a sidebar action on a chat also leaves Settings: its entry becomes the picked chat's (a new chat's hash comes with its id)
   const armed = useRef(0);  // typed /clear: the first Enter arms it (timer id), a second within 3 s clears; any edit disarms
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };

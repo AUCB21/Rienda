@@ -1,7 +1,7 @@
 import { KeyboardEvent, ReactNode, useState } from "react";
 import { Mode } from "../api";
 import { Search } from "../Dialog";
-import { closeSettings } from "./route";
+import { closeSettings } from "../route";
 
 // every searchable setting: [page, title, description, only]. Picking one finds its row on that page by the exact title (a <b> or <legend>), so a renamed or removed row
 // logs "no row titled" instead of silently going stale (Settings.tsx, show). only: the mode that shows it. A new row has to be added here by hand

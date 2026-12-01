@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { setUnsaved } from "./route";
+import { setUnsaved } from "../route";
 import { Button, IconButton, Switch } from "../ui";
 import { X } from "../Dialog";
 import { Add, Grant, P, provText, Row, Sec } from "./ui";

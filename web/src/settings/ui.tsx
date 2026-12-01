@@ -2,7 +2,7 @@ import { ReactNode, useState } from "react";
 import { Button, IconButton, SwapText, Switch } from "../ui";
 import { Launch, Mode, ModelList, post, Status } from "../api";
 import { Bolt, Play, Plus, RotateCcw, Stop, X } from "../Dialog";
-import { go } from "./route";
+import { go } from "../route";
 
 export type Entry = { id: string; context?: number; provider?: string };  // a saved model: LAN {id, context}, Remote {id, provider} (the provider fixes the context)
 // the active mode's settings (cfg()); the four sampling keys are null = not sent, the provider's default

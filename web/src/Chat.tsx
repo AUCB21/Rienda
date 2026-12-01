@@ -2,7 +2,7 @@ import "./chat.css";
 import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, More, Paperclip, Play, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, PROVIDER, Queued, Status } from "./api";
-import { openSettings } from "./settings/route";
+import { chatRoute, openSettings, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { forcedReason, parseEnding } from "./verified";
 import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
@@ -339,6 +339,17 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
   };
   useEffect(() => { pos.current = 1e9; stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }, [chat]);  // switching chat jumps to bottom
   useEffect(() => { if (stick.current) conv.current!.scrollTop = conv.current!.scrollHeight; else if (conv.current!.scrollHeight - conv.current!.scrollTop - conv.current!.clientHeight > 40) { setAway(true); setUnseen(true); } }, [pairs, live]);  // dot only when something new is below
+  // (declared after the switch-to-bottom effect above, which would undo it) #chat/<id>/t/<n>: once the chat's turns are in, scroll to turn n and flash it (once per hash; a streamed update must not re-scroll)
+  const hash = useHash(), seen = useRef("");
+  useEffect(() => {
+    const n = chatRoute(hash)?.turn, el = n ? conv.current!.querySelector<HTMLElement>(`[data-turn="${n}"]`) : null;
+    if (!el || hidden || seen.current === chat + hash) return;
+    seen.current = chat + hash;
+    stick.current = false; setAway(true);
+    el.scrollIntoView({ block: "start" });
+    el.classList.add("flash");
+    el.addEventListener("animationend", () => el.classList.remove("flash"), { once: true });
+  }, [hash, pairs, hidden]);
 
   // files: text files are saved under out/attachments, the model reads them with read_file (drop and the paperclip share this)
   const upload = async (files: File[]) => {
@@ -417,7 +428,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           </div>}
 
           {pairs.map((p, i) => <Fragment key={p.id ?? i}>
-            <div className="user-wrap"><div className="user-msg">{p.question}</div></div>
+            <div className="user-wrap" data-turn={i + 1}><div className="user-msg">{p.question}</div></div>
             <article className="reply">
               <Ai id={chat + "|" + p.question} items={verdict(p) ? trace(p).filter(it => !(it.type === "warn" && forcedReason([it]))) : trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
               <Answer p={p} file={fileUrl} onContinue={i === pairs.length - 1 && !running && !elsewhere ? () => onSubmit("continue from Not verified") : undefined} />
