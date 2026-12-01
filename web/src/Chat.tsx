@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder,
 import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, PROVIDER, Queued, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
+import { forcedReason, parseEnding } from "./verified";
 import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
 
 // timeline item: thinking (collapsible), tool call, narration, approval card...; live items also use content/error/stopped
@@ -58,7 +59,7 @@ const CMDS: Record<string, string> = { "/compact": "Summarize older turns to fre
 type Props = {
   ml?: ModelList; onSaved: () => void; refresh: () => Promise<unknown>; onOpen: (id: string) => void;  // the model list outside Local (the composer's picker switches it); a selection is a settings save
   s: Status; hidden: boolean; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
-  draft: string; onDraft: (v: string) => void; onSubmit: () => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
+  draft: string; onDraft: (v: string) => void; onSubmit: (text?: string) => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
   onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
 };
@@ -223,6 +224,24 @@ export const hostsOf = (items: Item[]) => {  // hostname -> the first page read 
 function Sources({ items }: { items: Item[] }) {
   const hosts = hostsOf(items);
   return hosts.size ? <div className="sources" onClick={openLink}><span>Sources</span>{[...hosts].map(([h, u]) => <a key={h} className="mlink" href={u} target="_blank" rel="noopener">{h}</a>)}</div> : null;
+}
+
+// S4: a forced answer (cap, failures, Answer now) ends with Verified / Not verified lists: they become a two-column card, the rest stays prose. Continue (last turn, nothing running) sends the follow-up
+function Answer({ p, file, onContinue }: { p: Pair; file: (c: string) => string | undefined; onContinue?: () => void }) {
+  const why = forcedReason(p.trace), end = why ? parseEnding(p.answer) : null;
+  if (!end) return <div className="md"><Md text={p.answer} file={file} /></div>;
+  return <>
+    {end.head && <div className="md"><Md text={end.head} file={file} /></div>}
+    <section className="panel verdict" aria-label="Verified and not verified">
+      <div className="verdict-cols">
+        {([["Verified", end.verified], ["Not verified", end.notVerified]] as const).map(([h, list]) => <div key={h}>
+          <div className="verdict-h">{h} <span className="mono">{list.length}</span></div>
+          <ul aria-label={h}>{list.map((x, i) => <li key={i} className="md">{h === "Verified" ? <Check className="ic-s tone-ok" /> : <span className="verdict-dash" aria-hidden>–</span>}<Md text={x} /></li>)}</ul>
+        </div>)}
+      </div>
+      <div className="verdict-foot tone-warn"><span>Stopped: {why}</span>{onContinue && <Button size="s" type="button" onClick={onContinue}>Continue</Button>}</div>
+    </section>
+  </>;
 }
 
 function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string; items: Item[]; running: boolean; retry?: () => void; fix: string; undo?: Props["onUndo"]; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
@@ -396,7 +415,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
             <div className="user-wrap"><div className="user-msg">{p.question}</div></div>
             <article className="reply">
               <Ai id={chat + "|" + p.question} items={trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
-              <div className="md"><Md text={p.answer} file={fileUrl} /></div>
+              <Answer p={p} file={fileUrl} onContinue={i === pairs.length - 1 && !running && !elsewhere ? () => onSubmit("continue from Not verified") : undefined} />
               <Sources items={trace(p)} />
               <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}</div>
             </article>
@@ -507,7 +526,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               <button type="button" role="menuitem" className="ri" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
             </Menu>
             <Button variant={stopping ? "danger" : main === "Queue" ? "text" : "primary"} type="button" {...tip(stopping ? "Stop (Esc)" : steer ? "Send to the running task (Enter). Esc stops" : undefined, !chat)}
-              disabled={!chat || (startM ? !!launch.pend : !running && s.health !== "ready")} onClick={steer ? onEnter : startM ? () => start(startM) : onSubmit}>
+              disabled={!chat || (startM ? !!launch.pend : !running && s.health !== "ready")} onClick={steer ? onEnter : startM ? () => start(startM) : () => onSubmit()}>
               <IconSwap on={stopping} a={startM ? <Play className="ic-s" /> : <ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} /><SwapText text={main} />
             </Button>
           </div>

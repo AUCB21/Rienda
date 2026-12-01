@@ -245,6 +245,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `RightPanel.tsx` | 145 | Activity rail, tabs Run / Files / Machine. Files: the 10 newest files with +N −M, their diff and Open (OS default app). Machine: GPU and model terminal (Local only), the search engine (SearXNG state + Start/Stop), browser, dev servers |
 | `RunTab.tsx` | 48 | Run tab: context bar (`budget`, "≈" when `budget.exact` is false: the turn was estimated, not measured), sources (one link per host read, from the successful `fetch_page` / `browser_navigate` calls), files touched, for the chat on screen; a card that does not apply is not rendered. The three rail panels stay mounted |
 | `md.tsx` | 104 | Regex markdown → HTML string (tables, code blocks with copy); the text's top heading becomes h2 |
+| `verified.ts` | 25 | Parses the "Verified:" / "Not verified:" lists of a forced answer (no heading, no card) and the forced reason from the trace |
 | `Dialog.tsx` | 82 | Icons, the one native `<dialog>` shell (`head`, `foot`, function children), `CopyBtn` |
 | `Preview.tsx`, `api.ts` | 28, 75 | File preview dialog: the head is `.hbar.lg` with the path in 12 mono (folder `--t-3`, name `--t-hi`, the folder clipped first), Copy, Open with the default app, Download (Text), a divider, ×; `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
 | `ui.tsx` | 84 | `Button`, `IconButton`, `IconSwap`, `SwapText`, `Switch`, `RenameInput` (the sidebar row and the header title), `tip()` + `Tip` (tooltips), `vt()` (view transitions; one skipped by a newer one is expected, not an error) |
@@ -263,6 +264,7 @@ Data flow:
 - localStorage: `sidebar`, `sideW`, `railW`, `railTab`, `theme`, `remoteNoticeOk` (the data-use note was confirmed), `project:<chat>` (pending project of an unsaved chat), `folded` groups.
 - The Files tab refetches `/api/files` on chat switch and after each write in a run; a stale reply for another chat is dropped.
 - Live answers render as markdown while streaming; runs of 4+ plain steps fold into "Steps" (newest 2 stay visible live).
+- A forced answer (tool-call cap, failure score, Answer now; its trace holds the reason) whose text ends in Verified / Not verified lists renders them as a two-column card (`.verdict`: ok check on Verified, a `--t-3` dash on Not verified, never red) with the reason and, on the last turn, a **Continue** that sends "continue from Not verified" through the normal submit path. Remote turns have no lists, so no card.
 - Checkpoint `nar` lines get an **Undo** button (a two-click `Button arm`; hidden while the chat runs) that
   posts `/api/undo`; the result shows in the footer message.
 - Saved answers show a "Sources" row: one link per host the turn read (from its trace's successful

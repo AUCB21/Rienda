@@ -316,16 +316,16 @@ export default function App() {
   }
 
   const here = running && live?.chat === chat;  // the chat on screen is the one running: Stop, steer, Esc; other chats keep Run (queued)
-  const submit = () => {  // Run / Stop button
+  const submit = (text?: string) => {  // Run / Stop button; a text (the Verified card's Continue) is sent in place of the draft, which stays
     if (here) { setQueue([]); return post("/api/cancel", { chat }); }  // this chat's run; its handler then gets the "stopped" event
-    const task = (drafts[chat] ?? "").trim();
+    const task = (text ?? drafts[chat] ?? "").trim();
     if (!task || (s?.health !== "ready" && task !== "/clear")) return;  // no model: no run (Enter lands here too)
     if (task === "/clear" && !armed.current) {
       const armMsg = "Press Enter again to clear this chat";
       armed.current = window.setTimeout(() => { disarm(); setMsg(m => m === armMsg ? "" : m); }, 3000);  // blank only our own prompt
       return setMsg(armMsg);
     }
-    setDraft("");
+    if (text === undefined) setDraft("");
     if (task === "/clear") return clear();
     if (task === "/compact") {  // manual compaction: summarize older turns (all but the last 2), no run
       const k = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;

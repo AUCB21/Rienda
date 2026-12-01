@@ -21,6 +21,15 @@
   .reply-note { font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--t-3) }
   .reply-note .spin { display:inline-block; vertical-align:-.15em; margin-right:var(--s-2) }
   .sources { display:flex; flex-wrap:wrap; gap:var(--s-1) var(--s-3); font:var(--fs-xs) var(--mono); color:var(--t-3) }
+  /* the Verified / Not verified card (S4): two lists side by side, a footer with the forced reason and Continue */
+  .verdict-cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(14rem, 1fr)); gap:var(--s-4) var(--s-6); padding:var(--s-4) }
+  .verdict-h { margin-bottom:var(--s-2); color:var(--t-2); font-size:var(--fs-xs); font-weight:var(--fw-m) }
+  .verdict ul { display:flex; flex-direction:column; gap:var(--s-2); margin:0; padding:0; list-style:none }
+  .verdict li { display:flex; align-items:baseline; gap:var(--s-2) }
+  .verdict li > .ic-s { flex:none; align-self:flex-start; margin-top:.25em; color:var(--t-3) }
+  .verdict-dash { flex:none; width:var(--ic); text-align:center; color:var(--t-3) }
+  .verdict li > .tone-ok { color:var(--ok-t) }
+  .verdict-foot { display:flex; align-items:center; justify-content:space-between; gap:var(--s-3); padding:var(--s-2) var(--s-4); border-top:1px solid var(--line); font-size:var(--fs-sm) }
   .caret { display:inline-block; width:.4375rem; height:1em; margin-left:.125rem; vertical-align:-.15em; border-radius:2px; background:var(--t-2); animation:blink 1s steps(1) infinite }
   .spin { flex:none; width:1em; height:1em; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin .8s linear infinite }
   /* shared disclosure */
