@@ -264,7 +264,7 @@
   /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--panel); border-left:1px solid var(--line2); overflow-y:auto; overflow-x:hidden }
   .card { min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms); transition:border-color var(--d-hover) var(--eo) }
-  .card-h { display:flex; align-items:center; gap:var(--s-2); min-height:var(--h-m); padding:0 var(--s-3); font:500 .75rem/1 var(--mono); color:var(--t-3) }  /* Row 32; the mono head is the rail's one deliberate exception to the mono rule */
+  .card-h { display:flex; align-items:center; gap:var(--s-2); min-height:var(--h-m); padding:0 var(--s-3); font:500 .75rem/1 var(--sans); color:var(--t-3) }  /* Row 32 */
   .card-h .iconbtn { margin-right:calc(var(--s-2) * -1) }
   .card-h .ic { width:.875rem; height:.875rem; color:var(--t-2) }
   .vempty { margin:0; padding:0 var(--s-3) var(--s-4); color:var(--t-3); font-size:.8125rem; text-wrap:pretty }
@@ -422,7 +422,7 @@
   }
   /* right panel: tabs, meters, key-value rows */
   .tabs { display:flex; gap:var(--s-1); padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
-  .tab { flex:1; justify-content:center; min-height:var(--h-m); padding:0 var(--s-2); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
+  .tab { flex:1; justify-content:center; min-height:var(--h-m); font-size:.75rem; padding:0 var(--s-2); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
   .tab[aria-selected=true], .tab[aria-pressed=true] { color:var(--t-hi) }
   .tab { position:relative }
   .tab-hl { position:absolute; inset:0; border-radius:inherit; background:var(--raised) }  /* the selected tab's slide-along background (motion layoutId, motion.tsx) */

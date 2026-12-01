@@ -312,7 +312,7 @@ Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit area
 | Status icon | `.iconbtn.sic` (+ `.is-stop`), `LaunchBtn` | play `--ok` / stop `--bad`, no box; busy: a neutral spinner | Start/Stop model and SearXNG |
 | Picker | `.pk` (M), `.pk.pk-s` (S) | text + chevron, no box; open (`aria-expanded`) = `--fill-2` + 2px `--t-hi` bar + `--t-hi` | header model chip, working-folder chip |
 | Switch | `Switch` (`ui.tsx`), `.sw` | flat 36×20 track (off `--line-ui`, on amber `--accent`: a switched-on option is live) and a flat 16px knob with a 1px `--edge` hairline: `--t-hi` off (`--raised` in light, where `--t-hi` is near-black), `--on-accent` on; no shadow, gradient, squash or check; the knob moves on `--spring` | Think, Trust, memory toggles |
-| Tabs | `.tabs` `.tab` + `TabHl` | sans 13/500 `--t-3`, M, one `--raised` pill that slides | rail Run/Files/Machine, Settings Mode |
+| Tabs | `.tabs` `.tab` + `TabHl` | sans 12/500 `--t-3`, M, one `--raised` pill that slides | rail Run/Files/Machine, Settings Mode |
 | Floating | `.jump` | 36 round, `--raised` + `--line` + shadow | Jump to latest only |
 
 Pressing a bare button, `.primary`, `.run`, `.rm`, `.arm`, `.btn-s`, `.secondary`, `.iconbtn` or `.act` scales it to .97 in `--d-press`, in and out, with no spring.
@@ -335,7 +335,7 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | KV (Run tab) | `.kv` | key 12 `--t-3`, value 12 mono `--t` |
 | File | `.file` `.frow` | 32; icon + name 13 mono + dir 12 mono + `+N −M` (a zero side isn't shown); open diff = 2px bar |
 | Thread header (thinking, tool group, step) | `.grp-h` and kin | 32; icon + label 13 + mono signature + `+N −M` + chevron; "N tool calls" takes the row's colour (`--t-2`, `--t-hi` on hover), not link blue |
-| Rail card | `.card` `.card-h` | `--surface`, `--line` border (hover `--edge-hi`); head 32 in 12 mono `--t-3` (the one deliberate mono label) |
+| Rail card | `.card` `.card-h` | `--surface`, `--line` border (hover `--edge-hi`); head 32 in 12/500 sans `--t-3` |
 
 **Type.** Integer scale 11 · 12 · 13 · 15 · 18 · 26, weights 400/500/600.
 
