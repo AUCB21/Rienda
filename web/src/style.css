@@ -333,7 +333,7 @@
   .opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:var(--s-1h); white-space:normal }
   .flash { animation:flash var(--d-flash) var(--eo) }
   .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) var(--s-12) }
-  .spane-in { max-width:44rem; margin-inline:auto; animation:fade var(--d-open) var(--eo) }  /* a page change fades the new page in; the nav pill slides */
+  .spane-in { max-width:44rem; margin-left:clamp(0px, 100% + var(--pad) - 50vw - 22rem, 100% - 44rem); animation:fade var(--d-open) var(--eo) }  /* centered on the window, not the pane: .spane ends at the window's right edge (no rail in Settings), so its left edge is 100vw minus its width; never left of the nav, never past the right edge. A page change fades the new page in; the nav pill slides */
   .spane-in > .fset:first-child { margin-top:var(--s-4) }
   .spane .tabs { max-width:24rem }
   .ctl .mono { white-space:nowrap }
