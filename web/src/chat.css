@@ -71,7 +71,7 @@
   .md { min-width:0; color:var(--t); font-size:var(--read); line-height:var(--lh-read); overflow-wrap:anywhere; text-wrap:pretty }
   .md b { color:var(--t-hi) }
   .md-heading { margin:var(--s-6) 0 var(--pad-row); color:var(--t-hi); font-size:var(--fs-md); font-weight:var(--fw-b); line-height:var(--lh-row) }
-  h2.mh { font-size:var(--fs-title) }
+  h2.md-heading { font-size:var(--fs-title) }
   .md-heading:first-child { margin-top:0 }  /* 20 / 16 over a 14px body: h1 and h2 are 20, h3+ are 16 and told from prose by size and weight */
   .md code { font:var(--fs-xs) var(--mono); color:var(--t); background:var(--raised); padding:.1em .4em; border-radius:var(--r-sm) }
   .md em { color:var(--t-hi); font-style:italic }

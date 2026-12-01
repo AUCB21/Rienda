@@ -300,7 +300,7 @@
   .set-sec legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-b); color:var(--t-hi) }
   .set-sec-body { padding:var(--s-2) var(--s-4) }  /* a Settings section is a .panel card under its 16/600 title (R-D16); rows sit 16 in */
   .set-sec-body > .muted + textarea { margin-top:var(--s-2) }
-  /* the one bordered list row (R2-3): a --line2 hairline above, at least 60 tall with 10 of room. A Settings row, a model row (.item.mrow), a tuning note, a trusted command; the tuning table's cells share the hairline */
+  /* the one bordered list row (R2-3): a --line2 hairline above, at least 60 tall with 10 of room. A Settings row, a model row (.item.model-row), a tuning note, a trusted command; the tuning table's cells share the hairline */
   .item, .ttab :is(th, td) { border-top:1px solid var(--line2) }
   .item { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); min-height:3.75rem; padding:var(--pad-row) 0 }
   .item > code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-xs); color:var(--t-2) }
