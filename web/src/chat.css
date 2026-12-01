@@ -24,7 +24,7 @@
   .caret { display:inline-block; width:.4375rem; height:1em; margin-left:.125rem; vertical-align:-.15em; border-radius:2px; background:var(--t-2); animation:blink 1s steps(1) infinite }
   .spin { flex:none; width:1em; height:1em; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin .8s linear infinite }
   /* shared disclosure */
-  .acc { display:grid; grid-template-rows:0fr; transition:grid-template-rows var(--d-open) var(--eo) }
+  .acc { display:grid; grid-template-rows:0fr; transition:grid-template-rows var(--rel) }
   .is-open>.acc { grid-template-rows:1fr }
   .acc-in { overflow:hidden; min-height:0 }
   /* the one chevron: points down, turns by --r; the states below set it (a disclosure or picker turns up, a sidebar section points right when closed) */
@@ -48,9 +48,9 @@
   .sig-n { color:var(--t-2) }
   .sig-p, .sig-a { color:var(--t-3) }
   /* approval card: neutral, the shield is the only warn color */
-  .ask-g > .acc { transition:grid-template-rows var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
+  .ask-g > .acc { transition:grid-template-rows var(--rel), opacity var(--d-open) var(--eo) }
   .ask-g:not(.is-open) > .acc { opacity:0 }
-  .ask-g > .appr { animation:fade var(--d-hover) var(--eo) var(--d-open) both }  /* after the card has folded away */
+  .ask-g > .appr { animation:fade var(--d-hover) var(--eo) var(--d-spring) both }  /* after the card has folded away */
   .ask { display:grid; gap:var(--s-3); padding:var(--s-3); animation:pop var(--d-enter) var(--eo) both }
   .ask-t { display:flex; align-items:center; gap:var(--s-2); min-width:0; font-weight:var(--fw-m); font-size:var(--fs-sm); color:var(--t-hi) }
   .ask-t .ic-s { flex:none; color:var(--warn-t) }

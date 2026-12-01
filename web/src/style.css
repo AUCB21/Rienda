@@ -31,7 +31,7 @@
           --fs-xs:.75rem; --fs-sm:.875rem; --fs-md:1rem; --fs-title:1.25rem; --read:var(--fs-sm);  /* type by role: 12 meta and data, 14 body, controls and messages (--read), 16 dialog titles, brand and legends, 20 chat, Settings and answer titles. Only these four */
           --fw-r:400; --fw-m:500; --fw-b:600; --lh-ctl:1; --lh-row:1.3; --lh-body:1.5; --lh-read:1.7;
           --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.5s; --d-flash:1.4s; --d-shine:2.2s;  /* press and every close 100ms, menu open 150ms, the switch spring 500ms; see the motion map (ui-plan 2.6) */
-          --spring:linear(0, .076 5%, .244 10%, .438 15%, .619 20%, .769 25%, .88 30%, 1.004 40%, 1.037 50%, 1.032 60%, 1.018 70%, 1.006 80%, 1);  /* spring k300 d25 (Animate UI default): a ~4% overshoot, designed for --d-spring (.5s). Only the switch knob for now; collapse, press release and the sliding highlight take it in later phases */
+          --spring:linear(0, .076 5%, .244 10%, .438 15%, .619 20%, .769 25%, .88 30%, 1.004 40%, 1.037 50%, 1.032 60%, 1.018 70%, 1.006 80%, 1);  /* spring k300 d25 (Animate UI default): a ~4% overshoot, designed for --d-spring (.5s). The switch knob, the sliding highlight, every collapse (.acc) and the press release (--rel) */
           --rel:var(--d-spring) var(--spring);  /* a pressable's rest timing: the press (.95, 100ms) is in the state layer, the release springs back */
           --ic:1rem; --ic-stroke:1.75; --h-s:28px; --h-m:32px; --t:var(--ink);  /* control heights; the four text roles are --t-hi, --t (= --ink, the base of the hairlines), --t-2, --t-3 */
           --sq:.75; --r-xs:calc(4px * var(--sq)); --r-sm:calc(6px * var(--sq)); --r-md:calc(8px * var(--sq)); --r-lg:calc(12px * var(--sq)); --r-xl:calc(16px * var(--sq)); --r-pill:999px;  /* radius scale: controls 6, cards 9, composer 12 */
@@ -210,7 +210,7 @@
   .sec > :is(.label, .pg-h) > .chev { --r:-90deg }
   .sec.is-open > :is(.label, .pg-h) > .chev { --r:0deg }
   /* disclosure: the grid row animates from 0fr to 1fr */
-  .sec > .acc { display:grid; grid-template-rows:1fr; transition:grid-template-rows var(--d-open) var(--eo) }
+  .sec > .acc { display:grid; grid-template-rows:1fr; transition:grid-template-rows var(--rel) }
   .sec:not(.is-open) > .acc { grid-template-rows:0fr }
   /* project groups: header in sans, its chats indented under it */
   .pg-h { position:relative; display:flex; align-items:center; gap:.125rem; margin-top:var(--s-2) }
