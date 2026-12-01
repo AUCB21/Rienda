@@ -82,6 +82,10 @@
   code, kbd { font-family:var(--mono) }
   :focus-visible { outline:2px solid var(--accent-t); outline-offset:2px }
   [tabindex="-1"]:focus { outline:0 }  /* a heading the app focuses on a route change is not a control */
+  /* focus: one colour, 2px, three named patterns. ring (above) sits outside, +2. ring-in sits inside where a parent clips (sidebar, Settings column, rail, shot button, search field).
+     Fields ring on their own edge (-1). ring-fill (state layer) is for menu and listbox items, where focus looks like hover */
+  :where(.side, .scol, .rail) :focus-visible, .nav-search:focus-within, .shot-btn:focus-visible, .tune:focus-visible { outline:2px solid var(--accent-t); outline-offset:-2px }
+  :is(input, select, textarea):focus-visible { outline-offset:-1px }
   ::-webkit-scrollbar { width:.625rem; height:.625rem }
   ::-webkit-scrollbar-thumb { background:var(--edge-hi); border-radius:var(--r-pill); border:3px solid transparent; background-clip:padding-box }
   ::-webkit-scrollbar-thumb:hover { background-color:var(--t-3) }
@@ -180,7 +184,6 @@
   .app { display:flex; height:100dvh; overflow:hidden }
   .side { flex:0 0 auto; width:min(var(--side,clamp(15rem,13vw,19rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.125rem; padding:var(--s-3) var(--pad-row); background:var(--panel); border-right:1px solid var(--line2); overflow:hidden }  /* collapsing runs as a view transition (vt in App.tsx), not a width transition: the chat column isn't re-laid-out every frame */
   .side.collapsed { width:4rem }
-  .side button:focus-visible { outline-offset:-2px }
   .side.collapsed .hc { display:none }
   .brand { display:flex; align-items:center; gap:var(--s-1h); width:100%; min-height:2.5rem; margin-bottom:var(--s-2); white-space:nowrap }
   .brand > .iconbtn { margin-inline:.125rem }
@@ -195,7 +198,6 @@
   .nav-new { color:var(--t-hi) }
   .nav-l { flex:none }
   .nav-search { cursor:text }
-  .nav-search:focus-within { outline:2px solid var(--accent-t); outline-offset:-2px }
   .nav-search input { flex:1; min-width:0; height:var(--h-m); padding:0; border:0; outline:0; background:none; color:var(--t); font-size:.8125rem; caret-color:var(--accent-t) }
   .nav-search input::placeholder { color:var(--t-2) }
   .nav-search input::-webkit-search-cancel-button { display:none }
@@ -292,7 +294,6 @@
   .error:empty { display:none }
   .reset { margin:calc(var(--s-1) * -1) 0 calc(var(--s-1) * -1) var(--s-1) }  /* Text S in a title line: the 28px box overhangs the line instead of growing it */
   .shot-btn { display:block; width:100%; padding:0; border-radius:0 }
-  .shot-btn:focus-visible { outline-offset:-2px }
   .field { margin-top:var(--s-3) }
   .rule-path { flex:1; min-width:0; overflow-wrap:anywhere }
   .rules { margin-top:var(--s-1h) }
@@ -334,13 +335,11 @@
   .scol { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-4) var(--pad-row) var(--s-4) 0; border-right:1px solid var(--line2); overflow-y:auto }
   .snav, .sres { display:flex; flex-direction:column; gap:.125rem }
   .settings.is-active, .snav [aria-current=page], .sres [aria-selected=true] { background:var(--fill-2) }  /* the current page: the sidebar's selected-chat marker (fill + 2px bar, shared above) */
-  .scol .nav-i:focus-visible { outline-offset:-2px }
   .snav-sel { display:none }
   /* Search settings: a field (M 32) with a leading icon; its results are Nav rows with the page name under the title */
   .sfind { position:relative; display:flex; align-items:center }
   .sfind .ic-s { position:absolute; left:var(--pad-row); color:var(--t-3); pointer-events:none }
   .sfind input { padding-left:var(--s-8) }
-  .sfind input:focus-visible { outline-offset:-1px }  /* the ring sits on the field's own edge: an outside ring is wider than the field and the nav column clips it */
   .opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:var(--s-1h); white-space:normal; cursor:pointer }
   .opt-pg { font-size:.75rem; color:var(--t-3) }
   .flash { animation:flash var(--d-flash) var(--eo) }
@@ -382,8 +381,6 @@
   .ttab thead th { border-top:0; font:500 .75rem var(--mono); color:var(--t-3) }
   .ttab td, .ttab tbody th { font-family:var(--mono); font-weight:500; font-variant-numeric:tabular-nums }
   .tune { padding:var(--s-3) 0; border-top:1px solid var(--line) }
-  .tune:focus { outline:0; background:var(--accent-s) }
-  .tune:focus-visible { outline:2px solid var(--accent-t); outline-offset:-2px }
   .paths { display:flex; flex-direction:column; gap:.125rem; margin-top:var(--s-5); padding-top:var(--s-3); border-top:1px solid var(--line) }
   .paths .muted { font-size:.75rem; overflow-wrap:anywhere }
   .test-out:empty { display:none }
@@ -397,7 +394,6 @@
   .resizer:focus-visible::after,.resizer.is-drag::after{background:var(--accent-t)}
   .resizer:focus-visible{outline:0}
   .top-menu, .top-act { display:none }
-  .side:focus, .rail:focus { outline:0 }
   @media (max-width:68em) {
     .resizer { display:none }
     .top { flex-wrap:nowrap }
@@ -452,7 +448,6 @@
   .menu:popover-open { transition:opacity var(--d-menu) var(--eo), scale var(--d-menu) var(--eo), display var(--d-menu) allow-discrete, overlay var(--d-menu) allow-discrete }
   @starting-style { .menu:popover-open { opacity:0; scale:.97 } }
   .cm-i { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); width:100%; min-height:2rem; padding:0 var(--pad-row); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .3125rem)); background:none; color:var(--t-2); font:inherit; font-size:.8125rem; text-align:left; white-space:nowrap; cursor:pointer }
-  .cm-i:focus-visible { background:var(--fill-3); color:var(--t-hi); outline:0 }
   .cm-i.is-bad { color:var(--bad) }
   .cm-ok { color:var(--ok) }
   .cm-bad { color:var(--bad) }  /* a menu item's Start / Stop word */
@@ -491,6 +486,7 @@
 }
 @layer state {
   .is-resizing, .is-resizing * { cursor:col-resize; user-select:none }  /* the state layer outranks every component cursor, so no !important */
+  :is([role=menu], [role=listbox]) :focus-visible { outline:0; background:var(--fill-3); color:var(--t-hi) }  /* ring-fill */
   @media (hover: hover) { a:hover { color:var(--link-hi) } }
   @media (hover: hover) { :where(button:hover:not(:disabled)) { color:var(--t-hi) } a.btn:hover { color:var(--t-hi) } }
   @media (hover: hover) { :is(button.primary, .run:not(.stop)):hover:not(:disabled) { background:var(--accent-t); color:var(--on-accent) } }

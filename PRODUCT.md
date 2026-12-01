@@ -296,7 +296,7 @@ size; circles and pills stay round. Nested corners are concentric: inner = `max(
 Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit areas under `pointer: coarse` for the other controls are **not built**.
 
 **Controls** (shared state rules: **disabled** = opacity .45 and `cursor:not-allowed`, Primary instead turns neutral
-`--fill-3` / `--t-3`; **focus** = 2px `--accent-t` outline, offset 2px, -2px inside lists; **busy** = the label cross-fades
+`--fill-3` / `--t-3`; **focus** = one colour (`--accent-t`), 2px, three named rings: `ring` outside at +2 (the default), `ring-in` at -2 where a parent clips (sidebar, Settings column, rail, search field), `ring-fill` (no outline: the `--fill-3` hover look) inside `role=menu` / `listbox`; fields ring on their own edge (-1); never removed without a replacement; **busy** = the label cross-fades
 ("Saving…"), plus disabled; spinners are neutral). Text buttons and icons change color only on hover.
 
 | Variant | In code | Look | Used for |
