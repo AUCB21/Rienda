@@ -29,7 +29,6 @@ export type Budget = { n: number; limit: number; n_ctx: number; exact?: boolean;
 export type Stats = { model: string; prompt_tps: number | null; gen_tps: number; seconds: number; budget?: Budget };  // the turn's last budget is saved with it
 export type Pair = { id?: number; question: string; answer: string; rating?: number; trace?: Item[]; reasoning?: string; stats?: Stats };  // id: the turn, for /api/rate
 export type SearchHit = { chat: string; snippet: string };  // /api/search
-export type Metrics = { model: string; n_ctx: number; steps: number | null; step: number; ctx?: number; tps?: number; frac?: number; gen?: number; phase?: string; t0: number };
 export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segment
 export type FileItem = { name: string; path: string; url: string; adds?: number; dels?: number; diff?: string };  // a file of the chat's workspace (/api/files); the newest 10 changed since the last checkpoint carry their counts and patch
 export type Live = { chat: string; task: string; items: Item[]; budget?: Budget };

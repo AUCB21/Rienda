@@ -1,5 +1,5 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import { get, Budget, FileItem, post, Ev, Item, Live, Metrics, ModelList, Pair, Queued, Status } from "./api";
+import { get, Budget, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
@@ -34,7 +34,6 @@ export default function App() {
   const [think, setThink] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState<string | null>(null);  // /compact in progress: its status line
-  const [metrics, setMetrics] = useState<Metrics | null>(null);
   const route = settingsRoute(useHash());  // #settings/<page>: Settings replaces the chat column
   const [tick, setTick] = useState(0);  // bumped when Settings saves: the model list and the LAN host are read again
   const [ml, setMl] = useState<ModelList>();  // the active mode's models outside Local (/api/models is a network call in LAN, so not on the 2 s poll)
@@ -264,22 +263,14 @@ export default function App() {
       if (!["reasoning", "progress", "stats", "meta"].includes(e.type) && th) { th.open = false; th = undefined; }  // background metric events must not split one thinking stream into many blocks
       switch (e.type) {
         case "step": text = undefined; break;
-        case "meta": setMetrics({ model: e.model, n_ctx: e.n_ctx, steps: e.steps, step: 0, gen: 0, phase: "Starting", t0: Date.now() }); break;
-        case "reasoning": th ??= push({ type: "reasoning", text: "", open: true }); th.text += e.text; setMetrics(m => m && { ...m, phase: "Thinking" }); break;
-        case "content": text ??= push({ type: "content", text: "" }); text.text += e.text; setMetrics(m => m && { ...m, phase: "Responding" }); break;
-        case "tool": { const { step } = e; if (text) text.type = "nar"; text = undefined; push(e); if (step != null) setMetrics(m => m && { ...m, step, phase: e.text.split(" ")[0] }); break; }  // a notice ("compacting context…") has no step
+        case "meta": case "progress": break;  // the run header and token progress feed nothing in the UI: the thread shows the work itself
+        case "reasoning": th ??= push({ type: "reasoning", text: "", open: true }); th.text += e.text; break;
+        case "content": text ??= push({ type: "content", text: "" }); text.text += e.text; break;
+        case "tool": if (text) text.type = "nar"; text = undefined; push(e); break;
         case "confirm": push({ type: "confirm", id: e.id, text: e.text, options: e.options }); notify("● ", "Approval waiting: " + e.text.split("\n")[0]); break;
         case "approval": { const c = items.find(i => i.type === "confirm" && i.id === e.id); if (c) c.chosen = e.label; break; }  // also replayed after a reload: the card shows answered
-        case "result": {  // under its call; the next listed call (if any) runs now
-          call(e).out = e.text;
-          const next = items.find(i => i.type === "tool" && i.step != null && i.out == null);
-          setMetrics(m => m && { ...m, phase: next ? next.text.split(" ")[0] : "Thinking" });
-          break;
-        }
+        case "result": call(e).out = e.text; break;  // under its call
         case "nar": case "diff": case "inject": case "warn": push(e); if (e.type === "diff") setWrote(w => w + 1); break;  // checkpoint line, what a write changed, a message sent mid-run, a warning about the answer
-        case "progress": setMetrics(m => m && (e.phase === "prompt"
-          ? { ...m, ctx: e.ctx, n_ctx: e.n_ctx, frac: e.frac, phase: `Reading prompt ${Math.round(e.frac * 100)}%` }
-          : { ...m, ctx: e.ctx, n_ctx: e.n_ctx, gen: e.gen, tps: e.tps, frac: undefined })); break;
         case "draft": call(e).draft = e.text; break;
         case "budget": bud = e; break;
         case "stats": st = ` · ${e.model}${e.prompt_tps != null ? ` · prompt ${e.prompt_tps} t/s` : ""} · gen ${e.gen_tps} t/s`; break;  // no prompt speed outside Local
@@ -381,7 +372,7 @@ export default function App() {
       <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={!!route} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onFile={openFile}
-          metrics={running && live?.chat === chat ? metrics : null} onClear={clear} busy={busy}
+          onClear={clear} busy={busy}
           onUndo={(project, ref) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message))}
           sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} />
       <div hidden={!!route} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on Settings, kept mounted */}

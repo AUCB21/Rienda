@@ -19,6 +19,7 @@
   .u.is-q { color:var(--t-3); border-style:dashed; background:none }
   .ai { display:flex; flex-direction:column; gap:var(--s-3); min-width:0 }
   .ai-nar { font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--t-3) }
+  .ai-nar .spin { display:inline-block; vertical-align:-.15em; margin-right:var(--s-2) }
   .srcs { display:flex; flex-wrap:wrap; gap:var(--s-1) var(--s-3); font:var(--fs-xs) var(--mono); color:var(--t-3) }
   .caret { display:inline-block; width:.4375rem; height:1em; margin-left:.125rem; vertical-align:-.15em; border-radius:2px; background:var(--t-2); animation:blink 1s steps(1) infinite }
   .spin { flex:none; width:1em; height:1em; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin .8s linear infinite }
@@ -110,8 +111,6 @@
   .composer > .iconbtn[data-floating] { position:absolute; left:50%; bottom:calc(100% + var(--s-1)); z-index:5; transform:translate(-50%,0); transition:opacity var(--d-open) var(--eo), transform var(--d-open) var(--eo), scale var(--rel), color var(--d-hover) var(--eo) }
   .composer > .iconbtn[data-floating][inert] { opacity:0; pointer-events:none; transform:translate(-50%,.5rem) scale(.9) }
   .jump-dot { position:absolute; top:.125rem; right:.125rem; width:.5rem; height:.5rem; border-radius:50%; background:var(--t-hi); box-shadow:0 0 0 2px var(--raised); animation:pop var(--d-enter) var(--eo) both }
-  .status { width:var(--col); margin:0 auto var(--s-2); display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; font-size:var(--fs-xs); color:var(--t-2); font-variant-numeric:tabular-nums }
-  .status .dim { color:var(--t-3); font-size:var(--fs-xs) }
   .box { position:relative; width:var(--col); margin-inline:auto; background:var(--surface); border:1px solid var(--line-ui); border-radius:var(--r-xl); transition:border-color var(--d-hover) var(--eo),box-shadow var(--d-hover) var(--eo) }
   .box:has(textarea:focus) { outline:2px solid var(--ring); outline-offset:2px }  /* the textarea is borderless, so the ring goes on the whole field */
   .box textarea { display:block; width:100%; min-height:4.25rem; max-height:min(14rem,30dvh); resize:none; background:transparent; border:0; outline:0; color:var(--t); font:inherit; font-size:var(--fs-sm); line-height:1.5rem; padding:var(--s-3) var(--s-4) var(--s-1); caret-color:var(--accent-t) }
@@ -134,7 +133,6 @@
   .appr { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-3); font-size:var(--fs-xs); color:var(--t-3) }
   .appr .ic-s { color:var(--ok) }
   .appr.is-deny, .appr.is-deny .ic-s { color:var(--bad-t) }
-  .foot-msg { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }  /* long status truncates instead of wrapping Run to a new line */
   .md-live>div { display:contents }  /* streamed answer: markdown renders live; the caret follows the last line */
   .grp>.acc .ai { padding:var(--s-1) 0 var(--s-1) var(--s-4) }  /* folded step ladder: its list sits indented under the header */
   .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }  /* the call and its folder, next to "Allow this?" */

@@ -55,7 +55,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
           <div className="kv"><span>VRAM</span><b>{gb(g.vram_used!)} / {gb(g.vram_total)} GB</b></div>
           <div className="meter" role="meter" aria-label="VRAM used" aria-valuemin={0} aria-valuemax={g.vram_total} aria-valuenow={g.vram_used!}><i style={{ width: `${100 * g.vram_used! / g.vram_total}%` }} /></div>
           <p className="muted">{g.model_vram == null ? "Model not running" : `Model in VRAM: ${gb(g.model_vram)} GB · in system RAM: ${gb(g.model_ram!)} GB`}</p>
-          {g.spill && <p className="muted tone-warn">{spillMsg(s)}</p>}  {/* not live: the composer line announces it */}
+          {g.spill && <p className="muted tone-warn">{spillMsg(s)}</p>}
         </>}
       </section>}
 

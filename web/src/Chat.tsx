@@ -3,7 +3,7 @@ import { AnimatePresence, m } from "motion/react";
 import { MENU, CLOSE } from "./motion";
 import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
-import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
+import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, PROVIDER, Queued, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
 import { Button, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
@@ -55,7 +55,6 @@ const sections = (trace: Item[]) => {
 };
 // old entries have a "reasoning" string instead of a trace
 export const trace = (p: Pair): Item[] => p.trace ?? (p.reasoning ? [{ type: "reasoning", text: p.reasoning }] : []);
-const dur = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;  // 2m 32s
 const CMDS: Record<string, string> = { "/compact": "Summarize older turns to free context", "/clear": "Delete this chat's turns and start a new one" };
 
 type Props = {
@@ -63,7 +62,7 @@ type Props = {
   s: Status; hidden: boolean; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: () => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
-  metrics: Metrics | null; onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), shown in the status line
+  onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
 };
 
 // 👍/👎 on a saved answer: clicking the chosen one again clears it; recall ranks rated turns up or down
@@ -261,7 +260,7 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
   }
 }
 
-export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
   const link = (l: string) => linkLine(l, s.roots, onFile);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
@@ -363,14 +362,6 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
     ...s.mode === "local" ? ["Local", s.running ? s.running.split(/[\\/]/).pop()!.replace(/^run_|\.sh$/g, "") : "no model running"]
       : s.mode === "lan" ? ["LAN", lanHost, s.model] : ["Remote", s.provider && s.provider !== "lan" && PROVIDER[s.provider].name, s.model],
   ].filter(Boolean).join(" · ");
-  const metricsHead = metrics && [
-    dur(Math.round((Date.now() - metrics.t0) / 1000)), `${(metrics.gen ?? 0).toLocaleString()} tokens`, metrics.phase,
-  ].join(" · ");
-  const metricsTail = metrics && [
-    metrics.model, !!metrics.steps && `step ${metrics.step}/${metrics.steps}`,  // no cap (null) or 0: no step item at all
-    metrics.ctx != null && `${s.mode === "local" ? "" : "≈"}${metrics.ctx.toLocaleString()} / ${metrics.n_ctx.toLocaleString()} ctx`,  // estimated outside Local
-    metrics.tps != null && `${metrics.tps} t/s`,
-  ].filter(Boolean).join(" · ");
 
   return (
     <main className="main" hidden={hidden} onDragEnter={() => { depth.current++; setDragging(true); }} onDragOver={e => e.preventDefault()}
@@ -421,6 +412,9 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           {queue.map((q, i) => <div key={i} className="q-row"><span>{q.text}</span>
             <IconButton tone="danger" type="button" label="Remove from queue" title="Remove" onClick={() => onUnqueue(q)}><X /></IconButton>
           </div>)}
+
+          {busy && <div className="ai-nar" role="status"><span className="spin" aria-hidden />{busy}</div>}
+          {!running && !live && !busy && msg && !msg.startsWith("done in ") && <div className="ai-nar">{msg}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
         </div>
       </div>
 
@@ -430,9 +424,6 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           <ArrowDown />{unseen && <span className="jump-dot" aria-hidden />}
         </IconButton>
         <span className="sr" role="status">{running ? "Working…" : msg}</span>  {/* announces transitions only, not the per-second ticker */}
-        {metrics && <div className="status"><span className="spin" aria-hidden />{metricsHead}<span className="dim"> · {metricsTail}</span></div>}
-        {s.mode === "local" && s.gpu.spill && <div className="status tone-warn" role="status">{spillMsg(s)}</div>}
-        {!metrics && busy && <div className="status" role="status"><span className="spin" aria-hidden />{busy}</div>}
         <div className="box">
           <AnimatePresence>{popOpen && <m.div className="pop" id="composer-pop" role="listbox" aria-label={at ? "Files" : "Commands"}
             initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1, transition: MENU }} exit={{ opacity: 0, scale: 0.97, transition: CLOSE }}>
@@ -478,7 +469,6 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               : s.health === "stopped" && s.mode !== "local" ? "Can't reach the LAN server"
               : s.health === "stopped" ? <button type="button" onClick={() => modeRef.current!.click()}>Start model</button>
               : "Model " + s.health}</span>}
-            {!metrics && <span className="muted foot-msg" title={msg}>{msg}</span>}  {/* the live metrics line above covers a running turn; msg only shows the final status */}
             {running && <Button type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
               {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></Button>}
             <button ref={modeRef} className="mode pk pk-s" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
