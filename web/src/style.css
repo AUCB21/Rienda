@@ -173,7 +173,11 @@
   .pk-s { min-height:var(--h-s); border-radius:var(--r-sm) }
   .pk[aria-expanded=true] .chev { transform:rotate(180deg) }
   .spane p, .spane .muted { text-wrap:pretty }
-  pre.code { position:relative; margin:var(--s-2) 0; padding:var(--pad-row) var(--s-3); overflow:auto; background:var(--code-bg); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--code-fg); font:var(--fs-xs)/var(--lh-body) var(--mono) }
+  /* the one code surface (R2-3): VS Code colors on --r-md. .io = tool input/output and the terminal, on --sunken; the diff view and the answer's code block are plain .code with a .hbar */
+  .code { overflow:hidden; background:var(--code-bg); color:var(--code-fg); border:1px solid var(--line); border-radius:var(--r-md); font:var(--fs-xs)/var(--lh-body) var(--mono) }
+  .code.io { padding:var(--pad-row) var(--s-3); overflow-y:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--sunken); color:var(--t-2); border-color:var(--line3) }
+  pre.code { position:relative; margin:var(--s-2) 0; padding:var(--pad-row) var(--s-3); overflow:auto }
+  .step-b pre.code { margin:0; max-height:min(18rem,35dvh) }
   .copy { position:absolute; top:var(--s-1h); right:var(--s-1h); font-size:var(--fs-xs); padding:0 var(--pad-row); min-height:1.5rem }
   /* ---------- layout: sidebar | chat (main, styled in chat.css) | rail ---------- */
   .app { display:flex; height:100dvh; overflow:hidden }
@@ -251,7 +255,7 @@
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--bg); overflow-y:auto; overflow-x:hidden }
   /* the one bordered surface (R2-3): approval card, thinking text, quote, table, rail cards. Layout stays on the user's own class (.ask, .think-b, .mq, .mtable); .inset = a panel set into a card (the browser frame) */
   .panel { min-width:0; overflow:hidden; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg) }
-  .inset { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); background:var(--bg) }
+  .inset { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)) }
   .rail section.panel { transition:border-color var(--d-hover) var(--eo) }
   .rail section.panel:not([data-seen]) { animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms) }  /* once per card: RightPanel marks it seen when the rise ends, because [hidden] (display:none) restarts a running-or-finished animation on every tab visit */
   /* the one header bar (R-D15): 32; .lg = the dialog head, 44; .mono = a path or a language label. Cards, code views and dialogs hairline it below; its trailing icon button sits 4px from the edge */
@@ -260,7 +264,7 @@
   .hbar.mono > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .hbar.lg { min-height:2.75rem; padding-left:var(--s-5) }
   .hbar.lg h1 { font-size:var(--fs-md) }
-  :is(.cv, .mcode, .modal) > .hbar { border-bottom:1px solid var(--line2) }
+  :is(.code, .modal) > .hbar { border-bottom:1px solid var(--line2) }
   .hbar .iconbtn:last-child { margin-right:calc(var(--s-2) * -1) }
   .hbar .ic { color:var(--t-2) }
   .vempty { margin:0; padding:0 var(--s-3) var(--s-4); color:var(--t-3); font-size:var(--fs-sm); text-wrap:pretty }
@@ -268,12 +272,12 @@
   .ring { flex:none; width:2.5rem; height:2.5rem; border-radius:var(--r-lg); border:1px dashed var(--line-ui); display:grid; place-items:center; color:var(--t-3) }
   .bempty b { display:block; font-size:var(--fs-sm); font-weight:var(--fw-m); color:var(--t) }
   .bempty span { font-size:var(--fs-xs); color:var(--t-3) }
-  .bframe { animation:pop var(--d-enter) var(--eo) both }
+  .bframe { background:var(--bg); animation:pop var(--d-enter) var(--eo) both }
   .urlbar { display:flex; align-items:center; gap:var(--s-2); min-width:0; padding:var(--s-2) var(--pad-row); border-bottom:1px solid var(--line2); font:var(--fs-xs) var(--mono); color:var(--t-2) }
   .urlbar .ic { color:var(--ok) }
   .urlbar a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--link-hi) }
   img.shot { display:block; width:100%; cursor:zoom-in }
-  .term { height:clamp(10rem,24dvh,18rem); margin:0 var(--pad-row) var(--pad-row); padding:var(--pad-row) var(--s-3); overflow-y:auto; overflow-x:hidden; white-space:pre-wrap; overflow-wrap:anywhere; border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); border:1px solid var(--line3); background:var(--sunken); font:var(--fs-xs)/var(--lh-read) var(--mono); color:var(--t-2) }
+  .term { height:clamp(10rem,24dvh,18rem) }
   .term .err { color:var(--bad-t) }
   .term .warn { color:var(--warn-t) }
   .files { padding:0 var(--s-1) var(--s-1) }

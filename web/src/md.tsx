@@ -71,7 +71,7 @@ const svg = (cls: string, I: { d: string[] }) => `<svg class="ic${cls}" viewBox=
 const COPY = svg("", Copy), DONE = svg(" copied", Check);
 const SWAP = `<span class="swap" data-on="false" aria-hidden="true"><span>${COPY}</span><span>${DONE}</span></span>`;  // the same stacked pair as IconSwap in ui.tsx; copyCode flips data-on
 const codeBlock = (lang: string, code: string) =>
-  `<div class="mcode"><div class="hbar mono"><span>${lang || "code"}</span><button class="copy iconbtn" aria-label="Copy code" title="Copy code">${SWAP}</button></div><pre><code>${code}</code></pre></div>`;
+  `<div class="code"><div class="hbar mono"><span>${lang || "code"}</span><button class="copy iconbtn" aria-label="Copy code" title="Copy code">${SWAP}</button></div><pre><code>${code}</code></pre></div>`;
 // split with capture groups: every fenced block comes out as a (lang, code) pair after its preceding text
 const md = (s: string) => {
   const parts = esc(s).split(/^```([^\n]*)\n([\s\S]*?)\n?^```[ \t]*\n?/gm);
@@ -82,9 +82,9 @@ const md = (s: string) => {
 };
 
 const copyCode = (e: MouseEvent<HTMLElement>) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>(".mcode .copy");  // the click lands on the icon inside
+  const b = (e.target as HTMLElement).closest<HTMLElement>(".code .copy");  // the click lands on the icon inside
   if (!b) return;
-  navigator.clipboard.writeText(b.closest(".mcode")!.querySelector("code")!.textContent!);
+  navigator.clipboard.writeText(b.closest(".code")!.querySelector("code")!.textContent!);
   const sw = b.querySelector<HTMLElement>(".swap")!;
   sw.dataset.on = "true"; b.ariaLabel = "Copied";
   setTimeout(() => { sw.dataset.on = "false"; b.ariaLabel = "Copy code"; }, 1200);

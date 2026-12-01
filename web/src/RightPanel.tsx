@@ -64,7 +64,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
           <span className="live ml"><span className={termDot}><span className="dot" /></span>{termState}</span>
           <IconButton label="Clear terminal" onClick={() => term.current!.innerHTML = ""}><Trash className="ic-s" /></IconButton>
         </div>
-        <pre className="term" ref={term} />
+        <pre className="code io inset term" ref={term} />
       </section>}
 
       <section className="panel">

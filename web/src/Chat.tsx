@@ -127,7 +127,7 @@ function Done({ it }: { it: Item }) {
 // a diff as lines with new-side numbers (removed lines get none); link turns the header path into a link
 export function DiffView({ text, path, link }: { text: string; path: string; link?: (l: string) => ReactNode }) {
   let n = 0;
-  return <div className="cv">
+  return <div className="code">
     <div className="hbar mono"><span title={path}>{link ? link("+++ " + path) : path}</span><CopyBtn text={text} label="Copy diff" /></div>
     <div className="cv-b">{diffBody(text).map((l, j) => {
       const num = l[0] === "-" ? "" : ++n;
@@ -154,11 +154,11 @@ function Step({ it, link, live }: { it: Item; link: (l: string) => ReactNode; li
       {!!dels && <span className="n-del">-{dels}</span>}
       <Chevron className="chev" />
     </button>
-    {it.draft != null && it.out == null && <div className="step-b"><pre ref={pre} className="io-p" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.draft}</pre></div>}
+    {it.draft != null && it.out == null && <div className="step-b"><pre ref={pre} className="code io" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.draft}</pre></div>}
     <div className="acc"><div className="acc-in" inert={!o}><div className="step-b">
-      {gone ? <pre className="io-p">{it.text}</pre> : diff ? <DiffView text={it.text} path={path} link={link} /> : it.out != null && <>
+      {gone ? <pre className="code io">{it.text}</pre> : diff ? <DiffView text={it.text} path={path} link={link} /> : it.out != null && <>
         <div className="io-l">Result</div>
-        <pre className="io-p">{lines(it.out, link)}</pre>
+        <pre className="code io">{lines(it.out, link)}</pre>
       </>}
     </div></div></div>
   </div>;

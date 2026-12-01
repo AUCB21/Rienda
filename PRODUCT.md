@@ -290,7 +290,7 @@ section is the public record of the system and is checked against `style.css`, `
 |---|---|---|
 | `--r-xs` `--r-sm` | 3, 4.5 | marks and legend swatches; kbd, inline code, tooltips, S controls |
 | `--r-md` | 6 | M controls and rows: buttons, inputs, nav, chat rows |
-| `--r-lg` `--r-xl` | 9, 12 | menus, cards, dialogs, code blocks, tabs bar; composer, drop zone, user bubble |
+| `--r-lg` `--r-xl` | 9, 12 | menus, cards, dialogs, tabs bar; composer, drop zone, user bubble |
 | `--r-pill` | 999 | chips, switches, meters (circles stay 50%) |
 
 `--sq` is .75 (the base radii 4, 6, 8, 12 and 16 are multiplied by it): plain round corners, no squircles; circles and pills stay round. Nested corners are concentric: inner = `max(var(--r-xs), outer - inset)`.
@@ -338,6 +338,7 @@ Selected (R-D11), one rule: a row with `aria-current` (the open chat, the Settin
 | File | `.file` `.frow` | 32; icon + name 12 mono + dir 12 mono + `+N −M` (a zero side isn't shown); open diff = 2px bar |
 | Thread header (thinking, tool group, step) | `.grp-h` and kin | 32; icon + label 14 + mono signature + `+N −M` + chevron; "N tool calls" takes the row's colour (`--t-2`, `--t-hi` on hover), not link blue |
 | Panel | `.panel` (+ `.hbar`) | the one bordered surface: `--surface`, `--line` border, `--r-lg`. Rail cards (hover `--edge-hi`; head 32 in 12/500 sans `--t-3`), the approval card (`.ask`), thinking text (`.think-b`), answer quotes and tables (`.mq`, `.mtable`); `.inset` sets one into a card (the browser frame). Layout stays on the second class |
+| Code surface | `.code` (`.io`) | the one code box: VS Code colors (`--code-bg`, `--code-fg`), `--line` border, `--r-md`; with a `.hbar.mono` head for a diff view or an answer's code block, bare for the approval card's command and file previews. `.code.io` = tool input/output and the model terminal: `--sunken`, `--t-2`, wrapped |
 | Header bar | `.hbar` (`.lg`, `.mono`) | the one head: 32 (`.lg` 44, the dialog head), padding 12 (the dialog's left 20), 12/500 sans `--t-3`, icons `--t-2`; the trailing icon button sits 4px from the edge. `.mono` = a path or a code language, 12 mono `--t-2`, with the hairline below it. Used by rail cards, diff and code views (with a Copy button) and dialogs |
 
 **Type.** Four sizes by role, all tokens (`--fs-xs/sm/md/title`; no 11, 13, 15, 18 or 22; `--read` is the message size, 14); weights 400/500/600 (`--fw-r/m/b`); line heights `--lh-ctl` 1, `--lh-row` 1.3, `--lh-body` 1.5, `--lh-read` 1.7.
