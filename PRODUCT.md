@@ -328,7 +328,7 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | Chat | `.chat` | 44; one-line title 13 `--t-2` + "N questions" 12 mono; selected = `--fill-2` + 2px `--t-hi` bar; live LED / unread dot in the left gutter (unread: the title is 500 `--t-hi`); ⋯ on hover |
 | Model (Local) | `.model` | LED + script name 13 mono + Status icon; running = LED amber, title `--t-hi` (40px: the one row off the 32 grid) |
 | Menu (panel + rows) | `.menu`, `.pop`; `.cm-i`, `.pop-i`; `.menu-label`, `.menu-note`; `.cm-sep` | one geometry for the chat-row, model, folder and composer menus: panel pad 4, `--r-lg`, 1px `--line`, `--raised`; row 32, pad-x 10, radius 7 (concentric), text 13 `--t-2`; hover and focus `--fill-3` + `--t-hi` (ring-fill); label and note 12 `--t-3` at the row text's inset; separator 1px `--line` bleeding to the panel edge; trailing slot: key hint 11 mono, check 16, status word (Start / Stop) 12; model ids and paths 12 mono; danger = `--bad` text, no fill, kept on hover; disabled = the one .45 rule |
-| Dialog | `Dialog` (`Dialog.tsx`): `.mhead`, `.mbody`, `.foot` | one shell, three shapes. Head Row 44: title 15/600 `--t-hi`, × an `iconbtn` 32 six px from the edge, hairline below. Body pad 20 and the only part that scrolls (a list body, e.g. Memory, is 8/8/8/20 so its trailing icons line up with the ×). Foot pad 12 16, end-aligned, gap 8, Secondary then Primary (Cancel, Save). **Standard** 800 (Memory, System prompt, Import); **small** 520 (New project: one field with Create inline, disabled until a name is typed; the Remote data-use notice: "Stay local" Secondary, focused, then "Use remote" Primary, shown on the first switch to Remote and remembered in `remoteNoticeOk`); **notice** = small with a foot. Deletes have no dialog: they keep the menu's press-twice. `[data-focus]` takes the focus on open |
+| Dialog | `Dialog` (`Dialog.tsx`): `.mhead`, `.mbody`, `.foot` | one shell, three shapes. Head Row 44: title 18/600 `--t-hi`, × an `iconbtn` 32 six px from the edge, hairline below. Body pad 20 and the only part that scrolls (a list body, e.g. Memory, is 8/8/8/20 so its trailing icons line up with the ×). Foot pad 12 16, end-aligned, gap 8, Secondary then Primary (Cancel, Save). **Standard** 800 (Memory, System prompt, Import); **small** 520 (New project: one field with Create inline, disabled until a name is typed; the Remote data-use notice: "Stay local" Secondary, focused, then "Use remote" Primary, shown on the first switch to Remote and remembered in `remoteNoticeOk`); **notice** = small with a foot. Deletes have no dialog: they keep the menu's press-twice. `[data-focus]` takes the focus on open |
 | Lightbox | `dialog.lightbox` (`RightPanel.tsx`) | the agent-browser screenshot enlarged. A 44 pill × (`.lb-x`) fixed top right on a 70% `--bg` disc with a hairline edge, so it reads on any image; caption below the image, "Agent browser · 1280×800", 12 mono `--t-2`. × , Esc, a backdrop click and a click on the image (cursor `zoom-out`) all close through the dialog's `shut()`, so the exit transition runs |
 | Settings row | `.item` (`Row`) | title 13/500 + description 12 `--t-3`; control right; page title 18/600 |
 | Rule (Trust) | `.rule` | 32; prefix 13 mono; Icon danger always visible |
@@ -337,15 +337,15 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | Thread header (thinking, tool group, step) | `.grp-h` and kin | 32; icon + label 13 + mono signature + `+N −M` + chevron; "N tool calls" takes the row's colour (`--t-2`, `--t-hi` on hover), not link blue |
 | Rail card | `.card` `.card-h` | `--surface`, `--line` border (hover `--edge-hi`); head 32 in 12 mono `--t-3` (the one deliberate mono label) |
 
-**Type.** Integer scale 11 · 12 · 13 · 15 · 16 · 18 · 22 · 26, weights 400/500/600.
+**Type.** Integer scale 11 · 12 · 13 · 15 · 18 · 26, weights 400/500/600.
 
 | Size | Role |
 |---|---|
 | 11 mono | counts, key hints (key hints are plain text, no key caps) |
 | 12 mono / 12 sans | meta, output, KV values, file dirs / descriptions (400), section labels (500) |
 | 13 | rows (400), buttons and tabs (500), paths, rules, model ids (mono) |
-| 15/24 | body, answers, composer; ≥2000px screens use 16 |
-| 16/600 · 18/600 · 22/600 | bar titles (chat header, dialog headers) · Settings sections and answer h3 · answer h2 |
+| 15/24 | body, answers, composer (no larger size on wide screens) |
+| 18/600 | bar titles (chat header, dialog headers), Settings sections, answer h2; answer h3 and below are 15/600 |
 | 26/500 | empty-state heading |
 
 Mono only for code, paths, counts, IDs and keycaps. Fonts: IBM Plex Sans (variable) and Plex Mono, self-hosted in `web/public/fonts`.

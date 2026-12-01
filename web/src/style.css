@@ -91,7 +91,7 @@
   ::-webkit-scrollbar-thumb { background:var(--edge-hi); border-radius:var(--r-pill); border:3px solid transparent; background-clip:padding-box }
   ::-webkit-scrollbar-thumb:hover { background-color:var(--t-3) }
   ::-webkit-scrollbar-track { background:transparent }
-  h1 { font-size:1rem; font-weight:600; color:var(--t-hi) }  /* bar titles: the chat header, dialog headers */
+  h1 { font-size:1.125rem; font-weight:600; color:var(--t-hi) }  /* bar titles: the chat header, dialog headers */
   :where(h1) { margin:0; flex:1 }
   h1, h2, h3, h4, h5, h6, legend { text-wrap:balance }
   :where(button, a.btn) { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:var(--h-m); padding-inline:var(--s-3); border-radius:var(--r-md); color:var(--t-2); font:500 .8125rem/1 var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
@@ -473,7 +473,6 @@
   .modal.small { width:min(520px,92dvw); max-height:80dvh }
   /* the dialog shell (Dialog.tsx): head Row 44 with the x 6px from the edge, a body that scrolls, a foot that stays put */
   .mhead { flex:none; min-height:2.75rem; margin:0; padding:0 var(--s-1h) 0 var(--s-5); border-bottom:1px solid var(--line) }
-  .mhead h1 { font-size:.9375rem }
   .mhead .iconbtn { width:var(--h-m); height:var(--h-m) }
   .mhead .iconbtn .ic { width:1.125rem; height:1.125rem }  /* the head's actions are one size, whichever Icon variant they come as (CopyBtn is S) */
   .mbody { overflow:auto; padding:var(--s-5) }
