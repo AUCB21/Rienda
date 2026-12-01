@@ -1,8 +1,9 @@
 import { memo, type MouseEvent } from "react";
 import { post } from "./api";
 import { Check, Copy } from "./Dialog";
+import { esc, hl } from "./highlight";
 
-export const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+export { esc };
 
 // minimal markdown: fenced code, headings, bold, italics, code, links, list bullets, tables, quotes, hr (input is escaped first)
 const inlineNoBr = (s: string) => s
@@ -71,12 +72,12 @@ const svg = (cls: string, I: { d: string[] }) => `<svg class="ic${cls}" viewBox=
 const COPY = svg("", Copy), DONE = svg(" copied", Check);
 const SWAP = `<span class="swap" data-on="false" aria-hidden="true"><span>${COPY}</span><span>${DONE}</span></span>`;  // the same stacked pair as IconSwap in ui.tsx; copyCode flips data-on
 const codeBlock = (lang: string, code: string) =>
-  `<div class="code"><div class="hbar mono"><span>${lang || "code"}</span><button class="copy iconbtn" aria-label="Copy code" title="Copy code">${SWAP}</button></div><pre><code>${code}</code></pre></div>`;
-// split with capture groups: every fenced block comes out as a (lang, code) pair after its preceding text
+  `<div class="code"><div class="hbar mono"><span>${esc(lang) || "code"}</span><button class="copy iconbtn" aria-label="Copy code" title="Copy code">${SWAP}</button></div><pre><code>${hl(code, lang)}</code></pre></div>`;
+// split with capture groups: every fenced block comes out as a raw (lang, code) pair after its preceding text; text parts are escaped here, code by hl()
 const md = (s: string) => {
-  const parts = esc(s).split(/^```([^\n]*)\n([\s\S]*?)\n?^```[ \t]*\n?/gm);
+  const parts = s.split(/^```([^\n]*)\n([\s\S]*?)\n?^```[ \t]*\n?/gm);
   let out = "";
-  for (let i = 0; i < parts.length; i += 3) out += text(parts[i]) + (i + 1 < parts.length ? codeBlock(parts[i + 1].trim(), parts[i + 2]) : "");
+  for (let i = 0; i < parts.length; i += 3) out += text(esc(parts[i])) + (i + 1 < parts.length ? codeBlock(parts[i + 1].trim(), parts[i + 2]) : "");
   const d = Math.min(...[...out.matchAll(/<h(\d)/g)].map(m => +m[1])) - 2;  // the text's top heading becomes h2 under the page's h1: an answer starting at ## skips no level (code is escaped, so these are all headings)
   return d > 0 ? out.replace(/<(\/?)h(\d)/g, (_m, c, n) => `<${c}h${n - d}`) : out;
 };
