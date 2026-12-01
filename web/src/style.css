@@ -321,11 +321,9 @@
   .nf .muted { font-size:var(--fs-xs) }
   .ctl [role=status] { max-width:100%; font-size:var(--fs-xs); text-align:right; overflow-wrap:anywhere }
   /* settings page: the left nav and the page, in the chat column; at <=40em the nav is a select */
-  /* nav and page are one block centered on the window, not on this column (100vw - 100% is the sidebar). --sw: its width, up to 1000px, narrowing to 720px to stay centered;
-     --sx: its left offset in this column, never under the page margin (a window too narrow to center on starts the block there). The header's content lines up with it */
-  .spage { --sw:clamp(min(45rem, 100% - 2 * var(--pad)), 200% - 100vw - 2 * var(--pad), 62.5rem); --sx:max(var(--pad), 100% - (100vw + var(--sw)) / 2) }
-  .spage .top { flex-wrap:nowrap; padding-inline:var(--sx) var(--pad) }
-  .sbody { flex:1; min-height:0; display:flex; width:var(--sw); margin-left:var(--sx) }
+  /* nav and page start at the page margin, right next to the app sidebar: a wide window leaves its spare room on the right, not in a gutter between the two navs */
+  .spage .top { flex-wrap:nowrap }
+  .sbody { flex:1; min-height:0; display:flex; padding-left:var(--pad) }
   .scol { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-4) var(--pad-row) var(--s-4) 0; border-right:1px solid var(--line2); overflow-y:auto }
   .snav, .sres { display:flex; flex-direction:column; gap:.125rem }
   .settings.is-active, .snav [aria-current=page], .sres [aria-selected=true] { background:var(--fill-2) }  /* the current page: the sidebar's selected-chat marker (fill + 2px bar, shared above) */
@@ -338,7 +336,7 @@
   .opt-pg { font-size:var(--fs-xs); color:var(--t-3) }
   .flash { animation:flash var(--d-flash) var(--eo) }
   .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) var(--s-12) }
-  .spane-in { max-width:46rem; margin-inline:auto }
+  .spane-in { max-width:44rem }
   .spane-in > .fset:first-child { margin-top:var(--s-4) }
   .spane .tabs { max-width:24rem }
   .ctl .mono { white-space:nowrap }
@@ -403,7 +401,7 @@
     .top { flex-wrap:wrap }
     .top-t { flex-basis:6rem }  /* the title shares a row with the menu, ⋯ and activity buttons */
     .mode, .mode-err { order:9; flex:1 1 100%; max-width:none }  /* the mode indicator takes a row of its own */
-    .sbody { flex-direction:column; width:auto; margin-left:0 }  /* the column pads itself */
+    .sbody { flex-direction:column; padding-left:0 }  /* the column pads itself */
     .scol { width:auto; padding:var(--s-3) var(--pad) 0; border-right:0; overflow:visible }
     .snav { display:none }
     .snav-sel { display:block; max-width:none }
