@@ -17,14 +17,14 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
   if (!b && !hosts.size && !files.size) return <p className="vempty">Nothing yet: context use, sources and files show up here once the agent works in this chat.</p>;
   const est = b?.exact === false ? "≈" : "";  // the turn was measured by an estimate (outside Local), whatever the mode is now
   const frac = b ? b.n / b.limit : 0, level = frac >= .9 ? " is-bad" : frac >= .7 ? " is-warn" : "";  // reddens as auto-compact (and a failing run) nears
-  const top = b ? Math.max(...Object.values(b.parts)) : 0, tone = (v: number, i: number) => v === top ? {} : { background: "var(--t-2)", opacity: 1 - i * .15 };  // the biggest part keeps the status color, the rest are grey steps
+  const SERIES: Record<string, string> = { "Tool results": "var(--sand)", Agent: "var(--rose)" }, tone = (k: string, i: number) => SERIES[k] ? { background: SERIES[k] } : { background: "var(--t-2)", opacity: 1 - i * .15 };  // neutral steps, sand for tool results and rose for the agent: never the accent
   return <>
     {b && <section className={"card ctx" + level}>
       <div className="card-h"><Bolt />Context<span className="ml">{est}{Math.round(100 * frac)}%</span></div>
       <div className="meter" role="meter" aria-label="Context used before auto-compact" aria-valuemin={0} aria-valuemax={b.limit} aria-valuenow={b.n}>
-        {Object.values(b.parts).map((v, i) => <i key={i} style={{ width: `${100 * v / b.limit}%`, ...tone(v, i) }} />)}
+        {Object.entries(b.parts).map(([k, v], i) => <i key={k} style={{ width: `${100 * v / b.limit}%`, ...tone(k, i) }} />)}
       </div>
-      <ul className="legend">{Object.entries(b.parts).map(([k, v], i) => v > 0 && <li key={k}><i style={tone(v, i)} />{k}<b>{v.toLocaleString()}</b></li>)}</ul>
+      <ul className="legend">{Object.entries(b.parts).map(([k, v], i) => v > 0 && <li key={k}><i style={tone(k, i)} />{k}<b>{v.toLocaleString()}</b></li>)}</ul>
       <p className="rp-note">{est}{b.n.toLocaleString()} / {b.limit.toLocaleString()} tokens · auto-compacts at 100%</p>
     </section>}
     {!!hosts.size && <section className="card">

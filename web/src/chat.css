@@ -143,7 +143,7 @@
   .run { margin-left:auto }
   .run .ic-s { transition:translate var(--d-hover) var(--eo) }
   /* drag and drop */
-  .drop { position:absolute; inset:var(--s-3); z-index:20; display:grid; place-items:center; border:2px dashed var(--accent-t); border-radius:var(--r-xl); background:color-mix(in srgb,var(--bg) 84%,transparent); backdrop-filter:blur(.375rem); pointer-events:none; animation:fade var(--d-hover) both }
+  .drop { position:absolute; inset:var(--s-3); z-index:20; display:grid; place-items:center; border:2px dashed var(--t-3); border-radius:var(--r-xl); background:color-mix(in srgb,var(--bg) 84%,transparent); backdrop-filter:blur(.375rem); pointer-events:none; animation:fade var(--d-hover) both }
   .drop-in { display:flex; flex-direction:column; align-items:center; gap:var(--s-3); text-align:center; animation:pop var(--d-enter) var(--eo) both }
   .drop-ic { display:grid; place-items:center; width:3.5rem; height:3.5rem; border-radius:var(--r-lg); background:var(--raised); border:1px solid var(--line); color:var(--t-2) }
   .drop-ic .ic { width:1.5rem; height:1.5rem }

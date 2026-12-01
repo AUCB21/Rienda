@@ -16,17 +16,17 @@
   @font-face { font-family:"IBM Plex Mono"; font-weight:400; font-display:swap; src:url("/fonts/plex-mono-400-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
   @font-face { font-family:"IBM Plex Mono"; font-weight:500; font-display:swap; src:url("/fonts/plex-mono-500-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
   @font-face { font-family:"IBM Plex Mono"; font-weight:600; font-display:swap; src:url("/fonts/plex-mono-600-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
-  /* Arctic Ice: one cool ramp (#0B2A3D #104E6F #1E7EA0 #4DB6D6 #A9E4F7 #E6F8FF). --accent is a fill, --accent-t is accent as text and the focus ring, amber (--warn) is warnings only, success (--ok) reuses the accent, links are underlined */
-  :root { color-scheme:dark; --bg:#08202F; --panel:#0B2A3D; --surface:#0F3247; --raised:#133A52; --sunken:#061722;
-          --fill:#123850; --fill-2:#164462; --fill-3:#104E6F;
-          --line:rgba(230,248,255,.10); --line2:rgba(230,248,255,.08); --line3:rgba(230,248,255,.06); --line-ui:#467591; --edge:rgba(230,248,255,.14); --edge-hi:rgba(230,248,255,.25);
-          --ink:#D8EAF2; --t-hi:#E6F8FF; --t-2:#B3CBD8; --t-3:#93B1C2;
-          --link:#A9E4F7; --link-hi:#E6F8FF; --link-s:rgba(77,182,214,.22);
-          --accent:#4DB6D6; --on-accent:#0B2A3D; --accent-t:#A9E4F7;
-          --ok:#4DB6D6; --warn:#D5BE4D; --bad:#D54D7B;
-          --ok-t:#A9E4F7; --warn-t:#F7EAA9; --bad-t:#F7A9C3; --ok-s:rgba(77,182,214,.16); --bad-s:rgba(213,77,123,.18);
+  /* Rienda palette: two neutrals carry 90% (ink #0B0B0C, paper #F4F6F8), the Arctic blue #4DB6D6 is the 10% accent; sand and rose are data series only, never status. --accent is a fill, --accent-t is accent as text (the focus ring too), --hover and --press are the accent washes; status is green/amber/red (--ok is also the live LED); links are underlined */
+  :root { color-scheme:dark; --bg:#0B0B0C; --panel:#18181B; --surface:#141416; --raised:#222226; --sunken:#070708;
+          --fill:rgba(236,238,242,.06); --fill-2:rgba(236,238,242,.10); --fill-3:rgba(236,238,242,.18); --hover:rgba(77,182,214,.10); --press:rgba(77,182,214,.16);
+          --line:rgba(236,238,242,.10); --line2:rgba(236,238,242,.07); --line3:rgba(236,238,242,.045); --line-ui:#55555C; --edge:rgba(236,238,242,.12); --edge-hi:rgba(236,238,242,.22);
+          --ink:#DCDCE0; --t-hi:#ECECEF; --t-2:#B4B4BB; --t-3:#8B8B93;
+          --link:#4DB6D6; --link-hi:#A9E4F7;
+          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#4DB6D6; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.16); --bubble:var(--bg);
+          --ok:#5DB87E; --warn:#D9A441; --bad:#E06666; --sand:#D5BE4D; --rose:#D54D7B;
+          --ok-t:#8ED3A6; --warn-t:#EAC27A; --bad-t:#F29C9C; --ok-s:rgba(93,184,126,.14); --bad-s:rgba(224,102,102,.15);
           --code-bg:#1E1E1E; --code-fg:#D4D4D4;  /* code blocks read as code, not UI: VS Code Dark+ / Light+ */
-          --scrim:rgba(2,10,16,.70); --shadow:rgba(0,8,14,.60);
+          --scrim:rgba(0,0,0,.62); --shadow:rgba(0,0,0,.5);
           --eo:cubic-bezier(.22,1,.36,1);
           --fs-xs:.75rem; --fs-sm:.875rem; --fs-md:1rem; --fs-xl:1.125rem; --fs-2xl:1.375rem;  /* type by role: 12 meta and data, 14 body and controls, 16 header and legends, 18 dialog titles, 22 page and answer titles. No 11, 13, 15 */
           --fw-r:400; --fw-m:500; --fw-b:600; --lh-ctl:1; --lh-row:1.3; --lh-body:1.5; --lh-read:1.65;
@@ -53,16 +53,16 @@
   @keyframes swt-out { to { opacity:0; filter:blur(2px) } }
   /* light: the same tokens on the pale end of the ramp; --panel sits below --bg on purpose (sidebars under the canvas); fills and the -t text colors darken instead of lighten so they read on white */
   :root[data-theme="light"] { color-scheme:light;
-          --bg:#ECF7FB; --panel:#E1F1F8; --surface:#F6FBFD; --raised:#FFFFFF; --sunken:#D6ECF5;
-          --fill:#D4EBF5; --fill-2:#C3E3F1; --fill-3:#A9D6EA;
-          --line:rgba(11,42,61,.14); --line2:rgba(11,42,61,.10); --line3:rgba(11,42,61,.06); --line-ui:#6F8DA0; --edge:rgba(11,42,61,.16); --edge-hi:rgba(11,42,61,.32);
-          --ink:#163447; --t-hi:#0B2A3D; --t-2:#2E4D60; --t-3:#44627A;
-          --link:#104E6F; --link-hi:#0B2A3D; --link-s:rgba(30,126,160,.16);
-          --accent:#1E7EA0; --on-accent:#FFFFFF; --accent-t:#104E6F;
-          --ok:#1E7EA0; --warn:#A08A1F; --bad:#A01F4A;
-          --ok-t:#104E6F; --warn-t:#6F6010; --bad-t:#6F1030; --ok-s:rgba(30,126,160,.12); --bad-s:rgba(160,31,74,.12);
+          --bg:#F4F6F8; --panel:#E6E9ED; --surface:#FBFCFD; --raised:#FFFFFF; --sunken:#E8EBEF;
+          --fill:rgba(11,11,12,.05); --fill-2:rgba(11,11,12,.08); --fill-3:rgba(11,11,12,.16); --hover:rgba(30,126,160,.08); --press:rgba(30,126,160,.14);
+          --line:rgba(11,11,12,.11); --line2:rgba(11,11,12,.075); --line3:rgba(11,11,12,.05); --line-ui:#8A9099; --edge:rgba(11,11,12,.12); --edge-hi:rgba(11,11,12,.24);
+          --ink:#1C1D20; --t-hi:#0B0B0C; --t-2:#3D3F45; --t-3:#5F636B;
+          --link:#156A89; --link-hi:#104E6F;
+          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#156A89; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.22); --bubble:var(--bg);
+          --ok:#2E8A57; --warn:#B07410; --bad:#C83E3E; --sand:#A08A1F; --rose:#A01F4A;
+          --ok-t:#1F6B41; --warn-t:#85560B; --bad-t:#A12F2F; --ok-s:rgba(46,138,87,.12); --bad-s:rgba(200,62,62,.10);
           --code-bg:#FFFFFF; --code-fg:#000000;
-          --scrim:rgba(11,42,61,.32); --shadow:rgba(11,42,61,.16); }
+          --scrim:rgba(11,11,12,.32); --shadow:rgba(16,18,22,.10); }
   @keyframes rise { from { opacity:0; translate:0 .375rem } }
   @keyframes pop { from { opacity:0; transform:scale(.94) } to { opacity:1; transform:none } }
   @keyframes blink { 50% { opacity:0 } }
@@ -82,9 +82,10 @@
     .dot, .chat-pick::before, .unread-dot, .chip, .sw, .sw *, .glow, .meter, .spin, .wait-chip, .jump, .jump-dot, .track, .knob, ::-webkit-scrollbar-thumb { corner-shape:round }
   }
   body { margin:0; background:var(--bg); color:var(--t); font:var(--fs-sm)/var(--lh-body) var(--sans); -webkit-font-smoothing:antialiased }
+  ::selection { background:var(--accent-s) }
   a { color:var(--link) }
   /* prose links are underlined; buttons and rows made from an <a> are not */
-  a:where(:not(.btn, .nav-i)) { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; border-radius:var(--r-xs); transition:color var(--d-hover) var(--eo), background-color var(--d-hover) var(--eo), text-decoration-thickness var(--d-hover) var(--eo) }
+  a:where(:not(.btn, .nav-i)) { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; border-radius:var(--r-xs); transition:color var(--d-hover) var(--eo), text-decoration-thickness var(--d-hover) var(--eo) }
   code, kbd { font-family:var(--mono) }
   :focus-visible { outline:2px solid var(--accent-t); outline-offset:2px }
   [tabindex="-1"]:focus { outline:0 }  /* a heading the app focuses on a route change is not a control */
@@ -158,14 +159,14 @@
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
   .ic { flex:none; width:1.125rem; height:1.125rem }
   .ic-s { width:.9375rem; height:.9375rem }
-  .tag { font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--accent-t) }
+  .tag { font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--t-2) }
   .muted { color:var(--t-3); font-size:var(--fs-xs) }
   .error { color:var(--bad); white-space:pre-wrap; overflow-wrap:anywhere }  /* provider messages: newlines kept, long URLs wrap */
   .row { display:flex; align-items:center; gap:var(--s-3); margin-top:var(--pad-row) }
   b { font-weight:var(--fw-b) }  /* weights in use: 400, 500, 600 */
   .live { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); color:var(--t-2) }
   .dot { position:relative; flex:none; width:.375rem; height:.375rem; border-radius:50%; background:var(--edge-hi); transition:background var(--d-open) var(--eo), box-shadow var(--d-open) var(--eo) }
-  .is-running .dot { background:var(--accent) }
+  .is-running .dot { background:var(--ok) }  /* the live LED */
   .is-loading .dot { background:var(--t-2); animation:blink 1s steps(1) infinite }
   /* Primary: the one accent fill (Run, Create, Save, Confirm, Allow once); disabled turns neutral, never a faded accent */
   button.primary, .run { background:var(--accent); color:var(--on-accent) }
@@ -211,7 +212,7 @@
   .nav-new { color:var(--t-hi) }
   .nav-l { flex:none }
   .nav-search { cursor:text }
-  .nav-search input { flex:1; min-width:0; height:var(--h-m); padding:0; border:0; outline:0; background:none; color:var(--t); font-size:var(--fs-sm); caret-color:var(--accent-t) }
+  .nav-search input { flex:1; min-width:0; height:var(--h-m); padding:0; border:0; outline:0; background:none; color:var(--t); font-size:var(--fs-sm); caret-color:var(--t-hi) }
   .nav-search input::placeholder { color:var(--t-2) }
   .nav-search input::-webkit-search-cancel-button { display:none }
   .empty kbd { font:var(--fs-xs) var(--mono); color:var(--t-2) }  /* key hints: plain mono, no cap */
@@ -243,7 +244,7 @@
   .chat-pick { flex:1; align-self:stretch; display:flex; align-items:center; gap:var(--s-2); min-width:0; min-height:0; padding:0; border-radius:var(--r-md); color:var(--t-2); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left }
   /* the LED and the unread dot sit in the gutter left of the row (inside the group's indent), so titles always start at the same x */
   .chat-pick > .unread-dot, .chat.is-wait .chat-pick::before { position:absolute; left:calc(var(--s-2) * -1); top:50%; margin-top:-.1875rem; width:.375rem; height:.375rem; border-radius:50% }
-  .chat.is-wait .chat-pick::before { content:''; background:var(--accent) }  /* the live LED */
+  .chat.is-wait .chat-pick::before { content:''; background:var(--ok) }  /* the live LED */
   .chat.is-wait .unread-dot { display:none }
   .unread-dot { background:var(--t-hi) }
   .chat:has(.unread-dot) .chat-title { font-weight:var(--fw-m); color:var(--t-hi) }  /* unread: the dot plus a heavier title */
@@ -258,7 +259,7 @@
   .chat.is-menu .chat-more { color:var(--t-hi) }
   .chat-rename { flex:1; height:var(--h-m); margin-right:var(--s-1); padding:0 var(--s-2); font-size:var(--fs-sm) }
   .model { position:relative; overflow:hidden; display:flex; align-items:center; gap:var(--pad-row); min-width:0; min-height:2.5rem; padding:var(--s-1) var(--s-1) var(--s-1) var(--pad-row); border-radius:var(--r-md); transition:background var(--d-hover) var(--eo) }
-  .model.is-running { background:color-mix(in srgb,var(--accent) 5%,transparent) }
+  .model.is-running { background:var(--fill) }
   .model-name { flex:1; min-width:0; font:var(--fw-m) var(--fs-xs)/var(--lh-row) var(--mono); color:var(--t-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color var(--d-hover) var(--eo) }
   .is-running .model-name { color:var(--t-hi) }
   /* every Stop button (models, search engine, dev servers, the composer): --bad-t on a 12% red tint, sizes stay per button */
@@ -439,16 +440,15 @@
   .tab-hl { position:absolute; inset:0; border-radius:inherit; background:var(--raised) }  /* the selected tab's slide-along background (motion layoutId, motion.tsx) */
   .tab-l { position:relative }
   .rail-panel:not([hidden]) { display:flex; flex-direction:column; gap:var(--s-3) }
-  .ctx { --c:var(--accent) }
-  .ctx.is-warn { --c:var(--warn) }
-  .ctx.is-bad { --c:var(--bad) }
+  .ctx.is-warn .ml { color:var(--warn-t) }  /* nearing auto-compact: the percentage warns, the series stay neutral + sand + rose */
+  .ctx.is-bad .ml { color:var(--bad-t) }
   .meter { display:flex; height:.5rem; margin:var(--s-1) var(--s-3) var(--s-2); overflow:hidden; border-radius:var(--r-pill); background:var(--sunken); border:1px solid var(--line3) }
-  .meter i { display:block; height:100%; background:var(--c,var(--accent)); box-shadow:inset -1px 0 var(--surface) }
+  .meter i { display:block; height:100%; background:var(--t-2); box-shadow:inset -1px 0 var(--surface) }
   .kv { display:flex; justify-content:space-between; gap:var(--s-3); padding:var(--s-1) var(--s-3); font:var(--fs-xs) var(--sans); color:var(--t-3); font-variant-numeric:tabular-nums }
   .kv b { font:var(--fw-r) var(--fs-xs) var(--mono); color:var(--t) }
   .legend { list-style:none; margin:0; padding:var(--s-1) var(--s-3); display:grid; gap:.125rem; font:var(--fs-xs) var(--mono); color:var(--t-2) }
   .legend li { display:flex; align-items:center; gap:var(--s-2) }
-  .legend i { flex:none; width:.625rem; height:.625rem; border-radius:var(--r-xs); background:var(--c) }
+  .legend i { flex:none; width:.625rem; height:.625rem; border-radius:var(--r-xs); background:var(--t-2) }
   .legend b { margin-left:auto; font-weight:var(--fw-m); color:var(--t-hi) }
   .rp-note { margin:0; padding:.125rem var(--s-3) var(--s-3); font-size:var(--fs-xs); color:var(--t-3) }
   .rp-warn { color:var(--warn-t) }
@@ -514,9 +514,9 @@
 @layer state {
   .is-resizing, .is-resizing * { cursor:col-resize; user-select:none }  /* the state layer outranks every component cursor, so no !important */
   :is([role=menu], [role=listbox]) :focus-visible { outline:0; background:var(--fill-3); color:var(--t-hi) }  /* ring-fill */
-  @media (hover: hover) { a:where(:not(.btn, .nav-i)):hover { color:var(--link-hi); background:var(--link-s); text-decoration-thickness:2px; box-shadow:0 0 0 2px var(--link-s) } }
+  @media (hover: hover) { a:where(:not(.btn, .nav-i)):hover { color:var(--link-hi); text-decoration-thickness:2px } }
   @media (hover: hover) { :where(button:hover:not(:disabled)) { color:var(--t-hi) } a.btn:hover { color:var(--t-hi) } }
-  @media (hover: hover) { :is(button.primary, .run:not(.stop)):hover:not(:disabled) { background:var(--accent-t); color:var(--on-accent) } }
+  @media (hover: hover) { :is(button.primary, .run:not(.stop)):hover:not(:disabled) { filter:brightness(1.1) } }
   @media (hover: hover) { button.rm:hover:not(:disabled), .arm:hover:not(:disabled) { color:var(--bad-t); background:var(--bad-s) } }
   @media (hover: hover) { .iconbtn:hover { color:var(--t-hi) } }
   @media (hover: hover) { .iconbtn.sic:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.sic.is-stop:hover:not(:disabled) { color:var(--bad-t) } }

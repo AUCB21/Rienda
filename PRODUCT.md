@@ -301,7 +301,7 @@ Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit area
 
 | Variant | In code | Look | Used for |
 |---|---|---|---|
-| Primary | `button.primary`, `.run` | accent fill, `--on-accent` text, M; hover `--accent-t` | Run, Save (only when dirty), Create, Confirm, Allow once; one per view |
+| Primary | `button.primary`, `.run` | accent fill, `--on-accent` text, M; hover brightens 10% | Run, Save (only when dirty), Create, Confirm, Allow once; one per view |
 | Stop | `button.stop`, `.run.stop` | `--bad-t` on a 12% red tint, M | the composer's Stop; model, SearXNG and dev-server Stop |
 | Secondary | `.secondary` (with `.btn-s` = S) | `--fill` + 1px `--edge` at rest, `--t-2` 14/500, M or S 28; hover `--fill-2`, `--t-hi` | standalone non-primary actions: Back to chat, Cancel, Always allow, Answer now, the dialog actions |
 | Text | a bare `<button>`, `a.btn`; `.btn-s` = S | `--t-2` 14/500, no box; hover `--t-hi` | in-row actions: Retry, Reset links, Set up a model, Start model |
@@ -326,7 +326,7 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | Group (a project) | `.pg-h` `.pg-t` | 32; folder 18 (so the name starts where the nav labels do, x 44), name, count 12 mono, "+", chevron (the whole row toggles); "+" and chevron on hover/focus, always on touch |
 | Section label | `.label` | 32; 12/500 sans `--t-3` + chevron |
 | Chat | `.chat` | 32 (44 under `pointer: coarse`), one line: title 14 `--t-2` and, right-aligned, a state word only in 12 sans `--t-3` (pinned, answering, queued N, draft; nothing otherwise). Chats are indented under their project: titles start at x 52, the second text edge after the labels at 44; selected = `--fill-2` + 2px `--t-hi` bar; live LED / unread dot in the left gutter (unread: the title is 500 `--t-hi`); ⋯ on hover |
-| Model (Local) | `.model` | LED + script name 12 mono + Status icon; running = accent LED, title `--t-hi` (40px: the one row off the 32 grid) |
+| Model (Local) | `.model` | LED + script name 12 mono + Status icon; running = green LED, a `--fill` row, title `--t-hi` (40px: the one row off the 32 grid) |
 | Menu (panel + rows) | `.menu`, `.pop`; `.cm-i`, `.pop-i`; `.menu-label`, `.menu-note`; `.cm-sep` | one geometry for the chat-row, model, folder and composer menus: panel pad 4, `--r-lg`, 1px `--line`, `--raised`; row 32, pad-x 10, radius 7 (concentric), text 14 `--t-2`; hover and focus `--fill-3` + `--t-hi` (ring-fill); label and note 12 `--t-3` at the row text's inset; separator 1px `--line` bleeding to the panel edge; trailing slot: key hint 11 mono, check 16, status word (Start / Stop) 12; model ids and paths 12 mono; danger = `--bad` text, no fill, kept on hover; disabled = the one .45 rule |
 | Dialog | `Dialog` (`Dialog.tsx`): `.mhead`, `.mbody`, `.foot` | one shell, three shapes. Head Row 44: title 18/600 `--t-hi`, × an `iconbtn` 32 six px from the edge, hairline below. Body pad 20 and the only part that scrolls (a list body, e.g. Memory, is 8/8/8/20 so its trailing icons line up with the ×). Foot pad 12 16, end-aligned, gap 8, Secondary then Primary (Cancel, Save). **Standard** 800 (Memory, System prompt, Import); **small** 520 (New project: one field with Create inline, disabled until a name is typed; the Remote data-use notice: "Stay local" Secondary, focused, then "Use remote" Primary, shown on the first switch to Remote and remembered in `remoteNoticeOk`); **notice** = small with a foot. Deletes have no dialog: they keep the menu's press-twice. `[data-focus]` takes the focus on open |
 | Lightbox | `dialog.lightbox` (`RightPanel.tsx`) | the agent-browser screenshot enlarged. A 44 pill × (`.lb-x`) fixed top right on a 70% `--bg` disc with a hairline edge, so it reads on any image; caption below the image, "Agent browser · 1280×800", 12 mono `--t-2`. × , Esc, a backdrop click and a click on the image (cursor `zoom-out`) all close through the dialog's `shut()`, so the exit transition runs |
@@ -350,11 +350,12 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 Mono only for code, paths, counts, IDs and keycaps. Fonts: IBM Plex Sans (variable) and Plex Mono, self-hosted in `web/public/fonts`.
 `text-wrap: balance` on headings, `pretty` on answers. Single-line labels trim to cap height (`text-box`, with `--trim` giving the padding back).
 
-**Palette: Arctic Ice.** One cool ramp (`#0B2A3D #104E6F #1E7EA0 #4DB6D6 #A9E4F7 #E6F8FF`) gives the neutrals, the accent and
-the links; the other status colors are the same ramp rotated in hue (amber for warnings, rose for errors). The rules:
-`--accent` is a fill (Primary, the switch's on track, the live LED); `--accent-t` is the accent as text, the focus ring and
-the pointer halo; amber (`--warn`) means warning only; success (`--ok`) reuses the accent; links are underlined; code blocks
-use VS Code Dark+ / Light+ (`--code-bg`, `--code-fg`) so they read as code, not as UI.
+**Palette: monotone, with an Arctic accent.** Two neutrals carry 90%: ink (`#0B0B0C`) and paper (`#F4F6F8`), flipped per theme. The
+Arctic blue `#4DB6D6` is a 10% accent, and only on: the Primary fill, the focus ring, links, the selected row, the switch's on track
+and the hover/press washes (`--hover`, `--press`); `--accent-t` is the accent as text and the focus ring (darker in light), and the
+pointer halo (`.glow`) keeps it too. Nothing else is blue. Status is its own green/amber/red (`--ok`, `--warn`, `--bad`), also the
+live LED (`--ok`); sand and rose are data series only (the context meter), never status. Links are underlined, with a color shift and
+a 2px underline on hover, nothing else. Code blocks use VS Code Dark+ / Light+ (`--code-bg`, `--code-fg`) so they read as code, not as UI.
 
 **Color** (hex; every color lives in the two token blocks). Light theme redefines every token under `:root[data-theme="light"]`; it follows
 Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set before first paint by `index.html`).
@@ -362,14 +363,14 @@ Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set
 | Role | Tokens | Rule |
 |---|---|---|
 | Text, four roles | `--t-hi` (titles, active) · `--t` (body) · `--t-2` (controls at rest, secondary) · `--t-3` (meta, placeholders, icons) | the only text colours; `--t` is `--ink` |
-| Surfaces | `--bg` `--panel` `--surface` `--raised`; `--sunken` for wells (code, tool I/O, terminal) | blue-teal ramp (the light theme's `--panel` is darker than `--bg`: sidebars sit below the canvas); fills `--fill` `--fill-2` `--fill-3` for hover, selected, stronger hover |
+| Surfaces | `--bg` `--panel` `--surface` `--raised`; `--sunken` for wells (code, tool I/O, terminal) | neutral ink and paper (the light theme's `--panel` is darker than `--bg`: sidebars sit below the canvas); fills `--fill` `--fill-2` `--fill-3` for hover, selected, stronger hover |
 | Borders | `--line` (separators, cards; `--line2` `--line3` fainter) · `--line-ui` (fields, composer; opaque, 3:1) | see-through tints of the lightest ink; Text buttons have none; `--edge` = the Secondary button's border and the switch knob's hairline, `--edge-hi` = card hover |
-| Cyan `--accent` | the Primary fill, the live LED, the switch's on track; `--accent-t` is the accent as text and the focus ring; selection is neutral (fill + 2px `--t-hi` bar) | never hover backgrounds, borders, chrome text, spinners, checks, tags. Also the soft tint on the running model row |
-| Semantic | `--ok` / `--ok-t` start, added lines, success (the accent family, on purpose) · `--bad` / `--bad-t` / `--bad-s` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (amber, never the accent) · `--link` / `--link-hi` links, underlined | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
+| Arctic `--accent` | the Primary fill, the focus ring (`--accent-t`), links, the switch's on track, the text selection (`--accent-s`), the hover and press washes (`--hover` `--press`, being adopted by buttons and rows); the selected row is still neutral (fill + 2px `--t-hi` bar) until the rows phase | never borders, chrome text, spinners, checks, tags, status, data series |
+| Semantic | `--ok` / `--ok-t` start, added lines, success, the live LED (green) · `--bad` / `--bad-t` / `--bad-s` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (amber) · `--sand` / `--rose` series only: the context meter's Tool results and Agent, the rest neutral steps · `--link` / `--link-hi` links, underlined | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
 
 No glows, gradients or shimmer: depth comes from surface steps and hairlines; floating menus and dialogs keep a neutral
 black shadow (`--shadow`), dialogs a `--scrim` backdrop. Exception, kept: the pointer halo (`.glow`, `App.tsx`), off under
-reduced motion. The status LED (`.is-running .dot`, a steady 6px accent dot) means "live": model running, SearXNG up, a chat
+reduced motion. The status LED (`.is-running .dot`, a steady 6px `--ok` dot) means "live": model running, SearXNG up, a chat
 streaming; it never pulses. Loading and approval-waiting dots blink. What doesn't apply isn't rendered: no "0/x", "n/0" or
 "null"; in Remote, Agent limits, Tuning guide and the GPU/terminal panels disappear.
 
