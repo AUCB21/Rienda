@@ -22,13 +22,14 @@
   .ai-nar { font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--t-3) }
   .srcs { display:flex; flex-wrap:wrap; gap:var(--s-1) var(--s-3); font:var(--fs-xs) var(--mono); color:var(--t-3) }
   .caret { display:inline-block; width:.4375rem; height:1em; margin-left:.125rem; vertical-align:-.15em; border-radius:2px; background:var(--t-2); animation:blink 1s steps(1) infinite }
-  .spin { flex:none; width:.875rem; height:.875rem; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin .8s linear infinite }
+  .spin { flex:none; width:1em; height:1em; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin .8s linear infinite }
   /* shared disclosure */
   .acc { display:grid; grid-template-rows:0fr; transition:grid-template-rows var(--d-open) var(--eo) }
   .is-open>.acc { grid-template-rows:1fr }
   .acc-in { overflow:hidden; min-height:0 }
-  .chev { flex:none; width:.875rem; height:.875rem; color:var(--t-3); transition:transform var(--d-open) var(--eo) }
-  .is-open>button>.chev { transform:rotate(180deg) }
+  /* the one chevron: points down, turns by --r; the states below set it (a disclosure or picker turns up, a sidebar section points right when closed) */
+  .chev { flex:none; width:.875rem; height:.875rem; color:var(--t-3); transform:rotate(var(--r,0deg)); transition:transform var(--d-open) var(--eo) }
+  .is-open>button>.chev { --r:180deg }
   /* thread headers (thinking, tool group, step) are .ri rows */
   .think-h, .grp-h { width:auto; max-width:100% }
   .think-h { align-self:flex-start }
@@ -111,7 +112,6 @@
   .composer > .iconbtn[data-floating][inert] { opacity:0; pointer-events:none; transform:translate(-50%,.5rem) scale(.9) }
   .jump-dot { position:absolute; top:.125rem; right:.125rem; width:.5rem; height:.5rem; border-radius:50%; background:var(--t-hi); box-shadow:0 0 0 2px var(--raised); animation:pop var(--d-enter) var(--eo) both }
   .status { width:var(--col); margin:0 auto var(--s-2); display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; font-size:var(--fs-xs); color:var(--t-2); font-variant-numeric:tabular-nums }
-  .status .spin { width:.75rem; height:.75rem }
   .status .dim { color:var(--t-3); font-size:var(--fs-xs) }
   .box { position:relative; width:var(--col); margin-inline:auto; background:var(--surface); border:1px solid var(--line-ui); border-radius:var(--r-xl); transition:border-color var(--d-hover) var(--eo),box-shadow var(--d-hover) var(--eo) }
   .box:has(textarea:focus) { outline:2px solid var(--ring); outline-offset:2px }  /* the textarea is borderless, so the ring goes on the whole field */

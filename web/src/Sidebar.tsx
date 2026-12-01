@@ -32,7 +32,7 @@ function ThemeBtn() {
 }
 
 function Section({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
-  const chev = <Chevron className="sec-chev" />;
+  const chev = <Chevron className="chev" />;
   return <div className={"sec hc" + (open ? " is-open" : "")}>
     <button className="label" aria-expanded={open} onClick={onToggle}><span>{title}</span>{chev}</button>
     <div className="acc"><div className="acc-in" inert={!open}>{children}</div></div>
@@ -248,7 +248,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
               <span className="pg-c">{cs.length}</span>
             </button>
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
-            {!fixed && <Chevron className="sec-chev" />}{/* after the +, outside the button; the row's ::after makes the whole row the toggle */}
+            {!fixed && <Chevron className="chev" />}{/* after the +, outside the button; the row's ::after makes the whole row the toggle */}
           </div>
           <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{[...pinned, ...others].map(rowOf)}</div></div></div>
         </div>;
