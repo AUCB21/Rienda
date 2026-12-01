@@ -1,4 +1,4 @@
-import { IconButton, IconSwap, SwapText, tip, vt } from "./ui";
+import { IconButton, IconSwap, RenameInput, SwapText, tip, vt } from "./ui";
 import { m } from "motion/react";
 import { OPEN } from "./motion";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -43,15 +43,6 @@ function Section({ title, open, onToggle, children }: { title: string; open: boo
 function Hit({ text, q }: { text: string; q: string }) {
   const i = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
   return i < 0 ? <>{text}</> : <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
-}
-
-// inline rename; Enter or blur saves, Escape cancels (null). done stops the blur after Enter/Escape from saving twice
-function RenameInput({ title, onDone }: { title: string; onDone: (v: string | null) => void }) {
-  const done = useRef(false);
-  const finish = (v: string | null) => { if (!done.current) { done.current = true; onDone(v); } };
-  return <input className="chat-rename" aria-label="Chat name" defaultValue={title} autoFocus onFocus={e => e.currentTarget.select()}
-    onBlur={e => finish(e.currentTarget.value)}
-    onKeyDown={e => { if (e.key === "Enter") finish(e.currentTarget.value); if (e.key === "Escape") finish(null); }} />;
 }
 
 function ChatRow({ i, c, q, active, answering, renaming, menuOpen, meta, onOpen, onMenu, onRename }: { i: number; c: Chat; q: string; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: ReactNode; onOpen: () => void; onMenu?: (x: number, y: number) => void; onRename: (v: string | null) => void }) {

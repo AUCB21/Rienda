@@ -2,11 +2,11 @@ import "./chat.css";
 import { AnimatePresence, m } from "motion/react";
 import { MENU, CLOSE } from "./motion";
 import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Trash, Undo, Upload, Warn, X } from "./Dialog";
+import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { base, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Metrics, Pair, PROVIDER, Queued, spillMsg, Status } from "./api";
 import { openSettings } from "./settings/route";
 import { Md, openLink } from "./md";
-import { IconButton, IconSwap, SwapText, Switch, tip } from "./ui";
+import { IconButton, IconSwap, RenameInput, SwapText, Switch, tip } from "./ui";
 
 // timeline item: thinking (collapsible), tool call, narration, approval card...; live items also use content/error/stopped
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -65,7 +65,7 @@ const menuKeys = (e: React.KeyboardEvent<HTMLElement>) => {  // arrows, Home/End
 const CMDS: Record<string, string> = { "/compact": "Summarize older turns to free context", "/clear": "Delete this chat's turns and start a new one" };
 
 type Props = {
-  ml?: ModelList; onSaved: () => void; refresh: () => void;  // the model list outside Local (the header chip switches it); a selection is a settings save
+  ml?: ModelList; onSaved: () => void; refresh: () => Promise<unknown>; onOpen: (id: string) => void;  // the model list outside Local (the header chip switches it); a selection is a settings save
   s: Status; hidden: boolean; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: () => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
@@ -82,7 +82,7 @@ function Rate({ turn, rating }: { turn: number; rating?: number }) {
 }
 
 // two-click Text danger button (Clear, Undo): the first click arms it for 3 s and asks `ask`, the second runs onGo
-function Arm({ Icon, label, ask, title, onGo }: { Icon: typeof Trash; label: string; ask: string; title: string; onGo: () => void }) {
+function Arm({ Icon, label, ask, title, onGo }: { Icon: typeof Undo; label: string; ask: string; title: string; onGo: () => void }) {
   const [armed, setArmed] = useState(false);
   return <button className={"arm" + (armed ? " is-armed" : "")} type="button" {...tip(title)}
     onBlur={() => setArmed(false)} onClick={() => armed ? (setArmed(false), onGo()) : (setArmed(true), setTimeout(() => setArmed(false), 3000))}>
@@ -271,7 +271,7 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
   }
 }
 
-export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, metrics, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
   const link = (l: string) => linkLine(l, s.roots, onFile);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
@@ -280,10 +280,20 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
   const dir = project ?? s.roots.out;  // where the agent works: the project, else out/
   const pickRef = useRef<HTMLDivElement>(null), chipRef = useRef<HTMLButtonElement>(null);
   const launch = useLaunch(s, refresh);
+  // the header's ⋯ menu (Rename, Fork, Clear): the sidebar row menu's actions on the open chat
+  const menuRef = useRef<HTMLDivElement>(null), [armed, setArmed] = useState(false), [renaming, setRenaming] = useState(false);
+  const title = s.chats.find(c => c.id === chat)?.title, saved = title != null, canClear = !!pairs.length && !running;
+  const rename = (v: string | null) => {  // an unchanged title is not posted, so the default title does not get frozen in as a custom one
+    setRenaming(false);
+    const t = v?.trim();
+    if (t !== undefined && t !== title) post("/api/chat/meta", { id: chat, title: t }).then(refresh);
+  };
+  const fork = () => post("/api/chat/fork", { id: chat }).then(async r => { await refresh(); onOpen(r.chat); });
+  const go = (f: () => void) => () => { menuRef.current!.hidePopover(); f(); };
   const [modelOpen, setModelOpen] = useState(false), modelRef = useRef<HTMLDivElement>(null), modeRef = useRef<HTMLButtonElement>(null);  // the header chip's model menu (LAN and Remote)
   // the menu is a popover="auto" opened by the chip (popovertarget): outside click and Escape close it natively and focus returns to the chip; opening focuses the current project (or "No project")
   const pickProject = (p: string | null) => { onProject(p); pickRef.current!.hidePopover(); };
-  useEffect(() => { if (running) { pickRef.current!.hidePopover(); modelRef.current?.hidePopover(); } }, [running]);
+  useEffect(() => { if (running) { pickRef.current!.hidePopover(); modelRef.current?.hidePopover(); menuRef.current?.hidePopover(); } }, [running]);  // a run starts: Clear is gone and the pickers close
   const pickModelId = async (id: string) => {
     modelRef.current!.hidePopover();
     try { await pickModel(id); } catch (e) { dispatchEvent(new CustomEvent("msg", { detail: "model switch failed: " + (e as Error).message })); }
@@ -378,7 +388,7 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
       <header className="top">
         <IconButton label="Menu" className="top-menu iconbtn-s" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
         <div className="top-t">
-          <h1 className="ttl">{s.chats.find(c => c.id === chat)?.title ?? "New chat"}</h1>
+          {renaming ? <RenameInput title={title!} onDone={rename} /> : <h1 className="ttl">{title ?? "New chat"}</h1>}
           <div className="sub"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
         </div>
         <button ref={modeRef} className="mode pk" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
@@ -413,7 +423,15 @@ export default function Chat({ ml, onSaved, refresh, s, hidden, lanHost, files, 
           <button type="button" role="menuitem" className="cm-i" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
         </div>
         {s.last_error && <span className="mode-err" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
-        {!!pairs.length && !running && <Arm Icon={Trash} label="Clear" ask="Clear chat?" title="Delete every turn of this chat and start a new one" onGo={onClear} />}
+        {(saved || canClear) && <IconButton label="Chat actions" className="top-more iconbtn-s" popoverTarget="chat-menu" aria-haspopup="menu"><More /></IconButton>}
+        <div ref={menuRef} id="chat-menu" popover="auto" className="menu chat-menu" role="menu" aria-label="Chat actions" onKeyDown={menuKeys}
+          onToggle={e => { setArmed(false); if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
+          {saved && <button type="button" role="menuitem" className="cm-i" onClick={go(() => setRenaming(true))}><span>Rename</span></button>}
+          {saved && <button type="button" role="menuitem" className="cm-i" onClick={go(fork)}><span>Fork</span></button>}
+          {saved && canClear && <hr className="cm-sep" />}
+          {canClear && <button type="button" role="menuitem" className="cm-i is-bad" title="Delete every turn of this chat and start a new one" onClick={() => armed ? go(onClear)() : setArmed(true)}>
+            <SwapText text={armed ? "Click again to clear" : "Clear chat"} /></button>}
+        </div>
         <IconButton label="Activity" className="top-act iconbtn-s" aria-expanded={railOpen} aria-controls="rail" onClick={onRail}><Terminal /></IconButton>
       </header>
 

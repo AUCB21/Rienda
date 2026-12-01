@@ -409,6 +409,7 @@
     .iconbtn { width:2.75rem; height:2.75rem }
     .top-menu { display:grid }
     .top { flex-wrap:wrap }
+    .top-t { flex-basis:6rem }  /* the title shares a row with the menu, ⋯ and activity buttons */
     .mode, .mode-err { order:9; flex:1 1 100%; max-width:none }  /* the mode indicator takes a row of its own */
     .sbody { flex-direction:column; width:auto; margin-left:0 }  /* the column pads itself */
     .scol { width:auto; padding:var(--s-3) var(--pad) 0; border-right:0; overflow:visible }

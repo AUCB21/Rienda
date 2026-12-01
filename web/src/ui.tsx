@@ -52,6 +52,16 @@ export function SwapText({ text }: { text: string }) {
     <span className={"swt-in" + (prev.current != null ? " go" : "")} key={"i" + text} aria-hidden="true">{text}</span></span>;
 }
 
+// the chat title as an input (the sidebar row and the chat header)
+// inline rename; Enter or blur saves, Escape cancels (null). done stops the blur after Enter/Escape from saving twice
+export function RenameInput({ title, onDone }: { title: string; onDone: (v: string | null) => void }) {
+  const done = useRef(false);
+  const finish = (v: string | null) => { if (!done.current) { done.current = true; onDone(v); } };
+  return <input className="chat-rename" aria-label="Chat name" defaultValue={title} autoFocus onFocus={e => e.currentTarget.select()}
+    onBlur={e => finish(e.currentTarget.value)}
+    onKeyDown={e => { if (e.key === "Enter") finish(e.currentTarget.value); if (e.key === "Escape") finish(null); }} />;
+}
+
 // icon-only button: label doubles as aria-label and tooltip unless a separate title is given
 export const IconButton = ({ label, title = label, className = "", ...p }: { label: string; title?: string; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) =>
   <button {...p} {...tip(title, p.disabled)} className={"iconbtn" + (className && " " + className)} aria-label={label} />;
