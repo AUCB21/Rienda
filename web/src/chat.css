@@ -49,6 +49,9 @@
   .sig-p, .sig-a { color:var(--t-3) }
   .step.is-run .sig-n, .step.is-run .sig-a { color:var(--t-hi) }
   /* approval card: neutral, the shield is the only warn color */
+  .ask-g > .acc { transition:grid-template-rows var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
+  .ask-g:not(.is-open) > .acc { opacity:0 }
+  .ask-g > .appr { animation:fade var(--d-hover) var(--eo) var(--d-open) both }  /* after the card has folded away */
   .ask { display:grid; gap:var(--s-3); padding:var(--s-3); animation:pop var(--d-enter) var(--eo) both }
   .ask-t { display:flex; align-items:center; gap:var(--s-2); min-width:0; font-weight:var(--fw-m); font-size:var(--fs-sm); color:var(--t-hi) }
   .ask-t .ic-s { flex:none; color:var(--warn-t) }
@@ -132,6 +135,8 @@
   .appr { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-3); font-size:var(--fs-xs); color:var(--t-3) }
   .appr .ic-s { color:var(--ok) }
   .appr.is-deny, .appr.is-deny .ic-s { color:var(--bad-t) }
+  .appr-c { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--t-2) }
+  .is-deny .appr-c { text-decoration:line-through }
   .md-live>div { display:contents }  /* streamed answer: markdown renders live; the caret follows the last line */
   .grp>.acc .ai { padding:var(--s-1) 0 var(--s-1) var(--s-4) }  /* folded step ladder: its list sits indented under the header */
   .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }  /* the call and its folder, next to "Allow this?" */

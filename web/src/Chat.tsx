@@ -98,11 +98,13 @@ function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }
   const short = (l: string) => l.replace(/ in [A-Za-z]:\/\S*$/, " here").replace(/ in every project$/, " everywhere");
   // three controls: the first option (once) is Primary, "deny" is Text danger, every other option (the "always" scopes) goes under "Always allow"
   const [[once, onceLabel], ...more] = Object.entries(it.options!), always = more.filter(([v]) => v !== "deny");
-  return <div className="panel ask" role="group" aria-labelledby={id}>
+  // deciding collapses the card (grid rows to 0, opacity out), then the one-line outcome fades in after it
+  return <div className={"ask-g" + (it.chosen ? "" : " is-open")}>
+    <div className="acc"><div className="acc-in" inert={!!it.chosen}><div className="panel ask" role="group" aria-labelledby={id}>
     {!it.chosen && <span className="sr" role="alert">Approval needed: {it.text.split("\n")[0]}</span>}
     <div className="ask-t"><Shield className="ic-s" /><span id={id}>Allow this?</span><span className="muted ask-w" title={head}>{head}</span></div>
     <pre className="code"><code>{body || head}</code></pre>
-    {it.chosen ? <span className="pill tone-ok">{it.chosen}</span> :
+    {!it.chosen &&
       <div className="ask-a">
         <Button ref={first} type="button" variant="primary" title={onceLabel} onClick={() => choose(it, once)}>{onceLabel}</Button>
         {!!always.length && <>
@@ -113,14 +115,16 @@ function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }
           </Menu></>}
         {more.filter(([v]) => v === "deny").map(([v, label]) => <Button key={v} type="button" title={label} onClick={() => choose(it, v)}>{label}</Button>)}
       </div>}
+    </div></div></div>
+    {it.chosen && <Done text={it.text} label={it.chosen} deny={it.chosen === it.options!.deny} />}
   </div>;
 }
 
-// a saved answer to an approval card: static, no buttons
-function Done({ it }: { it: Item }) {
-  const no = it.choice === "deny";
-  const done = it.label!.replace(/^(Always a|A)llow /, "$1llowed ");  // past tense: "Allow once" -> "Allowed once"
-  return <div className={"appr" + (no ? " is-deny" : "")}><Shield className="ic-s" /><span>{no ? "Denied" : done}</span><span className="muted" title={it.at}>{it.at?.slice(11, 16)}</span></div>;
+// the one-line outcome of an approval card, live or saved: what was decided and the command (struck through when denied)
+function Done({ text, label, deny, at }: { text: string; label: string; deny: boolean; at?: string }) {
+  const [head, ...rest] = text.split("\n");
+  return <div className={"appr" + (deny ? " is-deny" : "")}><Shield className="ic-s" /><span>{deny ? "Denied" : label.replace(/^(Always a|A)llow /, "$1llowed ")}</span>{/* past tense: "Allow once" -> "Allowed once" */}
+    <span className="appr-c mono">{rest.join(" ") || head}</span>{at && <span className="muted" title={at}>{at.slice(11, 16)}</span>}</div>;
 }
 
 // a diff as lines with new-side numbers (removed lines get none); link turns the header path into a link
@@ -186,7 +190,7 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
       {items.map((it, j) => isStep(it) && items[j + 1]?.type === "confirm" && !items[j + 1].chosen ? null  // the waiting card shows this call already
         : it.type === "confirm"
         ? <Ask key={j} it={it} choose={choose} />
-        : it.type === "approval" ? <Done key={j} it={it} />
+        : it.type === "approval" ? <Done key={j} text={it.text} label={it.label!} deny={it.choice === "deny"} at={it.at} />
         : <Step key={j} it={it} link={link} live={spin && it === last} />)}
     </div></div></div>
   </div>;
