@@ -416,7 +416,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
   reload). Esc does the same unless it belongs to a field, dialog or menu. **Search settings** (`settings/Find.tsx`) is a field (on `--sunken`, 1px `--line2`) above
   the page list; picking a result opens its page, scrolls to the row, focuses its control and flashes it.
 - `NARROW` (≤68em): the rail is a right drawer and the sidebar starts collapsed. `PHONE` (≤40em): the sidebar is a left drawer,
-  the Settings nav becomes a select, a provider error takes its own row. JS and CSS breakpoints are kept in sync by hand.
+  the Settings nav becomes a select, a provider error takes its own row and the model picker takes a row of the composer bar, with Run ending the next. JS and CSS breakpoints are kept in sync by hand.
 - A tooltip, menu or dialog opens above its trigger in the top layer (popover/`<dialog>`), so overflow can't clip it.
 
 **Known gaps**
