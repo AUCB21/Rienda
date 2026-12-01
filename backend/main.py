@@ -257,6 +257,11 @@ def api_runs():  # the #runs page: every run, newest first, with its outcome
     return history.runs()
 
 
+@app.get("/api/sources")
+def api_sources():  # Settings > Search > Sources: the pages the agent read, across chats; days: how long the cache keeps them
+    return {"days": cfg()["cache_days"], "pages": history.sources()}
+
+
 @app.post("/api/undo")
 def api_undo(chat: str = Body(embed=True), project: str = Body(embed=True), ref: str = Body(embed=True)):  # the Undo button under a checkpoint line
     assert chat not in RUNS, "chat is running; stop it first"

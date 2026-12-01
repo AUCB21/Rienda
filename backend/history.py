@@ -70,6 +70,11 @@ def cache_put(chat, tool, key, result):
         )
 
 
+def sources():  # the pages fetch_page read, across chats, newest read first: {url, chats: how many chats read it, last}. Addresses and dates, never the cached text; the stale purge runs only when the DB opens, so the cutoff is applied here too
+    return [{"url": r[0], "chats": r[1], "last": r[2]} for r in db().execute(
+        "SELECT key, count(*), max(created) FROM cache WHERE tool = 'fetch_page' AND created >= ? GROUP BY key ORDER BY max(created) DESC LIMIT 500", (_cutoff(),))]
+
+
 def _insert(chat, question, answer, trace, stats, msgs, ord=None, web=None, outcome=None):  # web=None: computed from msgs; outcome: "done" or "forced" (turns saved before it was stored have none)
     msgs = msgs or []
     calls = [c["function"] for m in msgs for c in m.get("tool_calls") or []]

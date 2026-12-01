@@ -687,6 +687,13 @@ history.add_to_history("cl2", "stay question", "stay answer", [], {})
 history.CHAT = "other"
 res2 = main.api_clear(chat="cl2")
 assert res2["chat"] == "other" and history.CHAT == "other"  # CHAT unchanged when clearing a different chat
+# /api/sources: fetch_page rows across chats (search results excluded), one row per URL with how many chats read it and the newest read; stale rows left out; never the page text
+history.cache_put("s1", "fetch_page", "https://docs.example.org/a", "SECRET PAGE TEXT"); history.cache_put("s2", "fetch_page", "https://docs.example.org/a", "SECRET PAGE TEXT")
+history.cache_put("s1", "fetch_page", "https://example.net/b", "text"); history.cache_put("s1", "web_search", "https://not-a-page.example/", "hits")
+with history.db() as c: c.execute("INSERT INTO cache VALUES ('s3', 'fetch_page', 'https://old.example.com/', 'x', ?)", ("2000-01-01T00:00:00+00:00",))
+sr = main.api_sources()
+assert sr["days"] == config.cfg()["cache_days"] and sorted((p["url"], p["chats"]) for p in sr["pages"]) == [("https://docs.example.org/a", 2), ("https://example.net/b", 1)], sr  # same-second reads: the order between them is not defined
+assert all(set(p) == {"url", "chats", "last"} for p in sr["pages"]) and "SECRET" not in json.dumps(sr)
 main.RUNS["busy2"] = {"done": False}
 try:
     main.api_clear(chat="busy2")
