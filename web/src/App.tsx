@@ -137,7 +137,13 @@ export default function App() {
     w == null ? (localStorage.removeItem(key + "W"), app.current!.style.removeProperty("--" + key)) : localStorage.setItem(key + "W", String(w));
   };
   const resizer = (key: "side" | "rail", min: number, dir: 1 | -1) => {
-    const el = () => app.current!.querySelector<HTMLElement>(":scope > ." + key)!;
+    const el = () => app.current!.querySelector<HTMLElement>("." + key)!;
+    // the separator's value in px (aria-valuenow, and data-w for the drag readout); run on every render and while dragging, since a drag writes the width straight to the DOM
+    const sync = (b: HTMLElement) => {
+      const w = Math.round(b.closest(".app")!.querySelector("." + key)!.getBoundingClientRect().width);
+      b.setAttribute("aria-valuenow", String(w)); b.setAttribute("aria-valuemin", String(Math.round(min * REM()))); b.setAttribute("aria-valuemax", String(Math.round(innerWidth * 0.2)));
+      b.dataset.w = w + "px";
+    };
     const onPointerUp = () => {
       const d = drag.current;
       if (!d) return;
@@ -147,7 +153,7 @@ export default function App() {
       if (d.last != null) commitW(key, d.last);
     };
     return {
-      role: "separator", "aria-orientation": "vertical" as const,
+      role: "separator", "aria-orientation": "vertical" as const, ref: (b: HTMLButtonElement | null) => { b && sync(b); },
       onPointerDown: (e: RPointerEvent<HTMLButtonElement>) => {
         if (e.button) return;
         e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
@@ -159,12 +165,14 @@ export default function App() {
         if (!d) return;
         d.last = bound((d.w + dir * (e.clientX - d.x)) / d.rem, min);
         app.current!.style.setProperty("--" + key, d.last + "rem");
+        sync(e.currentTarget);
       },
       onPointerUp,  // pointerup, pointercancel and lostpointercapture all land here; the later calls find no drag
       onPointerCancel: onPointerUp,
       onLostPointerCapture: onPointerUp,
       onDoubleClick: () => commitW(key, null),
       onKeyDown: (e: RKeyboardEvent<HTMLButtonElement>) => {
+        if (e.key === "Home") return e.preventDefault(), commitW(key, null);
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
         e.preventDefault();
         const rem = REM();
@@ -368,7 +376,7 @@ export default function App() {
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed}
         onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closeSettings() : openSettings(); }} settingsOpen={!!route} refresh={refresh}
         projectOf={projectOf} onNewIn={pick(newChatIn)} />
-      {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag to resize, double-click to reset" {...resizer("side", 14, 1)} />}
+      {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("side", 14, 1)} />}
       {route && <Settings s={s} ml={ml} onSaved={onSaved} refresh={refresh} onSide={flip} sideOpen={!collapsed} />}
       <Chat ml={ml} onSaved={onSaved} refresh={refresh} s={s} hidden={!!route} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
@@ -377,7 +385,7 @@ export default function App() {
           onUndo={(project, ref) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message))}
           sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} />
       <div hidden={!!route} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on Settings, kept mounted */}
-      <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag to resize, double-click to reset" {...resizer("rail", 16, -1)} />
+      <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("rail", 16, -1)} />
       <RightPanel open={rail} idle={narrow && !rail} s={s} files={files} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
       </div>
       <Tip />

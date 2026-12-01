@@ -238,7 +238,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 
 | File | Lines | What it does |
 |---|---|---|
-| `App.tsx` | 388 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings takes the chat column; `Chat` stays mounted and hidden, so scroll and live state survive); the mode's model list (`/api/models`, outside Local) |
+| `App.tsx` | 396 | State hub: status poll, run loop (`ask()`), queue/steer, shortcuts, resizers, drawers; the `#settings/…` route (Settings takes the chat column; `Chat` stays mounted and hidden, so scroll and live state survive); the mode's model list (`/api/models`, outside Local) |
 | `Chat.tsx` | 519 | Thread (trace, step folding, approval card), composer (gate: Start model in Local opens the header chip's menu, Set up a model elsewhere), mode chip in the header (a menu in every mode: LAN and Remote pick a model; Local lists the launchers with Start/Stop, v1.3.45), metrics line, scroll-stick, `@file` / `/command` popup, working-folder chip (full path + Open folder), spill warning (Local) |
 | `Sidebar.tsx` | 293 | Chats grouped by project ("No project" always last), search, chat menu (fork/pin/unread/archive/rename/delete), a pinned footer (Settings, theme). The Models and SearXNG panels were removed in v1.3.44: model start/stop lives in the chat header menu and Settings > Model, SearXNG in Settings > Search |
 | `settings/` | 12-174 each | Settings as a full page at `#settings/<page>`, centered on the window with the activity rail hidden: `Settings.tsx` (nav, Back to chat, Esc, focus), `route.ts` (hash route; Back returns to the open chat), `Find.tsx` (Search settings: a static `INDEX` of every row; a pick opens the page, scrolls, focuses and flashes the row), `ui.tsx` (`Row`, `Act` (icon + text action), `Num`, `Toggle`, `TestRow`, `SLink`, `LaunchBtn`), one file per page: General, Model (mode switch, Local launcher rows with Start/Stop, per-mode models, sampling, Test), Providers (write-only keys, LAN URL), Search (SearXNG state + Start/Stop, Test), Permissions, Limits (Local and LAN), Tuning (guide, Local and LAN), Advanced. Numbers save on blur; range errors show under the field |
@@ -399,7 +399,10 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 
 **Layout rules**
 - Sidebar | chat | activity rail; the side panels resize (sidebar ≥14rem, rail ≥16rem, ≤20vw each, widths in localStorage).
-  Dragging is instant. Edges that scroll fade 24px (`.side-mid`, `.rail`, `.pop`; code blocks 16px sideways).
+  Dragging is instant. The handle (`.resizer`, `role=separator` with `aria-valuenow/min/max` in px) has four states: rest = the
+  panel's border only; hover = a 2px `--line-ui` line after 100ms; drag = a `--t-3` line and a live width readout (12 mono, px);
+  focus-visible = the line turns the amber ring colour, ← → move 16px, Home (or a double-click) resets to the default width.
+  Under `pointer: coarse` the hit area is 24px wide; the line stays 2px. Edges that scroll fade 24px (`.side-mid`, `.rail`, `.pop`; code blocks 16px sideways).
 - **Settings** replaces the chat column at `#settings/<page>`; the rail is hidden there (kept mounted, so the chat's scroll and
   live state survive). Nav and page are one block centered on the *window* (up to 1000px, narrowing to 720px; starts at the page
   margin when the window is too narrow). **Back to chat** returns to the open chat (history Back, or home if Settings was opened by a
@@ -411,7 +414,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 
 **Known gaps**
 - The color palette is not defined (see Palette above): the color tokens wait for it.
-- Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column, the resizer handles.
+- Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column.
 - Touch: the `pointer: coarse` 44px hit areas are not built (only the ≤40em icon sizing).
 - The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.
 - The `Act` (icon + text) action is used in Settings only; Retry and model-menu items stay plain Text, the other standalone actions are Secondary.
