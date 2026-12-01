@@ -249,7 +249,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `Preview.tsx`, `api.ts` | 27, 75 | File preview dialog (Open with the default app); `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
 | `ui.tsx` | 61 | `IconButton`, `IconSwap`, `SwapText`, `Switch`, `tip()` + `Tip` (tooltips), `vt()` (view transitions; one skipped by a newer one is expected, not an error) |
 | `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens, `TabHl` (the sliding tab pill); the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
-| `style.css`, `chat.css` | 485, 181 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
+| `style.css`, `chat.css` | 529, 189 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
 
 Layout (rules in the design system below): sidebar | chat | activity rail, both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
 localStorage). `NARROW` (≤68em): rail becomes a right drawer, sidebar starts collapsed. `PHONE` (≤40em): sidebar becomes a
@@ -277,6 +277,8 @@ instrument readouts, a status LED). Chrome stays quiet: a control is text or an 
 background is earned only by the one primary action, a selection, a field, or something floating over content. Content and
 live state carry the color. The working plan and the approved specimen sheet are kept privately by the maintainer; this
 section is the public record of the system and is checked against `style.css`, `chat.css` and `web/src`.
+
+**Cascade layers.** Every rule of `style.css` and `chat.css` is in one of six layers, weakest first: `reset`, `tokens`, `base` (elements, the Text button, fields), `components`, `surfaces` (menus, popups, dialogs, tooltip), `state` (hover and touch media, reduced motion, the resize cursor). A later layer wins whatever the specificity, so a hover rule can't be outranked by a variant. `!important` remains only in `[hidden]` and the reduced-motion block.
 
 **Sizes.** Control heights `--h-s` 28 (S) and `--h-m` 32 (M); row heights 32 (one-line rows) and 44 (sidebar chats).
 
@@ -402,7 +404,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 - Menus and dialogs (file Preview, Memory manager, the Remote data-use notice) have not been checked against this catalog.
 - Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column, the lightbox, the resizer handles.
 - Touch: the `pointer: coarse` 44px hit areas are not built (only the ≤40em icon sizing).
-- No spacing scale, and no `@layer` setup (the base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants).
+- The base button rule and the layout of `h1`, `input`, `textarea` and `select` sit at zero specificity via `:where()`, so class specificity is what separates variants.
 - The `Act` (icon + text) action is used in Settings only; Retry, Answer now, model-menu items and dialog actions stay plain Text.
 - The Search settings index is a static list (`INDEX` in `Find.tsx`): a new Settings row isn't searchable until added there, and a renamed row logs "Settings search: no row titled …" when picked.
 - Minor: the Local model row is 40px; Permissions project headings are 15/600 sans (paths should be mono); the sidebar group row shows the chevron before "+"; unread chats are marked by the dot alone.
