@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { base, Mode, PROVIDER, post } from "../api";
 import Dialog, { Pencil, Plus, RefreshCw, RotateCcw, X } from "../Dialog";
-import { Button, IconButton, SwapText } from "../ui";
-import { TabHl } from "../motion";
+import { Button, IconButton, SwapText, Tabs } from "../ui";
 import { LaunchBtn, Num, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
 
 const SAMPLING: Spec[] = [
@@ -23,9 +22,7 @@ function ModeSwitch({ p }: { p: P }) {
   const [ask, setAsk] = useState(false);  // the data-use note before the first switch to Remote
   const to = (m: Mode) => m !== p.a.mode && (m === "remote" && !localStorage.remoteNoticeOk ? setAsk(true) : p.sa("mode", m));
   return <>
-    <div className="tabs" role="group" aria-label="Mode">
-      {MODES.map(([m, label]) => <button key={m} type="button" className="tab" aria-pressed={p.a.mode === m} onClick={() => to(m)}>{p.a.mode === m && <TabHl id="mode-tab" />}<span className="tab-l">{label}</span></button>)}
-    </div>
+    <Tabs label="Mode" items={MODES.map(([m, l]) => [m, l] as const)} value={p.a.mode} onChange={to} />
     <p className="muted">{MODES.find(m => m[0] === p.a.mode)![2]}</p>
     {p.e("mode") && <div className="error" role="alert">{p.e("mode")}</div>}
     {ask && <Dialog label="Remote models see your files" head className="small" onClose={() => setAsk(false)}

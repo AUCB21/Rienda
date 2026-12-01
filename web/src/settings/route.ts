@@ -11,7 +11,8 @@ let unsaved = false;
 export const setUnsaved = (v: boolean) => { unsaved = v; };
 const leave = () => !unsaved || confirm("Discard changes?");
 export const openSettings = (to = "general") => vt(() => { history.pushState({ s: 1 }, "", "#settings/" + to); fire(); }, "vt-swap");
-export const go = (to: string) => { const ok = leave(); if (ok) vt(() => { history.replaceState(history.state, "", "#settings/" + to); fire(); }, "vt-swap"); return ok; };  // false: the user kept their edits
+// no view transition between pages: it freezes the page in snapshots, which would hide the nav pill sliding (.spane-in fades the new page in instead). false: the user kept their edits
+export const go = (to: string) => { const ok = leave(); if (ok) { history.replaceState(history.state, "", "#settings/" + to); fire(); } return ok; };
 export const closeSettings = () => {
   if (!leave()) return;
   if (history.state?.s) back();  // we pushed it

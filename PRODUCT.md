@@ -248,7 +248,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `Dialog.tsx` | 82 | Icons, the one native `<dialog>` shell (`head`, `foot`, function children), `CopyBtn` |
 | `Preview.tsx`, `api.ts` | 28, 75 | File preview dialog: the head is `.hbar.lg` with the path in 12 mono (folder `--t-3`, name `--t-hi`, the folder clipped first), Copy, Open with the default app, Download (Text), a divider, ×; `get`/`post`/`openOS` + shared types + `useLaunch` (model/SearXNG start/stop: pending until the poll catches up, inline errors) |
 | `ui.tsx` | 84 | `Button`, `IconButton`, `IconSwap`, `SwapText`, `Switch`, `RenameInput` (the sidebar row and the header title), `tip()` + `Tip` (tooltips), `vt()` (view transitions; one skipped by a newer one is expected, not an error) |
-| `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens, `TabHl` (the sliding tab pill); the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
+| `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens; the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
 | `style.css`, `chat.css` | 547, 186 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
 
 Layout (rules in the design system below): sidebar | chat card | activity rail (the thread and composer column is `--col`, 56rem), both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
@@ -311,7 +311,7 @@ Touch: under `pointer: coarse` every `.iconbtn` grows to 44px, and so do the row
 | Status icon | `.iconbtn.sic` (+ `.is-stop`), `LaunchBtn` | play `--ok` / stop `--bad`; busy: a neutral spinner | Start/Stop model and SearXNG |
 | Picker | `.pk` (M), `.pk.pk-s` (S) | text + chevron, no box; open (`aria-expanded`) = the selected look (below) | header model chip, working-folder chip |
 | Switch | `Switch` (`ui.tsx`), `.sw` | flat 36×20 track (off `--fill-3`, on `--accent`: a switched-on option is live) and a flat 16px knob with a 1px `--edge` hairline: `--t-hi` off (`--raised` in light, where `--t-hi` is near-black), `--on-accent` on; no shadow, gradient, squash or check; the knob moves on `--spring` | Think, Trust, memory toggles |
-| Tabs | `.tabs` `.tab` + `TabHl` | sans 12/500 `--t-3`, M, one `--raised` pill that slides | rail Run/Files/Machine, Settings Mode |
+| Tabs | `Tabs` (`ui.tsx`: `items`, `value`, `onChange`, `label`), `.tabs` `.tab` | `role=tablist` with `role=tab` buttons (`aria-selected`, Left/Right move and select), sans 12/500 `--t-3`, M, selected `--t-hi`; the selected tab is one `--fill-2` pill that slides inside a `--sunken` track (`useSlidingPill`: the container's `::before`, moved by `--pill-x/y/w/h` measured off the selected child, on the spring; no transition on first paint; reduced motion jumps). The Settings page nav uses the same hook with an `--accent-s` pill | rail Run/Files/Machine, Settings Mode |
 | Floating | `IconButton floating` | 32 round, `--raised` + `--edge` + shadow; its place comes from the parent (`.composer`, `.lightbox`) | Jump to latest (hidden while `inert`), the lightbox close |
 
 Pressing a `Button`, an `.iconbtn` or a bare button scales it to .95 in `--d-press`; the rest transition is `--rel` (`--d-spring` on `--spring`), so the release springs back. Under reduced motion there is no scale.
@@ -377,7 +377,7 @@ streaming; it never pulses. Loading and approval-waiting dots blink. What doesn'
 "null"; in Remote, Agent limits, Tuning guide and the GPU/terminal panels disappear.
 
 **Motion.** `--eo` `cubic-bezier(.22,1,.36,1)` is the one easing.
-`--spring` is the Animate UI spring (stiffness 300, damping 25; about 4% overshoot, settles in .5s). Today only the switch knob uses it; the sliding highlight, collapse and press release take it as they are built. The dialog scales on `--eo`.
+`--spring` is the Animate UI spring (stiffness 300, damping 25; about 4% overshoot, settles in .5s). The switch knob and the sliding pill use it; collapse takes it as it is built. The dialog scales on `--eo`.
 
 | Token | Value | For |
 |---|---|---|
@@ -390,13 +390,13 @@ streaming; it never pulses. Loading and approval-waiting dots blink. What doesn'
 | `--d-flash` | 1.4s | the highlight on a picked Settings search result |
 
 What moves: hover = color/background; menu = opacity + scale .97→1 (open `--d-menu`, close `--d-close`); dialog = the same on
-`--d-spring`; accordion = grid rows + chevron turn; tab change = the pill slides (`motion`, `TabHl`); label change = the whole
+`--d-spring`; accordion = grid rows + chevron turn; tab and Settings page change = the pill slides on the spring (`useSlidingPill`); the Settings page body fades in (no view transition between pages, it would hide the pill); label change = the whole
 label cross-fades with a 2px blur (`SwapText`); icon change = blur cross-fade (`IconSwap`); tooltip = .5s delay, fade + 2px
 rise, slides between neighbours; new rail cards rise with a 40ms stagger, once each (`data-seen` is set when the rise ends: `display:none` on a tab restarts an animation, so a mounted-but-hidden panel would replay it on every visit); Settings page change = fade-through view transition;
 sidebar collapse = a snapshot view transition. **A chat switch is instant.** Live only: the status-line and step spinners, caret, dot blink (three "working" signals plus the chat-row LED: no header sweep, no tool-group spinner).
 Never: hover lifts (the Run arrow excepted), glows, loops on things that aren't live, motion on streamed text. `filter: blur` ≤ 4px only
 on icon and label swaps. The `motion` library (`LazyMotion`, `domMax`, loaded lazily) does only what CSS can't: the composer
-popup's exit, the tab pill, sidebar chat reordering; its timings live in `motion.tsx` and mirror the tokens.
+popup's exit and sidebar chat reordering; its timings live in `motion.tsx` and mirror the tokens.
 **Reduced motion** is one rule set at the end of `style.css`: no animations, view transitions or transforms; transitions shrink
 to 100ms opacity/color fades; the live loops become a slow opacity pulse so "busy" stays visible; the scroll-edge fade stays (it
 isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, one `#tip` popover); elsewhere the native `title`.

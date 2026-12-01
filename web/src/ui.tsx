@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ComponentType, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ComponentType, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { EASE, HOVER } from "./motion";
 
@@ -93,3 +93,35 @@ const menuKeys = (e: KeyboardEvent<HTMLElement>) => {
 };
 export const Menu = ({ anchor, minWidth, label, ...p }: { anchor: string; minWidth?: string; label: string; ref?: Ref<HTMLDivElement> } & Omit<HTMLAttributes<HTMLDivElement>, "className" | "style">) =>
   <div popover="auto" role="menu" aria-label={label} onKeyDown={menuKeys} {...p} className="menu anchored" style={{ positionAnchor: anchor, minWidth } as CSSProperties} />;
+
+// the sliding highlight (R-D8): the container's ::before is one persistent pill (.tabs and .snav in style.css). This measures the selected child ([aria-selected=true] or [aria-current=page]) into --pill-x/y/w/h on every value change and on every resize of the container; the first measure that has a size arms data-pill, which turns the spring transition on a frame later, so the first paint does not slide. Reduced motion jumps (the global transition kill switch)
+export function useSlidingPill(ref: RefObject<HTMLElement | null>, value: unknown) {
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const put = () => {
+      const s = el.querySelector<HTMLElement>("[aria-selected=true], [aria-current=page]");
+      for (const [k, v] of [["x", s?.offsetLeft], ["y", s?.offsetTop], ["w", s?.offsetWidth], ["h", s?.offsetHeight]]) el.style.setProperty("--pill-" + k, (v ?? 0) + "px");
+      if (s?.offsetWidth && !("pill" in el.dataset)) requestAnimationFrame(() => el.dataset.pill = "");
+    };
+    put();
+    const ro = new ResizeObserver(put);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value]);
+}
+
+// the one tab bar: role=tablist with role=tab buttons, the selected one marked by the sliding pill. items = [value, label]; Left/Right move and select (wrapping). id, when given, names the tabs and their panels (`${id}-tab-${v}`, `${id}-panel-${v}`) for aria-controls
+export function Tabs<T extends string>({ items, value, onChange, label, id }: { items: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string; id?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useSlidingPill(ref, value);
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const i = (items.findIndex(t => t[0] === value) + d + items.length) % items.length;
+    onChange(items[i][0]); (e.currentTarget.children[i] as HTMLElement).focus();
+  };
+  return <div ref={ref} className="tabs" role="tablist" aria-label={label} onKeyDown={keys}>
+    {items.map(([v, l]) => <button key={v} type="button" role="tab" {...(id && { id: `${id}-tab-${v}`, "aria-controls": `${id}-panel-${v}` })} aria-selected={v === value} tabIndex={v === value ? 0 : -1} className="tab" onClick={() => onChange(v)}>{l}</button>)}
+  </div>;
+}

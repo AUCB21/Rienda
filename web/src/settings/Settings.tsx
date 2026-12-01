@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { get, ModelList, post, Status, useLaunch } from "../api";
-import { Button, IconButton } from "../ui";
+import { Button, IconButton, useSlidingPill } from "../ui";
 import { ArrowLeft, Sidebar as SidebarIcon } from "../Dialog";
 import { closeSettings, go, settingsRoute, useHash } from "./route";
 import { Data, P } from "./ui";
@@ -17,6 +17,15 @@ import Tuning from "./Tuning";
 const PAGES = [["general", "General"], ["model", "Model"], ["providers", "Providers"], ["search", "Search"], ["permissions", "Permissions"], ["limits", "Agent limits"], ["tuning", "Tuning guide"], ["advanced", "Advanced"]] as const;
 
 // the full page that replaces the chat column at #settings/<page>[/<anchor>]; the sidebar stays
+// the page links; a component of its own because Find swaps them out while a search shows results, and the sliding pill needs the nav mounted to measure
+function PageNav({ pages, cur }: { pages: readonly (readonly string[])[]; cur: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useSlidingPill(ref, cur);
+  return <nav ref={ref} className="snav" aria-label="Settings pages">
+    {pages.map(([k, label]) => <a key={k} className="ri" href={"#settings/" + k} aria-current={k === cur ? "page" : undefined} onClick={e => { e.preventDefault(); go(k); }}>{label}</a>)}
+  </nav>;
+}
+
 export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: { s: Status; ml?: ModelList; onSaved: () => void; refresh: () => void; onSide: () => void; sideOpen: boolean }) {
   const route = settingsRoute(useHash());
   const [id, at] = route ?? [];
@@ -34,7 +43,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
       if (e.key === "Escape" && !e.defaultPrevented && !(e.target as Element).closest("input,textarea,select") && !document.querySelector("dialog[open],.menu:popover-open,.scrim")) closeSettings();
     };
     addEventListener("keydown", esc);
-    return () => { removeEventListener("keydown", esc); document.querySelector<HTMLElement>("button.settings")?.focus(); };
+    return () => { removeEventListener("keydown", esc); document.querySelector<HTMLElement>('.side button[aria-label="Settings"]')?.focus(); };
   }, []);
   const mode = d?.agent.mode ?? s.mode;
   const pages = PAGES.filter(([k]) => mode !== "remote" || (k !== "limits" && k !== "tuning"));  // the small-model limits don't apply to Remote
@@ -81,9 +90,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
       </header>
       <div className="sbody">
         <div className="scol"><Find pages={pages} mode={mode} onPick={pick}>
-          <nav className="snav" aria-label="Settings pages">
-            {pages.map(([k, label]) => <a key={k} className="ri" href={"#settings/" + k} aria-current={k === cur ? "page" : undefined} onClick={e => { e.preventDefault(); go(k); }}>{label}</a>)}
-          </nav>
+          <PageNav pages={pages} cur={cur} />
           <select className="snav-sel" aria-label="Settings page" value={cur} onChange={e => go(e.target.value)}>
             {pages.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>

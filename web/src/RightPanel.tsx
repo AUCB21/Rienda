@@ -1,5 +1,4 @@
-import { Button, IconButton } from "./ui";
-import { TabHl } from "./motion";
+import { Button, IconButton, Tabs } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status, useLaunch } from "./api";
 import { LaunchBtn } from "./settings/ui";
@@ -17,13 +16,6 @@ const gb = (mb: number) => (mb / 1024).toFixed(1);
 export default function RightPanel({ open, idle, s, files, pairs, live, onFile, refresh }: { open: boolean; idle: boolean; s: Status; files: FileItem[]; pairs: Pair[]; live: Live | null; onFile: (name: string, url: string) => void; refresh: () => void }) {
   const [tab, setTab] = useState<typeof TABS[number]>(() => TABS.find(t => t === localStorage.getItem("railTab")) ?? "Run");
   const pick = (t: typeof TABS[number]) => { setTab(t); localStorage.setItem("railTab", t); };
-  const tabKeys = (e: React.KeyboardEvent) => {  // Left/Right move between tabs (wrapping) and select them
-    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!d) return;
-    e.preventDefault();
-    const t = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length];
-    pick(t); document.getElementById("rail-tab-" + t)!.focus();
-  };
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
   const g = s.gpu, local = s.mode === "local";  // the GPU card and the model terminal are llama-server's: Local only
   const launch = useLaunch(s, refresh), sx = { up: s.searxng === "up", busy: !!launch.pend?.startsWith("sx:") };
@@ -51,9 +43,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
   const [termState, termDot] = state === "ready" ? ["serving", "is-running"] : state === "loading" ? ["loading", "is-loading"] : ["idle", ""];
   return (
     <aside id="rail" aria-label="Activity" className={"rail" + (open ? " is-open" : "")} tabIndex={-1} onAnimationEnd={e => e.target instanceof HTMLElement && e.target.matches(".card") && (e.target.dataset.seen = "")}>
-      <div className="tabs" role="tablist" aria-label="Activity" onKeyDown={tabKeys}>
-        {TABS.map(t => <button key={t} type="button" role="tab" id={"rail-tab-" + t} aria-controls={"rail-panel-" + t} aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} className="tab" onClick={() => pick(t)}>{tab === t && <TabHl id="rail-tab" />}<span className="tab-l">{t}</span></button>)}
-      </div>
+      <Tabs id="rail" label="Activity" items={TABS.map(t => [t, t] as const)} value={tab} onChange={pick} />
 
       <div {...panel("Run")}><RunTab s={s} pairs={pairs} live={live} onFile={onFile} /></div>
 

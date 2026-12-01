@@ -321,8 +321,7 @@
   .spage .top { flex-wrap:nowrap }
   .sbody { flex:1; min-height:0; display:flex; padding-left:var(--pad) }
   .scol { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-4) var(--pad-row) var(--s-4) 0; border-right:1px solid var(--line2); overflow-y:auto }
-  .snav, .sres { display:flex; flex-direction:column; gap:.125rem }
-  .snav [aria-current=page] { background:var(--accent-s); color:var(--t-hi) }  /* until the sliding pill */
+  .snav, .sres { position:relative; display:flex; flex-direction:column; gap:.125rem }
   .snav-sel { display:none }
   /* Search settings: a field (M 32) with a leading icon; its results are Nav rows with the page name under the title */
   .sfind { position:relative; display:flex; align-items:center }
@@ -332,7 +331,7 @@
   .opt-pg { font-size:var(--fs-xs); color:var(--t-3) }
   .flash { animation:flash var(--d-flash) var(--eo) }
   .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) var(--s-12) }
-  .spane-in { max-width:44rem; margin-inline:auto }
+  .spane-in { max-width:44rem; margin-inline:auto; animation:fade var(--d-open) var(--eo) }  /* a page change fades the new page in; the nav pill slides */
   .spane-in > .fset:first-child { margin-top:var(--s-4) }
   .spane .tabs { max-width:24rem }
   .ctl .mono { white-space:nowrap }
@@ -408,12 +407,14 @@
     .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:1rem 0 2rem -1rem var(--shadow); animation:drawer var(--d-enter) var(--eo) }
   }
   /* right panel: tabs, meters, key-value rows */
-  .tabs { display:flex; gap:var(--s-1); padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
-  .tab { flex:1; justify-content:center; min-height:var(--h-m); font-size:var(--fs-xs); padding:0 var(--s-2); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:background var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
-  .tab[aria-selected=true], .tab[aria-pressed=true] { color:var(--t-hi) }
-  .tab { position:relative }
-  .tab-hl { position:absolute; inset:0; border-radius:inherit; background:var(--raised) }  /* the selected tab's slide-along background (motion layoutId, motion.tsx) */
-  .tab-l { position:relative }
+  /* Tabs (ui.tsx) and the Settings nav share the sliding pill (useSlidingPill): the container's ::before is one persistent highlight, sized and moved by --pill-x/y/w/h (measured off the selected item); no transition on first paint (data-pill is set a frame later), and the spring on every move. Tabs: a --fill-2 pill in a --sunken track; the nav: the --accent-s pill */
+  .tabs { position:relative; display:flex; gap:var(--s-1); padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
+  :is(.tabs, .snav)::before { content:''; position:absolute; left:0; top:0; width:var(--pill-w,0); height:var(--pill-h,0); translate:var(--pill-x,0) var(--pill-y,0); pointer-events:none }
+  :is(.tabs, .snav)[data-pill]::before { transition:translate var(--rel), width var(--rel), height var(--rel) }
+  .tabs::before { background:var(--fill-2); border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)) }
+  .snav::before { background:var(--accent-s); border-radius:var(--r-md) }
+  .tab { position:relative; flex:1; justify-content:center; min-height:var(--h-m); font-size:var(--fs-xs); padding:0 var(--s-2); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:color var(--d-hover) var(--eo) }
+  .tab[aria-selected=true], .snav [aria-current=page] { color:var(--t-hi) }
   .rail-panel:not([hidden]) { display:flex; flex-direction:column; gap:var(--s-3) }
   .ctx.is-warn .ml { color:var(--warn-t) }  /* nearing auto-compact: the percentage warns, the series stay neutral + sand + rose */
   .ctx.is-bad .ml { color:var(--bad-t) }
