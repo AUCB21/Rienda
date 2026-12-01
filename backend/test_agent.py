@@ -147,6 +147,7 @@ except AssertionError as e:
     assert ".py .ts .tsx .js .jsx" in str(e), e
 import asyncio  # projects: writes and commands ask unless permissions.json allows them; "always" grants
 config.PERMS, config.CMD_TIMEOUT, asked = config.OUT / "permissions.json", 2, []
+config.CHECKS = config.OUT / "checks.json"  # never the real etc's
 real_approve = tools.guard.approve
 answer = lambda choice: lambda emit, text, options: asked.append(options) or asyncio.sleep(0, choice)
 w = lambda path, choice: asyncio.run((setattr(tools.guard, "approve", answer(choice)), tools.write.write_any(path, "x", None))[1])
@@ -520,10 +521,46 @@ config.save_perms(config.load_perms() | {ck: {"allow": [], "trust": True}})
 assert chk("# x\r\ncheck: true\r\n") == "CHECK true: exit 0"
 r = chk("check: echo other.txt:1 warn; echo f.py:2 error; exit 1\n")
 assert r == "CHECK echo other.txt:1 warn; echo f.py:2 error; exit 1: exit code 1\nf.py:2 error\nother.txt:1 warn", r
+cr = config.read_json(config.CHECKS)[ck]  # the project page's last check result: the command, whether it passed, the exit line and when; only while AGENT.md still names that command
+assert (cr["cmd"], cr["ok"], cr["head"]) == ("echo other.txt:1 warn; echo f.py:2 error; exit 1", False, "exit code 1") and cr["at"]
+assert main.api_checkpoints(ck) == {"checkpoints": [], "check": {"cmd": cr["cmd"], "last": cr}} and not (config.CHECKPOINTS / "ck").exists()  # asking creates no snapshot repo
+notes.write_text("check: another command", "utf-8"); assert main.api_checkpoints(ck)["check"] == {"cmd": "another command", "last": None}
+notes.write_text("no check line", "utf-8"); assert main.api_checkpoints(ck)["check"] == {"cmd": None, "last": None}
 setrc(10_000)  # above the cap: the shell's own clip must not cut first
 r = chk("check: seq 2000; echo f.py:9 late; exit 1\n")
 setrc(1000)
 assert len(r) == 3000 and r.startswith("CHECK seq 2000; echo f.py:9 late; exit 1: exit code 1\nf.py:9 late\n1\n2\n"), r
+# S7: a checkpoint carries a JSON trailer (its chat and title); /api/checkpoints lists them newest first with what changed after each (until the next one, the newest until now); Restore is /api/undo without a chat id, refused while any run is active
+tools.checkpoint.KEEP = 20
+cp7 = config.OUT / "cp7"; cp7.mkdir(); p7 = cp7.as_posix(); (cp7 / "a.txt").write_text("one\n")
+assert main.api_checkpoints(p7) == {"checkpoints": [], "check": {"cmd": None, "last": None}} and not (config.CHECKPOINTS / "cp7").exists()
+config.RUN.set({"web": False, "checkpointed": set(), "chat": "c7", "title": "Neutral task"}); tools.checkpoint.checkpoint(p7)
+(cp7 / "a.txt").write_text("two\nthree\n"); (cp7 / "b.txt").write_text("x\n")
+time.sleep(1.1); config.RUN.set({"web": False, "checkpointed": set(), "chat": "c8", "title": 'Say "hi" · ünï'}); tools.checkpoint.checkpoint(p7)
+(cp7 / "a.txt").write_text("two\n")
+old = tools.checkpoint.git(p7, "-c", "user.name=a", "-c", "user.email=a@b", "commit-tree", tools.checkpoint.git(p7, "rev-parse", sorted(tools.checkpoint.git(p7, "for-each-ref", "--format=%(refname)", "refs/agent").splitlines())[0] + "^{tree}"), "-m", "agent checkpoint")  # one made before the trailer
+tools.checkpoint.git(p7, "update-ref", "refs/agent/20000101-000000", old)
+got = main.api_checkpoints(p7)["checkpoints"]
+assert [(c["chat"], c["title"]) for c in got] == [("c8", 'Say "hi" · ünï'), ("c7", "Neutral task"), (None, "")], got
+assert [(c["files"], c["n"], c["adds"], c["dels"]) for c in got[:2]] == [(["a.txt"], 1, 0, 1), (["a.txt", "b.txt"], 2, 3, 1)], got  # the newest against the working tree, the older against the next one
+assert got[0]["at"] == time.strftime("%Y-%m-%dT%H:%M:%S", time.strptime(got[0]["ref"][-15:], "%Y%m%d-%H%M%S")) and set(got[0]) == {"ref", "at", "chat", "title", "files", "n", "adds", "dels"}
+main.RUNS["any"] = {"done": False}
+for kw, msg in [({"chat": None}, "a run is active"), ({"chat": "any"}, "chat is running")]:  # no chat id: any run may be writing here; with one: that chat
+    try: main.api_undo(project=p7, ref=got[1]["ref"], **kw); raise SystemExit("restore during a run not caught")
+    except AssertionError as e: assert msg in str(e)
+assert (cp7 / "a.txt").read_text() == "two\n" and main.api_undo(project=p7, ref=got[1]["ref"], chat="other")["ok"]  # another chat's run is no reason to refuse that chat's Undo
+main.RUNS.pop("any")
+assert (cp7 / "a.txt").read_text() == "one\n" and not (cp7 / "b.txt").exists()  # restored to c7's checkpoint: changes reverted, the file created since removed
+for bad in [lambda: main.api_undo(project=p7, ref="--help", chat=None), lambda: main.api_undo(project=p7, ref="refs/heads/main", chat=None), lambda: main.api_checkpoints("C:/Windows")]:
+    try: bad(); raise SystemExit("bad ref or folder not caught")
+    except AssertionError: pass
+# revoke on the project page saves the permission map without the item: a prefix, trust, or write (the whole entry); its meta goes with it
+config.grant(p7, "npm test", trust=True); pm = config.load_perms()
+assert set(pm[p7]["meta"]) == {"write", "cmd:npm test", "trust"}
+pm[p7]["allow"].remove("npm test"); pm[p7]["trust"] = False; assert main.api_settings_save(None, pm, None) == {"ok": True}
+assert config.load_perms()[p7]["allow"] == [] and not config.load_perms()[p7].get("trust") and set(config.load_perms()[p7]["meta"]) == {"write"}
+pm = config.load_perms(); del pm[p7]; main.api_settings_save(None, pm, None); assert p7 not in config.load_perms()
+tools.checkpoint.KEEP = 2
 (config.OUT / "broken").mkdir()  # a failed checkpoint blocks the write, and every later one of the run
 (config.OUT / "broken/.git").write_text("garbage")
 config.grant(brk := (config.OUT / "broken").as_posix())

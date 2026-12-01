@@ -167,6 +167,7 @@
   .is-running .dot { background:var(--ok) }  /* the live LED */
   .is-loading .dot { background:var(--t-2); animation:blink 1s steps(1) infinite }
   /* Button (ui.tsx), data-v x data-s. Text (the base, no fill) · Primary: the one accent fill (Run, Create, Save, Confirm, Allow once); disabled turns neutral, never a faded accent · danger: the two Stops, the only tint */
+  .btn { white-space:nowrap }  /* a label never wraps: a squeezed Settings row control stacks its buttons instead */
   .btn[data-s=s] { min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm) }
   .btn .ic { color:var(--t-3) }
   .btn[data-v=primary] { background:var(--accent); color:var(--on-accent) }
@@ -312,7 +313,7 @@
   .item { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); min-height:3.75rem; padding:var(--pad-row) 0 }
   .item > code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-xs); color:var(--t-2) }
   .set-sec-body > :is(.item, .grid2):first-child { border-top:0 }
-  :is(.item, .num-field) .muted { font-size:var(--fs-sm) }
+  :is(.item, .num-field) .muted { font-size:var(--fs-sm); overflow-wrap:anywhere }  /* a long path in a description breaks instead of running off the card */
   :is(.item, .num-field) b { font-size:var(--fs-sm); font-weight:var(--fw-m) }
   .row-control { display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-2); max-width:50% }
   .row-control input[type=number] { width:110px; flex:none }

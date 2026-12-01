@@ -15,12 +15,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import config as C
 import history, llm, loop, services
 from openai import APIConnectionError
-from config import cfg, load_perms, memory_facts, save_memory, save_perms, save_settings
+from config import cfg, load_perms, local_path, memory_facts, project_of, save_memory, save_perms, save_settings
 from history import add_to_history, compact_chat, delete_chat, select_chat, turns
 from loop import run
 from services import health, script_for, searxng_health, searxng_stop, searxng_up, start_model, stop_model
 from tools import guard, shell
-from tools.checkpoint import changes, ignored, undo
+from tools.checkpoint import changes, ignored, listing, undo
 from tools.search import walk
 from tools.web import searx
 from tools.shell import stop_command
@@ -262,9 +262,18 @@ def api_sources():  # Settings > Search > Sources: the pages the agent read, acr
     return {"days": cfg()["cache_days"], "pages": history.sources()}
 
 
+@app.get("/api/checkpoints")
+def api_checkpoints(project: str):  # the project page: its checkpoints (newest first) and its AGENT.md check with the newest result of it
+    p = project_of(local_path(project))
+    assert Path(p).is_dir(), f"no such project folder: {project}"
+    cmd, last = shell.check_command(p), C.read_json(C.CHECKS).get(p)
+    return {"checkpoints": listing(p), "check": {"cmd": cmd, "last": last if last and last["cmd"] == cmd else None}}
+
+
 @app.post("/api/undo")
-def api_undo(chat: str = Body(embed=True), project: str = Body(embed=True), ref: str = Body(embed=True)):  # the Undo button under a checkpoint line
-    assert chat not in RUNS, "chat is running; stop it first"
+def api_undo(project: str = Body(embed=True), ref: str = Body(embed=True), chat: str | None = Body(None, embed=True)):  # the Undo button under a checkpoint line (chat: that chat must not run) and Restore on the project page (no chat: no run at all, any of them may be writing here)
+    assert chat is None or chat not in RUNS, "chat is running; stop it first"
+    assert chat is not None or not RUNS, "a run is active; stop it first"
     return {"ok": True, "text": undo(project, ref)}
 
 

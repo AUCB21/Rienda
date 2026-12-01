@@ -1,0 +1,55 @@
+import { useEffect, useState } from "react";
+import { get, openOS, post, Status, when } from "./api";
+import Page from "./Page";
+import { Grant, provText, Row, Sec } from "./settings/ui";
+import { Button, DiffNums } from "./ui";
+
+type Checkpoint = { ref: string; at: string; chat: string | null; title: string; files: string[]; n: number; adds: number; dels: number };
+type Check = { cmd: string | null; last: { ok: boolean; head: string; at: string } | null };
+
+// #project/<name> (R-D27): a project in one place. Its folder and trust, the checkpoints with Restore, the grants with Revoke and the AGENT.md check with its last result.
+// Restore and Revoke ask first (Button arm); Restore is also off while any run is active, and the server refuses it then too
+export default function Project({ name, s, onNewIn, onSide, sideOpen }: { name: string; s: Status; onNewIn: (path: string) => void; onSide: () => void; sideOpen: boolean }) {
+  const path = s.roots.local + "/" + name, info = s.projects.find(p => p.path === path), running = !!s.active?.length;
+  const [cps, setCps] = useState<Checkpoint[]>(), [check, setCheck] = useState<Check>(), [grant, setGrant] = useState<Grant>(), [err, setErr] = useState(""), [note, setNote] = useState("");
+  const load = () => Promise.all([get("/api/checkpoints?project=" + encodeURIComponent(path)), get("/api/settings")]).then(([c, d]) => {
+    setCps(c.checkpoints); setCheck(c.check); setGrant(d.permissions[path]);
+  }, (e: Error) => setErr(e.message));
+  useEffect(() => { if (info) load(); }, [path, !!info, running]);  // a run that ends may have made a checkpoint or run the check
+  const act = (p: Promise<unknown>) => p.then(() => (setErr(""), load()), (e: Error) => setErr(e.message));
+  const restore = (c: Checkpoint) => act(post("/api/undo", { project: path, ref: c.ref }).then(r => setNote(r.text)));
+  // the permission map is read again right before it is saved whole, so a grant made meanwhile is not lost
+  const revoke = (edit: (all: Record<string, Grant>) => void) => act(get("/api/settings").then(d => { const all = structuredClone(d.permissions); edit(all); return post("/api/settings", { permissions: all }); }));
+  const g = grant, more = (c: Checkpoint) => c.n > c.files.length ? ` and ${c.n - c.files.length} more` : "";
+  return <Page title={name} onSide={onSide} sideOpen={sideOpen}>
+    {!info ? <p className="empty">No project folder named {name} in {s.roots.local}.</p> : <>
+      <div role="status" className="muted">{note}</div>
+      {err && <div className="tone-bad" role="alert">{err}</div>}
+      <Sec name="Project">
+        <Row title="Folder" desc={<span className="mono">{path}</span>}>
+          <Button size="s" onClick={() => openOS("/local/" + name)}>Open folder</Button><Button size="s" onClick={() => onNewIn(path)}>New chat here</Button></Row>
+        <Row title="Access" desc={info.trusted ? "Trusted: commands run without asking until a chat has browsed the web." : info.writable ? "The agent may write here; each new command asks." : "The agent may not write here until you allow it."} />
+      </Sec>
+      <Sec name="Checkpoints">
+        <div className="muted">Taken before the agent's first change of a run. Restore puts the files back as they were then; files created since are removed. The counts are what changed after it.</div>
+        {cps && !cps.length && <div className="muted">None yet.</div>}
+        {cps?.map(c => <Row key={c.ref} title={when(c.at)} desc={<>{c.n ? <>{c.files.join(", ")}{more(c)} <DiffNums adds={c.adds} dels={c.dels} /></> : "no changes since"}{c.title && ` · before a write in “${c.title}”`}</>}>
+          <Button size="s" arm="Restore files?" disabled={running} title={running ? "A run is active: stop it first" : undefined} onClick={() => restore(c)}>Restore</Button></Row>)}
+      </Sec>
+      <Sec name="Grants">
+        {!g && <div className="muted">Nothing granted: the agent asks before it writes here.</div>}
+        {g && <Row title="Write access" desc={(provText(g.meta?.write) || "The agent may write in this folder") + ". Revoking it removes this project's trust and command grants too."}>
+          <Button size="s" arm="Remove all access?" onClick={() => revoke(all => { delete all[path]; })}>Revoke</Button></Row>}
+        {g?.trust && <Row title="Trust" desc={provText(g.meta?.trust) || "Commands run without asking until a chat has browsed the web."}>
+          <Button size="s" arm="Revoke trust?" onClick={() => revoke(all => { all[path].trust = false; })}>Revoke</Button></Row>}
+        {g?.allow.map(x => <Row key={x} title={<span className="mono">{x}</span>} desc={provText(g.meta?.["cmd:" + x]) || "Runs without asking."}>
+          <Button size="s" arm="Revoke command?" onClick={() => revoke(all => { all[path].allow = all[path].allow.filter(a => a !== x); })}>Revoke</Button></Row>)}
+      </Sec>
+      <Sec name="Check">
+        {check?.cmd ? <Row title={<span className="mono">{check.cmd}</span>} desc={check.last ? `${check.last.ok ? "Passed" : "Failed"} · ${when(check.last.at)}` : "Not run yet: it runs after each step that edits files."}>
+          {check.last && <span className={"pill " + (check.last.ok ? "tone-ok" : "tone-bad")}>{check.last.ok ? "exit 0" : check.last.head}</span>}</Row>
+          : check && <div className="muted">No check line in this project's AGENT.md. Add <span className="mono">check: &lt;command&gt;</span> and the agent runs it after each step that edits files.</div>}
+      </Sec>
+    </>}
+  </Page>;
+}

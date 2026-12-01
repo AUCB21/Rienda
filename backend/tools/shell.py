@@ -1,4 +1,5 @@
 import asyncio, atexit, itertools, re, subprocess, tempfile
+from datetime import datetime
 from pathlib import Path
 import config as C
 from config import RUN, cfg, clip, grant, load_perms, local_path, project_of, workdir
@@ -161,14 +162,18 @@ def shell(
 CHECK = re.compile(r"^check:[ \t]*(\S.*?)\s*$", re.M)  # the line in a project's AGENT.md: check: npx tsc --noEmit
 
 
+def check_command(project):  # the check: line of the project's AGENT.md (read fresh: the model may just have written it), or None
+    notes = Path(project) / "AGENT.md"
+    return m[1] if notes.exists() and (m := CHECK.search(notes.read_text("utf-8"))) else None
+
+
 async def check(project, files, emit):  # runs the project's check once, after a step that changed `files`; its result for the model, None without a check line
-    notes = Path(project) / "AGENT.md"  # read fresh: the model may just have written it
-    if not (notes.exists() and (m := CHECK.search(notes.read_text("utf-8")))):
+    if not (cmd := check_command(project)):
         return None
-    cmd = m[1]
     if (d := await command_ok("check", cmd, project, emit)) is None:  # same approvals as run_command
         return f"CHECK {cmd}: denied"
     head, _, out = (await asyncio.to_thread(shell, cmd, d)).partition("\n")
+    C.save_json(C.CHECKS, C.read_json(C.CHECKS) | {Path(project).as_posix(): {"cmd": cmd, "ok": head == "exit code 0", "head": head[:200], "at": datetime.now().isoformat(timespec="seconds")}})  # the project page shows the newest
     if head == "exit code 0":
         return f"CHECK {cmd}: exit 0"
     names = {Path(f).name for f in files}  # lines naming a changed file come first (its path in the project contains its name)

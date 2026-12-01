@@ -1,5 +1,5 @@
 import { ComponentType, useEffect, useState } from "react";
-import { get, Status } from "./api";
+import { get, Status, when } from "./api";
 import { Check, Stop, Warn, X } from "./Dialog";
 import Page from "./Page";
 import { chatHash } from "./route";
@@ -10,7 +10,6 @@ type Run = { chat: string; created: string; outcome: "done" | "forced" | "error"
 const OUTCOME: Record<string, [string, ComponentType<{ className?: string }>, string]> = { done: ["Done", Check, "tone-ok"], forced: ["Forced", Warn, "tone-warn"], error: ["Error", X, "tone-bad"], stopped: ["Stopped", Stop, "muted"] };
 const FILTERS = [["all", "All"], ["forced", "Forced"], ["error", "Errors"]] as const;
 const dur = (s: number) => s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
-const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 // #runs: every run newest first with how it ended (R-D26). Runs saved before outcomes were recorded show "—". A row opens its turn (#chat/<id>/t/<n>); ≈ marks a token count that was estimated.
 // No export: the harness writes no output files

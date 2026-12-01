@@ -28,6 +28,7 @@ PERMS = (
     ETC / "permissions.json"
 )  # {"C:/Projects/<name>": {"allow": [command prefixes], "trust"?: true}}: set by the page's "Always" buttons
 # or by hand, never by the model (write_file refuses this file).
+CHECKS = ETC / "checks.json"  # {"C:/Projects/<name>": {"cmd", "ok", "head", "at"}}: the newest result of each project's AGENT.md check, for its project page
 # "*" = {"allow": [prefixes]} holds command prefixes for every project (no trust, not a project). Each entry may have "meta":
 # {"cmd:<prefix>" | "trust" | "write": {"at", "chat", "title"}}: who granted what, when.
 # State of the current run: web = web content is in the chat's context (trust is paused), checkpointed = projects snapshotted this run,

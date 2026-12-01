@@ -1,14 +1,14 @@
 import { Button, IconButton, IconSwap, RenameInput, SwapText, tip, vt } from "./ui";
 import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { base, get, post, Queued, SearchHit, Status } from "./api";
-import Dialog, { Check, Chevron, Folder, ListCheck, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, Terminal, X } from "./Dialog";
+import Dialog, { Check, Chevron, Folder, ListCheck, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sliders, Sun, Terminal, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
 
 type Props = {
   s: Status; chat: string; drafts: Record<string, string>; queue: Queued[]; liveChat?: string; collapsed: boolean; phone: boolean;
   onToggle: () => void; onOpen: (id: string | null) => void; onDelete: (id: string) => void;
-  onSettings: () => void; settingsOpen: boolean; onRuns: () => void; runsOpen: boolean; refresh: () => void;
+  onSettings: () => void; settingsOpen: boolean; onRuns: () => void; runsOpen: boolean; onProject: (name: string) => void; refresh: () => void;
   projectOf: (id: string) => string | null; onNewIn: (path: string | null) => void;
 };
 
@@ -148,7 +148,7 @@ function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: st
   </Dialog>;
 }
 
-export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, onRuns, runsOpen, refresh, projectOf, onNewIn }: Props) {
+export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, onRuns, runsOpen, onProject, refresh, projectOf, onNewIn }: Props) {
   const [newProj, setNewProj] = useState(false);  // the "New project" modal is open
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem("folded") ?? "[]"));  // project paths ("" = No project) collapsed by the user
@@ -252,6 +252,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
               <Folder /><span className="pg-n">{name}</span>
               <span className="pg-c">{cs.length}</span>
             </button>
+            {info && <IconButton label={`Project page: ${name}`} className="pg-new" onClick={() => onProject(name)}><Sliders className="ic-s" /></IconButton>}
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
             {!fixed && <Chevron className="chev" />}{/* after the +, outside the button; the row's ::after makes the whole row the toggle */}
           </div>

@@ -1,4 +1,4 @@
-import asyncio, re, shutil, subprocess, tempfile, time
+import asyncio, json, re, shutil, subprocess, tempfile, time
 from pathlib import Path
 import config as C
 from config import RUN, local_path, project_of
@@ -59,7 +59,7 @@ def checkpoint(
             "commit-tree",
             git(project, "write-tree", index=index),
             "-m",
-            "agent checkpoint",
+            "agent checkpoint " + json.dumps({"chat": RUN.get().get("chat"), "title": RUN.get().get("title", "")}),  # the JSON trailer: which chat made it; listing() reads it back
         )
         git(project, "update-ref", f"refs/agent/{ts}", commit)
         for old in git(
@@ -79,6 +79,7 @@ def undo(
     project, ref=None
 ):  # the project's files back to a checkpoint (default: the newest): changes reverted, files created since removed
     project = project_of(local_path(project))
+    assert ref is None or ref.startswith("refs/agent/"), f"not a checkpoint: {ref!r}"
     ref = ref or git(
         project,
         "for-each-ref",
@@ -100,6 +101,34 @@ def undo(
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return f"{project} restored to {ref}"
+
+
+def listing(project):  # the project's checkpoints, newest first: {ref, at (local time), chat, title (the JSON trailer; old ones have none), files (first 3), n (how many), adds, dels}. The counts are what changed after the checkpoint until the next one, the newest until now = what Restore to it reverts. Creates no snapshot repo
+    if not has_repo(project):
+        return []
+    out = []
+    refs = git(project, "for-each-ref", "--sort=-refname", "--format=%(refname) %(contents:subject)", "refs/agent").splitlines()
+    for i, line in enumerate(refs):
+        ref, _, subject = line.partition(" ")
+        stat, tmp = [], Path(tempfile.mkdtemp())
+        try:
+            d = ["-c", "core.quotepath=off", "diff", "--no-renames", "--numstat"]
+            if i:
+                stat = git(project, *d, ref, refs[i - 1].partition(" ")[0]).splitlines()
+            else:  # the working tree: a copy of the index git already has, so only changed files are hashed
+                idx = Path(project) / ".git/index" if (Path(project) / ".git").exists() else C.CHECKPOINTS / Path(project).name / "index"
+                if idx.is_file():
+                    shutil.copyfile(idx, tmp / "index")
+                git(project, "add", "-A", index=tmp / "index")
+                stat = git(project, *d, "--cached", ref, index=tmp / "index").splitlines()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        rows = [l.split("\t", 2) for l in stat]
+        ts = ref.removeprefix("refs/agent/")
+        meta = json.loads(subject.removeprefix("agent checkpoint").strip() or "{}")
+        out.append({"ref": ref, "at": f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}T{ts[9:11]}:{ts[11:13]}:{ts[13:]}", "chat": meta.get("chat"), "title": meta.get("title", ""),
+                    "files": [r[2] for r in rows][:3], "n": len(rows), "adds": sum(int(r[0]) for r in rows if r[0] != "-"), "dels": sum(int(r[1]) for r in rows if r[1] != "-")})
+    return out
 
 
 def has_repo(project):  # its own .git or a snapshot repo already exists: asking git() then creates nothing
