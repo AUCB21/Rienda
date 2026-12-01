@@ -344,7 +344,7 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | 11 mono | counts, key hints (key hints are plain text, no key caps) |
 | 12 mono / 12 sans | meta, output, KV values, file dirs / descriptions (400), section labels (500) |
 | 13 | rows (400), buttons and tabs (500), paths, rules, model ids (mono) |
-| 15/24 | body, answers, composer (no larger size on wide screens) |
+| 15/24 | body, answers, composer (no larger size on wide screens); answer prose stops at 72ch, code blocks and tables keep the full column |
 | 18/600 | bar titles (chat header, dialog headers), Settings sections, answer h2; answer h3 and below are 15/600 |
 | 26/500 | empty-state heading |
 

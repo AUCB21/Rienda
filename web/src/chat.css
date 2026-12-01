@@ -14,7 +14,7 @@
   .activity { position:absolute; left:0; right:0; bottom:-1px; height:2px; overflow:hidden; background:var(--line) }
   .activity::after { content:''; position:absolute; top:0; bottom:0; left:0; width:35%; background:var(--t-3); animation:sweep 1.2s var(--eio) infinite }
   .msgs { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:var(--s-8) var(--pad) var(--s-6) }
-  .thread { width:var(--col); margin-inline:auto; display:flex; flex-direction:column; gap:var(--s-6); min-width:0 }
+  .thread { width:var(--col); margin-inline:auto; display:flex; flex-direction:column; gap:var(--s-6); min-width:0; container-type:inline-size }
   .u-wrap { align-self:flex-end; max-width:min(80%,44rem); min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-1h) }
   .u { background:var(--raised); border:1px solid var(--edge); padding:var(--s-3) var(--s-4); border-radius:var(--r-xl) var(--r-xl) var(--r-xs) var(--r-xl); color:var(--t-hi); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty; max-width:100% }
   .q-row { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); color:var(--t-2); font-size:.8125rem; transition:background var(--d-hover) var(--eo) }
@@ -87,6 +87,8 @@
   .md em { color:var(--t-hi); font-style:italic }
   .md hr { border:0; border-top:1px solid var(--line); margin:var(--s-5) 0 }
   .md .mq { margin:var(--s-3) 0; padding:var(--s-3) var(--s-4); border-radius:var(--r-lg); background:var(--surface); border:1px solid var(--edge); color:var(--t-2) }
+  .ai .md { max-width:72ch }  /* prose measure; the Md text is bare nodes, so the cap sits on the box and the wide blocks step back out to the column (cqw = .thread) */
+  .ai .md :is(.mcode, .mtable-wrap) { width:100cqw }
   .md .mtable-wrap { overflow-x:auto }
   .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; font-size:.8125rem; margin:var(--s-3) 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
   .md .mtable th { background:var(--surface); font:500 .75rem var(--mono); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
