@@ -308,9 +308,10 @@
   .rules { margin-top:var(--s-1h) }
   .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--s-1h) }
   /* Switch: a flat 36x20 track (off --fill-3, on accent: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to the accent in the dark theme); it keeps --spring */
-  .sw { --off:var(--fill-3); --on:var(--accent); --p:0; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
+  .sw { --off:var(--fill-3); --on:var(--accent); --p:0; --kw:16px; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] { --p:1; background:var(--on) }
-  .sw i { position:absolute; top:2px; left:2px; width:16px; height:16px; box-sizing:border-box; border:1px solid var(--edge); border-radius:50%; pointer-events:none; background:var(--t-hi); translate:calc(var(--p) * 16px) 0; transition:translate var(--d-spring) var(--spring), background var(--d-hover) var(--eo) }
+  .sw:active:not(:disabled) { --kw:19px }  /* press-stretch: the knob grows 3px; on, its right edge stays put (the translate is 32 - width) */
+  .sw i { position:absolute; top:2px; left:2px; width:var(--kw); height:16px; box-sizing:border-box; border:1px solid var(--edge); border-radius:50%; pointer-events:none; background:var(--t-hi); translate:calc(var(--p) * (32px - var(--kw))) 0; transition:translate var(--rel), width var(--rel), background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] i { background:var(--on-accent) }
   :root[data-theme="light"] .sw:not([aria-checked=true]) i { background:var(--raised) }  /* light: --t-hi is near-black, and a dark knob on the grey track reads as "on" */
   .sw-l { display:inline-flex; align-items:center; gap:var(--s-2); min-height:var(--h-s); font:var(--fw-m) var(--fs-sm) var(--sans); color:var(--t-2); cursor:pointer }
