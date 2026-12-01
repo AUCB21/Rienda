@@ -270,7 +270,7 @@ Data flow:
 
 After editing `web/src`, run `npm run build` in `web/`: the backend serves `web/dist`.
 
-### UI design system (as built, v1.3.66)
+### UI design system (as built, v1.4.0)
 
 Direction: a private coding agent on your own GPU. Exact, quiet, a little mechanical; a workbench at night (terminal logs,
 instrument readouts, a status LED). Chrome stays quiet: a control is text or an icon whose color does the work, and a
@@ -573,7 +573,7 @@ forever after quit, and the next launch then started a second backend.
 
 UI run (2026-11-28 to 11-30): a redesign of the web UI around one catalog of controls and rows (see the design system above).
 - Phases 1-6 are merged on `main` as v1.3.40-v1.3.62: primitives and the Switch, the sidebar, the chat column, the activity rail, Settings (one centered block, rail hidden, Search settings, icon + text actions), and the motion map. Phase 7, the docs pass, is v1.3.63-v1.3.66.
-- The maintainer judges the feel of the motion by hand and runs an outside audit at the end; v1.4.0 closes the run on their OK.
+- Closed as v1.4.0 on the maintainer's OK (2026-11-30). An outside UI audit came next; its fixes land as v1.4.N.
 - Tested by build, before/after screenshots in both themes, and the browser console. Model and SearXNG start/stop states and the approval card (Allow once / Always allow / Deny) were exercised against fakes only; a real approval click is still untried.
 - The working plan and the specimen sheet are kept privately by the maintainer, not in this repo.
 - v1.3.52-v1.3.53: Gemini sends Gemma's thinking as content flagged `extra_content.google.thought`, wrapped in `<thought>`…`</thought>`; it now shows as thinking. A stream that ends with no finish_reason is an error beside the mode chip, and the turn isn't saved.
