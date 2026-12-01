@@ -331,7 +331,7 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | Rule (Trust) | `.rule` | 32; prefix 13 mono; Icon danger always visible |
 | KV (Run tab) | `.kv` | key 12 `--t-3`, value 12 mono `--t` |
 | File | `.file` `.frow` | 32; icon + name 13 mono + dir 12 mono + `+N −M` (a zero side isn't shown); open diff = 2px bar |
-| Thread header (thinking, tool group, step) | `.grp-h` and kin | 32; icon + label 13 + mono signature + `+N −M` + chevron; "N tool calls" stays `--link` |
+| Thread header (thinking, tool group, step) | `.grp-h` and kin | 32; icon + label 13 + mono signature + `+N −M` + chevron; "N tool calls" takes the row's colour (`--t-2`, `--t-hi` on hover), not link blue |
 | Rail card | `.card` `.card-h` | `--surface`, `--line` border (hover `--edge-hi`); head 32 in 12 mono `--t-3` (the one deliberate mono label) |
 
 **Type.** Integer scale 11 · 12 · 13 · 15 · 16 · 18 · 22 · 26, weights 400/500/600.
@@ -361,7 +361,7 @@ Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set
 | Surfaces | `--bg` `--panel` `--surface` `--raised`; `--sunken` for wells (code, tool I/O, terminal) | graphite ramp; fills `--fill` `--fill-2` `--fill-3` for hover, selected, stronger hover |
 | Borders | `--line` (separators, cards; `--line2` `--line3` fainter) · `--line-ui` (fields, composer; opaque, 3:1) | see-through tints of `--ink`; buttons have none; `--edge` `--edge-hi` only for the switch's off track, card hover |
 | Amber `--accent` | the Primary fill, the live LED, the focus ring (`--accent-t`); selection is neutral (fill + 2px `--t-hi` bar) | never hover backgrounds, borders, chrome text, spinners, checks. Also soft tints on chips and the running model row |
-| Semantic | `--ok` start, added lines · `--bad` / `--bad-t` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (orange, never the accent) · `--link` links and "N tool calls" | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
+| Semantic | `--ok` start, added lines · `--bad` / `--bad-t` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (orange, never the accent) · `--link` links | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
 
 No glows, gradients or shimmer: depth comes from surface steps and hairlines; floating menus and dialogs keep a neutral
 black shadow (`--shadow`), dialogs a `--scrim` backdrop. Exception, kept: the pointer halo (`.glow`, `App.tsx`), off under

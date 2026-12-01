@@ -42,7 +42,7 @@
   .grp-h { max-width:100% }
   .grp-ic { color:var(--t-3) }
   .grp-s { display:flex; gap:var(--s-2); min-width:0; overflow:hidden; white-space:nowrap }
-  .grp-c { flex:none; color:var(--link); transition:color var(--d-hover) var(--eo) }
+  .grp-c { flex:none }
   .grp-n { min-width:0; overflow:hidden; text-overflow:ellipsis; font-family:var(--mono); color:var(--t-2) }
   .is-run>.grp-h .grp-n { color:var(--t-hi) }
   .n-add, .n-del { flex:none; font:.75rem var(--mono); font-variant-numeric:tabular-nums }
@@ -177,7 +177,6 @@
 }
 @layer state {
   @media (hover: hover) { .q-row:hover { background:var(--fill) } }
-  @media (hover: hover) { .grp-h:hover .grp-c { color:var(--link-hi) } }
   @media (hover: hover) { .md .mtable tbody tr:hover { background:var(--surface) } }
   @media (hover: hover) { .mlink:hover { color:var(--link-hi); border-color:currentColor } }
   @media (hover: hover) { .ai:hover .acts { opacity:1 } }
