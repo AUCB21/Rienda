@@ -79,7 +79,7 @@
   ::selection { background:var(--accent-s) }
   a { color:var(--link) }
   /* prose links are underlined; buttons and rows made from an <a> are not */
-  a:where(:not(.btn, .nav-i)) { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; border-radius:var(--r-xs); transition:color var(--d-hover) var(--eo), text-decoration-thickness var(--d-hover) var(--eo) }
+  a:where(:not(.btn, .ri)) { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; border-radius:var(--r-xs); transition:color var(--d-hover) var(--eo), text-decoration-thickness var(--d-hover) var(--eo) }
   code, kbd { font-family:var(--mono) }
   :focus-visible { outline:2px solid var(--ring); outline-offset:2px }  /* the one focus ring: buttons, rows, fields and links alike */
   [tabindex="-1"]:focus { outline:0 }  /* a heading the app focuses on a route change is not a control */
@@ -127,7 +127,7 @@
 }
 @layer components {
   @supports (text-box: trim-both cap alphabetic) {
-    :is(button:where(:not([class]), [class=""]), .btn, .tab):not(:has(.swt)), .cm-i kbd, .chip > span, .wait-chip > span:not(.dot), .swt-in, .swt-out, .mode-t { text-box:trim-both cap alphabetic }
+    :is(button:where(:not([class]), [class=""]), .btn, .tab):not(:has(.swt)), .ri kbd, .chip > span, .wait-chip > span:not(.dot), .swt-in, .swt-out, .mode-t { text-box:trim-both cap alphabetic }
   }
   @supports (animation-timeline: scroll()) {
     .side-mid, .rail, .pop { mask-image:linear-gradient(to bottom, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); animation:fade-y linear both; animation-timeline:scroll(self y) }
@@ -190,9 +190,12 @@
   .mark { flex:none; width:1.875rem; height:1.875rem; border-radius:var(--r-md); background:var(--raised); border:1px solid var(--line); display:grid; place-items:center; color:var(--t-2) }
   .brand-name { flex:1; min-width:0; font-weight:var(--fw-m); font-size:var(--fs-md); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .nav { display:flex; flex-direction:column; gap:.125rem; width:100% }
-  .nav-i { text-decoration:none; position:relative; display:flex; align-items:center; gap:var(--s-2); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); white-space:nowrap; border:0; border-radius:var(--r-md); background:none; color:var(--t-2); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left; cursor:pointer; transition:color var(--d-hover) var(--eo) }
-  .nav-i > .ic { color:var(--t-3) }
-  .side.collapsed .nav-i { width:2.75rem; padding:0; justify-content:center }
+  /* the one row item (RowItem is a class, not a component: it wraps a button, a link or a div). 32 (44 on a touch screen), 14 sans; .mono = 12 mono data; .danger = red text. The hover wash and selection live in the state layer. Layout bits (a column, a flex share) stay on the container's own class */
+  .ri { position:relative; display:flex; align-items:center; gap:var(--s-1h); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--pad-row); border-radius:var(--r-md); background:none; color:var(--t-2); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left; text-decoration:none; white-space:nowrap; cursor:pointer; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
+  .ri > .ic { color:var(--t-3) }
+  .ri.mono, .ri .mono { font-family:var(--mono); font-size:var(--fs-xs) }
+  .ri.danger { color:var(--bad-t) }
+  .side.collapsed :is(.nav, .side-foot) .ri { width:2.75rem; padding:0; justify-content:center }
   .nav-new { color:var(--t-hi) }
   .nav-l { flex:none }
   .nav-search { cursor:text }
@@ -210,11 +213,10 @@
   /* project groups: header in sans, its chats indented under it */
   .pg-h { position:relative; display:flex; align-items:center; gap:.125rem; margin-top:var(--s-2) }
   .pg-t::after { content:''; position:absolute; inset:0; border-radius:var(--r-md) }  /* the whole row toggles, the + (above it) and the chevron included */
-  .pg-t { display:flex; align-items:center; gap:var(--s-2); flex:1; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); border-radius:var(--r-md); color:var(--t); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left; white-space:nowrap; cursor:pointer }
-  .pg-ic { flex:none; width:1.125rem; height:1.125rem; color:var(--t-3) }  /* 18 like the nav icons: project names start at the nav labels (x 44) */
+  .pg-t { position:static; flex:1; width:auto }  /* static: the ::after sizes to .pg-h */
   .pg-n { min-width:0; overflow:hidden; text-overflow:ellipsis }
   .pg-c { flex:none; font:var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--t-3) }
-  .pg-h > .sec-chev { margin-right:var(--s-2); pointer-events:none }  /* row order: name, count, +, chevron */
+  .pg-h > .sec-chev { margin-right:var(--pad-row); pointer-events:none }  /* row order: name, count, +, chevron */
   .pg-new { position:relative; z-index:1 }
   .pg-list { margin:.125rem 0 var(--s-1h) var(--s-8); padding-left:.125rem }  /* the second text edge: chat titles start at x 52 */
   /* the + and the chevron show on hover or keyboard focus, always on touch */
@@ -274,13 +276,11 @@
   .term .err { color:var(--bad-t) }
   .term .warn { color:var(--warn-t) }
   .files { padding:0 var(--s-1) var(--s-1) }
-  .file { display:flex; align-items:center; gap:var(--s-2); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--s-2); border:0; border-radius:var(--r-md); background:none; color:var(--t-2); font:var(--fs-xs) var(--mono); text-align:left; cursor:pointer; transition:color var(--d-hover) var(--eo) }
   .frow { position:relative; display:flex; align-items:center; gap:var(--s-2) }
   .frow > :is(.n-add, .n-del):last-child { margin-right:var(--s-2) }  /* Run tab rows have no action after the counts */
   .is-open > .frow .file { color:var(--t-hi) }
   .is-open > .frow::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }  /* the open diff: a bar, no fill */
   .is-open > .frow .chev { transform:rotate(180deg) }
-  .file .ic { color:var(--t-3) }
   .file-n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .file-d { color:var(--t-3); font-size:var(--fs-xs) }  /* the folder after the name, like a changes list */
   .fset { min-width:0; margin:var(--s-6) 0 0; padding:0; border:0 }
@@ -332,7 +332,7 @@
   .sfind { position:relative; display:flex; align-items:center }
   .sfind .ic-s { position:absolute; left:var(--pad-row); color:var(--t-3); pointer-events:none }
   .sfind input { padding-left:var(--s-8) }
-  .opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:var(--s-1h); white-space:normal; cursor:pointer }
+  .opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:var(--s-1h); white-space:normal }
   .opt-pg { font-size:var(--fs-xs); color:var(--t-3) }
   .flash { animation:flash var(--d-flash) var(--eo) }
   .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) var(--s-12) }
@@ -439,18 +439,15 @@
   .menu:not(:popover-open) { opacity:0; scale:.97 }
   .menu:popover-open { transition:opacity var(--d-menu) var(--eo), scale var(--d-menu) var(--eo), display var(--d-menu) allow-discrete, overlay var(--d-menu) allow-discrete }
   @starting-style { .menu:popover-open { opacity:0; scale:.97 } }
-  .cm-i { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); width:100%; min-height:2rem; padding:0 var(--pad-row); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .3125rem)); background:none; color:var(--t-2); font:inherit; font-size:var(--fs-sm); text-align:left; white-space:nowrap; cursor:pointer }
-  .cm-i.is-bad { color:var(--bad) }  /* danger: red text, no fill (it keeps the red on hover and focus, state layer) */
-  .cm-i[aria-checked=true] { color:var(--t-hi) }
-  .cm-i .live { font-size:inherit; color:inherit }  /* an LED + name in a menu row reads as the row's text */
+  .menu .ri { justify-content:space-between; gap:var(--s-4) }
+  .ri[aria-checked=true] { color:var(--t-hi) }
+  .ri .live { font-size:inherit; color:inherit }  /* an LED + name in a menu row reads as the row's text */
   .cm-ok, .cm-bad { font-size:var(--fs-xs) }  /* the trailing status word: Start / Stop */
   .cm-ok { color:var(--ok) }
   .cm-bad { color:var(--bad) }
-  .cm-i kbd { font:var(--fs-xs) var(--mono); color:var(--t-3) }
-  .cm-i .ic { color:var(--t-2) }  /* the trailing check */
-  .cm-i .mono { font:var(--fs-xs) var(--mono) }  /* model ids and paths */
+  .ri kbd { font:var(--fs-xs) var(--mono); color:var(--t-3) }
   .cm-sep { height:1px; margin:var(--s-1) calc(var(--s-1) * -1); border:0; background:var(--line) }  /* bleeds to the panel's edge */
-  .cm-i small { color:var(--t-3); font-size:var(--fs-xs) }
+  .ri small { color:var(--t-3); font-size:var(--fs-xs) }
   /* ---------- dialogs (settings, preview, lightbox) ---------- */
   dialog.modal { padding:0; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel); color:inherit; width:min(800px,92dvw); max-width:none; max-height:88dvh; box-shadow:0 2rem 4rem -1rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
   dialog.modal:not([open]) { opacity:0; scale:.97 }
@@ -491,7 +488,7 @@
 @layer state {
   .is-resizing, .is-resizing * { cursor:col-resize; user-select:none }  /* the state layer outranks every component cursor, so no !important */
   :is([role=menu], [role=listbox]) :focus-visible { outline:0; background:var(--hover); color:var(--t-hi) }  /* menu and listbox items show focus as the hover fill */
-  @media (hover: hover) { a:where(:not(.btn, .nav-i)):hover { color:var(--link-hi); text-decoration-thickness:2px } }
+  @media (hover: hover) { a:where(:not(.btn, .ri)):hover { color:var(--link-hi); text-decoration-thickness:2px } }
   @media (hover: hover) { :where(button:not(.btn):hover:not(:disabled)) { color:var(--t-hi) } }
   /* Button states: text = the --hover wash, pressed --press; primary brightens; danger deepens to 28%; armed (the confirm is pending) is red */
   .btn[data-armed] { background:var(--bad-s); color:var(--bad-t) }
@@ -504,22 +501,20 @@
   @media (pointer: coarse) { .iconbtn { width:2.75rem; height:2.75rem } }
   @media (hover: hover) { .iconbtn.sic:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.sic.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
   @media (hover: hover) { .iconbtn[data-tone=danger]:hover:not(:disabled) { color:var(--bad-t) } }  /* danger: x, always visible, red on hover only */
-  @media (hover: hover) { :is(button, a).nav-i:hover, .nav-search:hover { color:var(--t-hi) } }
+  /* row hover: the accent wash. A span is a static row (Run tab files without a link). A danger row keeps its red */
+  @media (hover: hover) { .ri:not(span, :disabled):hover { background:var(--hover); color:var(--t-hi) } }
+  .ri.danger:is(:hover, :focus-visible):not(:disabled) { color:var(--bad-t) }
   @media (hover: hover) { .nav-search:hover input::placeholder { color:var(--t-hi) } }
-  @media (hover: hover) { .pg-h:hover .pg-t { color:var(--t-hi) } }
+  @media (hover: hover) { .pg-h:hover .pg-t { background:var(--hover); color:var(--t-hi) } }
   @media (hover: none) { .pg-new, .pg-h > .sec-chev { opacity:1 } }
   @media (hover: hover) { .label:hover { color:var(--t-2) } }
-  @media (hover: hover) { .chat:hover { background:var(--fill) } .chat:hover .chat-title { color:var(--t-hi) } }
+  @media (hover: hover) { .chat:hover { background:var(--hover) } .chat:hover .chat-title { color:var(--t-hi) } }
   @media (pointer: coarse) { .chat { min-height:2.75rem } }
   @media (hover: none) { .chat-more { opacity:1 } .chat-title, .chat-meta { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) } }  /* touch has no hover */
-  @media (hover: hover) { .cm-i:hover:not(:disabled) { background:var(--fill-3); color:var(--t-hi) } }
-  .cm-i.is-bad:is(:hover, :focus-visible):not(:disabled) { color:var(--bad) }
-  @media (hover: hover) { .model:hover { background:var(--fill) } }
+  @media (hover: hover) { .model:hover { background:var(--hover) } }
   @media (hover: hover) { .card:hover { border-color:var(--edge-hi) } }
-  @media (hover: hover) { button.file:hover { color:var(--t-hi) } }
-  @media (hover: hover) { .rule:hover { background:var(--fill) } }
+  @media (hover: hover) { .rule:hover { background:var(--hover) } }
   @media (hover: hover) { .sw:hover:not(:disabled) { background:color-mix(in srgb,var(--off),var(--t-hi) 16%) } .sw[aria-checked=true]:hover:not(:disabled) { background:color-mix(in srgb,var(--on),var(--t-hi) 14%) } }
-  @media (hover: hover) { .opt:hover { color:var(--t-hi) } }
   @media (hover:hover){.resizer:hover::after{background:var(--line-ui)}}
   .resizer.is-drag::after{background:var(--t-3);transition-delay:0s}
   .resizer:focus-visible::after{background:var(--ring)}  /* after hover and drag: the ring wins */

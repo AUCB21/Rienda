@@ -110,7 +110,7 @@ function ChatMenu({ c, x, y, canDelete, canMove, project, projects, onClose, onM
   }, [onClose]);
   const act = (f: () => void) => () => { f(); onClose(); };
   const item = (label: string, key: string, onClick: () => void) =>
-    <button role="menuitem" className="cm-i" data-key={key} onClick={onClick}><span>{label}</span>{key && <kbd>{key}</kbd>}</button>;
+    <button role="menuitem" className="ri" data-key={key} onClick={onClick}><span>{label}</span>{key && <kbd>{key}</kbd>}</button>;
   const pop = { ref, role: "menu", className: "menu", popover: "auto" as const, style: { left: pos.x, top: pos.y },  // closed natively (outside click, Escape): the chat menu goes; skipped if it was unmounted meanwhile
     onToggle: (e: React.ToggleEvent<HTMLDivElement>) => {
       const el = e.currentTarget;
@@ -118,7 +118,7 @@ function ChatMenu({ c, x, y, canDelete, canMove, project, projects, onClose, onM
     } };
   if (moving) return (
     <div {...pop} aria-label="Move to project">
-      {[null, ...projects].map(p => <button key={p ?? ""} role="menuitem" className="cm-i" title={p ?? undefined}
+      {[null, ...projects].map(p => <button key={p ?? ""} role="menuitem" className="ri" title={p ?? undefined}
         onClick={act(() => p !== project && onMeta({ project: p ?? "" }))}><span className={p ? "mono" : ""}>{p ? base(p) : "No project"}</span>{p === project && <Check className="ic-s" />}</button>)}
     </div>
   );
@@ -131,7 +131,7 @@ function ChatMenu({ c, x, y, canDelete, canMove, project, projects, onClose, onM
       {canMove && item("Move to project", "M", () => setMoving(true))}
       <hr className="cm-sep" />
       {item(c.archived ? "Unarchive" : "Archive", "A", act(() => onMeta({ archived: !c.archived })))}
-      {canDelete && <button role="menuitem" className="cm-i is-bad" data-key="D"
+      {canDelete && <button role="menuitem" className="ri danger" data-key="D"
         onClick={() => armed ? act(onDelete)() : setArmed(true)}><SwapText text={armed ? "Click again to delete" : "Delete"} /><kbd>D</kbd></button>}
     </div>
   );
@@ -219,12 +219,12 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
       </div>
 
       <nav className="nav">
-        <button className="nav-i nav-new" aria-label="New chat" onClick={() => onOpen(null)}><Plus /><span className="nav-l hc">New chat</span></button>
-        <button className="nav-i" aria-label="New project" {...tip("New project: a folder in " + s.roots.local)} onClick={() => setNewProj(true)}><Folder /><span className="nav-l hc">New project</span></button>
+        <button className="ri nav-new" aria-label="New chat" onClick={() => onOpen(null)}><Plus /><span className="nav-l hc">New chat</span></button>
+        <button className="ri" aria-label="New project" {...tip("New project: a folder in " + s.roots.local)} onClick={() => setNewProj(true)}><Folder /><span className="nav-l hc">New project</span></button>
         {collapsed && <>
-          <button className="nav-i" aria-label="Search chats" {...tip("Search chats (Ctrl+K)")} onClick={openSearch}><Search /></button>
+          <button className="ri" aria-label="Search chats" {...tip("Search chats (Ctrl+K)")} onClick={openSearch}><Search /></button>
         </>}
-        <div className="nav-i nav-search hc">
+        <div className="ri nav-search hc">
           <Search />
           <input ref={search} type="search" placeholder="Search" aria-keyshortcuts="Control+K" title="Search (Ctrl+K)" aria-label="Search chats" autoComplete="off" value={q}
             onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === "Escape" && setQ("")} />
@@ -243,8 +243,8 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         const pinned = cs.filter(c => c.pinned), others = cs.filter(c => !c.pinned);  // pinned rows lead their group
         return <div key={k} className={"sec hc pg" + (open ? " is-open" : "")}>
           <div className="pg-h">
-            <button className="pg-t" aria-expanded={open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={fixed ? undefined : () => toggleFold(k)}>
-              <Folder className="pg-ic" /><span className="pg-n">{name}</span>
+            <button className="ri pg-t"aria-expanded={open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={fixed ? undefined : () => toggleFold(k)}>
+              <Folder /><span className="pg-n">{name}</span>
               <span className="pg-c">{cs.length}</span>
             </button>
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
@@ -258,7 +258,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
       {empty.length > 0 && <Section title={`Other projects (${empty.length})`} {...sec("other")}>
         <div className="list">{empty.map(p => {
           const tag = tagOf(s.projects.find(x => x.path === p));
-          return <button key={p} className="cm-i" title={[p, tag].filter(Boolean).join(" · ")} aria-label={`New chat in ${base(p)}`} onClick={() => onNewIn(p)}><span className="mono">{base(p)}</span></button>;
+          return <button key={p} className="ri" title={[p, tag].filter(Boolean).join(" · ")} aria-label={`New chat in ${base(p)}`} onClick={() => onNewIn(p)}><span className="mono">{base(p)}</span></button>;
         })}</div>
       </Section>}
 
@@ -275,7 +275,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, o
         onFork={() => fork(menuChat.id)} onDelete={() => onDelete(menuChat.id)} />}
 
       <div className="side-foot">
-        <button className={"nav-i settings" + (settingsOpen ? " is-active" : "")} aria-label="Settings" onClick={onSettings}><Gear /><span className="nav-l hc">Settings</span></button>
+        <button className={"ri settings" +(settingsOpen ? " is-active" : "")} aria-label="Settings" onClick={onSettings}><Gear /><span className="nav-l hc">Settings</span></button>
         <ThemeBtn />
       </div>
     </aside>

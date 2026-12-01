@@ -82,7 +82,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
       <div className="sbody">
         <div className="scol"><Find pages={pages} mode={mode} onPick={pick}>
           <nav className="snav" aria-label="Settings pages">
-            {pages.map(([k, label]) => <a key={k} className="nav-i" href={"#settings/" + k} aria-current={k === cur ? "page" : undefined} onClick={e => { e.preventDefault(); go(k); }}>{label}</a>)}
+            {pages.map(([k, label]) => <a key={k} className="ri" href={"#settings/" + k} aria-current={k === cur ? "page" : undefined} onClick={e => { e.preventDefault(); go(k); }}>{label}</a>)}
           </nav>
           <select className="snav-sel" aria-label="Settings page" value={cur} onChange={e => go(e.target.value)}>
             {pages.map(([k, label]) => <option key={k} value={k}>{label}</option>)}

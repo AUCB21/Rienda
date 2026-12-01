@@ -89,7 +89,7 @@ function Think({ it, busy, id }: { it: Item; busy: boolean; id: string }) {
   useEffect(() => { if (it.open && o === undefined) setO(true); }, [it.open]);  // a live block opens with its stream and stays as it is when the stream ends: only the user closes it
   useEffect(() => { if (body.current && !up.current) body.current.scrollTop = body.current.scrollHeight; }, [it.text]);  // follows the stream
   return <div className={"think" + (open ? " is-open" : "") + (busy ? " is-live" : "")}>
-    <button className="think-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
+    <button className="ri think-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
       <Lightbulb className="ic-s think-ic" /><span className="think-l">{busy ? "Thinking" : "Thought"}</span><Chevron className="chev" />
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div ref={body} className="think-b" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.text}{busy && <span className="caret" aria-hidden />}</div></div></div>
@@ -116,7 +116,7 @@ function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }
           <Button type="button" aria-haspopup="menu" popoverTarget={id + "m"} style={{ anchorName: a } as CSSProperties}>Always allow<Chevron className="chev" /></Button>
           <div id={id + "m"} popover="auto" className="menu ask-menu" role="menu" aria-label="Always allow" style={{ positionAnchor: a } as CSSProperties} onKeyDown={menuKeys}
             onToggle={e => { if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
-            {always.map(([v, label]) => <button key={v} type="button" role="menuitem" className="cm-i" title={label} onClick={() => choose(it, v)}>{short(label)}</button>)}
+            {always.map(([v, label]) => <button key={v} type="button" role="menuitem" className="ri" title={label} onClick={() => choose(it, v)}>{short(label)}</button>)}
           </div></>}
         {more.filter(([v]) => v === "deny").map(([v, label]) => <Button key={v} type="button" title={label} onClick={() => choose(it, v)}>{label}</Button>)}
       </div>}
@@ -153,7 +153,7 @@ function Step({ it, link, live }: { it: Item; link: (l: string) => ReactNode; li
   const [name, args] = diff ? [gone ? "deleted" : "diff", path] : split(it.text);
   const [adds, dels] = diff ? diffStat(it.text) : [0, 0];
   return <div className={"step" + (o ? " is-open" : "") + (live ? " is-run" : "")}>
-    <button className="step-h" type="button" aria-expanded={o} title={diff ? path : it.text} onClick={() => setO(!o)}>
+    <button className="ri" type="button" aria-expanded={o} title={diff ? path : it.text} onClick={() => setO(!o)}>
       {live && <span className="spin" aria-hidden />}
       <span className="sig"><span className="sig-n">{name}</span><span className="sig-p">(</span><span className="sig-a">{args}</span><span className="sig-p">)</span></span>
       {!!adds && <span className="n-add">+{adds}</span>}
@@ -182,8 +182,8 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
   const [adds, dels] = items.filter(i => i.type === "diff").map(i => diffStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
   const [sn, sa] = spin ? split(last.text) : [];  // running call's signature, same split() as Step's .sig
   return <div className={"grp" + (open ? " is-open" : "") + (pending ? " is-wait" : "") + (spin ? " is-run" : "")}>
-    <button className="grp-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
-      <Bolt className="ic-s grp-ic" />
+    <button className="ri grp-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
+      <Bolt className="ic-s" />
       <span className="grp-s">
         {spin ? <span className="grp-n">{`${sn}(${sa})`}</span> : <>
           <span className="grp-c">{tools.length} tool call{tools.length === 1 ? "" : "s"}</span>
@@ -212,8 +212,8 @@ function Steps({ secs, children }: { secs: Item[][]; children: ReactNode }) {
   const tools = secs.flat().filter(isStep), thoughts = secs.filter(s => s[0].type === "reasoning").length;
   const names = [...new Set(tools.map(t => split(t.text)[0]))].join(" · ");
   return <div className={"grp" + (open ? " is-open" : "")}>
-    <button className="grp-h" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-      <Bolt className="ic-s grp-ic" />
+    <button className="ri grp-h" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Bolt className="ic-s" />
       <span className="grp-s"><span className="grp-c">{tools.length} tool call{tools.length === 1 ? "" : "s"} · {thoughts} thought{thoughts === 1 ? "" : "s"}</span><span className="grp-n">{names}</span></span>
       <Chevron className="chev" />
     </button>
@@ -401,37 +401,37 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           {local ? <>
             {s.models.map(m => {
               const on = m === s.running, busy = launch.pend === (on ? "stop" : "start:" + m);
-              return <button key={m} type="button" role="menuitem" className="cm-i" title={m} disabled={busy || (!on && (s.health !== "stopped" || !!launch.pend))} onClick={() => on ? launch.stop() : launch.start(m)}>
+              return <button key={m} type="button" role="menuitem" className="ri" title={m} disabled={busy || (!on && (s.health !== "stopped" || !!launch.pend))} onClick={() => on ? launch.stop() : launch.start(m)}>
                 <span className="mono">{base(m)}</span><span className={on ? "cm-bad" : "cm-ok"}><SwapText text={busy ? (on ? "Stopping…" : "Starting…") : on ? "Stop" : "Start"} /></span></button>;
             })}
             {!s.models.length && <p className="menu-note">No .sh launchers found in llama/</p>}
-            {launch.stray && <button type="button" role="menuitem" className="cm-i" disabled={launch.pend === "stop"} onClick={launch.stop}><span>Model not from this list</span><span className="cm-bad">Stop</span></button>}
+            {launch.stray && <button type="button" role="menuitem" className="ri" disabled={launch.pend === "stop"} onClick={launch.stop}><span>Model not from this list</span><span className="cm-bad">Stop</span></button>}
             {launch.err && !launch.errKey.startsWith("sx:") && <p className="menu-note error" role="alert">{launch.err}</p>}
-          </> : ml?.mode !== s.mode ? <button type="button" role="menuitem" className="cm-i" disabled>Loading…</button> : ml.error ? <p className="menu-note">{ml.error.startsWith("LAN_URL is not set") ? "No server URL yet" : ml.error}</p>
+          </> : ml?.mode !== s.mode ? <button type="button" role="menuitem" className="ri" disabled>Loading…</button> : ml.error ? <p className="menu-note">{ml.error.startsWith("LAN_URL is not set") ? "No server URL yet" : ml.error}</p>
             : ml.models.map(m => {
               const need = s.mode === "lan" && m.context == null;  // a LAN model needs its context window first (Settings > Model)
-              return <button key={m.id} type="button" role="menuitemradio" aria-checked={m.id === s.model} className="cm-i" onClick={() => need ? (modelRef.current!.hidePopover(), openSettings("model")) : pickModelId(m.id)}>
+              return <button key={m.id} type="button" role="menuitemradio" aria-checked={m.id === s.model} className="ri" onClick={() => need ? (modelRef.current!.hidePopover(), openSettings("model")) : pickModelId(m.id)}>
                 <span><span className="mono">{m.id}</span>{m.key_missing && <small className="flag"> key missing</small>}{need && <small className="flag"> needs context</small>}</span>{m.id === s.model && <Check className="ic-s" />}
               </button>;
             })}
           {ml?.mode === s.mode && !ml.error && !ml.models.length && <p className="menu-note">{s.mode === "lan" ? "The server lists no models" : "No models in your list"}</p>}
           <hr className="cm-sep" />
           <div className="menu-label" role="presentation">Search</div>
-          <button type="button" role="menuitem" className="cm-i" disabled={sx.busy} title="The local SearXNG that web_search uses (Docker)" onClick={() => launch.searx(!sx.up)}>
+          <button type="button" role="menuitem" className="ri" disabled={sx.busy} title="The local SearXNG that web_search uses (Docker)" onClick={() => launch.searx(!sx.up)}>
             <span className="live"><span className={sx.up ? "is-running" : ""}><span className="dot" aria-hidden /></span>Search engine · {sx.up ? "up" : "stopped"}</span>
             <span className={sx.up ? "cm-bad" : "cm-ok"}><SwapText text={sx.busy ? (sx.up ? "Stopping…" : "Starting…") : sx.up ? "Stop" : "Start"} /></span></button>
           {launch.errKey.startsWith("sx:") && <p className="menu-note error" role="alert">{launch.err}</p>}
           <hr className="cm-sep" />
-          <button type="button" role="menuitem" className="cm-i" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
+          <button type="button" role="menuitem" className="ri" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
         </div>
         {s.last_error && <span className="mode-err" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
         {(saved || canClear) && <IconButton label="Chat actions" className="top-more" popoverTarget="chat-menu" aria-haspopup="menu"><More /></IconButton>}
         <div ref={menuRef} id="chat-menu" popover="auto" className="menu chat-menu" role="menu" aria-label="Chat actions" onKeyDown={menuKeys}
           onToggle={e => { setArmed(false); if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
-          {saved && <button type="button" role="menuitem" className="cm-i" onClick={go(() => setRenaming(true))}><span>Rename</span></button>}
-          {saved && <button type="button" role="menuitem" className="cm-i" onClick={go(fork)}><span>Fork</span></button>}
+          {saved && <button type="button" role="menuitem" className="ri" onClick={go(() => setRenaming(true))}><span>Rename</span></button>}
+          {saved && <button type="button" role="menuitem" className="ri" onClick={go(fork)}><span>Fork</span></button>}
           {saved && canClear && <hr className="cm-sep" />}
-          {canClear && <button type="button" role="menuitem" className="cm-i is-bad" title="Delete every turn of this chat and start a new one" onClick={() => armed ? go(onClear)() : setArmed(true)}>
+          {canClear && <button type="button" role="menuitem" className="ri danger" title="Delete every turn of this chat and start a new one" onClick={() => armed ? go(onClear)() : setArmed(true)}>
             <SwapText text={armed ? "Click again to clear" : "Clear chat"} /></button>}
         </div>
         <IconButton label="Activity" className="top-act" aria-expanded={railOpen} aria-controls="rail" onClick={onRail}><Terminal /></IconButton>
@@ -480,7 +480,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           <AnimatePresence>{popOpen && <m.div className="pop" id="composer-pop" role="listbox" aria-label={at ? "Files" : "Commands"}
             initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1, transition: MENU }} exit={{ opacity: 0, scale: 0.97, transition: CLOSE }}>
             <div className="menu-label" aria-hidden>{at ? "Files" : "Commands"}</div>
-            {list.map((it, i) => <button key={it.key} id={"pop-" + i} role="option" aria-selected={i === hi} tabIndex={-1} type="button" className={"pop-i" + (i === hi ? " is-hl" : "")}
+            {list.map((it, i) => <button key={it.key} id={"pop-" + i} role="option" aria-selected={i === hi} tabIndex={-1} type="button" className={"ri" + (i === hi ? " is-hl" : "")}
               onMouseDown={e => { e.preventDefault(); it.pick(); }} onMouseEnter={() => setHi(i)}>
               <PopIcon className="ic-s" /><span className="pop-l">{it.label}</span><span className="pop-d">{it.desc}</span>
             </button>)}
@@ -509,12 +509,12 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
             <div ref={pickRef} id="proj-menu" popover="auto" className="menu proj-menu" role="menu" aria-label="Project" onKeyDown={menuKeys}
               onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== chipRef.current) e.currentTarget.hidePopover(); }}  // Tab out closes it
               onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
-              <button type="button" role="menuitem" className="cm-i" onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
-              {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="cm-i" title={p.path} onClick={() => pickProject(p.path)}>
+              <button type="button" role="menuitem" className="ri" onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
+              {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="ri" title={p.path} onClick={() => pickProject(p.path)}>
                 <span><span className="mono">{base(p.path)}</span>{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
               </button>)}
               <hr className="cm-sep" />
-              <button type="button" role="menuitem" className="cm-i" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/"); }}><span>Open in Explorer</span></button>
+              <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/"); }}><span>Open in Explorer</span></button>
             </div>
             <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
             {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " is-setup" : "")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>

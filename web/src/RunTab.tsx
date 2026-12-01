@@ -38,8 +38,8 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
       <div className="files">{[...files].map(([p, f]) => {
         const r = !f.gone && rootUrl(p, s.roots);
         return <div key={p} className="frow">
-          {r ? <button className="file" title={p} onClick={() => onFile(...r)}><File /><span className="file-n">{base(p)}</span></button>
-            : <span className="file" title={p}><File /><span className="file-n">{base(p)}</span></span>}
+          {r ? <button className="ri mono file" title={p} onClick={() => onFile(...r)}><File /><span className="file-n">{base(p)}</span></button>
+            : <span className="ri mono file" title={p}><File /><span className="file-n">{base(p)}</span></span>}
           {f.gone ? <span className="n-del">deleted</span> : <>{!!f.adds && <span className="n-add">+{f.adds}</span>}{!!f.dels && <span className="n-del">-{f.dels}</span>}</>}
         </div>;
       })}</div>

@@ -30,16 +30,13 @@
   .acc-in { overflow:hidden; min-height:0 }
   .chev { flex:none; width:.875rem; height:.875rem; color:var(--t-3); transition:transform var(--d-open) var(--eo) }
   .is-open>button>.chev { transform:rotate(180deg) }
-  /* thread headers (thinking, tool group, step): Row 32, text only (they carry icons, so no fill), --t-2 -> --t-hi */
-  .think-h, .grp-h, .step-h { display:flex; align-items:center; gap:var(--s-2); min-width:0; min-height:var(--h-m); padding:0 var(--s-2) }
+  /* thread headers (thinking, tool group, step) are .ri rows */
+  .think-h, .grp-h { width:auto; max-width:100% }
   .think-h { align-self:flex-start }
   .think.is-live .think-l { color:var(--t-hi) }
-  .think-h .chev, .grp-h .chev, .step-h .chev { color:var(--t-3) }
   .think-b { margin:var(--s-1) 0 var(--s-1) var(--s-6); padding:var(--s-2) var(--s-3); border-radius:var(--r-md); background:var(--surface); border:1px solid var(--line); color:var(--t-2); font-size:var(--fs-sm); line-height:1.25rem; white-space:pre-wrap; overflow-wrap:anywhere; max-height:calc(6lh + 2 * var(--s-2) + 2px); overflow-y:auto }  /* 6 lines, then it scrolls (it follows the stream) */
   /* tool activity */
   .grp { min-width:0 }
-  .grp-h { max-width:100% }
-  .grp-ic { color:var(--t-3) }
   .grp-s { display:flex; gap:var(--s-2); min-width:0; overflow:hidden; white-space:nowrap }
   .grp-c { flex:none }
   .grp-n { min-width:0; overflow:hidden; text-overflow:ellipsis; font:var(--fs-xs) var(--mono); color:var(--t-2) }
@@ -48,7 +45,6 @@
   .n-add { color:var(--ok) }
   .n-del { color:var(--bad-t) }
   .steps { margin:.125rem 0 var(--s-1) var(--s-4); display:flex; flex-direction:column; gap:.125rem }
-  .step-h { width:100% }
   .sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }
   .sig-n { color:var(--t-2) }
   .sig-p, .sig-a { color:var(--t-3) }
@@ -164,15 +160,12 @@
   .menu.proj-menu { position-anchor:--proj; left:anchor(left); bottom:anchor(top); margin-bottom:var(--s-1h); min-width:14rem }  /* top layer, above the chip */
   /* @ and / popup */
   .pop { position:absolute; left:0; right:0; bottom:calc(100% + var(--s-2)); z-index:10; max-height:min(24rem,45dvh); overflow-y:auto; padding:var(--s-1); border-radius:var(--r-lg); border:1px solid var(--line); background:var(--raised); box-shadow:0 1rem 2rem -.5rem var(--shadow); transform-origin:bottom left }  /* enters and exits via motion (Chat.tsx) */
-  .pop-i { display:flex; align-items:center; gap:var(--pad-row); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--pad-row); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .3125rem)); background:none; color:var(--t-2); font:inherit; font-size:var(--fs-sm); text-align:left; cursor:pointer; transition:background var(--d-hover) var(--eo) }
-  .pop-i.is-hl { background:var(--fill-3); color:var(--t-hi) }
-  .pop-i .ic-s { color:var(--t-3) }
-  .pop-i.is-hl .ic-s { color:var(--t-2) }
+  .ri.is-hl { background:var(--fill-3); color:var(--t-hi) }
   .pop-l { min-width:0; flex:0 1 auto; font:var(--fs-xs) var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .pop-d { min-width:0; flex:1 1 0; margin-left:auto; text-align:right; color:var(--t-3); font-size:var(--fs-xs); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 }
 @layer state {
-  @media (hover: hover) { .q-row:hover { background:var(--fill) } }
+  @media (hover: hover) { .q-row:hover { background:var(--hover) } }
   @media (hover: hover) { .md .mtable tbody tr:hover { background:var(--surface) } }
   @media (hover: hover) { .ai:hover .acts { opacity:1 } }
   @media (hover: none) { .acts { opacity:1 } }

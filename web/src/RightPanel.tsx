@@ -120,7 +120,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
             const o = shown === f.path;
             return <div key={f.path} className={o ? "is-open" : ""}>
               <div className="frow">
-                <button className="file" title={f.name} onClick={() => onFile(f.name, f.url)}><File /><span className="file-n">{base(f.name)}{f.name.includes("/") && <span className="file-d"> {f.name.slice(0, f.name.lastIndexOf("/"))}</span>}</span></button>
+                <button className="ri mono file" title={f.name} onClick={() => onFile(f.name, f.url)}><File /><span className="file-n">{base(f.name)}{f.name.includes("/") && <span className="file-d"> {f.name.slice(0, f.name.lastIndexOf("/"))}</span>}</span></button>
                 <IconButton label={`Open ${f.name} with the default app`} onClick={() => openOS(f.url)}><OpenOut className="ic-s" /></IconButton>
                 {f.diff != null && <>
                   {!!f.adds && <span className="n-add">+{f.adds}</span>}{!!f.dels && <span className="n-del">-{f.dels}</span>}
