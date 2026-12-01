@@ -6,7 +6,7 @@ export const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<"
 
 // minimal markdown: fenced code, headings, bold, italics, code, links, list bullets, tables, quotes, hr (input is escaped first)
 const inlineNoBr = (s: string) => s
-  .replace(/^(#{1,6}) (.*)$/gm, (_m, h, t) => `<h${Math.min(h.length + 1, 6)} class="mh">${t}</h${Math.min(h.length + 1, 6)}>`)  // # -> h2 under the page's h1 (md() lifts the top level to h2); sizes in chat.css .mh
+  .replace(/^(#{1,6}) (.*)$/gm, (_m, h, t) => `<h${Math.min(h.length + 1, 6)} class="md-heading">${t}</h${Math.min(h.length + 1, 6)}>`)  // # -> h2 under the page's h1 (md() lifts the top level to h2); sizes in chat.css .md-heading
   .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
   .replace(/`([^`]+)`/g, "<code>$1</code>")
   .replace(/\[([^\]\n]{1,200})\]\((https?:[^)\s[]+)\)/g, '<a class="mlink" href="$2" target="_blank">$1</a>')
@@ -56,7 +56,7 @@ const text = (t: string) => {
       const q: string[] = [];
       let j = i;
       for (; j < lines.length && /^&gt;( |$)/.test(lines[j]); j++) q.push(lines[j].slice(5));
-      out += `<blockquote class="panel mq">${inline(q.join("\n"))}</blockquote>`;
+      out += `<blockquote class="panel md-quote">${inline(q.join("\n"))}</blockquote>`;
       i = j - 1;
     } else if (/^(---|\*\*\*)$/.test(l.trim())) {
       flush();

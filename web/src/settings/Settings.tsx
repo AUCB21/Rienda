@@ -72,7 +72,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
     if (!target || !p || target.page !== cur) return;
     setTarget(undefined);
     const b = [...document.querySelectorAll<HTMLElement>(".spane b, .spane legend")].find(x => x.textContent === target.title);
-    const row = b?.closest<HTMLElement>(".item, .nf, fieldset");
+    const row = b?.closest<HTMLElement>(".item, .num-field, fieldset");
     if (!b || !row) return console.error("Settings search: no row titled " + target.title);
     const mark = b.tagName === "LEGEND" ? b : row, ctl = row.querySelector<HTMLElement>("input, textarea, select, button:not(.reset), [role=radio]");
     mark.scrollIntoView({ block: "center" });
@@ -86,7 +86,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
       <header className="top">
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><SidebarIcon /></IconButton>
         <Button icon={ArrowLeft} size="s" onClick={closeSettings}>Back to chat</Button>
-        <h1 ref={h1} tabIndex={-1} className="ttl">Settings</h1>
+        <h1 ref={h1} tabIndex={-1} className="page-title">Settings</h1>
       </header>
       <div className="sbody">
         <div className="scol"><Find pages={pages} mode={mode} onPick={pick}>

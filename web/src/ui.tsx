@@ -70,7 +70,7 @@ export function useCount(target: number) {
   }, [target]);
   return n;
 }
-const Num = ({ n, sign }: { n: number; sign: string }) => <span className={sign === "+" ? "n-add" : "n-del"}>{sign}{useCount(n)}</span>;
+const Num = ({ n, sign }: { n: number; sign: string }) => <span className={sign === "+" ? "diff-add" : "diff-del"}>{sign}{useCount(n)}</span>;
 // a diff's +adds -dels, each hidden at 0 and counting when it changes
 export const DiffNums = ({ adds, dels }: { adds?: number; dels?: number }) => <>{!!adds && <Num n={adds} sign="+" />}{!!dels && <Num n={dels} sign="-" />}</>;
 

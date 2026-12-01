@@ -130,10 +130,10 @@ export function DiffView({ text, path, link }: { text: string; path: string; lin
   let n = 0;
   return <div className="code">
     <div className="hbar mono"><span title={path}>{link ? link("+++ " + path) : path}</span><CopyBtn text={text} label="Copy diff" /></div>
-    <div className="cv-b">{diffBody(text).map((l, j) => {
+    <div className="diff-body">{diffBody(text).map((l, j) => {
       const num = l[0] === "-" ? "" : ++n;
-      return <div key={j} className={"cl" + (l[0] === "+" ? " add" : l[0] === "-" ? " del" : "")}>
-        <span className="cl-n">{num}</span><span className="cl-t">{l}</span></div>;
+      return <div key={j} className={"diff-line" + (l[0] === "+" ? " add" : l[0] === "-" ? " del" : "")}>
+        <span className="diff-num">{num}</span><span className="diff-text">{l}</span></div>;
     })}</div>
   </div>;
 }
@@ -150,14 +150,14 @@ function Step({ it, link, live }: { it: Item; link: (l: string) => ReactNode; li
   return <div className={"step" + (o ? " is-open" : "") + (live ? " is-run" : "")}>
     <button className="ri" type="button" aria-expanded={o} title={diff ? path : it.text} onClick={() => setO(!o)}>
       {live ? <span className="spin" aria-hidden /> : (diff || it.out != null) && <Check className="step-ok" />}
-      <span className={"sig" + (live ? " shine" : "")}><span className="sig-n">{name}</span><span className="sig-p">(</span><span className="sig-a">{args}</span><span className="sig-p">)</span></span>
+      <span className={"call-sig" + (live ? " shine" : "")}><span className="call-name">{name}</span><span className="call-punct">(</span><span className="call-args">{args}</span><span className="call-punct">)</span></span>
       <DiffNums adds={adds} dels={dels} />
       <Chevron className="chev" />
     </button>
     {it.draft != null && it.out == null && <div className="step-b"><pre ref={pre} className="code io" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.draft}</pre></div>}
     <div className="acc"><div className="acc-in" inert={!o}><div className="step-b">
       {gone ? <pre className="code io">{it.text}</pre> : diff ? <DiffView text={it.text} path={path} link={link} /> : it.out != null && <>
-        <div className="io-l">Result</div>
+        <div className="io-label">Result</div>
         <pre className="code io">{lines(it.out, link)}</pre>
       </>}
     </div></div></div>
@@ -203,7 +203,7 @@ function Steps({ secs, children }: { secs: Item[][]; children: ReactNode }) {
       <span className="grp-c">{tools.length} tool call{tools.length === 1 ? "" : "s"} · {thoughts} thought{thoughts === 1 ? "" : "s"}</span>
       <Chevron className="chev" />
     </button>
-    <div className="acc"><div className="acc-in" inert={!open}><div className="ai">{children}</div></div></div>
+    <div className="acc"><div className="acc-in" inert={!open}><div className="reply">{children}</div></div></div>
   </div>;
 }
 
@@ -222,7 +222,7 @@ export const hostsOf = (items: Item[]) => {  // hostname -> the first page read 
 };
 function Sources({ items }: { items: Item[] }) {
   const hosts = hostsOf(items);
-  return hosts.size ? <div className="srcs" onClick={openLink}><span>Sources</span>{[...hosts].map(([h, u]) => <a key={h} className="mlink" href={u} target="_blank" rel="noopener">{h}</a>)}</div> : null;
+  return hosts.size ? <div className="sources" onClick={openLink}><span>Sources</span>{[...hosts].map(([h, u]) => <a key={h} className="mlink" href={u} target="_blank" rel="noopener">{h}</a>)}</div> : null;
 }
 
 function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string; items: Item[]; running: boolean; retry?: () => void; fix: string; undo?: Props["onUndo"]; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
@@ -245,11 +245,11 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
     if (it.type === "reasoning") return <Think key={j} id={id + "|" + items.filter(x => x.type === "reasoning").indexOf(it)} it={it} busy={running && !!it.open} />;
     if (grouped(it)) return <Group key={j} items={sec} running={running} link={link} choose={choose} />;
     if (it.type === "content") return <div key={j} className="md md-live"><Md text={it.text} />{running && <span className="caret" aria-hidden />}</div>;
-    if (it.type === "error") return <div key={j} className="err-l" role="alert"><Warn className="ic-s tone-bad" /><span><b className="tone-bad">{it.text}</b> This turn wasn't saved. {fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
-    if (it.type === "stopped") return <div key={j} className="err-l"><span>Stopped. Retry asks the same question again.</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
-    if (it.type === "inject") return <div key={j} className="u-wrap"><div className="u is-q">{it.text}</div></div>;
+    if (it.type === "error") return <div key={j} className="err-line" role="alert"><Warn className="ic-s tone-bad" /><span><b className="tone-bad">{it.text}</b> This turn wasn't saved. {fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
+    if (it.type === "stopped") return <div key={j} className="err-line"><span>Stopped. Retry asks the same question again.</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
+    if (it.type === "inject") return <div key={j} className="user-wrap"><div className="user-msg is-q">{it.text}</div></div>;
     const m = undo && /^checkpoint (refs\/agent\/\S+) in (.+?) \(undo:/.exec(it.text);  // a write's checkpoint line gets an Undo, offered only while no run is active
-    return <div key={j} className={"ai-nar" + (it.type === "warn" ? " tone-warn" : "")}>{it.text} {m && <Button size="s" icon={Undo} arm="Restore files?" {...tip("Restore the project's files to this checkpoint")} onClick={() => undo(m[2], m[1])}>Undo</Button>}</div>;
+    return <div key={j} className={"reply-note" + (it.type === "warn" ? " tone-warn" : "")}>{it.text} {m && <Button size="s" icon={Undo} arm="Restore files?" {...tip("Restore the project's files to this checkpoint")} onClick={() => undo(m[2], m[1])}>Undo</Button>}</div>;
   }
 }
 
@@ -364,7 +364,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
       <header className="top">
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
         <div className="top-t">
-          {renaming ? <RenameInput title={title!} onDone={rename} /> : <h1 className="ttl">{title ?? "New chat"}</h1>}
+          {renaming ? <RenameInput title={title!} onDone={rename} /> : <h1 className="page-title">{title ?? "New chat"}</h1>}
           <div className="sub muted"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"}</div>
         </div>
         {s.last_error && <span className="mode-err tone-bad" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
@@ -388,28 +388,28 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
           </div>}
 
           {pairs.map((p, i) => <Fragment key={p.id ?? i}>
-            <div className="u-wrap"><div className="u">{p.question}</div></div>
-            <article className="ai">
+            <div className="user-wrap"><div className="user-msg">{p.question}</div></div>
+            <article className="reply">
               <Ai id={chat + "|" + p.question} items={trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
               <div className="md"><Md text={p.answer} file={fileUrl} /></div>
               <Sources items={trace(p)} />
-              <div className="acts"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}</div>
+              <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}</div>
             </article>
           </Fragment>)}
 
           {live && <Fragment>
-            <div className="u-wrap"><div className="u">{live.task}</div></div>
-            <article className="ai">
+            <div className="user-wrap"><div className="user-msg">{live.task}</div></div>
+            <article className="reply">
               <Ai id={live.chat + "|" + live.task} items={live.items} running={running} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} undo={running ? undefined : onUndo} link={link} choose={choose} />
             </article>
           </Fragment>}
 
-          {queue.map((q, i) => <div key={i} className="q-row"><span>{q.text}</span>
+          {queue.map((q, i) => <div key={i} className="queue-row"><span>{q.text}</span>
             <IconButton tone="danger" type="button" label="Remove from queue" title="Remove" onClick={() => onUnqueue(q)}><X /></IconButton>
           </div>)}
 
-          {busy && <div className="ai-nar" role="status"><span className="spin" aria-hidden />{busy}</div>}
-          {!running && !live && !busy && msg && !msg.startsWith("done in ") && <div className="ai-nar">{msg}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
+          {busy && <div className="reply-note" role="status"><span className="spin" aria-hidden />{busy}</div>}
+          {!running && !live && !busy && msg && !msg.startsWith("done in ") && <div className="reply-note">{msg}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
         </div>
       </div>
 
@@ -445,9 +445,9 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               <input className="sr" type="file" multiple aria-label="Attach files"
                 onChange={e => { const files = [...e.target.files!]; e.target.value = ""; upload(files); }} />
             </label>
-            <button ref={chipRef} className="proj-chip pk pk-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={dir}
+            <button ref={chipRef} className="proj-chip picker picker-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={dir}
               aria-label={`Working folder: ${dir}. Change project`} popoverTarget="folder-menu"><Folder className="ic-s" />
-              <span className="pc-n">{base(dir)}</span><Chevron className="chev" /></button>
+              <span className="proj-chip-name">{base(dir)}</span><Chevron className="chev" /></button>
             <Menu ref={pickRef} id="folder-menu" anchor="--proj" minWidth="14rem" label="Project"
               onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== chipRef.current) e.currentTarget.hidePopover(); }}  // Tab out closes it
               onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
@@ -465,7 +465,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               : "Model " + s.health}</span>}
             {running && <Button type="button" disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
               {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></Button>}
-            <button ref={modeRef} className="mode pk pk-s" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
+            <button ref={modeRef} className="mode picker picker-s" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
               popoverTarget="model-menu" aria-haspopup="menu" aria-expanded={modelOpen}>
               <span className={s.health === "ready" ? "is-running" : s.health === "loading" ? "is-loading" : ""}><span className="dot" aria-hidden /></span>
               {s.mode === "remote" && <Cloud className="ic-s" />}

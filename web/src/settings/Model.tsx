@@ -35,7 +35,7 @@ function ModeSwitch({ p }: { p: P }) {
 }
 
 // a labelled cell of a model row: the label shows only when the rows stack (<=40em); the header row labels the columns above
-const Cell = ({ label, empty, children }: { label: string; empty?: boolean; children: React.ReactNode }) => <div className={"mcell" + (empty ? " is-empty" : "")}><span className="mlab">{label}</span>{children}</div>;  // empty: keeps its grid column, but is gone when stacked
+const Cell = ({ label, empty, children }: { label: string; empty?: boolean; children: React.ReactNode }) => <div className={"model-cell" + (empty ? " is-empty" : "")}><span className="model-lab">{label}</span>{children}</div>;  // empty: keeps its grid column, but is gone when stacked
 
 // a LAN model's context window: formatted text and a pencil; the number box exists only while editing (Enter or blur saves, Esc cancels, an empty box drops it)
 function Ctx({ id, context, save, clear }: { id: string; context: number | null; save: (n: number) => Promise<boolean>; clear: () => void }) {
@@ -62,18 +62,18 @@ function Ctx({ id, context, save, clear }: { id: string; context: number | null;
 // one selectable model: a radio (off while a LAN model still needs its context window), its id, the mode's cells, and a note or error under the row
 function Pick({ p, id, need, children }: { p: P; id: string; need?: boolean; children?: React.ReactNode }) {
   const err = p.e("ctx:" + id);
-  return <div className="item mrow">
-    <div className="mcell mmodel">
+  return <div className="item model-row">
+    <div className="model-cell model-id">
       <input type="radio" name="model" id={"m-" + id} checked={p.a.model === id} disabled={need} onChange={() => p.sa("model", id)} />
       <label htmlFor={"m-" + id} className="mono">{id}</label>
     </div>
     {children}
-    {need && <span className="muted mrow-n" id={"need-" + id}>Set its context window to use this model.</span>}
-    {err && <div className="tone-bad mrow-n" role="alert">{err}</div>}
+    {need && <span className="muted model-row-note" id={"need-" + id}>Set its context window to use this model.</span>}
+    {err && <div className="tone-bad model-row-note" role="alert">{err}</div>}
   </div>;
 }
 
-const Head = ({ cols }: { cols: string[] }) => <div className="mhdr" aria-hidden="true">{cols.map((c, i) => <span key={i}>{c}</span>)}</div>;
+const Head = ({ cols }: { cols: string[] }) => <div className="model-head" aria-hidden="true">{cols.map((c, i) => <span key={i}>{c}</span>)}</div>;
 
 function Lan({ p }: { p: P }) {
   const { a, ml } = p, saved = new Map(a.models.map(m => [m.id, m.context ?? null]));
@@ -123,7 +123,7 @@ function Remote({ p }: { p: P }) {
         {a.models.map(m => <Pick key={m.id} p={p} id={m.id}>
           <Cell label="Provider"><span className="muted">{PROVIDER[m.provider as keyof typeof PROVIDER].name}</span>{keyMissing(p, m.provider) && <SLink to="providers">Key missing</SLink>}</Cell>
           <Cell label="Context window" empty={win.get(m.id) == null}>{win.get(m.id) != null && <span className="muted">{win.get(m.id)!.toLocaleString()} tokens</span>}</Cell>
-          <div className="mcell mact"><IconButton label={"Remove " + m.id} title="Remove" tone="danger" onClick={() => p.save("add", put(a.models.filter(x => x.id !== m.id), a.model === m.id ? { model: "" } : {}))}><X className="ic-s" /></IconButton></div>
+          <div className="model-cell model-act"><IconButton label={"Remove " + m.id} title="Remove" tone="danger" onClick={() => p.save("add", put(a.models.filter(x => x.id !== m.id), a.model === m.id ? { model: "" } : {}))}><X className="ic-s" /></IconButton></div>
         </Pick>)}
       </div>
     </div>

@@ -39,7 +39,7 @@ export function Row({ id, title, desc, err, reset, children }: { id?: string; ti
     <div className="item">
       <div><b>{id ? <label htmlFor={id}>{title}</label> : title}</b>{reset && <Button icon={RotateCcw} size="s" type="button" onClick={reset}>Reset</Button>}
         <div className="muted" id={id && id + "-d"}>{desc}</div>{err && <div className="tone-bad" role="alert">{err}</div>}</div>
-      {children && <div className="ctl">{children}</div>}
+      {children && <div className="row-control">{children}</div>}
     </div>
   );
 }
@@ -50,13 +50,13 @@ export const LaunchBtn = ({ label, stop, busy, disabled, onClick }: { label: str
     {busy ? <span className="spin" aria-hidden="true" /> : stop ? <Stop className="ic" /> : <Play className="ic" />}</IconButton>;
 
 export function Sec({ name, children }: { name: string; children: ReactNode }) {
-  return <fieldset className="fset"><legend>{name}</legend><div className="panel fset-b">{children}</div></fieldset>;
+  return <fieldset className="set-sec"><legend>{name}</legend><div className="panel set-sec-body">{children}</div></fieldset>;
 }
 
 // a number saved on blur; nullable: empty means null (not sent), shown as the placeholder
 export function Num({ p, spec: [k, label, help, min, max, step], nullable }: { p: P; spec: Spec; nullable?: boolean }) {
   const v = p.a[k] as number | null, err = p.e(k);
-  return <div className="nf">
+  return <div className="num-field">
     <div><b><label htmlFor={k}>{label}</label></b>{p.reset(k) && <Button icon={RotateCcw} size="s" type="button" onClick={p.reset(k)}>Reset</Button>}</div>
     <input type="number" id={k} aria-describedby={k + "-d"} aria-invalid={!!err || undefined} min={min} max={max} step={step} key={String(v)} defaultValue={v ?? ""} placeholder={nullable ? "Provider default" : undefined}
       onBlur={ev => { const n = nullable && ev.target.value === "" ? null : ev.target.valueAsNumber; n === v ? p.clear() : p.sa(k, n); }} />

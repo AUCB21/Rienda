@@ -150,7 +150,7 @@
   .pill > button { margin-right:calc(var(--s-1) * -1) }
   .pill .dot { background:currentColor; animation:blink 1s steps(1) infinite }
   .mono { font-family:var(--mono) }
-  .ml { margin-left:auto }
+  .push-end { margin-left:auto }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
   .ic { flex:none; width:var(--ic); height:var(--ic); stroke-width:var(--ic-stroke) }  /* every icon: 16px, stroke 1.75 (Tabler outline); .ic-s is a marker class with no size of its own */
   .muted { color:var(--t-3); font-size:var(--fs-xs) }
@@ -172,10 +172,10 @@
   .iconbtn[data-floating] { width:var(--h-m); height:var(--h-m); border-radius:var(--r-pill); border:1px solid var(--edge); background:var(--raised); color:var(--t-2); box-shadow:0 .75rem 1.5rem -.5rem var(--shadow) }
   .iconbtn.sic { color:var(--ok) }
   .iconbtn.sic.is-stop { color:var(--bad) }  /* Status icon: no box, hover brightens its own color */
-  /* Picker: text + chevron, no box (M 32; .pk-s = S 28). Open (aria-expanded) reads as a selected row (state layer) */
-  .pk { position:relative; padding-inline:var(--s-2) }
-  .pk-s { min-height:var(--h-s); border-radius:var(--r-sm) }
-  .pk[aria-expanded=true] .chev { --r:180deg }
+  /* Picker: text + chevron, no box (M 32; .picker-s = S 28). Open (aria-expanded) reads as a selected row (state layer) */
+  .picker { position:relative; padding-inline:var(--s-2) }
+  .picker-s { min-height:var(--h-s); border-radius:var(--r-sm) }
+  .picker[aria-expanded=true] .chev { --r:180deg }
   .spane p, .spane .muted { text-wrap:pretty }
   /* the one code surface (R2-3): VS Code colors on --r-md. .io = tool input/output and the terminal, on --sunken; the diff view and the answer's code block are plain .code with a .hbar */
   .code { overflow:hidden; background:var(--code-bg); color:var(--code-fg); border:1px solid var(--line); border-radius:var(--r-md); font:var(--fs-xs)/var(--lh-body) var(--mono) }
@@ -264,7 +264,7 @@
   .side .list { gap:.125rem }
   /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--bg); overflow-y:auto; overflow-x:hidden }
-  /* the one bordered surface (R2-3): approval card, thinking text, quote, table, rail cards. Layout stays on the user's own class (.ask, .think-b, .mq, .mtable); .inset = a panel set into a card (the browser frame) */
+  /* the one bordered surface (R2-3): approval card, thinking text, quote, table, rail cards. Layout stays on the user's own class (.ask, .think-b, .md-quote, .mtable); .inset = a panel set into a card (the browser frame) */
   .panel { min-width:0; overflow:hidden; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg) }
   .inset { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)) }
   .rail section.panel { transition:border-color var(--d-hover) var(--eo) }
@@ -292,23 +292,23 @@
   .term { height:clamp(10rem,24dvh,18rem) }
   .files { padding:0 var(--s-1) var(--s-1) }
   .frow { position:relative; display:flex; align-items:center; gap:var(--s-2); border-radius:var(--r-md) }
-  .frow > :is(.n-add, .n-del):last-child { margin-right:var(--s-2) }  /* Run tab rows have no action after the counts */
+  .frow > :is(.diff-add, .diff-del):last-child { margin-right:var(--s-2) }  /* Run tab rows have no action after the counts */
   .is-open > .frow .chev { --r:180deg }
   .file-n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .file-d { color:var(--t-3); font-size:var(--fs-xs) }  /* the folder after the name, like a changes list */
-  .fset { min-width:0; margin:var(--s-6) 0 0; padding:0; border:0 }
-  .fset legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-b); color:var(--t-hi) }
-  .fset-b { padding:var(--s-2) var(--s-4) }  /* a Settings section is a .panel card under its 16/600 title (R-D16); rows sit 16 in */
-  .fset-b > .muted + textarea { margin-top:var(--s-2) }
+  .set-sec { min-width:0; margin:var(--s-6) 0 0; padding:0; border:0 }
+  .set-sec legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-b); color:var(--t-hi) }
+  .set-sec-body { padding:var(--s-2) var(--s-4) }  /* a Settings section is a .panel card under its 16/600 title (R-D16); rows sit 16 in */
+  .set-sec-body > .muted + textarea { margin-top:var(--s-2) }
   /* the one bordered list row (R2-3): a --line2 hairline above, at least 60 tall with 10 of room. A Settings row, a model row (.item.mrow), a tuning note, a trusted command; the tuning table's cells share the hairline */
   .item, .ttab :is(th, td) { border-top:1px solid var(--line2) }
   .item { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); min-height:3.75rem; padding:var(--pad-row) 0 }
   .item > code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-xs); color:var(--t-2) }
-  .fset-b > :is(.item, .grid2):first-child { border-top:0 }
-  :is(.item, .nf) .muted { font-size:var(--fs-sm) }
-  :is(.item, .nf) b { font-size:var(--fs-sm); font-weight:var(--fw-m) }
-  .ctl { display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-2); max-width:50% }
-  .ctl input[type=number] { width:110px; flex:none }
+  .set-sec-body > :is(.item, .grid2):first-child { border-top:0 }
+  :is(.item, .num-field) .muted { font-size:var(--fs-sm) }
+  :is(.item, .num-field) b { font-size:var(--fs-sm); font-weight:var(--fw-m) }
+  .row-control { display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-2); max-width:50% }
+  .row-control input[type=number] { width:110px; flex:none }
   .tone-bad:empty { display:none }
   :is(b, .tone-bad) + .btn[data-s=s], .tone-bad .btn[data-s=s] { margin:calc(var(--s-1) * -1) 0 calc(var(--s-1) * -1) var(--s-1) }  /* S in a title or error line: the 28px box overhangs the line instead of growing it */
   .shot-btn { display:block; width:100%; padding:0; border-radius:0 }
@@ -327,50 +327,50 @@
   .list { display:flex; flex-direction:column }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--s-3) var(--s-5); padding:var(--s-3) 0; border-top:1px solid var(--line2) }
   @media (max-width:40rem) { .grid2 { grid-template-columns:1fr } }
-  .nf { display:flex; flex-direction:column; gap:var(--s-1); min-width:0 }
-  .nf input { flex:none; width:100%; max-width:10rem }
-  .ctl [role=status] { max-width:100%; font-size:var(--fs-xs); text-align:right; overflow-wrap:anywhere }
+  .num-field { display:flex; flex-direction:column; gap:var(--s-1); min-width:0 }
+  .num-field input { flex:none; width:100%; max-width:10rem }
+  .row-control [role=status] { max-width:100%; font-size:var(--fs-xs); text-align:right; overflow-wrap:anywhere }
   /* settings page: the left nav and the page, in the chat column; at <=40em the nav is a select */
   /* the nav starts at the page margin, right next to the app sidebar; the page (.spane-in, 44rem) is centered in the space beside it */
   .spage .top { flex-wrap:nowrap }
   .sbody { flex:1; min-height:0; display:flex; padding-left:var(--pad) }
   .scol { flex:none; width:12.5rem; display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-4) var(--pad-row) var(--s-4) 0; border-right:1px solid var(--line2); overflow-y:auto }
-  .snav, .sres { position:relative; display:flex; flex-direction:column; gap:.125rem }
+  .snav, .find-results { position:relative; display:flex; flex-direction:column; gap:.125rem }
   .snav-sel { display:none }
   /* Search settings: a field (M 32) with a leading icon; its results are Nav rows with the page name under the title */
   .sfind { position:relative; display:flex; align-items:center }
   .sfind .ic-s { position:absolute; left:var(--pad-row); color:var(--t-3); pointer-events:none }
   .sfind input { padding-left:var(--s-8); background:var(--sunken); border-color:var(--line2) }
-  .opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:var(--s-1h); white-space:normal }
+  .find-opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:var(--s-1h); white-space:normal }
   .flash { animation:flash var(--d-flash) var(--eo) }
   .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) var(--s-12) }
   .spane-in { max-width:44rem; margin-left:clamp(0px, 100% + var(--pad) - 50vw - 22rem, 100% - 44rem); animation:fade var(--d-open) var(--eo) }  /* centered on the window, not the pane: .spane ends at the window's right edge (no rail in Settings), so its left edge is 100vw minus its width; never left of the nav, never past the right edge. A page change fades the new page in; the nav pill slides */
-  .spane-in > .fset:first-child { margin-top:var(--s-4) }
+  .spane-in > .set-sec:first-child { margin-top:var(--s-4) }
   .spane .tabs { max-width:24rem }
-  .ctl .mono { white-space:nowrap }
+  .row-control .mono { white-space:nowrap }
   .item > :first-child { min-width:0 }
-  .ctl .row { margin-top:0 }
-  .ctl .row input:not([type=checkbox]) { flex:none; width:11rem; max-width:100% }
-  .ctl > input:not([type=checkbox]) { flex:none; width:14rem; max-width:100% }
+  .row-control .row { margin-top:0 }
+  .row-control .row input:not([type=checkbox]) { flex:none; width:11rem; max-width:100% }
+  .row-control > input:not([type=checkbox]) { flex:none; width:14rem; max-width:100% }
   .is-lan { --cols:minmax(0,1fr) 11rem }
   .is-remote { --cols:minmax(0,1fr) 8.5rem 7.5rem 1.75rem }  /* the id gets the room; "Key missing" may wrap in its cell */
   .test-out { padding:var(--s-1) 0 var(--s-2); font-size:var(--fs-xs); text-align:left }
-  .mhdr, .mrow { display:grid; grid-template-columns:var(--cols); align-items:center; gap:var(--s-1h) var(--s-3) }
-  .mhdr { padding:var(--s-1) 0; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
-  .mhdr > :first-child { padding-left:calc(var(--s-4) + var(--s-3)) }
-  .mcell { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-2); min-width:0; font-size:var(--fs-sm) }
-  .mmodel { gap:var(--s-3) }
-  .mmodel > label { flex:1; min-width:0; overflow-wrap:anywhere }
-  .mlab { display:none }
-  .mcell input[type=number] { flex:none; width:8.5rem }
-  .mrow-n { grid-column:1/-1; padding-left:calc(var(--s-4) + var(--s-3)); font-size:var(--fs-xs) }
+  .model-head, .model-row { display:grid; grid-template-columns:var(--cols); align-items:center; gap:var(--s-1h) var(--s-3) }
+  .model-head { padding:var(--s-1) 0; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
+  .model-head > :first-child { padding-left:calc(var(--s-4) + var(--s-3)) }
+  .model-cell { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-2); min-width:0; font-size:var(--fs-sm) }
+  .model-id { gap:var(--s-3) }
+  .model-id > label { flex:1; min-width:0; overflow-wrap:anywhere }
+  .model-lab { display:none }
+  .model-cell input[type=number] { flex:none; width:8.5rem }
+  .model-row-note { grid-column:1/-1; padding-left:calc(var(--s-4) + var(--s-3)); font-size:var(--fs-xs) }
   @media (max-width:40em) {
-    .mhdr { display:none }
-    .mrow { grid-template-columns:minmax(0,1fr) auto }  /* the model and its remove button on the first line, the other cells below */
-    .mrow > * { grid-column:1/-1 }
-    .mrow > .mmodel { grid-column:1 } .mrow > .mact { grid-column:2; grid-row:1 }
-    .mcell.is-empty { display:none }
-    .mlab { display:inline; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
+    .model-head { display:none }
+    .model-row { grid-template-columns:minmax(0,1fr) auto }  /* the model and its remove button on the first line, the other cells below */
+    .model-row > * { grid-column:1/-1 }
+    .model-row > .model-id { grid-column:1 } .model-row > .model-act { grid-column:2; grid-row:1 }
+    .model-cell.is-empty { display:none }
+    .model-lab { display:inline; font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
   }
   .addm { display:flex; flex-wrap:wrap; gap:var(--s-2); margin-top:var(--s-3) }
   .addm input:not([type=number]) { flex:1 1 12rem }
@@ -413,8 +413,8 @@
     .scol { width:auto; padding:var(--s-3) var(--pad) 0; border-right:0; overflow:visible }
     .snav { display:none }
     .snav-sel { display:block; max-width:none }
-    .item:not(.mrow) { flex-direction:column; align-items:stretch }
-    .ctl { max-width:none; align-items:flex-start }
+    .item:not(.model-row) { flex-direction:column; align-items:stretch }
+    .row-control { max-width:none; align-items:flex-start }
     /* the sidebar is a left drawer: it slides in on --d-open and out on --d-close (display flips at the end of the slide); the scrim fades with it */
     .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:1rem 0 2rem -1rem var(--shadow); translate:0; transition:translate var(--d-open) var(--eo), display var(--d-open) allow-discrete }
     .side.is-closed { display:none; translate:-100%; transition:translate var(--d-close) var(--eo), display var(--d-close) allow-discrete }
@@ -430,8 +430,8 @@
   .tab { position:relative; flex:1; justify-content:center; min-height:var(--h-m); font-size:var(--fs-xs); padding:0 var(--s-2); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - .25rem)); background:none; color:var(--t-3); transition:color var(--d-hover) var(--eo) }
   .tab[aria-selected=true], .snav [aria-current=page] { color:var(--t-hi) }
   .rail-panel:not([hidden]) { display:flex; flex-direction:column; gap:var(--s-3) }
-  .ctx.is-warn .ml { color:var(--warn-t) }  /* nearing auto-compact: the percentage warns, the series stay neutral + sand + rose */
-  .ctx.is-bad .ml { color:var(--bad-t) }
+  .ctx.is-warn .push-end { color:var(--warn-t) }  /* nearing auto-compact: the percentage warns, the series stay neutral + sand + rose */
+  .ctx.is-bad .push-end { color:var(--bad-t) }
   .meter { display:flex; height:.5rem; margin:var(--s-1) var(--s-3) var(--s-2); overflow:hidden; border-radius:var(--r-pill); background:var(--sunken); border:1px solid var(--line3) }
   .meter i { display:block; height:100%; background:var(--t-2); box-shadow:inset -1px 0 var(--surface) }
   /* the one key-value row (R2-3): label (+ a leading swatch) left, value right in mono; the legend's li are .kv too */
@@ -439,7 +439,7 @@
   .kv b { margin-left:auto; font:var(--fw-r) var(--fs-xs) var(--mono); color:var(--t) }
   .kv i { flex:none; width:.625rem; height:.625rem; border-radius:var(--r-xs); background:var(--t-2) }
   .legend { list-style:none; margin:0; padding:0 }
-  .rp-list { list-style:none; margin:0; padding:0 var(--s-3) var(--s-3); display:grid; gap:var(--s-1h); font:var(--fs-xs)/1.4 var(--mono); overflow-wrap:anywhere }
+  .rail-list { list-style:none; margin:0; padding:0 var(--s-3) var(--s-3); display:grid; gap:var(--s-1h); font:var(--fs-xs)/1.4 var(--mono); overflow-wrap:anywhere }
 }
 @layer surfaces {
   /* status text colors, the only two (R2-3; in this layer so it beats .menu-t and the other text rules): amber for a warning or a wait, red for an error, green for a finished choice (the pill); --ok also keeps its own rules. tone-bad also keeps a provider message's newlines and wraps long URLs */
@@ -518,7 +518,7 @@
   @media (hover: hover) { .ri:not(span, :disabled):hover, .chat:hover > .chat-pick { background:var(--hover); color:var(--t-hi) } }
   .ri.danger:is(:hover, :focus-visible):not(:disabled) { color:var(--bad-t) }
   /* selected (R-D11), one rule: a current page or chat (aria-current), a search result or composer-list option (aria-selected), an open picker or diff row (aria-expanded) = --accent-s fill + a 2px --accent bar, 6px in from the top and bottom, + --t-hi. The Settings nav (.snav) is the sliding pill instead. Disclosure heads (thread steps, project groups) use aria-expanded too, so only these names qualify */
-  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .pk[aria-expanded=true], .frow:has([aria-expanded=true])) { background:linear-gradient(var(--accent), var(--accent)) left center / 2px calc(100% - 2 * var(--s-1h)) no-repeat, var(--accent-s); color:var(--t-hi) }
+  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:linear-gradient(var(--accent), var(--accent)) left center / 2px calc(100% - 2 * var(--s-1h)) no-repeat, var(--accent-s); color:var(--t-hi) }
   .frow:has([aria-expanded=true]) .file { color:var(--t-hi) }
   @media (hover: hover) { .nav-search:hover input::placeholder { color:var(--t-hi) } }
   @media (hover: hover) { .pg-h:hover .pg-t { background:var(--hover); color:var(--t-hi) } }
@@ -526,7 +526,7 @@
   @media (hover: hover) { .label:hover { color:var(--t-2) } }
   /* touch (T5): every hit area is 44. Controls grow their real height (rows, buttons, tabs, fields; R-D10); the switch keeps its 36x20 look and gets a 44 hit area from ::before */
   @media (pointer: coarse) {
-    :is(.ri, .btn, .pk, .tab, .label, .sw-l, input:not([type=checkbox], [type=radio]), select) { min-height:2.75rem }
+    :is(.ri, .btn, .picker, .tab, .label, .sw-l, input:not([type=checkbox], [type=radio]), select) { min-height:2.75rem }
     .iconbtn { width:2.75rem; height:2.75rem }
     .sw::before { content:''; position:absolute; left:50%; top:50%; translate:-50% -50%; width:2.75rem; height:2.75rem }
   }

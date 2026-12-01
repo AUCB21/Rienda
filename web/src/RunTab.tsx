@@ -21,7 +21,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
   const SERIES: Record<string, string> = { "Tool results": "var(--sand)", Agent: "var(--rose)" }, tone = (k: string, i: number) => SERIES[k] ? { background: SERIES[k] } : { background: "var(--t-2)", opacity: 1 - i * .15 };  // neutral steps, sand for tool results and rose for the agent: never the accent
   return <>
     {b && <section className={"panel ctx" + level}>
-      <div className="hbar"><Bolt />Context<span className="ml">{est}{Math.round(100 * frac)}%</span></div>
+      <div className="hbar"><Bolt />Context<span className="push-end">{est}{Math.round(100 * frac)}%</span></div>
       <div className="meter" role="meter" aria-label="Context used before auto-compact" aria-valuemin={0} aria-valuemax={b.limit} aria-valuenow={b.n}>
         {Object.entries(b.parts).map(([k, v], i) => <i key={k} style={{ width: `${100 * v / b.limit}%`, ...tone(k, i) }} />)}
       </div>
@@ -30,7 +30,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
     </section>}
     {!!hosts.size && <section className="panel">
       <div className="hbar"><Globe />Sources</div>
-      <ul className="rp-list" onClick={openLink}>
+      <ul className="rail-list" onClick={openLink}>
         {[...hosts].map(([h, u]) => <li key={h}><a className="mlink" href={u} target="_blank" rel="noopener noreferrer">{h}</a></li>)}
       </ul>
     </section>}
@@ -41,7 +41,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
         return <div key={p} className="frow">
           {r ? <button className="ri mono file" title={p} onClick={() => onFile(...r)}><File /><span className="file-n">{base(p)}</span></button>
             : <span className="ri mono file" title={p}><File /><span className="file-n">{base(p)}</span></span>}
-          {f.gone ? <span className="n-del">deleted</span> : <DiffNums adds={f.adds} dels={f.dels} />}
+          {f.gone ? <span className="diff-del">deleted</span> : <DiffNums adds={f.adds} dels={f.dels} />}
         </div>;
       })}</div>
     </section>}

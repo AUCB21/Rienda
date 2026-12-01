@@ -6,21 +6,21 @@
   .main { position:relative; flex:1 1 0; min-width:0; display:flex; flex-direction:column; margin:var(--s-2) 0; overflow:hidden; border:1px solid var(--edge); border-radius:var(--r-lg); background:var(--stage); box-shadow:0 1px 2px var(--shadow) }
   .top { position:relative; display:flex; align-items:center; gap:var(--s-3); flex-wrap:wrap; padding:var(--s-3) var(--pad); border-bottom:1px solid var(--edge) }
   .top-t { flex:1 1 16rem; min-width:0 }
-  .ttl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .page-title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .sub { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .mode .ic-s { flex:none }
   .mode-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .mode-err { flex:0 1 auto; min-width:0; max-width:24rem; font-size:var(--fs-xs); overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
   .msgs { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:var(--s-8) var(--pad) var(--s-6) }
   .thread { width:var(--col); margin-inline:auto; display:flex; flex-direction:column; gap:var(--s-6); min-width:0; container-type:inline-size }
-  .u-wrap { align-self:flex-end; max-width:min(80%,44rem); min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-1h) }
-  .u { font-size:var(--read); background:var(--bubble); border:1px solid var(--edge); padding:var(--s-3) var(--s-4); border-radius:var(--r-lg); color:var(--t-hi); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty; max-width:100% }
-  .q-row { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); color:var(--t-2); font-size:var(--fs-sm); transition:background var(--d-hover) var(--eo) }
-  .u.is-q { color:var(--t-3); border-style:dashed; background:none }
-  .ai { display:flex; flex-direction:column; gap:var(--s-3); min-width:0 }
-  .ai-nar { font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--t-3) }
-  .ai-nar .spin { display:inline-block; vertical-align:-.15em; margin-right:var(--s-2) }
-  .srcs { display:flex; flex-wrap:wrap; gap:var(--s-1) var(--s-3); font:var(--fs-xs) var(--mono); color:var(--t-3) }
+  .user-wrap { align-self:flex-end; max-width:min(80%,44rem); min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-1h) }
+  .user-msg { font-size:var(--read); background:var(--bubble); border:1px solid var(--edge); padding:var(--s-3) var(--s-4); border-radius:var(--r-lg); color:var(--t-hi); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty; max-width:100% }
+  .queue-row { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); color:var(--t-2); font-size:var(--fs-sm); transition:background var(--d-hover) var(--eo) }
+  .user-msg.is-q { color:var(--t-3); border-style:dashed; background:none }
+  .reply { display:flex; flex-direction:column; gap:var(--s-3); min-width:0 }
+  .reply-note { font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--t-3) }
+  .reply-note .spin { display:inline-block; vertical-align:-.15em; margin-right:var(--s-2) }
+  .sources { display:flex; flex-wrap:wrap; gap:var(--s-1) var(--s-3); font:var(--fs-xs) var(--mono); color:var(--t-3) }
   .caret { display:inline-block; width:.4375rem; height:1em; margin-left:.125rem; vertical-align:-.15em; border-radius:2px; background:var(--t-2); animation:blink 1s steps(1) infinite }
   .spin { flex:none; width:1em; height:1em; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin .8s linear infinite }
   /* shared disclosure */
@@ -40,13 +40,13 @@
   .grp-c { min-width:0; overflow:hidden; text-overflow:ellipsis }
   .grp-h, .step > .ri { padding-inline:var(--s-2) }
   .step > .ri > .step-ok { color:var(--ok) }  /* a finished call */
-  .n-add, .n-del { flex:none; font:var(--fs-xs) var(--mono); font-variant-numeric:tabular-nums }
-  .n-add { color:var(--ok) }
-  .n-del { color:var(--bad-t) }
+  .diff-add, .diff-del { flex:none; font:var(--fs-xs) var(--mono); font-variant-numeric:tabular-nums }
+  .diff-add { color:var(--ok) }
+  .diff-del { color:var(--bad-t) }
   .steps { margin:.125rem 0 var(--s-1) var(--s-4); padding-left:var(--s-2); border-left:1px solid var(--line); display:flex; flex-direction:column; gap:.125rem }  /* the guide rule: 16 in, rows 8 from it */
-  .sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }
-  .sig-n { color:var(--t-2) }
-  .sig-p, .sig-a { color:var(--t-3) }
+  .call-sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }
+  .call-name { color:var(--t-2) }
+  .call-punct, .call-args { color:var(--t-3) }
   /* approval card: neutral, the shield is the only warn color */
   .ask-g > .acc { transition:grid-template-rows var(--rel), opacity var(--d-open) var(--eo) }
   .ask-g:not(.is-open) > .acc { opacity:0 }
@@ -58,27 +58,27 @@
   .ask-a .btn:last-child { margin-left:auto }
   .step-b { display:grid; gap:var(--pad-row); padding:var(--s-1) 0 var(--s-2) var(--s-6) }
   /* code view (diffs) */
-  .cv-b { max-height:min(28rem,50dvh); overflow-y:auto; overflow-x:hidden; padding:var(--s-2) 0; font:var(--fs-xs)/var(--lh-read) var(--mono); color:var(--t) }
-  .cl { display:grid; grid-template-columns:3.5rem minmax(0,1fr); border-left:3px solid transparent }
-  .cl-n { padding-right:var(--s-4); text-align:right; color:var(--t-3); user-select:none }
-  .cl-t { min-height:1.65em; padding-right:var(--s-3); white-space:pre-wrap; overflow-wrap:anywhere }
-  .cl.add { background:var(--ok-s); border-left-color:var(--ok) }
-  .cl.del { background:var(--bad-s); border-left-color:var(--bad) }
-  .cl.add .cl-n { color:var(--ok-t) }
-  .cl.del .cl-n { color:var(--bad-t) }
-  .io-l { margin-bottom:var(--s-1h); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
+  .diff-body { max-height:min(28rem,50dvh); overflow-y:auto; overflow-x:hidden; padding:var(--s-2) 0; font:var(--fs-xs)/var(--lh-read) var(--mono); color:var(--t) }
+  .diff-line { display:grid; grid-template-columns:3.5rem minmax(0,1fr); border-left:3px solid transparent }
+  .diff-num { padding-right:var(--s-4); text-align:right; color:var(--t-3); user-select:none }
+  .diff-text { min-height:1.65em; padding-right:var(--s-3); white-space:pre-wrap; overflow-wrap:anywhere }
+  .diff-line.add { background:var(--ok-s); border-left-color:var(--ok) }
+  .diff-line.del { background:var(--bad-s); border-left-color:var(--bad) }
+  .diff-line.add .diff-num { color:var(--ok-t) }
+  .diff-line.del .diff-num { color:var(--bad-t) }
+  .io-label { margin-bottom:var(--s-1h); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3) }
   /* markdown */
   .md { min-width:0; color:var(--t); font-size:var(--read); line-height:var(--lh-read); overflow-wrap:anywhere; text-wrap:pretty }
   .md b { color:var(--t-hi) }
-  .mh { margin:var(--s-6) 0 var(--pad-row); color:var(--t-hi); font-size:var(--fs-md); font-weight:var(--fw-b); line-height:var(--lh-row) }
+  .md-heading { margin:var(--s-6) 0 var(--pad-row); color:var(--t-hi); font-size:var(--fs-md); font-weight:var(--fw-b); line-height:var(--lh-row) }
   h2.mh { font-size:var(--fs-title) }
-  .mh:first-child { margin-top:0 }  /* 20 / 16 over a 14px body: h1 and h2 are 20, h3+ are 16 and told from prose by size and weight */
+  .md-heading:first-child { margin-top:0 }  /* 20 / 16 over a 14px body: h1 and h2 are 20, h3+ are 16 and told from prose by size and weight */
   .md code { font:var(--fs-xs) var(--mono); color:var(--t); background:var(--raised); padding:.1em .4em; border-radius:var(--r-sm) }
   .md em { color:var(--t-hi); font-style:italic }
   .md hr { border:0; border-top:1px solid var(--line); margin:var(--s-5) 0 }
-  .md .mq { margin:var(--s-3) 0; padding:var(--s-3) var(--s-4); color:var(--t-2) }
-  .ai .md { max-width:72ch }  /* prose measure; the Md text is bare nodes, so the cap sits on the box and the wide blocks step back out to the column (cqw = .thread) */
-  .ai .md :is(.code, .mtable-wrap) { width:100cqw }
+  .md .md-quote { margin:var(--s-3) 0; padding:var(--s-3) var(--s-4); color:var(--t-2) }
+  .reply .md { max-width:72ch }  /* prose measure; the Md text is bare nodes, so the cap sits on the box and the wide blocks step back out to the column (cqw = .thread) */
+  .reply .md :is(.code, .mtable-wrap) { width:100cqw }
   .md .mtable-wrap { overflow-x:auto }
   .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; font-size:var(--fs-sm); margin:var(--s-3) 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
   .md .mtable th { background:var(--surface); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
@@ -89,18 +89,18 @@
   .md .code pre { margin:0; padding:var(--s-3); white-space:pre-wrap; overflow-wrap:anywhere }
   .md pre code { background:none; padding:0; font-size:inherit; color:inherit }
   .code .hbar .copy { position:static; padding:0; min-height:0 }
-  .acts { display:flex; gap:.125rem; opacity:0; transition:opacity var(--d-hover) var(--eo) }
-  .ai:focus-within .acts, .acts:focus-within { opacity:1 }
+  .reply-actions { display:flex; gap:.125rem; opacity:0; transition:opacity var(--d-hover) var(--eo) }
+  .reply:focus-within .reply-actions, .reply-actions:focus-within { opacity:1 }
   .copied { color:var(--ok) }
-  .acts .is-on { color:var(--t-hi) }
-  .acts:has(.is-on) { opacity:1 }
+  .reply-actions .is-on { color:var(--t-hi) }
+  .reply-actions:has(.is-on) { opacity:1 }
   .top-more { anchor-name:--more }
   .top-t .chat-rename { width:100%; height:1.5em; margin:0; font:var(--fw-b) var(--fs-title) var(--sans) }  /* the title as an input keeps the title's size and line, so the header does not jump */
-  .err-l { display:flex; align-items:center; gap:var(--s-2); font-size:var(--fs-sm); color:var(--t-2) }  /* error / stopped: cause + fix + Retry */
-  .err-l>.ic-s { flex:none }
-  .err-l>span { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere }
-  .err-l b { font-weight:var(--fw-m) }
-  .q-row span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .err-line { display:flex; align-items:center; gap:var(--s-2); font-size:var(--fs-sm); color:var(--t-2) }  /* error / stopped: cause + fix + Retry */
+  .err-line>.ic-s { flex:none }
+  .err-line>span { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere }
+  .err-line b { font-weight:var(--fw-m) }
+  .queue-row span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   /* the new-chat landing */
   .welcome { display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--s-3); padding:clamp(var(--s-12),14dvh,9rem) 0 var(--s-6) }
   .welcome h2 { margin:var(--s-1h) 0 0; font-size:var(--fs-title); font-weight:var(--fw-m) }
@@ -120,7 +120,7 @@
   .attach { position:relative }
   .attach:focus-within { outline:2px solid var(--ring); outline-offset:2px }  /* the file input is hidden: the label wears the ring */
   .proj-chip { anchor-name:--proj; min-width:0; max-width:min(28rem,100%); font:var(--fs-xs) var(--mono); white-space:nowrap }
-  .proj-chip .pc-n { min-width:0; overflow:hidden; text-overflow:ellipsis }  /* the name only; the full path is the tooltip and the aria-label */
+  .proj-chip .proj-chip-name { min-width:0; overflow:hidden; text-overflow:ellipsis }  /* the name only; the full path is the tooltip and the aria-label */
   .proj-chip .ic-s { flex:none; color:var(--t-3) }
   .nomodel { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); animation:pop var(--d-enter) var(--eo) both }
   .mode { margin-left:auto; max-width:100%; anchor-name:--mode }  /* the model picker, pushed right of the bar so Run / Stop ends it */
@@ -137,7 +137,7 @@
   .appr-c { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--t-2) }
   .is-deny .appr-c { text-decoration:line-through }
   .md-live>div { display:contents }  /* streamed answer: markdown renders live; the caret follows the last line */
-  .grp>.acc .ai { padding:var(--s-1) 0 var(--s-1) var(--s-4) }  /* folded step ladder: its list sits indented under the header */
+  .grp>.acc .reply { padding:var(--s-1) 0 var(--s-1) var(--s-4) }  /* folded step ladder: its list sits indented under the header */
   .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }  /* the call and its folder, next to "Allow this?" */
 }
 @layer surfaces {
@@ -151,9 +151,9 @@
   .pop-d { min-width:0; flex:1 1 0; margin-left:auto; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 }
 @layer state {
-  @media (hover: hover) { .q-row:hover { background:var(--hover) } }
+  @media (hover: hover) { .queue-row:hover { background:var(--hover) } }
   @media (hover: hover) { .md .mtable tbody tr:hover { background:var(--surface) } }
-  @media (hover: hover) { .ai:hover .acts { opacity:1 } }
-  @media (hover: none) { .acts { opacity:1 } }
+  @media (hover: hover) { .reply:hover .reply-actions { opacity:1 } }
+  @media (hover: none) { .reply-actions { opacity:1 } }
   @media (hover: hover) { .box:hover { border-color:var(--t-3) } }
 }

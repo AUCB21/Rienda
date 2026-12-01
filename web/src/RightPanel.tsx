@@ -49,7 +49,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
 
       <div {...panel("Machine")}>
       {local && <section className="panel">
-        <div className="hbar"><Bolt />GPU{g.util != null && <span className="ml">{g.util}%</span>}</div>
+        <div className="hbar"><Bolt />GPU{g.util != null && <span className="push-end">{g.util}%</span>}</div>
         {g.error && <p className="muted tone-bad" role="status">{g.error}</p>}
         {g.vram_total != null && <>
           <div className="kv"><span>VRAM</span><b>{gb(g.vram_used!)} / {gb(g.vram_total)} GB</b></div>
@@ -61,7 +61,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
 
       {local && <section className="panel">
         <div className="hbar"><Terminal />Model terminal
-          <span className="live ml"><span className={termDot}><span className="dot" /></span>{termState}</span>
+          <span className="live push-end"><span className={termDot}><span className="dot" /></span>{termState}</span>
           <IconButton label="Clear terminal" onClick={() => term.current!.innerHTML = ""}><Trash className="ic-s" /></IconButton>
         </div>
         <pre className="code io inset term" ref={term} />
@@ -69,7 +69,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
 
       <section className="panel">
         <div className="hbar"><Globe />Search engine
-          <span className="live ml"><span className={sx.busy ? "is-loading" : sx.up ? "is-running" : ""}><span className="dot" /></span>{sx.busy ? (sx.up ? "stopping" : "starting") : sx.up ? "up" : "stopped"}</span>
+          <span className="live push-end"><span className={sx.busy ? "is-loading" : sx.up ? "is-running" : ""}><span className="dot" /></span>{sx.busy ? (sx.up ? "stopping" : "starting") : sx.up ? "up" : "stopped"}</span>
           <LaunchBtn label={sx.up ? "Stop search engine" : "Start search engine"} stop={sx.up} busy={sx.busy} onClick={() => launch.searx(!sx.up)} />
         </div>
         <p className={"muted" + (launch.errKey.startsWith("sx:") && launch.err ? " tone-bad" : "")} role="status">{launch.errKey.startsWith("sx:") && launch.err ? launch.err : sx.up ? "SearXNG answers web_search on this PC." : "SearXNG is stopped: web_search finds nothing until it starts."}</p>
@@ -77,7 +77,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
 
       <section className="panel">
         <div className="hbar"><Globe />Browser
-          {!!s.shot && <span className="live ml"><span className="is-running"><span className="dot" /></span>Playwright</span>}
+          {!!s.shot && <span className="live push-end"><span className="is-running"><span className="dot" /></span>Playwright</span>}
         </div>
         {s.shot ? <div className="panel inset bframe">
           <div className="urlbar"><Lock /><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a></div>
