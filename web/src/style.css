@@ -22,7 +22,7 @@
           --line:rgba(236,238,242,.10); --line2:rgba(236,238,242,.07); --line3:rgba(236,238,242,.045); --line-ui:#55555C; --edge:rgba(236,238,242,.12); --edge-hi:rgba(236,238,242,.22);
           --ink:#DCDCE0; --t-hi:#ECECEF; --t-2:#B4B4BB; --t-3:#8B8B93;
           --link:#4DB6D6; --link-hi:#A9E4F7;
-          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#4DB6D6; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.16); --bubble:var(--bg); --stage:var(--surface);
+          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#4DB6D6; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.16); --ring:var(--accent); --bubble:var(--bg); --stage:var(--surface);
           --ok:#5DB87E; --warn:#D9A441; --bad:#E06666; --sand:#D5BE4D; --rose:#D54D7B;
           --ok-t:#8ED3A6; --warn-t:#EAC27A; --bad-t:#F29C9C; --ok-s:rgba(93,184,126,.14); --bad-s:rgba(224,102,102,.15);
           --code-bg:#1E1E1E; --code-fg:#D4D4D4;  /* code blocks read as code, not UI: VS Code Dark+ / Light+ */
@@ -56,7 +56,7 @@
           --line:rgba(11,11,12,.11); --line2:rgba(11,11,12,.075); --line3:rgba(11,11,12,.05); --line-ui:#8A9099; --edge:rgba(11,11,12,.12); --edge-hi:rgba(11,11,12,.24);
           --ink:#1C1D20; --t-hi:#0B0B0C; --t-2:#3D3F45; --t-3:#5F636B;
           --link:#156A89; --link-hi:#104E6F;
-          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#156A89; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.22); --bubble:var(--bg); --stage:var(--raised);
+          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#156A89; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.22); --ring:var(--accent-2); --bubble:var(--bg); --stage:var(--raised);
           --ok:#2E8A57; --warn:#B07410; --bad:#C83E3E; --sand:#A08A1F; --rose:#A01F4A;
           --ok-t:#1F6B41; --warn-t:#85560B; --bad-t:#A12F2F; --ok-s:rgba(46,138,87,.12); --bad-s:rgba(200,62,62,.10);
           --code-bg:#FFFFFF; --code-fg:#000000;
@@ -81,13 +81,11 @@
   /* prose links are underlined; buttons and rows made from an <a> are not */
   a:where(:not(.btn, .nav-i)) { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; border-radius:var(--r-xs); transition:color var(--d-hover) var(--eo), text-decoration-thickness var(--d-hover) var(--eo) }
   code, kbd { font-family:var(--mono) }
-  :focus-visible { outline:2px solid var(--accent-t); outline-offset:2px }
+  :focus-visible { outline:2px solid var(--ring); outline-offset:2px }  /* the one focus ring: buttons, rows, fields and links alike */
   [tabindex="-1"]:focus { outline:0 }  /* a heading the app focuses on a route change is not a control */
-  /* focus: one colour, 2px, three named patterns. ring (above) sits outside, +2. ring-in sits inside where a parent clips (sidebar, Settings column, rail, shot button, search field).
-     Fields ring on their own edge (-1). ring-fill (state layer) is for menu and listbox items, where focus looks like hover */
-  :where(.side, .scol, .rail) :focus-visible, .nav-search:focus-within, .shot-btn:focus-visible, .tune:focus-visible { outline:2px solid var(--accent-t); outline-offset:-2px }
-  .chat:has(.chat-pick:focus-visible) { outline:2px solid var(--accent-t); outline-offset:-2px } .chat .chat-pick:focus-visible { outline:0 }  /* ring-in on the whole row: the title starts at the button's own edge, so a ring there cuts the first letter */
-  :is(input, select, textarea):focus-visible { outline-offset:-1px }
+  /* inside a clipping scroller the ring moves in; the state layer has the menu and listbox fill */
+  :where(.side, .scol, .rail, .msgs) :focus-visible { outline-offset:-2px }
+  .chat:has(.chat-pick:focus-visible) { outline:2px solid var(--ring); outline-offset:-2px } .chat .chat-pick:focus-visible { outline:0 }  /* ring-in on the whole row: the title starts at the button's own edge, so a ring there cuts the first letter */
   ::-webkit-scrollbar { width:.625rem; height:.625rem }
   ::-webkit-scrollbar-thumb { background:var(--edge-hi); border-radius:var(--r-pill); border:3px solid transparent; background-clip:padding-box }
   ::-webkit-scrollbar-thumb:hover { background-color:var(--t-3) }
@@ -198,7 +196,7 @@
   .nav-new { color:var(--t-hi) }
   .nav-l { flex:none }
   .nav-search { cursor:text }
-  .nav-search input { flex:1; min-width:0; height:var(--h-m); padding:0; border:0; outline:0; background:none; color:var(--t); font-size:var(--fs-sm); caret-color:var(--t-hi) }
+  .nav-search input { flex:1; min-width:0; height:var(--h-m); padding:0; border:0; background:none; color:var(--t); font-size:var(--fs-sm); caret-color:var(--t-hi) }
   .nav-search input::placeholder { color:var(--t-2) }
   .nav-search input::-webkit-search-cancel-button { display:none }
   .empty kbd { font:var(--fs-xs) var(--mono); color:var(--t-2) }  /* key hints: plain mono, no cap */
@@ -494,7 +492,7 @@
 }
 @layer state {
   .is-resizing, .is-resizing * { cursor:col-resize; user-select:none }  /* the state layer outranks every component cursor, so no !important */
-  :is([role=menu], [role=listbox]) :focus-visible { outline:0; background:var(--fill-3); color:var(--t-hi) }  /* ring-fill */
+  :is([role=menu], [role=listbox]) :focus-visible { outline:0; background:var(--hover); color:var(--t-hi) }  /* menu and listbox items show focus as the hover fill */
   @media (hover: hover) { a:where(:not(.btn, .nav-i)):hover { color:var(--link-hi); text-decoration-thickness:2px } }
   @media (hover: hover) { :where(button:not(.btn):hover:not(:disabled)) { color:var(--t-hi) } }
   /* Button states: text = the --hover wash, pressed --press; primary brightens; danger deepens to 28%; armed (the confirm is pending) is red */
@@ -526,7 +524,7 @@
   @media (hover: hover) { .opt:hover { color:var(--t-hi) } }
   @media (hover:hover){.resizer:hover::after{background:var(--line-ui)}}
   .resizer.is-drag::after{background:var(--t-3);transition-delay:0s}
-  .resizer:focus-visible::after{background:var(--accent-t)}  /* after hover and drag: the ring wins */
+  .resizer:focus-visible::after{background:var(--ring)}  /* after hover and drag: the ring wins */
   @media (pointer:coarse){.resizer{width:1.5rem;margin-right:calc(var(--s-6) * -1)}}  /* hit area only; the line stays 2px */
   @media (prefers-reduced-motion:reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important }
