@@ -311,6 +311,7 @@
   /* the one bordered list row (R2-3): a --line2 hairline above, at least 60 tall with 10 of room. A Settings row, a model row (.item.model-row), a tuning note, a trusted command; the tuning table's cells share the hairline */
   .item, .ttab :is(th, td) { border-top:1px solid var(--line2) }
   .item { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); min-height:3.75rem; padding:var(--pad-row) 0 }
+  .item b > a:not(:hover, :focus-visible) { color:inherit; text-decoration-color:transparent }  /* a row title that links (Runs) reads as a title: the accent and underline come on hover/focus, so a list of them isn't a wall of accent */
   .item > code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-xs); color:var(--t-2) }
   .set-sec-body > :is(.item, .grid2):first-child { border-top:0 }
   :is(.item, .num-field) .muted { font-size:var(--fs-sm); overflow-wrap:anywhere }  /* a long path in a description breaks instead of running off the card */
