@@ -2,8 +2,9 @@
 @layer reset, tokens, base, components, surfaces, state;
 @layer components {
   /* ---------- main ---------- */
-  .main { position:relative; flex:1 1 0; min-width:0; display:flex; flex-direction:column; background:var(--bg) }
-  .top { position:relative; display:flex; align-items:center; gap:var(--s-3); flex-wrap:wrap; padding:var(--s-3) var(--pad); border-bottom:1px solid var(--line2) }
+  /* the stage: the sidebar and rail sit on --bg, the chat (and Settings) is a card between them */
+  .main { position:relative; flex:1 1 0; min-width:0; display:flex; flex-direction:column; margin:var(--s-2) 0; overflow:hidden; border:1px solid var(--edge); border-radius:var(--r-lg); background:var(--stage); box-shadow:0 1px 2px var(--shadow) }
+  .top { position:relative; display:flex; align-items:center; gap:var(--s-3); flex-wrap:wrap; padding:var(--s-3) var(--pad); border-bottom:1px solid var(--edge) }
   .top-t { flex:1 1 16rem; min-width:0 }
   .ttl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .sub { font-size:var(--fs-xs); color:var(--t-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
@@ -14,7 +15,7 @@
   .msgs { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:var(--s-8) var(--pad) var(--s-6) }
   .thread { width:var(--col); margin-inline:auto; display:flex; flex-direction:column; gap:var(--s-6); min-width:0; container-type:inline-size }
   .u-wrap { align-self:flex-end; max-width:min(80%,44rem); min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-1h) }
-  .u { font-size:var(--read); background:var(--raised); border:1px solid var(--edge); padding:var(--s-3) var(--s-4); border-radius:var(--r-xl) var(--r-xl) var(--r-xs) var(--r-xl); color:var(--t-hi); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty; max-width:100% }
+  .u { font-size:var(--read); background:var(--bubble); border:1px solid var(--edge); padding:var(--s-3) var(--s-4); border-radius:var(--r-lg); color:var(--t-hi); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty; max-width:100% }
   .q-row { display:flex; align-items:center; gap:var(--s-2); min-height:2rem; padding-left:var(--s-2); border-radius:var(--r-sm); color:var(--t-2); font-size:var(--fs-sm); transition:background var(--d-hover) var(--eo) }
   .u.is-q { color:var(--t-3); border-style:dashed; background:none }
   .ai { display:flex; flex-direction:column; gap:var(--s-3); min-width:0 }

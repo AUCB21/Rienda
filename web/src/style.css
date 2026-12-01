@@ -22,7 +22,7 @@
           --line:rgba(236,238,242,.10); --line2:rgba(236,238,242,.07); --line3:rgba(236,238,242,.045); --line-ui:#55555C; --edge:rgba(236,238,242,.12); --edge-hi:rgba(236,238,242,.22);
           --ink:#DCDCE0; --t-hi:#ECECEF; --t-2:#B4B4BB; --t-3:#8B8B93;
           --link:#4DB6D6; --link-hi:#A9E4F7;
-          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#4DB6D6; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.16); --bubble:var(--bg);
+          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#4DB6D6; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.16); --bubble:var(--bg); --stage:var(--surface);
           --ok:#5DB87E; --warn:#D9A441; --bad:#E06666; --sand:#D5BE4D; --rose:#D54D7B;
           --ok-t:#8ED3A6; --warn-t:#EAC27A; --bad-t:#F29C9C; --ok-s:rgba(93,184,126,.14); --bad-s:rgba(224,102,102,.15);
           --code-bg:#1E1E1E; --code-fg:#D4D4D4;  /* code blocks read as code, not UI: VS Code Dark+ / Light+ */
@@ -56,7 +56,7 @@
           --line:rgba(11,11,12,.11); --line2:rgba(11,11,12,.075); --line3:rgba(11,11,12,.05); --line-ui:#8A9099; --edge:rgba(11,11,12,.12); --edge-hi:rgba(11,11,12,.24);
           --ink:#1C1D20; --t-hi:#0B0B0C; --t-2:#3D3F45; --t-3:#5F636B;
           --link:#156A89; --link-hi:#104E6F;
-          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#156A89; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.22); --bubble:var(--bg);
+          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#156A89; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.22); --bubble:var(--bg); --stage:var(--raised);
           --ok:#2E8A57; --warn:#B07410; --bad:#C83E3E; --sand:#A08A1F; --rose:#A01F4A;
           --ok-t:#1F6B41; --warn-t:#85560B; --bad-t:#A12F2F; --ok-s:rgba(46,138,87,.12); --bad-s:rgba(200,62,62,.10);
           --code-bg:#FFFFFF; --code-fg:#000000;
@@ -189,7 +189,7 @@
   .copy { position:absolute; top:var(--s-1h); right:var(--s-1h); font-size:var(--fs-xs); padding:0 var(--pad-row); min-height:1.5rem }
   /* ---------- layout: sidebar | chat (main, styled in chat.css) | rail ---------- */
   .app { display:flex; height:100dvh; overflow:hidden }
-  .side { flex:0 0 auto; width:min(var(--side,clamp(15rem,13vw,19rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.125rem; padding:var(--s-3) var(--pad-row); background:var(--panel); border-right:1px solid var(--line2); overflow:hidden }  /* collapsing runs as a view transition (vt in App.tsx), not a width transition: the chat column isn't re-laid-out every frame */
+  .side { flex:0 0 auto; width:min(var(--side,clamp(15rem,13vw,19rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.125rem; padding:var(--s-3) var(--pad-row); background:var(--bg); overflow:hidden }  /* collapsing runs as a view transition (vt in App.tsx), not a width transition: the chat column isn't re-laid-out every frame */
   .side.collapsed { width:4rem }
   .side.collapsed .hc { display:none }
   .brand { display:flex; align-items:center; gap:var(--s-1h); width:100%; min-height:2.5rem; margin-bottom:var(--s-2); white-space:nowrap }
@@ -265,7 +265,7 @@
   .settings.is-active::before, .chat.is-active::before, .snav [aria-current=page]::before, .sres [aria-selected=true]::before { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; border-radius:1px; background:var(--t-hi) }  /* the current page: fill + a neutral bar; the accent is only Primary, the live LED and the focus ring */
   .side .list { gap:.125rem }
   /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
-  .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--panel); border-left:1px solid var(--line2); overflow-y:auto; overflow-x:hidden }
+  .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--bg); overflow-y:auto; overflow-x:hidden }
   .card { min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; transition:border-color var(--d-hover) var(--eo) }
   .card:not([data-seen]) { animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms) }  /* once per card: RightPanel marks it seen when the rise ends, because [hidden] (display:none) restarts a running-or-finished animation on every tab visit */
   .card-h { display:flex; align-items:center; gap:var(--s-2); min-height:var(--h-m); padding:0 var(--s-3); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); color:var(--t-3) }  /* Row 32 */
@@ -411,6 +411,7 @@
   }
   @media (max-width:40em) {
     .iconbtn { width:2.75rem; height:2.75rem }
+    .main { margin:0; border:0; border-radius:0; box-shadow:none }  /* the phone has no card: the chat fills the screen */
     .top-menu { display:grid }
     .top { flex-wrap:wrap }
     .top-t { flex-basis:6rem }  /* the title shares a row with the menu, ⋯ and activity buttons */

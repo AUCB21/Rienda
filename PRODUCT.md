@@ -251,7 +251,7 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `motion.tsx`, `motion-features.ts`, `main.tsx` | 8, 1, 7 | `motion` timings that mirror the CSS tokens, `TabHl` (the sliding tab pill); the lazy `domMax` feature bundle; `LazyMotion` + `MotionConfig reducedMotion="user"` |
 | `style.css`, `chat.css` | 547, 186 | All styling: tokens, controls, rows, motion, reduced motion (`style.css`); the chat column and composer (`chat.css`) |
 
-Layout (rules in the design system below): sidebar | chat | activity rail, both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
+Layout (rules in the design system below): sidebar | chat card | activity rail (the thread and composer column is `--col`, 56rem), both side panels resizable (sidebar ≥14rem, rail ≥16rem, ≤20vw, widths in
 localStorage). `NARROW` (≤68em): rail becomes a right drawer, sidebar starts collapsed. `PHONE` (≤40em): sidebar becomes a
 left drawer. The JS and CSS breakpoints are kept in sync by hand. The collapsed sidebar shows icons only.
 
@@ -361,7 +361,7 @@ Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set
 | Role | Tokens | Rule |
 |---|---|---|
 | Text, four roles | `--t-hi` (titles, active) · `--t` (body) · `--t-2` (controls at rest, secondary) · `--t-3` (meta, placeholders, icons) | the only text colours; `--t` is `--ink` |
-| Surfaces | `--bg` `--panel` `--surface` `--raised`; `--sunken` for wells (code, tool I/O, terminal) | neutral ink and paper (the light theme's `--panel` is darker than `--bg`: sidebars sit below the canvas); fills `--fill` `--fill-2` `--fill-3` for hover, selected, stronger hover |
+| Surfaces | `--bg` `--panel` `--surface` `--raised`; `--sunken` for wells (code, tool I/O, terminal) | neutral ink and paper. Floating shell: the sidebar and rail sit on `--bg` with no separators, the chat and Settings are a stage card (`.main`: 8px top and bottom margin, 1px `--edge`, `--r-lg`, `0 1px 2px var(--shadow)`, fill `--stage` = `--surface` dark / `--raised` light); the user bubble is `--bubble` (= `--bg`), 1px `--edge`, `--r-lg` all round, no tail; on the phone (≤40em) the stage has no margin, border, radius or shadow; `--panel` is for dialogs; fills `--fill` `--fill-2` `--fill-3` for hover, selected, stronger hover |
 | Borders | `--line` (separators, cards; `--line2` `--line3` fainter) · `--line-ui` (fields, composer; opaque, 3:1) | see-through tints of the lightest ink; Text buttons have none; `--edge` = the Secondary button's border and the switch knob's hairline, `--edge-hi` = card hover |
 | Arctic `--accent` | the Primary fill, the focus ring (`--accent-t`), links, the switch's on track, the text selection (`--accent-s`), the hover and press washes (`--hover` `--press`, being adopted by buttons and rows); the selected row is still neutral (fill + 2px `--t-hi` bar) until the rows phase | never borders, chrome text, spinners, checks, tags, status, data series |
 | Semantic | `--ok` / `--ok-t` start, added lines, success, the live LED (green) · `--bad` / `--bad-t` / `--bad-s` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (amber) · `--sand` / `--rose` series only: the context meter's Tool results and Agent, the rest neutral steps · `--link` / `--link-hi` links, underlined | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
