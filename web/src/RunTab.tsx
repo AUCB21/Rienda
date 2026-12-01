@@ -24,7 +24,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
   if (!b && !tools.length && !urls.length && !queries.length && !files.size && !st) return <p className="vempty">Nothing yet: context use, tools, sources and files show up here once the agent works in this chat.</p>;
   const est = b?.exact === false ? "≈" : "";  // the turn was measured by an estimate (outside Local), whatever the mode is now
   const frac = b ? b.n / b.limit : 0, level = frac >= .9 ? " is-bad" : frac >= .7 ? " is-warn" : "";  // reddens as auto-compact (and a failing run) nears
-  const top = b ? Math.max(...Object.values(b.parts)) : 0, tone = (v: number, i: number) => v === top ? {} : { background: "var(--ink2)", opacity: 1 - i * .15 };  // the biggest part keeps the status color, the rest are grey steps
+  const top = b ? Math.max(...Object.values(b.parts)) : 0, tone = (v: number, i: number) => v === top ? {} : { background: "var(--t-2)", opacity: 1 - i * .15 };  // the biggest part keeps the status color, the rest are grey steps
   const last = done.length ? trace(done[done.length - 1]).filter(isStep).length : 0;
   return <>
     {b && <section className={"card ctx" + level}>

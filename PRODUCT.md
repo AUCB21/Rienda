@@ -321,7 +321,7 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 | Group (a project) | `.pg-h` `.pg-t` | 32; folder, name, count 11 mono, chevron; "+" and chevron on hover/focus, always on touch |
 | Section label | `.label` | 32; 12/500 sans `--t-3` + chevron |
 | Chat | `.chat` | 44; one-line title 13 `--t-2` + "N questions" 12 mono; selected = `--fill-2` + 2px bar; live LED / unread dot in the left gutter; ⋯ on hover |
-| Model (Local) | `.model` | LED + script name 13 mono + Status icon; running = LED amber, title `--ink-hi` (40px: the one row off the 32 grid) |
+| Model (Local) | `.model` | LED + script name 13 mono + Status icon; running = LED amber, title `--t-hi` (40px: the one row off the 32 grid) |
 | Menu item | `.cm-i`, `.pop-i` | 32; label 13 + key hint 11 mono; hover `--fill-3` |
 | Settings row | `.item` (`Row`) | title 13/500 + description 12 `--t-3`; control right; page title 18/600 |
 | Rule (Trust) | `.rule` | 32; prefix 13 mono; Icon danger always visible |
@@ -349,7 +349,7 @@ Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set
 
 | Role | Tokens | Rule |
 |---|---|---|
-| Text, four roles | `--t-hi` (titles, active) · `--t` (body) · `--t-2` (controls at rest, secondary) · `--t-3` (meta, placeholders, icons) | aliases of `--ink-hi` `--ink` `--ink2` `--muted`; `--ink-soft` and `--ink3` remain in a few rules |
+| Text, four roles | `--t-hi` (titles, active) · `--t` (body) · `--t-2` (controls at rest, secondary) · `--t-3` (meta, placeholders, icons) | the only text colours; `--t` is `--ink`, the base the hairline and edge tints are mixed from |
 | Surfaces | `--bg` `--panel` `--surface` `--raised`; `--sunken` for wells (code, tool I/O, terminal) | graphite ramp; fills `--fill` `--fill-2` `--fill-3` for hover, selected, stronger hover |
 | Borders | `--line` (separators, cards; `--line2` `--line3` fainter) · `--line-ui` (fields, composer; opaque, 3:1) | see-through tints of `--ink`; buttons have none; `--edge` `--edge-hi` only for the switch's off track, card hover |
 | Amber `--accent` | the Primary fill, the 2px selection bar, the live LED, the focus ring (`--accent-t`), the New chat + | never hover backgrounds, borders, chrome text, spinners, checks. Also soft tints on chips and the running model row |

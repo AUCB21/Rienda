@@ -3,7 +3,7 @@
 .top { position:relative; display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; padding:.875rem var(--pad); border-bottom:1px solid var(--line2) }
 .top-t { flex:1 1 16rem; min-width:0 }
 .ttl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.sub { font-size:.75rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.sub { font-size:.75rem; color:var(--t-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .mode { flex:0 1 auto; min-width:0; max-width:100%; text-align:left; anchor-name:--mode }
 .mode .ic-s { flex:none }
 .mode-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -15,21 +15,21 @@
 .msgs { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:2rem var(--pad) 1.5rem }
 .thread { width:var(--col); margin-inline:auto; display:flex; flex-direction:column; gap:1.75rem; min-width:0 }
 .u-wrap { align-self:flex-end; max-width:min(80%,44rem); min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:.375rem }
-.u { background:var(--raised); border:1px solid var(--edge); padding:.75rem 1rem; border-radius:var(--r-xl) var(--r-xl) var(--r-xs) var(--r-xl); color:var(--ink-hi); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty; max-width:100% }
+.u { background:var(--raised); border:1px solid var(--edge); padding:.75rem 1rem; border-radius:var(--r-xl) var(--r-xl) var(--r-xs) var(--r-xl); color:var(--t-hi); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty; max-width:100% }
 .q-row { display:flex; align-items:center; gap:.5rem; min-height:2rem; padding-left:.5rem; border-radius:var(--r-sm); color:var(--t-2); font-size:.8125rem; transition:background var(--d-hover) var(--eo) }
 @media (hover: hover) { .q-row:hover { background:var(--fill) } }
-.u.is-q { color:var(--muted); border-style:dashed; background:none }
+.u.is-q { color:var(--t-3); border-style:dashed; background:none }
 .ai { display:flex; flex-direction:column; gap:.75rem; min-width:0 }
-.ai-nar { font-size:.8125rem; line-height:1.5; color:var(--muted) }
+.ai-nar { font-size:.8125rem; line-height:1.5; color:var(--t-3) }
 .ai-nar.is-warn { color:var(--warn-t) }
-.srcs { display:flex; flex-wrap:wrap; gap:.25rem .75rem; font:.75rem var(--mono); color:var(--muted) }
+.srcs { display:flex; flex-wrap:wrap; gap:.25rem .75rem; font:.75rem var(--mono); color:var(--t-3) }
 .caret { display:inline-block; width:.4375rem; height:1em; margin-left:.125rem; vertical-align:-.15em; border-radius:2px; background:var(--t-2); animation:blink 1s steps(1) infinite }
 .spin { flex:none; width:.875rem; height:.875rem; border-radius:50%; border:2px solid var(--line-ui); border-top-color:var(--t-2); animation:spin .8s linear infinite }
 /* shared disclosure */
 .acc { display:grid; grid-template-rows:0fr; transition:grid-template-rows var(--d-open) var(--eo) }
 .is-open>.acc { grid-template-rows:1fr }
 .acc-in { overflow:hidden; min-height:0 }
-.chev { flex:none; width:.875rem; height:.875rem; color:var(--muted); transition:transform var(--d-open) var(--eo) }
+.chev { flex:none; width:.875rem; height:.875rem; color:var(--t-3); transition:transform var(--d-open) var(--eo) }
 .is-open>button>.chev { transform:rotate(180deg) }
 /* thread headers (thinking, tool group, step): Row 32, text only (they carry icons, so no fill), --t-2 -> --t-hi */
 .think-h, .grp-h, .step-h { display:flex; align-items:center; gap:.5rem; min-width:0; min-height:var(--h-m); padding:0 .5rem }
@@ -67,32 +67,32 @@
 .step-b { display:grid; gap:.625rem; padding:.25rem 0 .5rem 1.5rem }
 /* code view (diffs) */
 .cv { border:1px solid var(--line2); border-radius:var(--r-md); overflow:hidden; background:var(--sunken) }
-.cv-h { display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-height:2.25rem; padding:0 .25rem 0 .875rem; border-bottom:1px solid var(--line3); font-size:.75rem; font-weight:500; color:var(--ink) }
+.cv-h { display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-height:2.25rem; padding:0 .25rem 0 .875rem; border-bottom:1px solid var(--line3); font-size:.75rem; font-weight:500; color:var(--t) }
 .cv-h span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.cv-b { max-height:min(28rem,50dvh); overflow-y:auto; overflow-x:hidden; padding:.5rem 0; font:.75rem/1.65 var(--mono); color:var(--ink-soft) }
+.cv-b { max-height:min(28rem,50dvh); overflow-y:auto; overflow-x:hidden; padding:.5rem 0; font:.75rem/1.65 var(--mono); color:var(--t) }
 .cl { display:grid; grid-template-columns:3.5rem minmax(0,1fr); border-left:3px solid transparent }
-.cl-n { padding-right:1rem; text-align:right; color:var(--muted); user-select:none }
+.cl-n { padding-right:1rem; text-align:right; color:var(--t-3); user-select:none }
 .cl-t { min-height:1.65em; padding-right:.875rem; white-space:pre-wrap; overflow-wrap:anywhere }
 .cl.add { background:color-mix(in srgb,var(--ok) 16%,transparent); border-left-color:var(--ok) }
 .cl.del { background:color-mix(in srgb,var(--bad) 13%,transparent); border-left-color:var(--bad) }
 .cl.add .cl-n { color:var(--ok-t) }
 .cl.del .cl-n { color:var(--bad-t) }
-.io-l { margin-bottom:.375rem; font:500 .75rem var(--mono); color:var(--muted) }
-.io-p { margin:0; padding:.625rem .75rem; border-radius:var(--r-md); background:var(--sunken); border:1px solid var(--line3); font:.75rem/1.6 var(--mono); color:var(--ink2); white-space:pre-wrap; overflow-wrap:anywhere; max-height:min(18rem,35dvh); overflow-y:auto }
+.io-l { margin-bottom:.375rem; font:500 .75rem var(--mono); color:var(--t-3) }
+.io-p { margin:0; padding:.625rem .75rem; border-radius:var(--r-md); background:var(--sunken); border:1px solid var(--line3); font:.75rem/1.6 var(--mono); color:var(--t-2); white-space:pre-wrap; overflow-wrap:anywhere; max-height:min(18rem,35dvh); overflow-y:auto }
 /* markdown */
-.md { min-width:0; color:var(--ink-soft); font-size:.9375rem; line-height:1.65; overflow-wrap:anywhere; text-wrap:pretty }
-.md b { color:var(--ink-hi) }
-.mh { margin:1.5rem 0 .625rem; color:var(--ink-hi); font-size:1.0667em; font-weight:600; line-height:1.3 }
+.md { min-width:0; color:var(--t); font-size:.9375rem; line-height:1.65; overflow-wrap:anywhere; text-wrap:pretty }
+.md b { color:var(--t-hi) }
+.mh { margin:1.5rem 0 .625rem; color:var(--t-hi); font-size:1.0667em; font-weight:600; line-height:1.3 }
 h2.mh { font-size:1.4667em }
 h3.mh { font-size:1.2em }
 .mh:first-child { margin-top:0 }  /* 22 / 18 / 16 over 15px body: every level its own size, the deepest still above a bold run-in label; em: they follow .md at >=2000px */
-.md code { font:.86em var(--mono); color:var(--ink-soft); background:var(--raised); padding:.1em .4em; border-radius:var(--r-sm) }
-.md em { color:var(--ink-hi); font-style:italic }
+.md code { font:.86em var(--mono); color:var(--t); background:var(--raised); padding:.1em .4em; border-radius:var(--r-sm) }
+.md em { color:var(--t-hi); font-style:italic }
 .md hr { border:0; border-top:1px solid var(--line); margin:1.25rem 0 }
-.md .mq { margin:.75rem 0; padding:.75rem 1rem; border-radius:var(--r-lg); background:var(--surface); border:1px solid var(--edge); color:var(--ink2) }
+.md .mq { margin:.75rem 0; padding:.75rem 1rem; border-radius:var(--r-lg); background:var(--surface); border:1px solid var(--edge); color:var(--t-2) }
 .md .mtable-wrap { overflow-x:auto }
 .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; font-size:.8125rem; margin:.75rem 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
-.md .mtable th { background:var(--surface); font:500 .75rem var(--mono); color:var(--muted); text-align:left; padding:.5rem .875rem; vertical-align:top }
+.md .mtable th { background:var(--surface); font:500 .75rem var(--mono); color:var(--t-3); text-align:left; padding:.5rem .875rem; vertical-align:top }
 .md .mtable td { padding:.5rem .875rem; vertical-align:top }
 .md .mtable tbody tr td { border-top:1px solid var(--line3) }
 @media (hover: hover) { .md .mtable tbody tr:hover { background:var(--surface) } }
@@ -100,8 +100,8 @@ h3.mh { font-size:1.2em }
 @media (hover: hover) { .mlink:hover { color:var(--link-hi); border-color:currentColor } }
 .mlink code { color:inherit; background:none; padding:0 }  /* a linked file name reads as a link, not a code chip */
 .mcode { margin:.75rem 0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; background:var(--sunken) }
-.mcode-h { display:flex; align-items:center; justify-content:space-between; min-height:2.25rem; padding:0 .25rem 0 .875rem; border-bottom:1px solid var(--line3); font:500 .75rem var(--mono); color:var(--muted) }
-.mcode pre { margin:0; padding:.75rem .875rem; font:.8125rem/1.6 var(--mono); color:var(--ink-soft); white-space:pre-wrap; overflow-wrap:anywhere }
+.mcode-h { display:flex; align-items:center; justify-content:space-between; min-height:2.25rem; padding:0 .25rem 0 .875rem; border-bottom:1px solid var(--line3); font:500 .75rem var(--mono); color:var(--t-3) }
+.mcode pre { margin:0; padding:.75rem .875rem; font:.8125rem/1.6 var(--mono); color:var(--t); white-space:pre-wrap; overflow-wrap:anywhere }
 .mcode pre code { background:none; padding:0; font-size:inherit }
 .mcode-h .copy { position:static; padding:0; min-height:0 }
 .acts { display:flex; gap:.125rem; opacity:0; transition:opacity var(--d-hover) var(--eo) }
@@ -125,7 +125,7 @@ h3.mh { font-size:1.2em }
 .empty { display:flex; flex-direction:column; align-items:center; text-align:center; gap:.875rem; padding:clamp(3rem,14dvh,9rem) 0 1.5rem }
 .empty h2 { margin:.375rem 0 0; font-size:1.625rem; font-weight:500 }
 .empty h2 .ic { width:1.5rem; height:1.5rem; margin-right:.625rem; vertical-align:-.2em; color:var(--t-3) }  /* the app's prompt glyph inline with the text, not boxed above it: on a phone it stays on the first line when the heading wraps */
-.empty p { margin:0; max-width:30rem; color:var(--muted); text-wrap:pretty }
+.empty p { margin:0; max-width:30rem; color:var(--t-3); text-wrap:pretty }
 /* ---------- composer ---------- */
 .composer { position:relative; padding:.625rem var(--pad) 1.25rem }
 .jump { position:absolute; left:50%; bottom:calc(100% + .25rem); z-index:5; display:grid; place-items:center; width:2.25rem; height:2.25rem; padding:0; border-radius:50%; border:1px solid var(--line); background:var(--raised); color:var(--t-2); cursor:pointer; box-shadow:0 .75rem 1.5rem -.5rem var(--shadow); opacity:0; pointer-events:none; transform:translate(-50%,.5rem) scale(.9); transition:opacity var(--d-open) var(--eo),transform var(--d-open) var(--eo),scale var(--rel),color var(--d-hover) var(--eo),background var(--d-hover) var(--eo) }
@@ -133,15 +133,15 @@ h3.mh { font-size:1.2em }
 @media (hover: hover) { .jump.is-shown:hover { background:var(--fill-2); color:var(--t-hi) } }
 .jump.is-shown:active { transform:translate(-50%,0); scale:.97 }
 .jump-dot { position:absolute; top:.125rem; right:.125rem; width:.5rem; height:.5rem; border-radius:50%; background:var(--t-hi); box-shadow:0 0 0 2px var(--raised); animation:pop var(--d-enter) var(--eo) both }
-.status { width:var(--col); margin:0 auto .5rem; display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; font-size:.8125rem; color:var(--ink2); font-variant-numeric:tabular-nums }
+.status { width:var(--col); margin:0 auto .5rem; display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; font-size:.8125rem; color:var(--t-2); font-variant-numeric:tabular-nums }
 .status .spin { width:.75rem; height:.75rem }
 .status.is-warn { color:var(--warn-t) }
-.status .dim { color:var(--muted); font-size:.75rem }
+.status .dim { color:var(--t-3); font-size:.75rem }
 .box { position:relative; width:var(--col); margin-inline:auto; background:var(--surface); border:1px solid var(--line-ui); border-radius:var(--r-xl); transition:border-color var(--d-hover) var(--eo),box-shadow var(--d-hover) var(--eo) }
-@media (hover: hover) { .box:hover { border-color:var(--muted) } }
+@media (hover: hover) { .box:hover { border-color:var(--t-3) } }
 .box:has(textarea:focus) { outline:2px solid var(--accent-t); outline-offset:2px }  /* the standard focus ring */
-.box textarea { display:block; width:100%; min-height:4.25rem; max-height:min(14rem,30dvh); resize:none; background:transparent; border:0; outline:0; color:var(--ink); font:inherit; font-size:.9375rem; line-height:1.5rem; padding:.875rem 1rem .25rem; caret-color:var(--accent-t) }
-.box textarea::placeholder { color:var(--muted) }
+.box textarea { display:block; width:100%; min-height:4.25rem; max-height:min(14rem,30dvh); resize:none; background:transparent; border:0; outline:0; color:var(--t); font:inherit; font-size:.9375rem; line-height:1.5rem; padding:.875rem 1rem .25rem; caret-color:var(--accent-t) }
+.box textarea::placeholder { color:var(--t-3) }
 .bar { display:flex; align-items:center; gap:.375rem; flex-wrap:wrap; padding:.375rem .625rem .625rem }
 .attach { position:relative }
 .attach:focus-within { outline:2px solid var(--accent-t); outline-offset:2px }
@@ -151,7 +151,7 @@ h3.mh { font-size:1.2em }
 .proj-chip .ic-s { flex:none; color:var(--t-3) }
 .menu.proj-menu { position-anchor:--proj; left:anchor(left); bottom:anchor(top); margin-bottom:.375rem; min-width:14rem }  /* top layer, above the chip */
 .nomodel { display:inline-flex; align-items:center; gap:.375rem; font-size:.75rem; color:var(--warn-t); animation:pop var(--d-enter) var(--eo) both }
-.nomodel.is-setup { color:var(--muted) }
+.nomodel.is-setup { color:var(--t-3) }
 .run { margin-left:auto }
 .run .ic-s { transition:translate var(--d-hover) var(--eo) }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { .run:not(.stop):hover:not(:disabled) .ic-s { translate:0 -2px } }
@@ -163,15 +163,15 @@ h3.mh { font-size:1.2em }
 .pop-i .ic-s { color:var(--t-3) }
 .pop-i.is-hl .ic-s { color:var(--t-2) }
 .pop-l { min-width:0; flex:0 1 auto; font-family:var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.pop-d { min-width:0; flex:1 1 0; margin-left:auto; text-align:right; color:var(--muted); font-size:.75rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.pop-d { min-width:0; flex:1 1 0; margin-left:auto; text-align:right; color:var(--t-3); font-size:.75rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 /* drag and drop */
 .drop { position:absolute; inset:.75rem; z-index:20; display:grid; place-items:center; border:2px dashed var(--accent-t); border-radius:var(--r-xl); background:color-mix(in srgb,var(--bg) 84%,transparent); backdrop-filter:blur(.375rem); pointer-events:none; animation:fade var(--d-hover) both }
 .drop-in { display:flex; flex-direction:column; align-items:center; gap:.75rem; text-align:center; animation:pop var(--d-enter) var(--eo) both }
-.drop-ic { display:grid; place-items:center; width:3.5rem; height:3.5rem; border-radius:var(--r-lg); background:var(--raised); border:1px solid var(--line); color:var(--ink2) }
+.drop-ic { display:grid; place-items:center; width:3.5rem; height:3.5rem; border-radius:var(--r-lg); background:var(--raised); border:1px solid var(--line); color:var(--t-2) }
 .drop-ic .ic { width:1.5rem; height:1.5rem }
 .drop b { font-size:1.125rem; font-weight:500 }
-.drop span { color:var(--muted); font-size:.8125rem }
-.appr { display:flex; align-items:center; gap:.5rem; padding:.25rem .875rem; font-size:.75rem; color:var(--muted) }
+.drop span { color:var(--t-3); font-size:.8125rem }
+.appr { display:flex; align-items:center; gap:.5rem; padding:.25rem .875rem; font-size:.75rem; color:var(--t-3) }
 .appr .ic-s { color:var(--ok) }
 .appr.is-deny, .appr.is-deny .ic-s { color:var(--bad-t) }
 .foot-msg { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }  /* long status truncates instead of wrapping Run to a new line */
