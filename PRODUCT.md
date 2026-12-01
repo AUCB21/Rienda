@@ -348,6 +348,10 @@ Fields: inputs and selects are M 32 app-wide (the textarea keeps its own height)
 Mono only for code, paths, counts, IDs and keycaps. Fonts: IBM Plex Sans (variable) and Plex Mono, self-hosted in `web/public/fonts`.
 `text-wrap: balance` on headings, `pretty` on answers. Single-line labels trim to cap height (`text-box`, with `--trim` giving the padding back).
 
+**Palette: not defined yet.** The project has no chosen color palette. The values below are interim, and there are too many
+of them, each set by hand in both themes. The maintainer is choosing the palette. Until then the
+color tokens are not refactored. Fixes that change only which existing token a rule uses still land.
+
 **Color** (all OKLCH; neutrals share hue 267). Light theme redefines every token under `:root[data-theme="light"]`; it follows
 Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set before first paint by `index.html`).
 
@@ -403,6 +407,7 @@ isn't motion). Tooltips use Chromium's interest invokers (`tip()` in `ui.tsx`, o
 - A tooltip, menu or dialog opens above its trigger in the top layer (popover/`<dialog>`), so overflow can't clip it.
 
 **Known gaps**
+- The color palette is not defined (see Palette above): the color tokens wait for it.
 - Menus and dialogs (file Preview, Memory manager, the Remote data-use notice) have not been checked against this catalog.
 - Unspecified surfaces: the sidebar search results list, the phone drawers' edges and scrim, the collapsed sidebar's icon column, the lightbox, the resizer handles.
 - Touch: the `pointer: coarse` 44px hit areas are not built (only the ≤40em icon sizing).
