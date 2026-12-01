@@ -86,7 +86,7 @@ function Think({ it, busy, id }: { it: Item; busy: boolean; id: string }) {
     <button className="ri think-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
       <Lightbulb className="ic-s think-ic" /><span className="think-l">{busy ? "Thinking" : "Thought"}</span><Chevron className="chev" />
     </button>
-    <div className="acc"><div className="acc-in" inert={!open}><div ref={body} className="think-b" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.text}{busy && <span className="caret" aria-hidden />}</div></div></div>
+    <div className="acc"><div className="acc-in" inert={!open}><div ref={body} className="panel think-b" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.text}{busy && <span className="caret" aria-hidden />}</div></div></div>
   </div>;
 }
 
@@ -99,7 +99,7 @@ function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }
   const short = (l: string) => l.replace(/ in [A-Za-z]:\/\S*$/, " here").replace(/ in every project$/, " everywhere");
   // three controls: the first option (once) is Primary, "deny" is Text danger, every other option (the "always" scopes) goes under "Always allow"
   const [[once, onceLabel], ...more] = Object.entries(it.options!), always = more.filter(([v]) => v !== "deny");
-  return <div className="ask" role="group" aria-labelledby={id}>
+  return <div className="panel ask" role="group" aria-labelledby={id}>
     {!it.chosen && <span className="sr" role="alert">Approval needed: {it.text.split("\n")[0]}</span>}
     <div className="ask-t"><Shield className="ic-s" /><span id={id}>Allow this?</span><span className="muted ask-w" title={head}>{head}</span></div>
     <pre className="code"><code>{body || head}</code></pre>

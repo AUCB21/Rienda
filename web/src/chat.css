@@ -34,7 +34,7 @@
   .think-h, .grp-h { width:auto; max-width:100% }
   .think-h { align-self:flex-start }
   .think.is-live .think-l { color:var(--t-hi) }
-  .think-b { margin:var(--s-1) 0 var(--s-1) var(--s-6); padding:var(--s-2) var(--s-3); border-radius:var(--r-md); background:var(--surface); border:1px solid var(--line); color:var(--t-2); font-size:var(--fs-sm); line-height:1.25rem; white-space:pre-wrap; overflow-wrap:anywhere; max-height:calc(6lh + 2 * var(--s-2) + 2px); overflow-y:auto }  /* 6 lines, then it scrolls (it follows the stream) */
+  .think-b { margin:var(--s-1) 0 var(--s-1) var(--s-6); padding:var(--s-2) var(--s-3); color:var(--t-2); font-size:var(--fs-sm); line-height:1.25rem; white-space:pre-wrap; overflow-wrap:anywhere; max-height:calc(6lh + 2 * var(--s-2) + 2px); overflow-y:auto }  /* 6 lines, then it scrolls (it follows the stream) */
   /* tool activity */
   .grp { min-width:0 }
   .grp-s { display:flex; gap:var(--s-2); min-width:0; overflow:hidden; white-space:nowrap }
@@ -52,7 +52,7 @@
   .wait-chip { flex:none; display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); color:var(--warn-t) }  /* a warning: dot + text, no pill */
   .wait-chip .dot { background:var(--warn-t); animation:blink 1s steps(1) infinite }
   /* approval card: neutral, the shield is the only warn color */
-  .ask { display:grid; gap:var(--s-3); padding:var(--s-3); border-radius:var(--r-lg); border:1px solid var(--line); background:var(--surface); animation:pop var(--d-enter) var(--eo) both }
+  .ask { display:grid; gap:var(--s-3); padding:var(--s-3); animation:pop var(--d-enter) var(--eo) both }
   .ask-t { display:flex; align-items:center; gap:var(--s-2); min-width:0; font-weight:var(--fw-m); font-size:var(--fs-sm); color:var(--t-hi) }
   .ask-t .ic-s { flex:none; color:var(--warn-t) }
   .ask-a { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-1) }
@@ -79,11 +79,11 @@
   .md code { font:var(--fs-xs) var(--mono); color:var(--t); background:var(--raised); padding:.1em .4em; border-radius:var(--r-sm) }
   .md em { color:var(--t-hi); font-style:italic }
   .md hr { border:0; border-top:1px solid var(--line); margin:var(--s-5) 0 }
-  .md .mq { margin:var(--s-3) 0; padding:var(--s-3) var(--s-4); border-radius:var(--r-lg); background:var(--surface); border:1px solid var(--edge); color:var(--t-2) }
+  .md .mq { margin:var(--s-3) 0; padding:var(--s-3) var(--s-4); color:var(--t-2) }
   .ai .md { max-width:72ch }  /* prose measure; the Md text is bare nodes, so the cap sits on the box and the wide blocks step back out to the column (cqw = .thread) */
   .ai .md :is(.mcode, .mtable-wrap) { width:100cqw }
   .md .mtable-wrap { overflow-x:auto }
-  .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; font-size:var(--fs-sm); margin:var(--s-3) 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
+  .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; font-size:var(--fs-sm); margin:var(--s-3) 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
   .md .mtable th { background:var(--surface); font:var(--fw-m) var(--fs-xs) var(--mono); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable td { padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable tbody tr td { border-top:1px solid var(--line3) }

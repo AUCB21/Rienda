@@ -337,7 +337,7 @@ Selected (R-D11), one rule: a row with `aria-current` (the open chat, the Settin
 | KV (Run tab) | `.kv` | key 12 `--t-3`, value 12 mono `--t` |
 | File | `.file` `.frow` | 32; icon + name 12 mono + dir 12 mono + `+N −M` (a zero side isn't shown); open diff = 2px bar |
 | Thread header (thinking, tool group, step) | `.grp-h` and kin | 32; icon + label 14 + mono signature + `+N −M` + chevron; "N tool calls" takes the row's colour (`--t-2`, `--t-hi` on hover), not link blue |
-| Rail card | `.card` + `.hbar` | `--surface`, `--line` border (hover `--edge-hi`); head 32 in 12/500 sans `--t-3` |
+| Panel | `.panel` (+ `.hbar`) | the one bordered surface: `--surface`, `--line` border, `--r-lg`. Rail cards (hover `--edge-hi`; head 32 in 12/500 sans `--t-3`), the approval card (`.ask`), thinking text (`.think-b`), answer quotes and tables (`.mq`, `.mtable`); `.inset` sets one into a card (the browser frame). Layout stays on the second class |
 | Header bar | `.hbar` (`.lg`, `.mono`) | the one head: 32 (`.lg` 44, the dialog head), padding 12 (the dialog's left 20), 12/500 sans `--t-3`, icons `--t-2`; the trailing icon button sits 4px from the edge. `.mono` = a path or a code language, 12 mono `--t-2`, with the hairline below it. Used by rail cards, diff and code views (with a Copy button) and dialogs |
 
 **Type.** Four sizes by role, all tokens (`--fs-xs/sm/md/title`; no 11, 13, 15, 18 or 22; `--read` is the message size, 14); weights 400/500/600 (`--fw-r/m/b`); line heights `--lh-ctl` 1, `--lh-row` 1.3, `--lh-body` 1.5, `--lh-read` 1.7.

@@ -42,13 +42,13 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
   const state = s.health.split(" ")[0];
   const [termState, termDot] = state === "ready" ? ["serving", "is-running"] : state === "loading" ? ["loading", "is-loading"] : ["idle", ""];
   return (
-    <aside id="rail" aria-label="Activity" className={"rail" + (open ? " is-open" : "")} tabIndex={-1} onAnimationEnd={e => e.target instanceof HTMLElement && e.target.matches(".card") && (e.target.dataset.seen = "")}>
+    <aside id="rail" aria-label="Activity" className={"rail" + (open ? " is-open" : "")} tabIndex={-1} onAnimationEnd={e => e.target instanceof HTMLElement && e.target.matches("section.panel") && (e.target.dataset.seen = "")}>
       <Tabs id="rail" label="Activity" items={TABS.map(t => [t, t] as const)} value={tab} onChange={pick} />
 
       <div {...panel("Run")}><RunTab s={s} pairs={pairs} live={live} onFile={onFile} /></div>
 
       <div {...panel("Machine")}>
-      {local && <section className="card">
+      {local && <section className="panel">
         <div className="hbar"><Bolt />GPU{g.util != null && <span className="ml">{g.util}%</span>}</div>
         {g.error && <p className="rp-note rp-bad" role="status">{g.error}</p>}
         {g.vram_total != null && <>
@@ -59,7 +59,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
         </>}
       </section>}
 
-      {local && <section className="card">
+      {local && <section className="panel">
         <div className="hbar"><Terminal />Model terminal
           <span className="live ml"><span className={termDot}><span className="dot" /></span>{termState}</span>
           <IconButton label="Clear terminal" onClick={() => term.current!.innerHTML = ""}><Trash className="ic-s" /></IconButton>
@@ -67,7 +67,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
         <pre className="term" ref={term} />
       </section>}
 
-      <section className="card">
+      <section className="panel">
         <div className="hbar"><Globe />Search engine
           <span className="live ml"><span className={sx.busy ? "is-loading" : sx.up ? "is-running" : ""}><span className="dot" /></span>{sx.busy ? (sx.up ? "stopping" : "starting") : sx.up ? "up" : "stopped"}</span>
           <LaunchBtn label={sx.up ? "Stop search engine" : "Start search engine"} stop={sx.up} busy={sx.busy} onClick={() => launch.searx(!sx.up)} />
@@ -75,11 +75,11 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
         <p className={"rp-note" + (launch.errKey.startsWith("sx:") && launch.err ? " rp-bad" : "")} role="status">{launch.errKey.startsWith("sx:") && launch.err ? launch.err : sx.up ? "SearXNG answers web_search on this PC." : "SearXNG is stopped: web_search finds nothing until it starts."}</p>
       </section>
 
-      <section className="card">
+      <section className="panel">
         <div className="hbar"><Globe />Browser
           {!!s.shot && <span className="live ml"><span className="is-running"><span className="dot" /></span>Playwright</span>}
         </div>
-        {s.shot ? <div className="bframe">
+        {s.shot ? <div className="panel inset bframe">
           <div className="urlbar"><Lock /><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a></div>
           <button type="button" className="shot-btn" aria-label="Enlarge agent browser" onClick={() => setZoom(true)}><img className="shot" src={shot} alt="" /></button>
         </div> : <div className="bempty">
@@ -88,7 +88,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
         {!s.shot && s.url && <p className="vempty mono" style={{ overflowWrap: "anywhere" }}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a></p>}
       </section>
 
-      {s.servers.length > 0 && <section className="card">
+      {s.servers.length > 0 && <section className="panel">
         <div className="hbar"><Bolt />Servers</div>
         <div className="files">
           {s.servers.map(v => (
@@ -103,7 +103,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
       </div>
 
       <div {...panel("Files")}>
-      <section className="card">
+      <section className="panel">
         <div className="hbar"><File />Recent files</div>
         <div className="files">
           {files.slice(0, 10).map(f => {

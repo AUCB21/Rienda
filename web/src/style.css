@@ -249,8 +249,11 @@
   .side .list { gap:.125rem }
   /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--bg); overflow-y:auto; overflow-x:hidden }
-  .card { min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; transition:border-color var(--d-hover) var(--eo) }
-  .card:not([data-seen]) { animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms) }  /* once per card: RightPanel marks it seen when the rise ends, because [hidden] (display:none) restarts a running-or-finished animation on every tab visit */
+  /* the one bordered surface (R2-3): approval card, thinking text, quote, table, rail cards. Layout stays on the user's own class (.ask, .think-b, .mq, .mtable); .inset = a panel set into a card (the browser frame) */
+  .panel { min-width:0; overflow:hidden; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg) }
+  .inset { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); background:var(--bg) }
+  .rail section.panel { transition:border-color var(--d-hover) var(--eo) }
+  .rail section.panel:not([data-seen]) { animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * 40ms) }  /* once per card: RightPanel marks it seen when the rise ends, because [hidden] (display:none) restarts a running-or-finished animation on every tab visit */
   /* the one header bar (R-D15): 32; .lg = the dialog head, 44; .mono = a path or a language label. Cards, code views and dialogs hairline it below; its trailing icon button sits 4px from the edge */
   .hbar { flex:none; display:flex; align-items:center; gap:var(--s-2); min-height:var(--h-m); margin:0; padding:0 var(--s-3); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); color:var(--t-3) }
   .hbar.mono { justify-content:space-between; font-family:var(--mono); color:var(--t-2) }
@@ -265,7 +268,7 @@
   .ring { flex:none; width:2.5rem; height:2.5rem; border-radius:var(--r-lg); border:1px dashed var(--line-ui); display:grid; place-items:center; color:var(--t-3) }
   .bempty b { display:block; font-size:var(--fs-sm); font-weight:var(--fw-m); color:var(--t) }
   .bempty span { font-size:var(--fs-xs); color:var(--t-3) }
-  .bframe { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - .6875rem)); border:1px solid var(--edge); overflow:hidden; background:var(--bg); animation:pop var(--d-enter) var(--eo) both }
+  .bframe { animation:pop var(--d-enter) var(--eo) both }
   .urlbar { display:flex; align-items:center; gap:var(--s-2); min-width:0; padding:var(--s-2) var(--pad-row); border-bottom:1px solid var(--line2); font:var(--fs-xs) var(--mono); color:var(--t-2) }
   .urlbar .ic { color:var(--ok) }
   .urlbar a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--link-hi) }
@@ -512,7 +515,7 @@
   @media (pointer: coarse) { .ri { min-height:2.75rem } }
   @media (hover: none) { .chat-more { opacity:1 } .chat-title, .chat-meta { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) } }  /* touch has no hover */
   @media (hover: hover) { .model:hover { background:var(--hover) } }
-  @media (hover: hover) { .card:hover { border-color:var(--edge-hi) } }
+  @media (hover: hover) { .rail section.panel:hover { border-color:var(--edge-hi) } }
   @media (hover: hover) { .rule:hover { background:var(--hover) } }
   @media (hover: hover) { .sw:hover:not(:disabled) { background:color-mix(in srgb,var(--off),var(--t-hi) 16%) } .sw[aria-checked=true]:hover:not(:disabled) { background:color-mix(in srgb,var(--on),var(--t-hi) 14%) } }
   @media (hover:hover){.resizer:hover::after{background:var(--line-ui)}}
