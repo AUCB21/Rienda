@@ -33,7 +33,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
         {Object.values(b.parts).map((v, i) => <i key={i} style={{ width: `${100 * v / b.limit}%`, ...tone(v, i) }} />)}
       </div>
       <ul className="legend">{Object.entries(b.parts).map(([k, v], i) => v > 0 && <li key={k}><i style={tone(v, i)} />{k}<b>{v.toLocaleString()}</b></li>)}</ul>
-      <p className="rp-note">{est}{b.n.toLocaleString()} /{b.limit.toLocaleString()} tokens · auto-compacts at 100%</p>
+      <p className="rp-note">{est}{b.n.toLocaleString()} / {b.limit.toLocaleString()} tokens · auto-compacts at 100%</p>
     </section>}
     {!!tools.length && <section className="card">
       <div className="card-h"><Terminal />Tools used</div>
@@ -53,7 +53,7 @@ export default function RunTab({ s, pairs, live, onFile }: { s: Status; pairs: P
         return <div key={p} className="frow">
           {r ? <button className="file" title={p} onClick={() => onFile(...r)}><File /><span className="file-n">{base(p)}</span></button>
             : <span className="file" title={p}><File /><span className="file-n">{base(p)}</span></span>}
-          {f.gone ? <span className="n-del">deleted</span> : <><span className="n-add">+{f.adds}</span><span className="n-del">-{f.dels}</span></>}
+          {f.gone ? <span className="n-del">deleted</span> : <>{!!f.adds && <span className="n-add">+{f.adds}</span>}{!!f.dels && <span className="n-del">-{f.dels}</span>}</>}
         </div>;
       })}</div>
     </section>}

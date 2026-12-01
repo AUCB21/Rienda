@@ -94,7 +94,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
           {s.servers.map(v => (
             <div key={v.id} className={"model" + (v.running ? " is-running" : "")} title={`${v.cwd} · ${v.running ? "running" : "exited"}`}>
               <span className="dot" aria-hidden="true" />
-              <span className="model-name">{v.command}<span className="muted" style={{ display: "block" }}>{base(v.cwd)} ·{v.running ? "running" : "exited"}</span></span>
+              <span className="model-name">{v.command}<span className="muted" style={{ display: "block" }}>{base(v.cwd)} · {v.running ? "running" : "exited"}</span></span>
               <button className="btn-s stop" onClick={async () => { await post("/api/server/stop", { id: v.id }); refresh(); }}>Stop</button>
             </div>
           ))}
@@ -113,7 +113,7 @@ export default function RightPanel({ open, idle, s, files, pairs, live, onFile, 
                 <button className="file" title={f.name} onClick={() => onFile(f.name, f.url)}><File /><span className="file-n">{base(f.name)}{f.name.includes("/") && <span className="file-d"> {f.name.slice(0, f.name.lastIndexOf("/"))}</span>}</span></button>
                 <IconButton label={`Open ${f.name} with the default app`} className="iconbtn-s" onClick={() => openOS(f.url)}><OpenOut className="ic-s" /></IconButton>
                 {f.diff != null && <>
-                  <span className="n-add">+{f.adds}</span><span className="n-del">-{f.dels}</span>
+                  {!!f.adds && <span className="n-add">+{f.adds}</span>}{!!f.dels && <span className="n-del">-{f.dels}</span>}
                   <IconButton label={`Show changes in ${f.name}`} className="iconbtn-s" aria-expanded={o} onClick={() => setShown(o ? undefined : f.path)}><Chevron className="chev" /></IconButton>
                 </>}
               </div>
