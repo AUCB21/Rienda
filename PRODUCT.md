@@ -284,15 +284,14 @@ section is the public record of the system and is checked against `style.css`, `
 
 **Sizes.** Control heights `--h-s` 28 (S) and `--h-m` 32 (M); row heights 32 (one-line rows, sidebar chats too; 44 under `pointer: coarse`).
 
-| Radius | Value (× `--sq`) | Used by |
+| Radius | Value (px) | Used by |
 |---|---|---|
-| `--r-xs` `--r-sm` | 4, 6 | marks and legend swatches; kbd, inline code, tooltips, S controls |
-| `--r-md` | 8 | M controls and rows: buttons, inputs, nav, chat rows |
-| `--r-lg` `--r-xl` | 12, 16 | menus, cards, dialogs, code blocks, tabs bar; composer, drop zone, user bubble |
+| `--r-xs` `--r-sm` | 3, 4.5 | marks and legend swatches; kbd, inline code, tooltips, S controls |
+| `--r-md` | 6 | M controls and rows: buttons, inputs, nav, chat rows |
+| `--r-lg` `--r-xl` | 9, 12 | menus, cards, dialogs, code blocks, tabs bar; composer, drop zone, user bubble |
 | `--r-pill` | 999 | chips, switches, meters (circles stay 50%) |
 
-`--sq` is 1, and 1.4 where `corner-shape: squircle` exists (Chromium), so every box gets squircle corners and keeps its visual
-size; circles and pills stay round. Nested corners are concentric: inner = `max(var(--r-xs), outer - inset)`.
+`--sq` is .75 (the base radii 4, 6, 8, 12 and 16 are multiplied by it): plain round corners, no squircles; circles and pills stay round. Nested corners are concentric: inner = `max(var(--r-xs), outer - inset)`.
 Touch: at ≤40em every `.iconbtn` (S included) grows to 44px. The 44px hit areas under `pointer: coarse` are built for chat rows only; the other controls are **not built**.
 
 **Controls** (shared state rules: **disabled** = opacity .45 and `cursor:not-allowed`, Primary instead turns neutral

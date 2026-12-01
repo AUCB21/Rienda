@@ -34,13 +34,11 @@
           --spring:linear(0, .076 5%, .244 10%, .438 15%, .619 20%, .769 25%, .88 30%, 1.004 40%, 1.037 50%, 1.032 60%, 1.018 70%, 1.006 80%, 1);  /* spring k300 d25 (Animate UI default): a ~4% overshoot, designed for --d-spring (.5s). Only the switch knob for now; collapse, press release and the sliding highlight take it in later phases */
           --rel:var(--d-press) ease-out;  /* a pressable's scale timing: 100ms in and out, no spring */
           --h-s:28px; --h-m:32px; --t:var(--ink);  /* control heights; the four text roles are --t-hi, --t (= --ink, the base of the hairlines), --t-2, --t-3 */
-          --sq:1; --r-xs:calc(4px * var(--sq)); --r-sm:calc(6px * var(--sq)); --r-md:calc(8px * var(--sq)); --r-lg:calc(12px * var(--sq)); --r-xl:calc(16px * var(--sq)); --r-pill:999px;  /* radius scale; --sq grows the radii where squircle corners exist (below) */
+          --sq:.75; --r-xs:calc(4px * var(--sq)); --r-sm:calc(6px * var(--sq)); --r-md:calc(8px * var(--sq)); --r-lg:calc(12px * var(--sq)); --r-xl:calc(16px * var(--sq)); --r-pill:999px;  /* radius scale: controls 6, cards 9, composer 12 */
           /* spacing: every padding, margin, gap and inset is one of these. Off the scale on purpose, raw: 1px (.0625rem), 2px (.125rem: list gaps, the chat-more, jump-dot and switch-knob nudges), 3px (.1875rem: the tab rail inset, the switch check), the centring offsets (.chat-more margin-top, .unread-dot margin-top) and the pointer halo (.glow). Roundings made on adoption: 5 to 4, 14 to 12, 15 to 16, 28 to 24 (ties go down) */
         --s-1:.25rem; --s-1h:.375rem; --s-2:.5rem; --pad-row:.625rem; --s-3:.75rem; --s-4:1rem; --s-5:1.25rem; --s-6:1.5rem; --s-8:2rem; --s-12:3rem;  /* 4 6(icon and its label) 8 10(row inset) 12 16 20 24 32 48 */
         --pad:clamp(1rem,3vw,2.5rem); --col:min(100%,56rem);
           --sans:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace; }
-  /* squircle corners (Chromium): every box gets them, radii grow 40% to keep the same visual size; circles and pills stay round (a superellipse pill looks pinched) */
-  @supports (corner-shape: squircle) { :root { --sq:1.4 } }
   /* optical alignment: single-line labels trim to cap height (text-box). --trim is the padding that gives back what the trim removes, so padding-sized elements keep their height; min-height ones need none */
   :root { --trim:0px }
   @supports (text-box: trim-both cap alphabetic) { :root { --trim:calc((1lh - 1cap) / 2) } }
@@ -77,10 +75,6 @@
   @keyframes pulse { 50% { opacity:.35 } }
 }
 @layer base {
-  @supports (corner-shape: squircle) {
-    *, ::before, ::after { corner-shape:squircle }
-    .dot, .chat-pick::before, .unread-dot, .chip, .sw, .sw *, .glow, .meter, .spin, .wait-chip, .jump, .jump-dot, .track, .knob, ::-webkit-scrollbar-thumb { corner-shape:round }
-  }
   body { margin:0; background:var(--bg); color:var(--t); font:var(--fs-sm)/var(--lh-body) var(--sans); -webkit-font-smoothing:antialiased }
   ::selection { background:var(--accent-s) }
   a { color:var(--link) }
