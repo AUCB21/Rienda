@@ -199,7 +199,7 @@
   .brand { display:flex; align-items:center; gap:var(--s-1h); width:100%; min-height:2.5rem; margin-bottom:var(--s-2); white-space:nowrap }
   .brand > .iconbtn { margin-inline:.125rem }
   .side.collapsed .brand { justify-content:center }
-  .mark { flex:none; width:1.875rem; height:1.875rem; border-radius:var(--r-md); background:var(--raised); border:1px solid var(--line); display:grid; place-items:center; color:var(--t-2) }
+  .mark { flex:none; width:1.875rem; height:1.875rem }  /* the app icon (public/icon.png), its own rounded tile */
   .brand-name { flex:1; min-width:0; font-weight:var(--fw-m); font-size:var(--fs-md); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .nav { display:flex; flex-direction:column; gap:.125rem; width:100% }
   /* the one row item (RowItem is a class, not a component: it wraps a button, a link or a div). 32 (44 on a touch screen), 14 sans; .mono = 12 mono data; .danger = red text. The hover wash and selection live in the state layer. Layout bits (a column, a flex share) stay on the container's own class */
