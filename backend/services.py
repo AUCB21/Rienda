@@ -1,8 +1,9 @@
 """External processes: the local SearXNG container, the llama-server model and the embedding server."""
 
-import csv, json, os, re, secrets, shutil, subprocess, threading, time
+import csv, json, os, re, secrets, shutil, socket, subprocess, threading, time
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 import config as C
 import llm
@@ -84,6 +85,15 @@ def searxng_health():
         return "down"
 
 
+def listening():  # Windows takes ~2 s to fail a connect to a closed local port, so the /health GET would wait its whole timeout: a short connect first
+    u = urlsplit(C.LLM_URL)
+    try:
+        socket.create_connection((u.hostname, u.port), timeout=0.3).close()
+        return True
+    except OSError:
+        return False
+
+
 def health():  # Local: state of whatever llama-server listens on C.LLM_URL. LAN: GET {LAN_URL}/models. Remote: no network, ready when the model's provider key is set
     c = C.cfg()
     mode = c["mode"]
@@ -101,6 +111,8 @@ def health():  # Local: state of whatever llama-server listens on C.LLM_URL. LAN
                 return "not set up"
             urlopen(llm.models_request(C.ENV["LAN_URL"], C.ENV.get("LAN_API_KEY")), timeout=2)
         else:
+            if not listening():
+                return "stopped"
             urlopen(C.LLM_URL.removesuffix("/v1") + "/health", timeout=2)
             STARTING[0] = 0.0
         return "ready"
