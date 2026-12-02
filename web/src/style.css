@@ -441,6 +441,8 @@
   :is(.tabs, .snav)[data-pill]::before { transition:translate var(--rel), width var(--rel), height var(--rel) }
   .tabs::before { background:var(--fill-2); border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--s-1))) }
   .snav::before { background:var(--accent-s); border-radius:var(--r-md) }
+  .snav::after { content:''; position:absolute; left:0; top:var(--s-1h); width:2px; height:max(0px, calc(var(--pill-h,0px) - 2 * var(--s-1h))); translate:var(--pill-x,0) var(--pill-y,0); background:var(--accent-t); pointer-events:none }  /* the selected bar of the other rows, carried by the pill: it moves and sizes with it */
+  .snav[data-pill]::after { transition:translate var(--rel), height var(--rel) }
   .tab { position:relative; flex:1; justify-content:center; min-height:var(--h-m); font-size:var(--fs-xs); padding:0 var(--s-2); border:0; border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--s-1))); background:none; color:var(--t-3); transition:color var(--d-hover) var(--eo) }
   .tab[aria-selected=true], .snav [aria-current=page] { color:var(--t-hi) }
   .rail-panel:not([hidden]) { display:flex; flex-direction:column; gap:var(--s-3) }
@@ -532,7 +534,8 @@
   .ri.danger:is(:hover, :focus-visible):not(:disabled) { color:var(--bad-t) }
   :is(.ri:is([aria-current], [aria-selected=true]), .ri:hover) :is(.muted, small) { color:var(--t-2) }  /* the wash under a row lowers --t-3 to 3.5:1 in dark: the hint steps up */
   /* selected (R-D11), one rule: a current page or chat (aria-current), a search result or composer-list option (aria-selected), an open picker or diff row (aria-expanded) = --accent-s fill + a 2px --accent bar, 6px in from the top and bottom, + --t-hi. The Settings nav (.snav) is the sliding pill instead. Disclosure heads (thread steps, project groups) use aria-expanded too, so only these names qualify */
-  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:linear-gradient(var(--accent-t), var(--accent-t)) left center / 2px calc(100% - 2 * var(--s-1h)) no-repeat, var(--accent-s); color:var(--t-hi) }
+  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:var(--accent-s); color:var(--t-hi) }
+  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true]))::after { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; background:var(--accent-t); pointer-events:none }  /* the bar is a pseudo-element, so the row's own background is the tint (text contrast reads against it) */
   .frow:has([aria-expanded=true]) .file { color:var(--t-hi) }
   @media (hover: hover) { .pg-h:hover .pg-t { color:var(--t-hi) } .pg-h:hover .pg-n { text-decoration:underline; text-underline-offset:3px } }  /* a project row hovers as a text link: brighter and underlined, no fill */
   @media (hover: none) { .pg-new, .pg-h > .chev { opacity:1 } }
@@ -571,6 +574,7 @@
     :focus-visible { outline-color:Highlight }
     :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { outline:2px solid Highlight; outline-offset:-2px }
     :is(.tabs, .snav)::before { box-sizing:border-box; border:2px solid Highlight }
+    :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true]))::after, .snav::after { display:none }
     .sw { border:1px solid ButtonText } .sw[aria-checked=true] { background:Highlight } .sw i { background:ButtonText } .sw[aria-checked=true] i { background:HighlightText }
     .meter i { background:ButtonText; border-right:1px solid Canvas }
     .resizer:focus-visible::after, .resizer.is-drag::after { background:Highlight }

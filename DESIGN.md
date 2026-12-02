@@ -416,7 +416,7 @@ Every control is a shared, prop-driven component; a new screen reuses them rathe
 
 ### Rows and selection
 - **Row item** (`.ri`, the base of every list row): 32px (44 on touch), 6px corners, 10px side padding, a 16px `--t-3` icon 6px from a 14/400 `--t-2` label. Hover is the Arctic wash plus `--t-hi`. Chats (28px), project groups (hover as text: brighter label and an underline, no wash), menu items, Settings nav, search results, thread headers and file rows are all this row.
-- **Selected:** one pattern everywhere. An `aria-current` or `aria-selected` row, an open picker, or an open diff row gets the `--accent-s` tint, a 2px left bar in `--accent-t` inset 6px from the top and bottom, and a `--t-hi` label. Disclosure heads are not selections.
+- **Selected:** one pattern everywhere. An `aria-current` or `aria-selected` row, an open picker, or an open diff row gets the `--accent-s` tint, a 2px left bar in `--accent-t` inset 6px from the top and bottom, and a `--t-hi` label. The bar is a pseudo-element, so the row's own background is the tint. Disclosure heads are not selections.
 - **Chat row:** 28px (S; 44 on touch), one line, the title in 14 `--t-2` and a right-aligned state word in 12 `--t-3` (answering, queued, draft, pinned; nothing otherwise). A green LED or an unread dot sits in the left gutter.
 
 ### Cards and panels
@@ -431,7 +431,7 @@ Every control is a shared, prop-driven component; a new screen reuses them rathe
 - **Switch:** 36 by 20, flat. Off is a `--fill-3` track with an inset `--line-ui` ring, on is the Arctic fill; a 16px flat knob with a hairline moves on the spring and stretches to 19px while pressed.
 
 ### Navigation
-- **Tabs:** a `--sunken` track with a single `--fill-2` pill that slides to the selected tab on the spring; 12/500 labels, `--t-3` and `--t-hi` selected; Left and Right move and select. The Settings page nav uses the same sliding pill in `--accent-s`.
+- **Tabs:** a `--sunken` track with a single `--fill-2` pill that slides to the selected tab on the spring; 12/500 labels, `--t-3` and `--t-hi` selected; Left and Right move and select. The Settings page nav uses the same sliding pill in `--accent-s`, carrying the selected 2px `--accent-t` bar with it.
 - **Menus** (`Menu`): a raised, 9px-cornered popover with a 1px `--line`, 4px padding, rows are `.ri`, a 12/500 group label, a 1px separator bleeding to the edge, key hints in 12 mono. It opens below its anchor and flips when there is no room; opacity plus a .97 scale.
 - **Dialog:** one shell with a 44px head (16/600 title, × at the right, hairline below), a body that alone scrolls, and a foot with Text then Primary. Standard is 800 wide, small is 520.
 
