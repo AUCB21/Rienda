@@ -1,4 +1,4 @@
-import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { get, Budget, Kind, Signals, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
@@ -15,7 +15,7 @@ const bound = (w: number, min: number) => Math.max(min, Math.min(w, innerWidth *
 const saved = (k: string, min: number) => { const v = parseFloat(localStorage.getItem(k) ?? ""); return Number.isFinite(v) ? bound(v, min) : null; };
 
 const NARROW = matchMedia("(max-width:68em)"), PHONE = matchMedia("(max-width:40em)");  // keep in sync with style.css
-const useMq = (m: MediaQueryList) => useSyncExternalStore(f => (m.addEventListener("change", f), () => m.removeEventListener("change", f)), () => m.matches);
+const useMq = (m: MediaQueryList) => useSyncExternalStore(useCallback((f: () => void) => (m.addEventListener("change", f), () => m.removeEventListener("change", f)), [m]), () => m.matches);  // a stable subscribe: an inline one re-subscribes on every render
 const pref = (): boolean => JSON.parse(localStorage.getItem("sidebar") ?? "false");  // the wide-screen sidebar choice
 
 // the new status with every part that has the same content swapped for the old object, so memoized children (chat rows, the rail) see an equal prop and skip
@@ -366,20 +366,20 @@ export default function App() {
     ask(task, chat);
   };
   // global shortcuts: Ctrl+K the command palette, / the sidebar search (outside a field), Ctrl+L composer, Esc in the composer stops the run (unless Esc belongs to a popup, menu or dialog)
+  const key = useStable((e: KeyboardEvent) => {  // one listener for good; the handler always sees the latest render
+    const ta = document.querySelector<HTMLElement>(".box textarea");
+    if (e.ctrlKey && e.key === "k") { e.preventDefault(); setPalette(true); }
+    else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as Element).closest("input,textarea,select,[contenteditable],dialog[open]")) {
+      e.preventDefault();
+      if (collapsed) toggle();
+      setTimeout(() => document.querySelector<HTMLElement>(".nav-search input")?.focus());
+    } else if (e.ctrlKey && e.key === "l") { e.preventDefault(); ta?.focus(); }
+    else if (e.key === "Escape" && here && !e.defaultPrevented && document.activeElement === ta && !document.querySelector("dialog[open],.menu:popover-open")) submit();
+  });
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const ta = document.querySelector<HTMLElement>(".box textarea");
-      if (e.ctrlKey && e.key === "k") { e.preventDefault(); setPalette(true); }
-      else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as Element).closest("input,textarea,select,[contenteditable],dialog[open]")) {
-        e.preventDefault();
-        if (collapsed) toggle();
-        setTimeout(() => document.querySelector<HTMLElement>(".nav-search input")?.focus());
-      } else if (e.ctrlKey && e.key === "l") { e.preventDefault(); ta?.focus(); }
-      else if (e.key === "Escape" && here && !e.defaultPrevented && document.activeElement === ta && !document.querySelector("dialog[open],.menu:popover-open")) submit();
-    };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  });
+  }, []);
   const onSubmit = useStable(submit), onUndo = useStable((project: string, ref: string) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message)));
   const enter = () => {  // Enter during this chat's run steers it (lands at its next tool call); otherwise submit (which queues behind another chat's run)
     const text = (drafts[chat] ?? "").trim();

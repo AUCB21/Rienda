@@ -189,7 +189,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
     if (t !== undefined && t !== c.title) patch({ id: c.id, title: t });
   };
   const openMenu = useStable((id: string, x: number, y: number) => setMenu(m => m?.id === id && m.x === x && m.y === y ? null : { id, x, y }));
-  const onOpenRow = useStable(open), onRenameRow = useStable(rename);
+  const onOpenRow = useStable(open), onRenameRow = useStable(rename), closeMenu = useStable(() => setMenu(null));  // closeMenu: a fixed onClose, so the menu's listeners are added once, not on every poll
   const toggleFold = (k: string) => {
     const f = folded.includes(k) ? folded.filter(x => x !== k) : [...folded, k];
     localStorage.setItem("folded", JSON.stringify(f));
@@ -266,7 +266,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
       {newProj && <NewProject root={s.roots.local} onClose={() => setNewProj(false)} onDone={p => { setNewProj(false); onNewIn(p); }} />}
       {menuChat && menu && <ChatMenu key={menu.id} c={menuChat} x={menu.x} y={menu.y} canDelete={!!menuChat.count && menuChat.id !== liveChat}
         canMove={menuChat.id !== liveChat} project={projectOf(menuChat.id)} projects={projs}
-        onClose={() => setMenu(null)} onMeta={b => patch({ id: menuChat.id, ...b })} onRename={() => setRenaming(menuChat.id)}
+        onClose={closeMenu} onMeta={b => patch({ id: menuChat.id, ...b })} onRename={() => setRenaming(menuChat.id)}
         onFork={() => fork(menuChat.id)} onDelete={() => onDelete(menuChat.id)} />}
 
       <div className="side-foot">
