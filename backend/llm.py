@@ -2,10 +2,10 @@
 
 import json, math
 from pathlib import Path
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
-from openai import APIStatusError, AsyncOpenAI
+from openai import APIConnectionError, APIStatusError, AsyncOpenAI
 import config as C
 
 PROVIDERS = {  # provider -> base URL, request format, key name in ENV. url None: read per use (lan: ENV LAN_URL, local: C.LLM_URL); key None: no key
@@ -17,8 +17,19 @@ PROVIDERS = {  # provider -> base URL, request format, key name in ENV. url None
 }
 
 
-class ProviderError(Exception):  # a provider's error answer (400 context length, 429, 5xx...): its own message, nothing added
-    pass
+class ProviderError(Exception):  # a provider's error answer (400 context length, 429, 5xx...): its own message, nothing added; status = its HTTP status, when it had one
+    def __init__(self, msg, status=None):
+        super().__init__(msg)
+        self.status = status
+
+
+KINDS = {429: "quota", 503: "overloaded", 529: "overloaded", 401: "key", 403: "key", 404: "model"}  # HTTP status -> what the page tells the user to do (UNKIND in Chat.tsx and Runs.tsx)
+
+
+def kind(e):  # "" = nothing to add: the page shows the provider's message alone
+    if isinstance(e, ProviderError):
+        return KINDS.get(e.status, "")
+    return "network" if isinstance(e, (APIConnectionError, TimeoutError)) or (isinstance(e, URLError) and not isinstance(e, HTTPError)) else ""
 
 
 def message(body, text):  # the provider's message: a JSON body's error.message, else the response text (the SDK's e.message adds "Error code: N - "). Gemini's body is a list: [{"error": {...}}]
@@ -32,7 +43,7 @@ def verbatim(e):
 
 
 def fail(e):
-    return ProviderError(verbatim(e))
+    return ProviderError(verbatim(e), e.status_code)
 
 
 START_RATIO = 1 / 3.5  # tokens per char before a model's first call has been measured
@@ -93,7 +104,7 @@ def window(provider, model_id):  # a Remote model's context window, fixed by its
             text = x.read().decode(errors="replace")
             try: body = json.loads(text)
             except ValueError: body = None
-            raise ProviderError(message(body, text)) from None  # the provider's answer, as a chat call's error is
+            raise ProviderError(message(body, text), x.code) from None  # the provider's answer, as a chat call's error is
         except OSError:
             raise AssertionError(f"can't reach {provider} to read the context window of {model_id}") from None
         assert type(n) is int and n >= 1, f"{provider} gave no context window for {model_id}"

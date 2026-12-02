@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS turns(
 CREATE INDEX IF NOT EXISTS turns_chat ON turns(chat, ord);
 CREATE TABLE IF NOT EXISTS chat_meta(chat TEXT PRIMARY KEY, data TEXT NOT NULL);  -- JSON: the sidebar's pinned, title, unread, archived, project
 CREATE TABLE IF NOT EXISTS cache(chat TEXT, tool TEXT, key TEXT, result TEXT, created TEXT, PRIMARY KEY(chat, tool, key));
-CREATE TABLE IF NOT EXISTS failed_runs(id INTEGER PRIMARY KEY, chat TEXT NOT NULL, question TEXT, outcome TEXT, detail TEXT, seconds INTEGER, created TEXT);  -- runs that ended in error or Stop: they save no turn, so the ledger reads them here
+CREATE TABLE IF NOT EXISTS failed_runs(id INTEGER PRIMARY KEY, chat TEXT NOT NULL, question TEXT, outcome TEXT, detail TEXT, seconds INTEGER, created TEXT, kind TEXT);  -- runs that ended in error or Stop: they save no turn, so the ledger reads them here
 CREATE VIRTUAL TABLE IF NOT EXISTS turns_fts USING fts5(question, answer, tools, content='turns', content_rowid='id');
 CREATE TRIGGER IF NOT EXISTS turns_ai AFTER INSERT ON turns BEGIN
   INSERT INTO turns_fts(rowid, question, answer, tools) VALUES (new.id, new.question, new.answer, new.tools);
@@ -45,6 +45,8 @@ def db():
         sqlite_vec.load(conn)
         conn.enable_load_extension(False)
         conn.executescript(SCHEMA)
+        if "kind" not in [r[1] for r in conn.execute("PRAGMA table_info(failed_runs)")]:  # a ledger from before kinds
+            conn.execute("ALTER TABLE failed_runs ADD COLUMN kind TEXT")
         with conn:  # purge: cached tool results past cache_days
             conn.execute("DELETE FROM cache WHERE created < ?", (_cutoff(),))
         index_memory(C.memory_notes())
@@ -115,11 +117,11 @@ def add_to_history(chat, question, answer, trace, stats, msgs=None, outcome=None
     return turn
 
 
-def run_failed(chat, question, outcome, detail, seconds):  # a run that ended in "error" or "stopped": no turn is saved, the ledger keeps a row
+def run_failed(chat, question, outcome, detail, seconds, kind=""):  # kind: llm.kind(), what the page tells the user to do about an error  # a run that ended in "error" or "stopped": no turn is saved, the ledger keeps a row
     assert outcome in ("error", "stopped"), outcome
     with db() as c:
-        c.execute("INSERT INTO failed_runs(chat, question, outcome, detail, seconds, created) VALUES (?, ?, ?, ?, ?, ?)",
-                  (chat, question, outcome, detail[:300], seconds, datetime.now(timezone.utc).isoformat(timespec="seconds")))
+        c.execute("INSERT INTO failed_runs(chat, question, outcome, detail, seconds, created, kind) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                  (chat, question, outcome, detail[:300], seconds, datetime.now(timezone.utc).isoformat(timespec="seconds"), kind))
 
 
 def clip(t, n=80):  # a title of at most n characters, ending in … when it was longer
@@ -137,8 +139,8 @@ def runs(limit=300):  # the runs ledger, newest first. Saved turns: outcome done
             "CASE WHEN NOT compacted THEN (SELECT count(*) FROM turns u WHERE u.chat = t.chat AND NOT u.compacted AND u.ord <= t.ord) END, question "
             "FROM turns t WHERE chat != '_memory' AND json_extract(data, '$.stats') != '{}' AND json_extract(data, '$.fork') IS NULL ORDER BY created DESC, id DESC LIMIT ?", (limit,))
     ] + [
-        {"chat": r[0], "created": r[1], "outcome": r[2], "detail": r[3], "model": None, "seconds": r[4], "tokens": None, "est": False, "calls": None, "turn": None, "title": names.get(r[0]) or clip(r[5])}
-        for r in db().execute("SELECT chat, created, outcome, detail, seconds, question FROM failed_runs ORDER BY created DESC, id DESC LIMIT ?", (limit,))
+        {"chat": r[0], "created": r[1], "outcome": r[2], "detail": r[3], "model": None, "seconds": r[4], "tokens": None, "est": False, "calls": None, "turn": None, "title": names.get(r[0]) or clip(r[5]), "kind": r[6] or ""}
+        for r in db().execute("SELECT chat, created, outcome, detail, seconds, question, kind FROM failed_runs ORDER BY created DESC, id DESC LIMIT ?", (limit,))
     ]
     return sorted(out, key=lambda r: r["created"], reverse=True)[:limit]
 

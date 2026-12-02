@@ -461,6 +461,7 @@
   .tone-warn { color:var(--warn-t) }
   .tone-bad { color:var(--bad-t) }
   .tone-bad:not(.pill) { white-space:pre-wrap; overflow-wrap:anywhere }
+  .cause { display:block }  /* the cause-and-action line under an error (Cause.tsx) */
   .clamp2 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }  /* two lines, then cut: a long error row (Runs) gets Show more */
   .menu { position:fixed; inset:auto; margin:0; color:var(--t); z-index:70; min-width:13rem; padding:var(--s-1); background:var(--raised); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 1rem 2rem -.5rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
   .menu:not(:popover-open) { opacity:0; scale:.97 }

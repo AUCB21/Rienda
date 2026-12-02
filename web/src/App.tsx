@@ -1,5 +1,5 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import { get, Budget, Signals, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
+import { get, Budget, Kind, Signals, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
@@ -34,7 +34,7 @@ export default function App() {
   const [live, setLive] = useState<Live | null>(null);  // the answer being streamed, kept when another chat is opened
   const [running, setRunning] = useState(false);
   const [think, setThink] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState(""), [failKind, setFailKind] = useState<Kind>("");  // failKind: the cause line of the "run failed" note
   const [palette, setPalette] = useState(false);  // Ctrl+K
   const [busy, setBusy] = useState<string | null>(null);  // /compact in progress: its status line
   const hash = useHash(), route = settingsRoute(hash), proj = projectRoute(hash), away = onPage(hash);  // #settings/<page> or #project/<name>: the page replaces the chat column
@@ -290,7 +290,7 @@ export default function App() {
         case "budget": bud = e; break;
         case "signals": sig = e; break;
         case "stats": st = ` · ${e.model}${e.prompt_tps != null ? ` · prompt ${e.prompt_tps} t/s` : ""} · gen ${e.gen_tps} t/s`; break;  // no prompt speed outside Local
-        case "error": push({ type: "error", text: e.error }); setMsg(`run failed: ${e.error.split("\n")[0]}. Retry from the thread`); notify("✗ ", "Run failed: " + e.error); break;
+        case "error": push({ type: "error", text: e.error, kind: e.kind }); setFailKind(e.kind ?? ""); setMsg(`run failed: ${e.error.split("\n")[0]}. Retry from the thread`); notify("✗ ", "Run failed: " + e.error); break;
         case "stopped": push({ type: "stopped", text: "" }); setMsg("stopped"); notify("", "Run stopped"); break;
         case "done":  // the saved answer replaces the live one
           if (e.chat === L.current.chat) setPairs(p => [...p, { id: e.turn, question: task, answer: e.answer, rating: 0, trace: e.trace, stats: e.stats }]);
@@ -388,7 +388,7 @@ export default function App() {
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("side", 14, 1)} />}
       {route && <Settings s={s} ml={ml} onSaved={onSaved} refresh={refresh} onTurn={openTurn} onSide={flip} sideOpen={!collapsed} />}
       {proj != null && <Project name={proj} s={s} onNewIn={pick(newChatIn)} onSide={flip} sideOpen={!collapsed} />}
-      <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={away} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
+      <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={away} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} msg={running && !here ? "" : msg} failKind={failKind} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onFile={openFile}
           onClear={clear} busy={busy}

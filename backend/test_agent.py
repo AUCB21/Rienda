@@ -1557,6 +1557,9 @@ out = asyncio.run(run_events())
 assert json.dumps(GEM)[1:-1] in out and "RESOURCE_EXHAUSTED" not in out and KEY not in out and len(FakeOpenAI.reqs) == 1, out  # the inner message in the event; no retry
 er = [r for r in main.api_runs() if r["chat"] == "rl429"]  # a failed run saves no turn: its ledger row is the only trace
 assert [(r["outcome"], r["detail"], r["turn"], r["model"], r["title"]) for r in er] == [("error", GEM, None, None, "q")] and history.turns("rl429") == [] and "rl429" not in [c["id"] for c in history.chats()], er
+assert '"kind": "quota"' in out and er[0]["kind"] == "quota"  # the event and the ledger row carry the kind, taken from the HTTP status
+assert [llm.kind(llm.ProviderError("m", c)) for c in (429, 503, 529, 401, 403, 404, 400, 500, None)] == ["quota", "overloaded", "overloaded", "key", "key", "model", "", "", ""]
+assert [llm.kind(e) for e in (URLError("refused"), TimeoutError(), ValueError("x"), AssertionError("x"))] == ["network", "network", "", ""]  # connection and timeout; anything else says nothing
 async def stop_run():  # Stop: the task is cancelled while run() works
     async def slow(*a, **kw): await asyncio.sleep(60)
     real, main.run = main.run, slow

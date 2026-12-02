@@ -390,8 +390,9 @@ async def api_run(
             if (isinstance(e, URLError) and not isinstance(e, HTTPError)) or "Connection" in type(e).__name__:  # the model server is down or still loading
                 msg += " — can't reach the model server; is it running (and finished loading)?"
             print(f"= ERROR: {msg}", file=sys.stderr)
-            finish(chat, {"type": "error", "error": msg})  # the page hears it first: a failing ledger write must not hold the error back
-            history.run_failed(chat, task, "error", msg, round(time.monotonic() - t0))
+            k = llm.kind(e)
+            finish(chat, {"type": "error", "error": msg, "kind": k})  # the page hears it first: a failing ledger write must not hold the error back
+            history.run_failed(chat, task, "error", msg, round(time.monotonic() - t0), k)
         finally:
             STEER.pop(chat, None)
 

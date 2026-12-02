@@ -1,7 +1,8 @@
 import "./chat.css";
 import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
-import { base, nearStop, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status } from "./api";
+import { Cause } from "./Cause";
+import { base, nearStop, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status } from "./api";
 import { chatRoute, openSettings, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { forcedReason, parseEnding } from "./verified";
@@ -88,7 +89,7 @@ const CMDS: Record<string, string> = { "/compact": "Summarize older turns to fre
 
 type Props = {
   ml?: ModelList; onSaved: () => void; refresh: () => Promise<unknown>; onOpen: (id: string) => void;  // the model list outside Local (the composer's picker switches it); a selection is a settings save
-  s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
+  s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; msg: string; failKind: Kind; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: (text?: string) => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
   onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
@@ -297,7 +298,7 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
     if (it.type === "reasoning") return <Think key={j} id={id + "|" + items.filter(x => x.type === "reasoning").indexOf(it)} it={it} busy={running && !!it.open} />;
     if (grouped(it)) return <Group key={j} items={sec} running={running} link={link} choose={choose} />;
     if (it.type === "content") return <div key={j} className="md md-live"><Md text={it.text} />{running && <span className="caret" aria-hidden />}</div>;
-    if (it.type === "error") return <div key={j} className="err-line" role="alert"><Warn className="ic-s tone-bad" /><span><b className="tone-bad">{it.text}</b> This turn wasn't saved. {fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
+    if (it.type === "error") return <div key={j} className="err-line" role="alert"><Warn className="ic-s tone-bad" /><span><b className="tone-bad">{it.text}</b> This turn wasn't saved. {it.kind ? <Cause kind={it.kind} /> : fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
     if (it.type === "stopped") return <div key={j} className="err-line"><span>Stopped. Retry asks the same question again.</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
     if (it.type === "inject") return <div key={j} className="user-wrap"><div className="user-msg is-q">{it.text}</div></div>;
     const m = undo && /^checkpoint (refs\/agent\/\S+) in (.+?) \(undo:/.exec(it.text);  // a write's checkpoint line gets an Undo, offered only while no run is active
@@ -305,7 +306,7 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
   }
 }
 
-export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, msg, failKind, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
   const link = (l: string) => linkLine(l, s.roots, onFile);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
@@ -480,7 +481,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
           </div>)}
 
           {busy && <div className="reply-note" role="status"><span className="spin" aria-hidden />{busy}</div>}
-          {!running && !live && !busy && msg && !msg.startsWith("done in ") && <div className={"reply-note" + (msg.startsWith("run failed: ") ? " tone-bad" : "")}>{msg}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
+          {!running && !live && !busy && msg && !msg.startsWith("done in ") && <div className={"reply-note" + (msg.startsWith("run failed: ") ? " tone-bad" : "")}>{msg}{msg.startsWith("run failed: ") && <Cause kind={failKind} />}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
         </div>
       </div>
 

@@ -9,7 +9,8 @@ export const post = (url: string, body = {}) =>
 export const pickModel = (id: string) => post("/api/settings", { agent: { model: id } });  // LAN and Remote: the selected model is a setting of the mode
 
 // one step of a run: tool call, thinking, narration/content, approval card, ...
-export type Item = { type: string; text: string; out?: string; open?: boolean; id?: string; options?: Record<string, string>; chosen?: string; step?: number; choice?: string; label?: string; at?: string; draft?: string };  // draft: live text of a write_file/edit_file call still being written
+export type Kind = "" | "quota" | "overloaded" | "key" | "model" | "network";  // what an error asks of the user, from the HTTP status (llm.kind)
+export type Item = { type: string; text: string; kind?: Kind; out?: string; open?: boolean; id?: string; options?: Record<string, string>; chosen?: string; step?: number; choice?: string; label?: string; at?: string; draft?: string };  // draft: live text of a write_file/edit_file call still being written
 // one SSE event of a run: backend/config.py EVENTS lists the same names (emit refuses any other)
 export type Ev =
   | { type: "meta"; model: string; n_ctx: number; steps: number | null }
@@ -24,7 +25,7 @@ export type Ev =
   | { type: "stats"; model: string; prompt_tps: number | null; gen_tps: number }  // prompt_tps: null outside Local
   | ({ type: "budget" } & Budget)
   | ({ type: "signals" } & Signals)
-  | { type: "error"; error: string }
+  | { type: "error"; error: string; kind?: Kind }
   | { type: "done"; turn: number; answer: string; trace: Item[]; chat: string; stats: Stats };
 // the prompt of one step against the auto-compact limit (n_ctx - answer tokens); parts: tokens by source, summing to n
 export type Budget = { n: number; limit: number; n_ctx: number; exact?: boolean; parts: Record<string, number> };  // exact: counted by llama-server; false: an estimate; old saved turns have none (exact)
