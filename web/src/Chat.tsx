@@ -457,6 +457,11 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
           {!pairs.length && !live && <div className="welcome">
             <h2><Terminal className="ic" />What should we work on?</h2>
             <p>Type <kbd>@</kbd> to tag a workspace file, <kbd>/</kbd> for commands, or drop text files anywhere here.</p>
+            <p>{s.health === "ready" ? <>{modeLabel} is ready.</>
+              : s.mode !== "local" && s.health === "not set up" ? <>No model set up. <button type="button" onClick={() => openSettings("model")}>Set one up in Settings</button>.</>
+              : s.mode === "local" && !s.running ? <>{modeLabel}. Start one from the model picker below.</>
+              : s.mode === "lan" && s.health === "stopped" ? <>Can't reach the LAN server.</>
+              : <>{modeLabel}. Model {s.health}.</>}{!project && " Files go to out/, the agent's own folder, until you pick a project from the folder chip."}</p>
           </div>}
 
           {pairs.map((p, i) => <Fragment key={p.id ?? i}>
