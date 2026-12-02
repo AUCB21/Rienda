@@ -75,10 +75,20 @@ const SWAP = `<span class="swap" data-on="false" aria-hidden="true"><span>${COPY
 const codeBlock = (lang: string, code: string) =>
   `<div class="code"><div class="hbar mono"><span>${esc(lang) || "code"}</span><button class="copy iconbtn" aria-label="Copy code" title="Copy code">${SWAP}</button></div><pre><code>${hl(code, lang)}</code></pre></div>`;
 // split with capture groups: every fenced block comes out as a raw (lang, code) pair after its preceding text; text parts are escaped here, code by hl()
+// finished parts (a closed code block, a text part with a part after it) keep their HTML by content: a streaming answer re-renders only its open tail
+const done = new Map<string, string>();
+const keep = (k: string, f: () => string) => {
+  let h = done.get(k);
+  if (h === undefined) { h = f(); done.set(k, h); if (done.size > 300) done.delete(done.keys().next().value!); }
+  return h;
+};
 const md = (s: string) => {
   const parts = s.split(/^```([^\n]*)\n([\s\S]*?)\n?^```[ \t]*\n?/gm);
   let out = "";
-  for (let i = 0; i < parts.length; i += 3) out += text(esc(parts[i])) + (i + 1 < parts.length ? codeBlock(parts[i + 1].trim(), parts[i + 2]) : "");
+  for (let i = 0; i < parts.length; i += 3) {
+    const open = i + 1 >= parts.length;
+    out += open ? text(esc(parts[i])) : keep("t" + parts[i], () => text(esc(parts[i]))) + keep("c" + parts[i + 1] + "\n" + parts[i + 2], () => codeBlock(parts[i + 1].trim(), parts[i + 2]));
+  }
   const d = Math.min(...[...out.matchAll(/<h(\d)/g)].map(m => +m[1])) - 2;  // the text's top heading becomes h2 under the page's h1: an answer starting at ## skips no level (code is escaped, so these are all headings)
   return d > 0 ? out.replace(/<(\/?)h(\d)/g, (_m, c, n) => `<${c}h${n - d}`) : out;
 };
