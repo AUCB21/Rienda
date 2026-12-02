@@ -11,6 +11,7 @@ const inlineNoBr = (s: string) => s
   .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
   .replace(/`([^`]+)`/g, "<code>$1</code>")
   .replace(/\[([^\]\n]{1,200})\]\((https?:[^)\s[]+)\)/g, '<a class="mlink" href="$2" target="_blank">$1</a>')
+  .replace(/(<code>[^\n]*?<\/code>)|\[([^\]\n]{1,200})\]\(([^)\s[<]+)\)/g, (m, code, t, f) => code ? m : `<a class="mlink" data-f="${f}">${t}</a>`)  // [text](file): linkFiles below opens it like an inline-code file, or keeps just the text
   .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="mlink" href="$2" target="_blank">$2</a>')
   .replace(/^(\s*)[-*] /gm, "$1• ")
   // italics: skip code spans and <a> tags whole; body may not cross either; opener must follow a boundary, cannot repeat its delimiter (__init__ stays literal)
@@ -92,8 +93,10 @@ const copyCode = (e: MouseEvent<HTMLElement>) => {
 };
 
 // file: maps an inline-code span (escaped text) to the URL of a file the agent can serve, if it is one; it opens in a new tab
-const linkFiles = (html: string, file: (c: string) => string | undefined) =>
-  html.replace(/<code>([^<\n]+)<\/code>/g, (m, c) => { const u = file(c); return u ? `<a class="mlink" href="${u}" target="_blank" rel="noopener" data-open>${m}</a>` : m; });
+const noFile = () => undefined;
+const linkFiles = (html: string, file: (c: string) => string | undefined) => html
+  .replace(/<code>([^<\n]+)<\/code>/g, (m, c) => { const u = file(c); return u ? `<a class="mlink" href="${u}" target="_blank" rel="noopener" data-open>${m}</a>` : m; })
+  .replace(/<a class="mlink" data-f="([^"]*)">(.*?)<\/a>/g, (_m, f, t) => { const u = file(f); return u ? `<a class="mlink" href="${u}" target="_blank" rel="noopener" data-open>${t}</a>` : t; });
 // file links open with the OS default app, web links in the default browser; a refusal shows in the footer
 export const openLink = (e: MouseEvent<HTMLElement>) => {
   const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-open], a.mlink[href^='http']");
@@ -102,5 +105,5 @@ export const openLink = (e: MouseEvent<HTMLElement>) => {
   const href = a.getAttribute("href")!;
   post("/api/open", { url: href }).catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })));
 };
-export const Md = memo(({ text, file }: { text: string; file?: (c: string) => string | undefined }) =>  // memo: saved answers don't re-parse on every stream event or keystroke
-  <div onClick={openLink} dangerouslySetInnerHTML={{ __html: file ? linkFiles(md(text), file) : md(text) }} />);
+export const Md = memo(({ text, file = noFile }: { text: string; file?: (c: string) => string | undefined }) =>  // memo: saved answers don't re-parse on every stream event or keystroke
+  <div onClick={openLink} dangerouslySetInnerHTML={{ __html: linkFiles(md(text), file) }} />);
