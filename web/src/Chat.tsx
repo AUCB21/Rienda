@@ -278,7 +278,7 @@ function Answer({ p, file, onContinue }: { p: Pair; file: (c: string) => string 
   </>;
 }
 
-function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string; items: Item[]; running: boolean; retry?: () => void; fix: string; undo?: Props["onUndo"]; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
+function Ai({ id, items, running, retry, fix, link, choose }: { id: string; items: Item[]; running: boolean; retry?: () => void; fix: string; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
   const plain = (sec: Item[]) => sec[0].type === "reasoning" || sec.every(isStep);
   const runs: Item[][][] = [];  // consecutive plain sections share a run; anything else stands alone
   for (const sec of sections(items)) {
@@ -301,21 +301,22 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
     if (it.type === "error") return <div key={j} className="err-line" role="alert"><Warn className="ic-s tone-bad" /><span><b className="tone-bad">{it.text}</b> This turn wasn't saved. {it.kind ? <Cause kind={it.kind} /> : fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
     if (it.type === "stopped") return <div key={j} className="err-line"><span>Stopped. Retry asks the same question again.</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
     if (it.type === "inject") return <div key={j} className="user-wrap"><div className="user-msg is-q">{it.text}</div></div>;
-    const m = undo && /^checkpoint (refs\/agent\/\S+) in (.+?) \(undo:/.exec(it.text);  // a write's checkpoint line gets an Undo, offered only while no run is active
-    return <div key={j} className={"reply-note" + (it.type === "warn" ? " tone-warn" : "")}>{it.text} {m && <Button size="s" icon={Undo} arm="Restore files?" {...tip("Restore the project's files to this checkpoint")} onClick={() => undo(m[2], m[1])}>Undo</Button>}</div>;
+    return <div key={j} className={"reply-note" + (it.type === "warn" ? " tone-warn" : "")}>{it.text}</div>;
   }
 }
 
 // a saved turn: memoized, so only a change of its own props (or of the run state, the file list, the link rules) renders it again
 const Turn = memo(function Turn({ p, n, chat, last, running, file, link, choose, onUndo, onSubmit }: { p: Pair; n: number; chat: string; last: boolean; running: boolean; file: (c: string) => string | undefined;
   link: (l: string) => ReactNode; choose: Props["choose"]; onUndo: Props["onUndo"]; onSubmit: Props["onSubmit"] }) {
+  const cps = running ? [] : trace(p).flatMap(it => { const m = /^checkpoint (refs\/agent\/\S+) in (.+?) \(undo:/.exec(it.text); return m ? [{ ref: m[1], project: m[2] }] : []; });  // a write's checkpoint line: one Undo per project, offered only while no run is active
   return <>
     <div className="user-wrap" data-turn={n}><div className="user-msg">{p.question}</div></div>
     <article className="reply">
-      <Ai id={chat + "|" + p.question} items={verdict(p) ? trace(p).filter(it => !(it.type === "warn" && forcedReason([it]))) : trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
+      <Ai id={chat + "|" + p.question} items={verdict(p) ? trace(p).filter(it => !(it.type === "warn" && forcedReason([it]))) : trace(p)} running={false} fix="" link={link} choose={choose} />
       <Answer p={p} file={file} onContinue={last ? () => onSubmit("continue from Not verified") : undefined} />
       <Sources items={trace(p)} />
-      <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}</div>
+      <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}
+        {cps.map(c => <Button key={c.ref} size="s" icon={Undo} arm="Restore files?" {...tip(cps.length > 1 ? `Restore ${c.project}'s files to this checkpoint` : "Restore the project's files to this checkpoint")} onClick={() => onUndo(c.project, c.ref)}>Undo changes</Button>)}</div>
     </article>
   </>;
 });
@@ -483,7 +484,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
           {live && <Fragment>
             <div className="user-wrap"><div className="user-msg">{live.task}</div></div>
             <article className="reply">
-              <Ai id={live.chat + "|" + live.task} items={live.items} running={running} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} undo={running ? undefined : onUndo} link={link} choose={choose} />
+              <Ai id={live.chat + "|" + live.task} items={live.items} running={running} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
             </article>
           </Fragment>}
 

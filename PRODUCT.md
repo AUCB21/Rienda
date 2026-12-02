@@ -282,8 +282,7 @@ Data flow:
 - The Files tab refetches `/api/files` on chat switch and after each write in a run; a stale reply for another chat is dropped.
 - Live answers render as markdown while streaming; runs of 4+ plain steps fold into "Steps" (newest 2 stay visible live). A tool group's head (and a fold's) is a one-line summary of its calls in the order they first appear, like "Read 2 files, listed a folder, ran a command" (a fold adds ", thought 3 times"; a running call is in the present tense, "Read 2 files, running a command"; unregistered tools are "used another tool"; a group of only diffs says "N file changes"). The phrase table is `SAY` in `Chat.tsx`.
 - A forced answer (tool-call cap, failure score, Answer now; its trace holds the reason) whose text ends in Verified / Not verified lists renders them as a two-column card (`.verdict`: a check on Verified, a dash on Not verified, never red; the text before and after the lists stays prose) with the reason (the trace's amber "answered after…" line is dropped then, the footer says it) and, on the last turn, a **Continue** that sends "continue from Not verified" through the normal submit path. Remote turns have no lists, so no card.
-- Checkpoint `nar` lines get an **Undo** button (a two-click `Button arm`; hidden while the chat runs) that
-  posts `/api/undo`; the result shows in the footer message.
+- A saved answer whose trace holds checkpoint `nar` lines gets an **Undo changes** button per line (one per project touched) in its footer, next to Copy answer and Rate (a two-click `Button arm`; hidden while a run is active). It posts `/api/undo`; the result shows in the footer message. The note itself stays plain text.
 - Saved answers show a "Sources" row: one link per host the turn read (from its trace's successful
   `fetch_page`/`browser_navigate` calls). `warn` items render as an amber `.reply-note` line.
 
