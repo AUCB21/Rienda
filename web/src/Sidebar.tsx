@@ -1,5 +1,5 @@
-import { Button, IconButton, IconSwap, RenameInput, SwapText, leave, tip, vt } from "./ui";
-import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Button, IconButton, IconSwap, RenameInput, SwapText, leave, tip, useStable, vt } from "./ui";
+import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { base, get, post, Queued, SearchHit, Status } from "./api";
 import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, Terminal, X } from "./Dialog";
 
@@ -43,24 +43,26 @@ function Hit({ text, q }: { text: string; q: string }) {
   return i < 0 ? <>{text}</> : <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
 }
 
-function ChatRow({ i, c, q, hit, active, answering, renaming, menuOpen, meta, onOpen, onMenu, onRename }: { i: number; c: Chat; q: string; hit: boolean; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: ReactNode; onOpen: () => void; onMenu?: (x: number, y: number) => void; onRename: (v: string | null) => void }) {
+// memoized: the handlers are stable and take the chat, so a poll or a stream frame renders only the rows whose own props changed
+const ChatRow = memo(function ChatRow({ c, q, snippet, active, answering, renaming, menuOpen, meta, saved, onOpen, onMenu, onRename }: { c: Chat; q: string; snippet?: string; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: string; saved: boolean; onOpen: (c: Chat) => void; onMenu: (id: string, x: number, y: number) => void; onRename: (c: Chat, v: string | null) => void }) {
+  const hit = !!snippet;
   return (
     <div style={{ "--vtn": "c-" + CSS.escape(c.id) } as CSSProperties} className={"chat" + (answering ? " is-wait" : "") + (menuOpen ? " is-menu" : "")}
-      onContextMenu={onMenu && (e => {
+      onContextMenu={saved ? (e => {
         e.preventDefault();
         (e.currentTarget.querySelector(".chat-pick") as HTMLElement | null)?.focus({ preventScroll: true });  // the menu returns focus here
-        onMenu(e.clientX, e.clientY);
-      })}>
-      {renaming ? <RenameInput title={c.title} onDone={onRename} /> : <button className={"ri chat-pick" + (hit ? " is-hit" : "")} title={c.title} aria-current={active || undefined} onClick={onOpen}>
+        onMenu(c.id, e.clientX, e.clientY);
+      }) : undefined}>
+      {renaming ? <RenameInput title={c.title} onDone={v => onRename(c, v)} /> : <button className={"ri chat-pick" + (hit ? " is-hit" : "")} title={c.title} aria-current={active || undefined} onClick={() => onOpen(c)}>
         {c.unread && <i className="unread-dot" role="img" aria-label="unread" />}
         <span className="chat-title"><Hit text={c.title} q={q} /></span>
-        <span className={"chat-meta muted" + (answering ? " shine" : "") + (hit ? " is-hit" : "")}>{meta}</span>
+        <span className={"chat-meta muted" + (answering ? " shine" : "") + (hit ? " is-hit" : "")}>{snippet ? snippet.split(/\[(.*?)\]/).map((p, i) => i % 2 ? <mark key={i}>{p}</mark> : p) : meta}</span>
       </button>}
-      {onMenu && !renaming && <button className="iconbtn chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
-        onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(r.right, r.bottom); }}><More className="ic-s" /></button>}
+      {saved && !renaming && <button className="iconbtn chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
+        onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(c.id, r.right, r.bottom); }}><More className="ic-s" /></button>}
     </div>
   );
-}
+});
 
 type MenuProps = { c: Chat; x: number; y: number; canDelete: boolean; canMove: boolean; project: string | null; projects: string[]; onClose: () => void;
   onMeta: (body: Record<string, unknown>) => void; onRename: () => void; onFork: () => void; onDelete: () => void };
@@ -186,21 +188,21 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
     const t = v?.trim();
     if (t !== undefined && t !== c.title) patch({ id: c.id, title: t });
   };
-  const openMenu = (id: string, x: number, y: number) => setMenu(m => m?.id === id && m.x === x && m.y === y ? null : { id, x, y });
+  const openMenu = useStable((id: string, x: number, y: number) => setMenu(m => m?.id === id && m.x === x && m.y === y ? null : { id, x, y }));
+  const onOpenRow = useStable(open), onRenameRow = useStable(rename);
   const toggleFold = (k: string) => {
     const f = folded.includes(k) ? folded.filter(x => x !== k) : [...folded, k];
     localStorage.setItem("folded", JSON.stringify(f));
     setFolded(f);
   };
-  const rowOf = (c: Chat, i: number) => {
+  const rowOf = (c: Chat) => {
     const nq = queue.filter(x => x.chat === c.id).length, answering = c.id === liveChat;
     const draft = c.id !== chat && drafts[c.id]?.trim();
     const meta = [c.pinned && "pinned", answering && "answering", nq > 0 && `${nq} queued`, draft && "draft"].filter(Boolean).join(" · ");
     const h = q && hitOf(c.id);  // a content match shows where it matched; the search marks it with [ ]
     const saved = s.chats.some(x => x.id === c.id);  // the unsaved "New chat" row has no menu
-    return <ChatRow key={c.id} i={i} c={c} q={q} hit={!!h} active={!away && c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
-      meta={h ? <>{h.snippet.split(/\[(.*?)\]/).map((p, i) => i % 2 ? <mark key={i}>{p}</mark> : p)}</> : meta}
-      onOpen={() => open(c)} onMenu={saved ? (x, y) => openMenu(c.id, x, y) : undefined} onRename={v => rename(c, v)} />;
+    return <ChatRow key={c.id} c={c} q={q} snippet={h ? h.snippet : undefined} active={!away && c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
+      meta={meta} saved={saved} onOpen={onOpenRow} onMenu={openMenu} onRename={onRenameRow} />;
   };
   const state = s.health.split(" ")[0];
   const icons = collapsed && !phone;  // the 64-wide icon column; on the phone a collapsed sidebar is a closed drawer, never icons

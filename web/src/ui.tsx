@@ -1,5 +1,8 @@
-import { type FocusEvent, useEffect, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ComponentType, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
+import { type FocusEvent, useCallback, useEffect, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ComponentType, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { flushSync } from "react-dom";
+
+// a callback whose identity never changes and that always runs the latest render's f: handlers for memoized children
+export const useStable = <A extends unknown[], R>(f: (...a: A) => R) => { const r = useRef(f); r.current = f; return useCallback((...a: A) => r.current(...a), []); };
 
 // runs a change inside a view transition. cls goes on <html> for the transition's length, so CSS can name elements or restyle the snapshots only then. Without support: just runs it
 export const vtRaw = (f: () => void | Promise<void>, cls?: string) => {

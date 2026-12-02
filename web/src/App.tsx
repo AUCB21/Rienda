@@ -8,7 +8,7 @@ import Project from "./Project";
 import { chatHash, chatRoute, closePage, onPage, openSettings, projectRoute, settingsRoute, useHash } from "./route";
 import Preview, { IMG } from "./Preview";
 import Palette from "./Palette";
-import { Tip, vt } from "./ui";
+import { Tip, useStable, vt } from "./ui";
 
 const REM = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 const bound = (w: number, min: number) => Math.max(min, Math.min(w, innerWidth * 0.2 / REM()));  // rem; a panel never takes more than 20% of the window
@@ -17,6 +17,15 @@ const saved = (k: string, min: number) => { const v = parseFloat(localStorage.ge
 const NARROW = matchMedia("(max-width:68em)"), PHONE = matchMedia("(max-width:40em)");  // keep in sync with style.css
 const useMq = (m: MediaQueryList) => useSyncExternalStore(f => (m.addEventListener("change", f), () => m.removeEventListener("change", f)), () => m.matches);
 const pref = (): boolean => JSON.parse(localStorage.getItem("sidebar") ?? "false");  // the wide-screen sidebar choice
+
+// the new status with every part that has the same content swapped for the old object, so memoized children (chat rows, the rail) see an equal prop and skip
+const share = (o: any, n: any): any => {
+  if (o === n || !o || !n || typeof o !== "object" || typeof n !== "object" || Array.isArray(o) !== Array.isArray(n)) return n;
+  const ks = Object.keys(n), out: any = Array.isArray(n) ? [] : {};
+  let same = ks.length === Object.keys(o).length;
+  for (const k of ks) { out[k] = share(o[k], n[k]); same &&= out[k] === o[k]; }
+  return same ? o : out;
+};
 
 const base = document.title;
 const notify = (pre: string, body: string) => {  // only for a tab nobody is looking at; the title prefix works without permission
@@ -65,16 +74,16 @@ export default function App() {
 
   const streaming = useRef(new Set<string>());  // chats whose event stream this page is consuming
   const order = useRef<string[]>([]), raw = useRef("");  // raw: the last status as text; an unchanged poll sets no state, so nothing re-renders
-  const refresh = () => get("/api/status").then((r: Status) => {
+  const refresh = useStable(() => get("/api/status").then((r: Status) => {
     const ids = r.chats.map(c => c.id), was = order.current;
     order.current = ids;
     const j = JSON.stringify(r);
-    if (j !== raw.current) { raw.current = j; ids.length === was.length && ids.some((id, i) => id !== was[i]) ? vt(() => setS(r), "vt-order") : setS(r); }  // a reordered chat list glides (view transition, one name per row)
+    if (j !== raw.current) { raw.current = j; const n = share(s, r); ids.length === was.length && ids.some((id, i) => id !== was[i]) ? vt(() => setS(n), "vt-order") : setS(n); }  // a reordered chat list glides (view transition, one name per row)
     const free = r.active?.filter(a => !streaming.current.has(a.chat));
     const a = free?.find(a => a.chat === L.current.chat) ?? free?.[0];  // the chat on screen first: a run started in another window shows live here
     if (a && !L.current.running) ask(a.task, a.chat, true);  // a run survived a reload: re-attach (one at a time; the next poll takes the rest)
     return r;
-  });
+  }));
   // project: the pending one for a new chat (none by default); the server may hand back the id of a running unsaved chat, which keeps its own
   async function openChat(id: string | null, project: string | null = null) {
     disarm();
@@ -242,13 +251,13 @@ export default function App() {
     localStorage.removeItem("project:" + chat);
     openChat(null, p);
   };
-  const choose = (it: Item, v: string) => {  // a choice on a tool call that waits for approval
+  const choose = useStable((it: Item, v: string) => {  // a choice on a tool call that waits for approval
     post("/api/confirm", { id: it.id, choice: v });
     it.chosen = it.options![v];
     setLive(l => l && { ...l });
-  };
+  });
   // text only for small non-binary files (content-type is unreliable: .ts maps to video/mp2t); images and html render from the url
-  const openFile = async (name: string, url: string) => {
+  const openFile = useStable(async (name: string, url: string) => {
     let text: string | null = null;
     if (!IMG.test(name) && !/\.html?$/i.test(name)) {
       const r = await fetch(url);
@@ -256,7 +265,7 @@ export default function App() {
       else { const b = new Uint8Array(await r.arrayBuffer()); if (b.length <= 2e6 && !b.subarray(0, 8192).includes(0)) text = new TextDecoder().decode(b); }
     }
     setPreview({ name, url, text });
-  };
+  });
 
   async function ask(task: string, forChat: string, resume = false) {  // forChat: the chat the question belongs to, maybe not the one on screen (queued). resume: attach to its running run
     streaming.current.add(forChat);
@@ -371,6 +380,7 @@ export default function App() {
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   });
+  const onSubmit = useStable(submit), onUndo = useStable((project: string, ref: string) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message)));
   const enter = () => {  // Enter during this chat's run steers it (lands at its next tool call); otherwise submit (which queues behind another chat's run)
     const text = (drafts[chat] ?? "").trim();
     if ((text === "/compact" || text === "/clear") && running) { setDraft(""); return setMsg("a run is active; stop it first"); }
@@ -393,10 +403,10 @@ export default function App() {
       {route && <Settings s={s} ml={ml} onSaved={onSaved} refresh={refresh} onTurn={openTurn} onSide={flip} sideOpen={!collapsed} />}
       {proj != null && <Project name={proj} s={s} onNewIn={pick(newChatIn)} onSide={flip} sideOpen={!collapsed} />}
       <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={away} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} msg={running && !here ? "" : msg} failKind={failKind} think={think} onThink={setThink}
-          draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
+          draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={onSubmit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onFile={openFile}
           onClear={clear} busy={busy}
-          onUndo={(project, ref) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message))}
+          onUndo={onUndo}
           sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} />
       <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}
       <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("rail", 16, -1)} />

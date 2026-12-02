@@ -1,5 +1,5 @@
 import "./chat.css";
-import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import { base, nearStop, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status } from "./api";
@@ -306,9 +306,23 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
   }
 }
 
+// a saved turn: memoized, so only a change of its own props (or of the run state, the file list, the link rules) renders it again
+const Turn = memo(function Turn({ p, n, chat, last, running, file, link, choose, onUndo, onSubmit }: { p: Pair; n: number; chat: string; last: boolean; running: boolean; file: (c: string) => string | undefined;
+  link: (l: string) => ReactNode; choose: Props["choose"]; onUndo: Props["onUndo"]; onSubmit: Props["onSubmit"] }) {
+  return <>
+    <div className="user-wrap" data-turn={n}><div className="user-msg">{p.question}</div></div>
+    <article className="reply">
+      <Ai id={chat + "|" + p.question} items={verdict(p) ? trace(p).filter(it => !(it.type === "warn" && forcedReason([it]))) : trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
+      <Answer p={p} file={file} onContinue={last ? () => onSubmit("continue from Not verified") : undefined} />
+      <Sources items={trace(p)} />
+      <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}</div>
+    </article>
+  </>;
+});
+
 export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, msg, failKind, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
-  const link = (l: string) => linkLine(l, s.roots, onFile);
+  const link = useCallback((l: string) => linkLine(l, s.roots, onFile), [s.roots, onFile]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
@@ -464,15 +478,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
               : <>{modeLabel}. Model {s.health}.</>}{!project && " Files go to out/ until you pick a project."}</p>
           </div>}
 
-          {pairs.map((p, i) => <Fragment key={p.id ?? i}>
-            <div className="user-wrap" data-turn={i + 1}><div className="user-msg">{p.question}</div></div>
-            <article className="reply">
-              <Ai id={chat + "|" + p.question} items={verdict(p) ? trace(p).filter(it => !(it.type === "warn" && forcedReason([it]))) : trace(p)} running={false} fix="" undo={running ? undefined : onUndo} link={link} choose={choose} />
-              <Answer p={p} file={fileUrl} onContinue={i === pairs.length - 1 && !running && !elsewhere ? () => onSubmit("continue from Not verified") : undefined} />
-              <Sources items={trace(p)} />
-              <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}</div>
-            </article>
-          </Fragment>)}
+          {pairs.map((p, i) => <Turn key={p.id ?? i} p={p} n={i + 1} chat={chat} last={i === pairs.length - 1 && !running && !elsewhere} running={running} file={fileUrl} link={link} choose={choose} onUndo={onUndo} onSubmit={onSubmit} />)}
 
           {live && <Fragment>
             <div className="user-wrap"><div className="user-msg">{live.task}</div></div>

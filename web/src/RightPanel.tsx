@@ -1,5 +1,5 @@
 import { Button, DiffNums, IconButton, Tabs } from "./ui";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status, useLaunch } from "./api";
 import { LaunchBtn } from "./settings/ui";
 import { esc } from "./md";
@@ -13,7 +13,7 @@ const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="tone-ba
 const TABS = ["Run", "Files", "Machine"] as const;
 const gb = (mb: number) => (mb / 1024).toFixed(1);
 
-export default function RightPanel({ open, idle, s, files, pairs, live, project, onFile, refresh }: { open: boolean; idle: boolean; s: Status; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void }) {
+export default memo(function RightPanel({ open, idle, s, files, pairs, live, project, onFile, refresh }: { open: boolean; idle: boolean; s: Status; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void }) {
   const [tab, setTab] = useState<typeof TABS[number]>(() => TABS.find(t => t === localStorage.getItem("railTab")) ?? "Run");
   const pick = (t: typeof TABS[number]) => { setTab(t); localStorage.setItem("railTab", t); };
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
@@ -132,4 +132,4 @@ export default function RightPanel({ open, idle, s, files, pairs, live, project,
       </>}</Dialog>}
     </aside>
   );
-}
+});
