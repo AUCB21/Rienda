@@ -11,10 +11,11 @@ import Limits from "./Limits";
 import Model from "./Model";
 import Permissions from "./Permissions";
 import Providers from "./Providers";
+import Runs from "../Runs";
 import Search from "./Search";
 import Tuning from "./Tuning";
 
-const PAGES = [["general", "General"], ["model", "Model"], ["providers", "Providers"], ["search", "Search"], ["permissions", "Permissions"], ["limits", "Agent limits"], ["tuning", "Tuning guide"], ["advanced", "Advanced"]] as const;
+const PAGES = [["general", "General"], ["model", "Model"], ["providers", "Providers"], ["search", "Search"], ["permissions", "Permissions"], ["limits", "Agent limits"], ["tuning", "Tuning guide"], ["advanced", "Advanced"], ["runs", "Runs"]] as const;
 
 // the full page that replaces the chat column at #settings/<page>[/<anchor>]; the sidebar stays
 // the page links; a component of its own because Find swaps them out while a search shows results, and the sliding pill needs the nav mounted to measure
@@ -26,7 +27,7 @@ function PageNav({ pages, cur }: { pages: readonly (readonly string[])[]; cur: s
   </nav>;
 }
 
-export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: { s: Status; ml?: ModelList; onSaved: () => void; refresh: () => void; onSide: () => void; sideOpen: boolean }) {
+export default function Settings({ s, ml, onSaved, refresh, onTurn, onSide, sideOpen }: { s: Status; ml?: ModelList; onSaved: () => void; refresh: () => void; onTurn: (chat: string, turn: number | null) => void; onSide: () => void; sideOpen: boolean }) {
   const route = settingsRoute(useHash());
   const [id, at] = route ?? [];
   const [d, setD] = useState<Data>();
@@ -68,7 +69,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
     reload: async () => { await load(); onSaved(); },
   };
   const page = p && { general: <General p={p} />, model: <Model p={p} />, providers: <Providers p={p} />, search: <Search p={p} />, permissions: <Permissions p={p} />,
-    limits: <Limits p={p} />, tuning: <Tuning p={p} at={at} />, advanced: <Advanced p={p} /> }[cur];
+    limits: <Limits p={p} />, tuning: <Tuning p={p} at={at} />, advanced: <Advanced p={p} />, runs: <Runs s={s} onTurn={onTurn} /> }[cur];
   useEffect(() => {  // a picked search result: scroll to its row, focus its control, flash it
     if (!target || !p || target.page !== cur) return;
     setTarget(undefined);

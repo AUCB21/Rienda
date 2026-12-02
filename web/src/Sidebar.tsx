@@ -1,14 +1,14 @@
 import { Button, IconButton, IconSwap, RenameInput, SwapText, tip, vt } from "./ui";
 import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { base, get, post, Queued, SearchHit, Status } from "./api";
-import Dialog, { Check, Chevron, Folder, ListCheck, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sliders, Sun, Terminal, X } from "./Dialog";
+import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sliders, Sun, Terminal, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
 
 type Props = {
   s: Status; chat: string; drafts: Record<string, string>; queue: Queued[]; liveChat?: string; collapsed: boolean; phone: boolean;
   onToggle: () => void; onOpen: (id: string | null) => void; onDelete: (id: string) => void;
-  onSettings: () => void; settingsOpen: boolean; onRuns: () => void; runsOpen: boolean; onProject: (name: string) => void; refresh: () => void;
+  onSettings: () => void; settingsOpen: boolean; onProject: (name: string) => void; refresh: () => void;
   projectOf: (id: string) => string | null; onNewIn: (path: string | null) => void;
 };
 
@@ -148,7 +148,7 @@ function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: st
   </Dialog>;
 }
 
-export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, onRuns, runsOpen, onProject, refresh, projectOf, onNewIn }: Props) {
+export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, onProject, refresh, projectOf, onNewIn }: Props) {
   const [newProj, setNewProj] = useState(false);  // the "New project" modal is open
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem("folded") ?? "[]"));  // project paths ("" = No project) collapsed by the user
@@ -281,7 +281,6 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
         onFork={() => fork(menuChat.id)} onDelete={() => onDelete(menuChat.id)} />}
 
       <div className="side-foot">
-        <button className="ri" aria-current={runsOpen ? "page" : undefined} aria-label="Runs" {...tip(icons ? "Runs" : undefined)} onClick={onRuns}><ListCheck /><span className="nav-l hc">Runs</span></button>
         <button className="ri" aria-current={settingsOpen ? "page" : undefined} aria-label="Settings" {...tip(icons ? "Settings" : undefined)} onClick={onSettings}><Gear /><span className="nav-l hc">Settings</span></button>
         <ThemeBtn />
       </div>

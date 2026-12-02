@@ -4,9 +4,8 @@ import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
 import Settings from "./settings/Settings";
-import Runs from "./Runs";
 import Project from "./Project";
-import { chatHash, chatRoute, closePage, onPage, openPage, openSettings, projectHash, projectRoute, runsRoute, settingsRoute, useHash } from "./route";
+import { chatHash, chatRoute, closePage, onPage, openPage, openSettings, projectHash, projectRoute, settingsRoute, useHash } from "./route";
 import Preview, { IMG } from "./Preview";
 import Palette from "./Palette";
 import { Tip, vt } from "./ui";
@@ -38,7 +37,7 @@ export default function App() {
   const [msg, setMsg] = useState("");
   const [palette, setPalette] = useState(false);  // Ctrl+K
   const [busy, setBusy] = useState<string | null>(null);  // /compact in progress: its status line
-  const hash = useHash(), route = settingsRoute(hash), runs = runsRoute(hash), proj = projectRoute(hash), away = onPage(hash);  // #settings/<page>, #runs or #project/<name>: the page replaces the chat column
+  const hash = useHash(), route = settingsRoute(hash), proj = projectRoute(hash), away = onPage(hash);  // #settings/<page> or #project/<name>: the page replaces the chat column
   const [tick, setTick] = useState(0);  // bumped when Settings saves: the model list and the LAN host are read again
   const [ml, setMl] = useState<ModelList>();  // the active mode's models outside Local (/api/models is a network call in LAN, so not on the 2 s poll)
   const [preview, setPreview] = useState<{ name: string; url: string; text: string | null } | null>(null);
@@ -226,7 +225,7 @@ export default function App() {
     return () => { removeEventListener("keydown", esc); back.focus(); };
   }, [open]);
   const pick = <F extends (...a: any[]) => any>(f: F) => (...a: Parameters<F>) => { if (phone) setCollapsed(true); if (away) closePage((f === openChat && a[0]) || null); return f(...a); };  // a sidebar action on a chat also leaves a page: its entry becomes the picked chat's (a new chat's hash comes with its id)
-  const openTurn = async (id: string, turn: number | null) => { if (id !== chat) await openChat(id); closePage(id, turn); };  // a Runs row: the chat opens first, so the hash sync finds it open and keeps the /t/<n> anchor
+  const openTurn = async (id: string, turn: number | null) => { if (id !== chat) await openChat(id); closePage(id, turn); };  // a Settings > Runs row: the chat opens first, so the hash sync finds it open and keeps the /t/<n> anchor
   const armed = useRef(0);  // typed /clear: the first Enter arms it (timer id), a second within 3 s clears; any edit disarms
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };
@@ -388,11 +387,10 @@ export default function App() {
       <div className="glow" ref={glow} aria-hidden />
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed} phone={phone}
         onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closePage() : openSettings(); }} settingsOpen={!!route}
-        onRuns={() => { if (phone) setCollapsed(true); runs ? closePage() : openPage("#runs"); }} runsOpen={runs} onProject={name => { if (phone) setCollapsed(true); openPage(projectHash(name)); }} refresh={refresh}
+        onProject={name => { if (phone) setCollapsed(true); openPage(projectHash(name)); }} refresh={refresh}
         projectOf={projectOf} onNewIn={pick(newChatIn)} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("side", 14, 1)} />}
-      {route && <Settings s={s} ml={ml} onSaved={onSaved} refresh={refresh} onSide={flip} sideOpen={!collapsed} />}
-      {runs && <Runs s={s} onTurn={openTurn} onSide={flip} sideOpen={!collapsed} />}
+      {route && <Settings s={s} ml={ml} onSaved={onSaved} refresh={refresh} onTurn={openTurn} onSide={flip} sideOpen={!collapsed} />}
       {proj != null && <Project name={proj} s={s} onNewIn={pick(newChatIn)} onSide={flip} sideOpen={!collapsed} />}
       <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={away} lanHost={lanHost} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} msg={running && !here ? "" : msg} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={submit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}

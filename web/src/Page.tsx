@@ -3,7 +3,7 @@ import { ArrowLeft, Sidebar as SidebarIcon } from "./Dialog";
 import { closePage, restoreFocus } from "./route";
 import { Button, IconButton } from "./ui";
 
-// a full page that replaces the chat column (#runs, #project/<name>), the frame Settings has: Back to chat and Esc leave it (Esc not from a field, dialog, menu or drawer),
+// a full page that replaces the chat column (#project/<name>), the frame Settings has: Back to chat and Esc leave it (Esc not from a field, dialog, menu or drawer),
 // focus moves to the title on open and returns to where it was on close. Settings keeps its own header: its nav and Find sit in it
 export default function Page({ title, onSide, sideOpen, children }: { title: string; onSide: () => void; sideOpen: boolean; children: ReactNode }) {
   const h1 = useRef<HTMLHeadingElement>(null);
