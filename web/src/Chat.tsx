@@ -1,7 +1,7 @@
 import "./chat.css";
 import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
-import { base, nearStop, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, PROVIDER, Queued, Status } from "./api";
+import { base, nearStop, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status } from "./api";
 import { chatRoute, openSettings, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { forcedReason, parseEnding } from "./verified";
@@ -31,6 +31,35 @@ const split = (text: string): [string, string] => {
   const i = text.indexOf(" ");
   return i < 0 ? [text, ""] : [text.slice(0, i), text.slice(i + 1).replace(/\s*\n\s*/g, " ")];
 };
+// the one-line summary of tool calls, like "Read 2 files, ran a command": each tool says [past verb, present verb, one, many (N = the count)]; phrases keep the order of the first call
+const SAY: Record<string, string[]> = {};
+for (const [names, row] of [
+  ["read_file outline", ["read", "reading", "a file", "N files"]],
+  ["list_dir", ["listed", "listing", "a folder", "N folders"]],
+  ["find_files search", ["searched", "searching", "the project once", "the project N times"]],
+  ["web_search", ["searched", "searching", "the web once", "the web N times"]],
+  ["fetch_page read_page browser_navigate", ["read", "reading", "a page", "N pages"]],
+  ["browser_snapshot browser_click browser_type browser_evaluate browser_console_messages", ["used", "using", "the browser once", "the browser N times"]],
+  ["run_command", ["ran", "running", "a command", "N commands"]],
+  ["command_output", ["checked", "checking", "a command's output", "command output N times"]],
+  ["stop_command", ["stopped", "stopping", "a command", "N commands"]],
+  ["write_file", ["wrote", "writing", "a file", "N files"]],
+  ["edit_file", ["edited", "editing", "a file", "N files"]],
+  ["delete_file", ["deleted", "deleting", "a file", "N files"]],
+  ["recall", ["searched", "searching", "memory", "memory N times"]],
+  ["remember", ["saved", "saving", "a memory", "N memories"]],
+] as [string, string[]][]) for (const n of names.split(" ")) SAY[n] = row;
+const OTHER = ["used", "using", "another tool", "N other tools"];  // MCP and anything unregistered
+const say = (row: string[], v: number, n: number) => `${row[v]} ${n === 1 ? row[2] : row[3].replace("N", String(n))}`;
+// finished calls in the past tense, the running one (if any) in the present: "Read 2 files, running a command"
+function summary(tools: Tool[], running?: Tool) {
+  const rows = new Map<string[], number>();
+  for (const t of tools) if (t !== running) { const r = SAY[split(t.text)[0]] ?? OTHER; rows.set(r, (rows.get(r) ?? 0) + 1); }
+  const parts = [...rows].map(([r, n]) => say(r, 0, n));
+  if (running) parts.push(say(SAY[split(running.text)[0]] ?? OTHER, 1, 1));
+  const text = parts.join(", ");
+  return text[0].toUpperCase() + text.slice(1);
+}
 // a diff's body: from the first "@@" on, hunk headers dropped (so "--- x" body lines stay); with no hunk, the file headers go
 const diffBody = (text: string): string[] => {
   const ls = text.split("\n"), h = ls.findIndex(l => l.startsWith("@@"));
@@ -58,7 +87,7 @@ const CMDS: Record<string, string> = { "/compact": "Summarize older turns to fre
 
 type Props = {
   ml?: ModelList; onSaved: () => void; refresh: () => Promise<unknown>; onOpen: (id: string) => void;  // the model list outside Local (the composer's picker switches it); a selection is a settings save
-  s: Status; hidden: boolean; lanHost: string; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
+  s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; msg: string; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: (text?: string) => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
   onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
@@ -174,11 +203,11 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
   const open = pending || (o ?? spin);  // open while its calls run, like a live thinking block, unless toggled
   const diffs = items.filter(i => i.type === "diff");
   const [adds, dels] = diffs.map(i => diffStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
-  const [n, noun] = tools.length ? [tools.length, "tool call"] : [diffs.length, "file change"];  // a group of only diffs (the end-of-turn file changes) has no tool calls to count
+  const head = tools.length ? summary(tools, spin ? last : undefined) : `${diffs.length} file change${diffs.length === 1 ? "" : "s"}`;  // a group of only diffs (the end-of-turn file changes) has no tool calls to name
   return <div className={"tool-group" + (open ? " is-open" : "") + (pending ? " is-wait" : "") + (spin ? " is-run" : "")}>
     <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setO(!open)}>
       <Bolt className="ic-s" />
-      <span className="tool-group-count">{n} {noun}{n === 1 ? "" : "s"}</span>
+      <span className="tool-group-count">{head}</span>
       {pending && <span className="pill tone-warn"><span className="dot" aria-hidden /><span>needs approval</span></span>}
       <DiffNums adds={adds} dels={dels} />
       <Chevron className="chev" />
@@ -201,7 +230,7 @@ function Steps({ secs, children }: { secs: Item[][]; children: ReactNode }) {
   return <div className={"tool-group" + (open ? " is-open" : "")}>
     <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
       <Bolt className="ic-s" />
-      <span className="tool-group-count">{tools.length} tool call{tools.length === 1 ? "" : "s"} · {thoughts} thought{thoughts === 1 ? "" : "s"}</span>
+      <span className="tool-group-count">{summary(tools)}{thoughts > 0 && `, thought ${thoughts === 1 ? "once" : thoughts + " times"}`}</span>
       <Chevron className="chev" />
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div className="reply">{children}</div></div></div>
@@ -275,7 +304,7 @@ function Ai({ id, items, running, retry, fix, undo, link, choose }: { id: string
   }
 }
 
-export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost, files, chat, project, onProject, pairs, live, running, elsewhere, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, msg, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
   const link = (l: string) => linkLine(l, s.roots, onFile);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
@@ -390,11 +419,8 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
   const steer = running && !!draft.trim(), stopping = running && !steer, noModel = !running && s.health !== "ready";
   const main = stopping ? "Stop (Esc)" : steer ? "Send to the running task (Enter). Esc stops" : noModel ? "Start a model to send the prompt" : elsewhere ? "Queue (Enter)" : "Send (Enter)";
   const start = (m: string) => { localStorage.lastModel = m; launch.start(m); };
-  // S2 (R-D22): where this chat's data goes, per mode, in the header's sub line (the same words as PRODUCT.md's Positioning)
-  const boundary = local ? "Nothing leaves this PC" : s.mode === "lan" ? `Goes to ${lanHost || "the LAN server"} only` : `Goes to ${s.provider && s.provider !== "lan" ? PROVIDER[s.provider].name : "the provider"}`;
-  const modeLabel = [  // "Local · qwen4b", "LAN · host · model", "Remote · Gemini · model"; what isn't known yet is left out
-    ...s.mode === "local" ? ["Local", s.running ? s.running.split(/[\\/]/).pop()!.replace(/^run_|\.sh$/g, "") : "no model running"]
-      : s.mode === "lan" ? ["LAN", lanHost, s.model] : ["Remote", s.provider && s.provider !== "lan" && PROVIDER[s.provider].name, s.model],
+  const modeLabel = [  // "Local · qwen4b", "LAN · model", "Remote · model": never the host or the provider; what isn't known yet is left out
+    ...s.mode === "local" ? ["Local", s.running ? s.running.split(/[\\/]/).pop()!.replace(/^run_|\.sh$/g, "") : "no model running"] : [s.mode === "lan" ? "LAN" : "Remote", s.model],
   ].filter(Boolean).join(" · ");
 
   return (
@@ -404,7 +430,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
         <div className="top-t">
           {renaming ? <RenameInput title={title!} onDone={rename} /> : <h1 className="page-title">{title ?? "New chat"}</h1>}
-          <div className="sub muted"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> · {pairs.length ? `${pairs.length} question${pairs.length === 1 ? "" : "s"}` : "Empty conversation"} · {boundary} {s.chats.find(c => c.id === chat)?.web && <button type="button" className="pill" popoverTarget="web-menu" aria-haspopup="menu" style={{ anchorName: "--web" } as CSSProperties}>Web content in this chat</button>}</div>
+          <div className="sub muted"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> {s.chats.find(c => c.id === chat)?.web && <button type="button" className="pill" popoverTarget="web-menu" aria-haspopup="menu" style={{ anchorName: "--web" } as CSSProperties}>Web content in this chat</button>}</div>
           {s.chats.find(c => c.id === chat)?.web && (
             <Menu id="web-menu" anchor="--web" label="Web content" minWidth="16rem">
               <div className="menu-t">This chat has read the web, so trust is paused: commands ask before they run, even in a trusted project.</div>
@@ -412,7 +438,6 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
             </Menu>
           )}
         </div>
-        {s.last_error && <span className="mode-err tone-bad" role="status" title={s.last_error}>{s.last_error}</span>}  {/* the newest provider error, until the next success */}
         {(saved || canClear) && <IconButton label="Chat actions" className="top-more" popoverTarget="more-menu" aria-haspopup="menu"><More /></IconButton>}
         <Menu ref={menuRef} id="more-menu" anchor="--more" label="Chat actions"
           onToggle={e => { setArmed(false); if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>

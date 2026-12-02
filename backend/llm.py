@@ -31,16 +31,8 @@ def verbatim(e):
     return message(e.body, e.response.text)
 
 
-LAST = {"error": None}  # the newest provider error, until the next success: status shows it beside the mode
-
-
 def fail(e):
-    return report(verbatim(e))
-
-
-def report(msg):  # show a provider's message beside the mode chip and return it as the error to raise
-    LAST["error"] = msg
-    return ProviderError(msg)
+    return ProviderError(verbatim(e))
 
 
 START_RATIO = 1 / 3.5  # tokens per char before a model's first call has been measured
@@ -101,7 +93,7 @@ def window(provider, model_id):  # a Remote model's context window, fixed by its
             text = x.read().decode(errors="replace")
             try: body = json.loads(text)
             except ValueError: body = None
-            raise report(message(body, text)) from None  # the provider's answer, as a chat call's error is
+            raise ProviderError(message(body, text)) from None  # the provider's answer, as a chat call's error is
         except OSError:
             raise AssertionError(f"can't reach {provider} to read the context window of {model_id}") from None
         assert type(n) is int and n >= 1, f"{provider} gave no context window for {model_id}"
@@ -205,8 +197,7 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped):
         finally:
             await s.close()  # also when the caller stops early: frees llama-server's slot
         if not done:  # Gemini can end the stream with no finish_reason: a cut reply, not a finished one
-            raise report("the provider ended the reply before finishing")
-        LAST["error"] = None  # a reply that ran to its end
+            raise ProviderError("the provider ended the reply before finishing")
     except APIStatusError as e:  # 400 context length, 429, 5xx...: the provider's own message, no retry
         raise fail(e) from None
 
@@ -221,5 +212,4 @@ async def complete(cl, a, msgs, usage=None, **kw):  # one plain reply (summaries
             usage.update(prompt=r.usage.prompt_tokens, completion=r.usage.completion_tokens)
     except APIStatusError as e:
         raise fail(e) from None
-    LAST["error"] = None
     return text

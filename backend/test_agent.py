@@ -1321,7 +1321,7 @@ gem = lambda text: NS(choices=[NS(delta=NS(content=text, tool_calls=None, model_
 ds = asyncio.run(deltas(Fake21([gem("<thought>hm"), gem(" ok"), chunk(text="</thought>ans")]), ao, m21, [], False, 99, False))
 assert [(d["reasoning"], d["content"]) for d in ds[:2]] == [("hm", None), (" ok", None)] and ds[2]["content"] == "ans" and ds[2]["reasoning"] is None
 try: asyncio.run(deltas(Fake21([gem("cut")]), ao, m21, [], False, 99, False)); raise SystemExit("a stream with no finish_reason must fail")  # a cut reply
-except llm.ProviderError as e: assert "ended the reply before finishing" in str(e) and llm.LAST["error"] == str(e)
+except llm.ProviderError as e: assert "ended the reply before finishing" in str(e)
 config.save_settings({"mode": "local"})
 fk = Fake21([chunk(text="x")])
 asyncio.run(deltas(fk, {"format": "llama", "model": "m"}, m21, [{"type": "function"}], True, 99, True))  # Local keeps tools with tool_choice none, and the llama fields
@@ -1484,7 +1484,7 @@ for status, msg in [(400, "This model's maximum context length is 4 tokens, you 
             asyncio.run(loop.run("boom", emit=ev.append, control=ctl, log=logs.append, chat="lanchat"))
         raise SystemExit("provider error not raised")
     except llm.ProviderError as e:
-        assert str(e) == msg and llm.LAST["error"] == msg and len(FakeOpenAI.reqs) == 1 and KEY not in str(e), (str(e), len(FakeOpenAI.reqs))
+        assert str(e) == msg and len(FakeOpenAI.reqs) == 1 and KEY not in str(e), (str(e), len(FakeOpenAI.reqs))
         fails.append("".join(traceback.format_exception(e)))
 FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [(500, {"detail": "plain"})]  # no error.message: the body as it came
 try:
@@ -1498,15 +1498,15 @@ seen = [json.dumps([ev, trace, st, saved]) + "\n".join(logs) + err.getvalue() + 
 reply = lambda text: (200, {"id": "c", "object": "chat.completion", "created": 0, "model": "fake", "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 5, "completion_tokens": 2, "total_tokens": 7}})
 for i in range(6): history.add_to_history("cp", f"q{i}", "a", [], {})
 FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [(400, {"error": {"message": "ctx too long"}})]
-assert asyncio.run(main.api_compact(chat="cp")) == {"ok": False, "error": "ctx too long"} and llm.LAST["error"] == "ctx too long"  # /api/compact: the provider's message, like a connection error
+assert asyncio.run(main.api_compact(chat="cp")) == {"ok": False, "error": "ctx too long"}  # /api/compact: the provider's message, like a connection error
 config.save_settings({"mode": "lan"})
 assert services.health() == "ready" and FakeOpenAI.gets[-1] == ("/v1/models", "Bearer " + KEY)
 st = main.status()
-assert (st["mode"], st["health"], st["running"], st["last_error"]) == ("lan", "ready", None, "ctx too long")
+assert (st["mode"], st["health"], st["running"]) == ("lan", "ready", None)
 async def ok_reply():
     async with llm.client(llm.active()) as cl: return await llm.complete(cl, llm.active(), [{"role": "user", "content": "hi"}])
 FakeOpenAI.replies[:] = [reply("hi")]
-assert asyncio.run(ok_reply()) == "hi" and main.status()["last_error"] is None  # the next success clears it
+assert asyncio.run(ok_reply()) == "hi"
 config.ENV.pop("LAN_API_KEY")
 assert services.health() == "ready" and FakeOpenAI.gets[-1][1] is None  # keyless: no Authorization header
 FakeOpenAI.get_status = 401
@@ -1543,21 +1543,12 @@ FakeOpenAI.replies[:] = [no_usage]
 assert main.api_test(what="model")["text"].endswith(" ms")  # nothing reported: no made-up tok/s
 FakeOpenAI.replies[:] = [(429, {"error": {"message": "quota exceeded for today"}})]
 refuses(lambda: main.api_test(what="model"), "quota exceeded for today")
-assert main.status()["last_error"] == "quota exceeded for today" and KEY not in main.status()["last_error"]
-m0 = config.cfg()["model"]
-main.api_settings_save(None, None, agent={"model": m0, "fail_limit": config.cfg()["fail_limit"]})  # an unrelated save (same model) keeps the live error
-assert main.status()["last_error"] == "quota exceeded for today"
-main.api_settings_save(None, None, agent={"model": m0 + "-other"})  # a model switch drops it: it was about the previous model
-assert main.status()["last_error"] is None
-main.api_settings_save(None, None, agent={"model": m0})
-llm.LAST["error"] = "quota exceeded for today"
 GEM = "You exceeded your current quota.\nlimit: 5, model: gemini-4-hydrogen\nPlease retry in 3.41s. https://ai.google.dev/gemini-api/docs/rate-limits"
 gem429 = (429, [{"error": {"code": 429, "message": GEM, "status": "RESOURCE_EXHAUSTED", "details": [{"@type": "x", "violations": []}]}}])  # Gemini's list-shaped error body
 FakeOpenAI.replies[:] = [gem429]
 try: main.api_test(what="model")
 except AssertionError as e: assert str(e) == GEM and KEY not in str(e), str(e)  # the inner message only, not the raw JSON
 else: raise SystemExit("no error")
-assert main.status()["last_error"] == GEM
 async def run_events():  # the run's error event, as the page receives it
     r = await main.api_run(task="q", think=False, chat="rl429", project=None)
     return "".join([c.decode() if isinstance(c, bytes) else c async for c in r.body_iterator])
@@ -1594,12 +1585,11 @@ llm.WINDOWS.clear(); wreqs.clear(); wanswer[0] = {"inputTokenLimit": 1048576}
 assert main.api_models()["models"][0]["context"] is None and not wreqs  # before any Test: unknown, and the list made no network call
 FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [reply("hi")]
 r = main.api_test(what="model")["text"]
-assert r.startswith("gemini-3.8-flash · 1,048,576 context · ") and FakeOpenAI.reqs[0]["auth"] == "Bearer g-secret" and main.status()["last_error"] is None
+assert r.startswith("gemini-3.8-flash · 1,048,576 context · ") and FakeOpenAI.reqs[0]["auth"] == "Bearer g-secret"
 assert len(wreqs) == 1 and main.api_models()["models"][0]["context"] == 1048576 and len(wreqs) == 1  # Test filled the cache; the list reads it
 seen.append(r + json.dumps(main.status()) + json.dumps([q.full_url for q in wreqs]))
 FakeOpenAI.replies[:] = [(429, {"error": {"message": "free tier exhausted"}})]
 refuses(lambda: main.api_test(what="model"), "free tier exhausted")
-seen.append(llm.LAST["error"])
 llm.WINDOWS.clear(); wanswer[0] = urllib.error.HTTPError("u", 403, "x", {}, io.BytesIO(b"permission denied"))
 refuses(lambda: main.api_test(what="model"), "permission denied")
 try: main.api_test(what="model")
@@ -1607,18 +1597,17 @@ except AssertionError as e: seen.append(str(e))
 NOPE = "Model is not found: models/gemini-nope for api version v1beta"  # a bad model id: Gemini's 404 shows its message only, in Test, status and a run's error event
 nf = {"error": {"code": 404, "message": NOPE, "status": "NOT_FOUND"}}
 config.save_settings({"model": "gemini-nope", "models": [{"id": "gemini-nope", "provider": "gemini"}]})
-llm.WINDOWS.clear(); llm.LAST["error"] = None
+llm.WINDOWS.clear()
 wanswer[0] = urllib.error.HTTPError("u", 404, "x", {}, io.BytesIO(json.dumps(nf, indent=2).encode()))
 try: main.api_test(what="model")
 except AssertionError as e: assert str(e) == NOPE, str(e)
 else: raise SystemExit("no error")
-assert main.status()["last_error"] == NOPE and not llm.WINDOWS
 wanswer[0] = urllib.error.HTTPError("u", 404, "x", {}, io.BytesIO(json.dumps(nf).encode()))
 out = asyncio.run(run_events())
 assert json.dumps(NOPE)[1:-1] in out and "AssertionError" not in out and "HTTP 404" not in out and "g-secret" not in out and not llm.WINDOWS, out
 wanswer[0] = urllib.error.HTTPError("u", 400, "x", {}, io.BytesIO(b"<html>bad gateway</html>"))
 try: llm.window("gemini", "gemini-nope")
-except llm.ProviderError as e: assert str(e) == "<html>bad gateway</html>" == llm.LAST["error"]
+except llm.ProviderError as e: assert str(e) == "<html>bad gateway</html>"
 else: raise SystemExit("no error")
 config.save_settings({"model": "gemini-3.8-flash", "models": [{"id": "gemini-3.8-flash", "provider": "gemini"}]})
 llm.urlopen = lu

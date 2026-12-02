@@ -54,7 +54,6 @@ def status():
         "n_ctx": props and props["default_generation_settings"]["n_ctx"],  # Local with a model running, else null
         "model": c["model"] or None,  # the selected id outside Local (Local: whatever the launcher runs, see running) and its provider, for the mode indicator
         "provider": None if mode == "local" else "lan" if mode == "lan" else next((m["provider"] for m in c["models"] if m["id"] == c["model"]), None),
-        "last_error": llm.LAST["error"],  # the newest provider error (Test or run), until the next success
         "searxng": searx,
         "chat": history.CHAT,
         "active": [{"chat": c, "task": r["task"]} for c, r in RUNS.items() if not r["done"]],
@@ -599,10 +598,7 @@ def api_settings_save(
     if permissions is not None:
         save_perms(permissions)
     if agent is not None:
-        was = C.read_json(C.SETTINGS).get("mode", "local"), cfg()["model"]
         save_settings(agent)
-        if was != (C.read_json(C.SETTINGS).get("mode", "local"), cfg()["model"]):
-            llm.LAST["error"] = None  # the error was about the previous model or mode
     return {"ok": True}
 
 
