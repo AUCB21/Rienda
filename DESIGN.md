@@ -406,7 +406,7 @@ Every control is a shared, prop-driven component; a new screen reuses them rathe
 - **Primary** (`Button variant="primary"`): Arctic fill, ink text, hover brightens 10%. Exactly one per view: the composer's ↵ Send, Save (only when dirty), Create, Confirm, Allow once. Disabled it goes neutral (`--fill-3` with `--t-3`) rather than dimming the accent.
 - **Text** (the default): no fill or border at rest, `--t-2`; hover the Arctic wash plus `--t-hi`; pressed the stronger wash. Cancel, Back to chat, Deny, Retry, Add, Edit and almost everything else. A bare `<button>` looks the same.
 - **Stop** (`variant="danger"`): the one tinted button, `--bad-t` on `--bad-s`, hover 28% red. A destructive menu item is red text with no fill.
-- **Arm** (`arm="Restore files?"`): Text; the first click swaps the label for the question in red for 3 seconds and the second confirms. Deletes never use a dialog.
+- **Arm** (`arm="Restore files?"`): Text; the first click swaps the label for the question in red for 3 seconds and the second confirms; an arm button with no label rests as an icon button (28, red on hover) and expands to its question when armed. Deletes never use a dialog.
 - **Press and busy:** every button scales to .95 on press and springs back; reduced motion has no scale. Busy cross-fades the label ("Saving…") and disables; spinners are neutral. Disabled is the one opacity-.45 rule.
 - **Focus:** one rule, a 2px ring in `--ring` offset 2px (offset -2 inside clipping scrollers), on buttons, rows, fields and links alike.
 

@@ -85,13 +85,14 @@ export function RenameInput({ title, onDone }: { title: string; onDone: (v: stri
 }
 
 // the one text button (.btn in style.css). variant: text (default: no fill, a hover wash), primary (the view's one accent fill), danger (the two Stops); size m 32 or s 28; icon leads the label.
-// arm = the question shown after the first click (children is the resting label): a second click within 3 s runs onClick. href renders a link with the same look. type is left to the caller (a button in a form submits)
+// arm = the question shown after the first click (children is the resting label; none = an icon-only button at rest, red on hover, that expands to the question when armed): a second click within 3 s runs onClick. href renders a link with the same look. type is left to the caller (a button in a form submits)
 export function Button({ variant = "text", size = "m", icon: I, arm, href, children, onClick, onBlur, ...p }: {
   variant?: "text" | "primary" | "danger"; size?: "m" | "s"; icon?: ComponentType<{ className?: string }>; arm?: string; href?: string; download?: string; ref?: Ref<HTMLButtonElement>;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className">) {
   const [armed, setArmed] = useState(false);
-  const c = { className: "btn", "data-v": variant, "data-s": size };
-  const body = <>{I && <I />}{arm ? <SwapText text={armed ? arm : children as string} /> : children}</>;
+  const bare = arm && !children && !armed;  // an icon-only arm button rests as the icon button (same node, so the flip keeps focus) and shows its question when armed
+  const c = bare ? { className: "iconbtn", "data-tone": "danger" } : { className: "btn", "data-v": variant, "data-s": size };
+  const body = <>{I && <I />}{arm ? (children || armed) && <SwapText text={armed ? arm : children as string} /> : children}</>;
   if (href) return <a {...{ ...p, onClick } as unknown as AnchorHTMLAttributes<HTMLAnchorElement>} {...c} href={href}>{body}</a>;
   return <button {...p} {...c} data-armed={armed || undefined} onBlur={e => { setArmed(false); onBlur?.(e); }}
     onClick={e => { if (!arm || armed) { setArmed(false); onClick?.(e); } else { setArmed(true); setTimeout(() => setArmed(false), 3000); } }}>{body}</button>;
