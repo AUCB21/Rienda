@@ -298,6 +298,7 @@
   img.shot { display:block; width:100%; cursor:zoom-in }
   .term { height:clamp(10rem,24dvh,18rem); border-radius:0 }  /* a square terminal: no inner radius */
   .files { padding:0 var(--s-1) var(--s-1) }
+  .files .ri { padding-inline:var(--s-2) }  /* 4 + 8 = the card inset (12): a row's icon or text starts where the head does */
   .frow { position:relative; display:flex; align-items:center; gap:var(--s-2); border-radius:var(--r-md) }
   .frow > :is(.diff-add, .diff-del):last-child { margin-right:var(--s-2) }  /* Run tab rows have no action after the counts */
   .is-open > .frow .chev { --r:180deg }

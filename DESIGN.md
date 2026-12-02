@@ -420,7 +420,7 @@ Every control is a shared, prop-driven component; a new screen reuses them rathe
 - **Chat row:** 28px (S; 44 on touch), one line, the title in 14 `--t-2` and a right-aligned state word in 12 `--t-3` (answering, queued, draft, pinned; nothing otherwise). A green LED or an unread dot sits in the left gutter.
 
 ### Cards and panels
-- **Panel** (`.panel`): `--surface`, 1px `--line`, 9px corners; the one bordered surface for rail cards, the approval card, answer quotes and tables. A rail card's head is 32px in 12/500 `--t-3`; card hover raises the border to `--edge-hi`.
+- **Panel** (`.panel`): `--surface`, 1px `--line`, 9px corners; the one bordered surface for rail cards, the approval card, answer quotes and tables. A rail card's head is 32px in 12/500 `--t-3`; card hover raises the border to `--edge-hi`. Everything in a rail card starts at one 12px inset: the head, file and fact rows, body text, the field and its button (the same M 32 height).
 - **Settings section:** a panel under a 16/600 legend, rows at least 60px tall, each a 14/500 title with a 14 `--t-3` description and the control on the right, a `--line2` hairline between rows.
 - **Code surface:** `--code-bg` and `--code-fg`, 1px `--line`, 6px corners, with an optional 32px mono head holding Copy; tool input and output and the terminal use a `--sunken` well instead; the model terminal in the rail is square (no inner radius).
 

@@ -27,7 +27,7 @@ export default function Memory({ project, fresh }: { project: string | null; fre
     {!m.facts.length && <p className="muted">Nothing remembered yet.</p>}
     <form className="kv" onSubmit={add}>
       <input aria-label="New fact" placeholder="Add a fact" value={text} onChange={e => setText(e.target.value)} />
-      <Button size="s" type="submit" icon={Plus} disabled={!text.trim()}>Add</Button>
+      <Button type="submit" icon={Plus} disabled={!text.trim()}>Add</Button>
     </form>
     {m.agent != null && <div className="kv"><span>AGENT.md (this project)</span><b>{est}{m.agent.toLocaleString()}</b></div>}
     {!!m.notes.length && <p className="muted">{m.notes.length} note{m.notes.length === 1 ? "" : "s"}: free until the agent recalls one</p>}
