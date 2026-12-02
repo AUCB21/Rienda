@@ -16,7 +16,6 @@ const ALLOW = [
   { rule: "spacing", sel: /^\.glow$/, why: "the pointer halo (owner: stays): its box is centred on the cursor by a raw offset" },
   { rule: "spacing", sel: /^\.spane-in$/, why: "Settings is centred on the window, not the pane: the offset is the page's own 44rem and half the viewport" },
   { rule: "spacing", sel: /^\.welcome$/, why: "the landing sits a viewport fraction down: a fluid hero offset, not a rhythm step" },
-  { rule: "radius", sel: /^\.sw( i)?$/, why: "the switch's px geometry: a 36x20 track and a 16px knob, radius half of each" },
   { rule: "duration", value: /^fade-[xy] linear both$/, why: "a scroll-driven animation has no time: the scroll position is its clock" },
 ];
 const used = new Set();

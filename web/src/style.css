@@ -109,7 +109,7 @@
   :where(input:not([type=checkbox])) { flex:1; min-width:0 }
   :where(textarea) { width:100%; resize:vertical }
   :where(select) { padding-inline:var(--s-1h); max-width:50% }
-  :where(input[type=radio]) { flex:none; width:1rem; height:1rem; margin:0; padding:0; accent-color:var(--accent) }
+  :where(input[type=radio]) { flex:none; width:var(--ic); height:var(--ic); margin:0; padding:0; accent-color:var(--accent) }
   /* ---------- motion ---------- */
   /* things that appear from nothing grow from height 0 (Chromium; elsewhere they just show). Not the .acc accordions: grid rows already animate everywhere */
   :root { interpolate-size:allow-keywords }
@@ -325,11 +325,11 @@
   .rules { margin-top:var(--s-1h) }
   .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--s-1h) }
   /* Switch: a flat 36x20 track (off --fill-3, on accent: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to the accent in the dark theme); it keeps --spring */
-  .sw { --off:var(--fill-3); --on:var(--accent); --p:0; --kw:16px; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
+  .sw { --off:var(--fill-3); --on:var(--accent); --p:0; --kw:1rem; position:relative; flex:none; display:inline-block; width:2.25rem; height:1.25rem; min-height:0; padding:0; border-radius:var(--r-pill); background:var(--off); transition:background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] { --p:1; background:var(--on) }
   .sw:not([aria-checked=true]) { box-shadow:inset 0 0 0 1px var(--line-ui) }  /* off: the grey track is 1.4:1 on white; the ring makes the control's edge 3:1 */
-  .sw:active:not(:disabled) { --kw:19px }  /* press-stretch: the knob grows 3px; on, its right edge stays put (the translate is 32 - width) */
-  .sw i { position:absolute; top:2px; left:2px; width:var(--kw); height:16px; box-sizing:border-box; border:1px solid var(--edge); border-radius:8px; pointer-events:none; background:var(--t-hi); translate:calc(var(--p) * (32px - var(--kw))) 0; transition:translate var(--rel), width var(--rel), background var(--d-hover) var(--eo) }
+  .sw:active:not(:disabled) { --kw:1.1875rem }  /* press-stretch: the knob grows 3px; on, its right edge stays put (the translate is 32 - width) */
+  .sw i { position:absolute; top:.125rem; left:.125rem; width:var(--kw); height:1rem; box-sizing:border-box; border:1px solid var(--edge); border-radius:var(--r-pill); pointer-events:none; background:var(--t-hi); translate:calc(var(--p) * (2rem - var(--kw))) 0; transition:translate var(--rel), width var(--rel), background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] i { background:var(--on-accent) }
   :root[data-theme="light"] .sw:not([aria-checked=true]) i { background:var(--raised) }  /* light: --t-hi is near-black, and a dark knob on the grey track reads as "on" */
   .sw-l { display:inline-flex; align-items:center; gap:var(--s-2); min-height:var(--h-s); font:var(--fw-m) var(--fs-sm) var(--sans); color:var(--t-2); cursor:pointer }
@@ -456,7 +456,7 @@
   .kv b { margin-left:auto; font:var(--fw-r) var(--fs-xs) var(--mono); color:var(--t) }
   .kv i { flex:none; width:.625rem; height:.625rem; border-radius:var(--r-xs); background:var(--t-2) }
   .legend { list-style:none; margin:0; padding:0 }
-  .rail-list { list-style:none; margin:0; padding:0 var(--s-3) var(--s-3); display:grid; gap:var(--s-1h); font:var(--fs-xs)/1.4 var(--mono); overflow-wrap:anywhere }
+  .rail-list { list-style:none; margin:0; padding:0 var(--s-3) var(--s-3); display:grid; gap:var(--s-1h); font:var(--fs-xs)/var(--lh-row) var(--mono); overflow-wrap:anywhere }
 }
 @layer surfaces {
   /* status text colors, the only two (R2-3; in this layer so it beats .menu-t and the other text rules): amber for a warning or a wait, red for an error, green for a finished choice (the pill); --ok also keeps its own rules. tone-bad also keeps a provider message's newlines and wraps long URLs */
@@ -510,7 +510,7 @@
   .pvbody pre.code { margin:0; white-space:pre-wrap }
   .pvbody img { display:block; margin:auto; max-width:100%; max-height:100% }
   .pvbody iframe { width:100%; height:100%; border:1px solid var(--line); border-radius:var(--r-md); background:#fff }
-  #tip { position:fixed; inset:auto; position-area:top; position-try-fallbacks:flip-block; margin:var(--s-1h) 0; width:max-content; max-width:18rem; padding:var(--s-1) var(--s-2); overflow:visible; pointer-events:none; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--raised); color:var(--t); font:var(--fw-r) var(--fs-xs)/1.35 var(--sans); box-shadow:0 .5rem 1rem -.5rem var(--shadow);
+  #tip { position:fixed; inset:auto; position-area:top; position-try-fallbacks:flip-block; margin:var(--s-1h) 0; width:max-content; max-width:18rem; padding:var(--s-1) var(--s-2); overflow:visible; pointer-events:none; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--raised); color:var(--t); font:var(--fw-r) var(--fs-xs)/var(--lh-row) var(--sans); box-shadow:0 .5rem 1rem -.5rem var(--shadow);
     transition:opacity var(--d-hover) var(--eo), translate var(--d-hover) var(--eo), display var(--d-hover) allow-discrete, overlay var(--d-hover) allow-discrete }
   #tip:not(:popover-open) { opacity:0; translate:0 2px }
   @starting-style { #tip:popover-open { opacity:0; translate:0 2px } }
