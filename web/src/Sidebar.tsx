@@ -1,7 +1,7 @@
 import { Button, IconButton, IconSwap, RenameInput, SwapText, leave, tip, useStable, vt } from "./ui";
 import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { base, get, post, Queued, SearchHit, Status } from "./api";
-import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, X } from "./Dialog";
+import Dialog, { Check, Chevron, Folder, Logo, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
 
@@ -213,7 +213,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
     <aside className={"side" + (icons ? " collapsed" : collapsed ? " is-closed" : "")} aria-label="Sidebar" tabIndex={-1}>
       <div className="brand">
         <IconButton label={collapsed ? "Expand sidebar" : phone ? "Close sidebar" : "Collapse sidebar"} className={"side-tog" + flag} aria-expanded={!collapsed} onClick={onToggle}>{phone && !collapsed ? <X /> : <SidebarIcon />}</IconButton>
-        <img className="mark hc" src="/icon.png?v=3" alt="" />
+        <Logo className="mark hc" />
         <span className="brand-name hc">Rienda</span>
       </div>
 

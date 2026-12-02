@@ -47,6 +47,14 @@ export const Sun = icon("M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", "M3 12h1m8 -
 export const Moon = icon("M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z");
 export const OpenOut = icon("M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6");
 
+// the brand mark: an ink R (--t-hi) with accent swooshes, dot and leg, no tile. Hand-drawn from the logo; the tiled teal icon is only for the OS. Decorative: "Rienda" follows it
+export const Logo = ({ className = "" }: { className?: string }) => (
+  <svg className={"logo " + className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <g stroke="currentColor" strokeWidth="3.2"><path d="M7.2 1.3V9M7.2 17.6V22.7" /><path d="M7.2 2.9H15.1A6 6 0 0 1 15.1 14.8Q11.9 14.8 10.4 18.1" /></g>
+    <g className="logo-a" stroke="currentColor" strokeWidth="1.8"><path d="M.5 14.5C5.4 14.1 8.5 11 11.6 8.3M.5 18.8C5.4 18.5 8.8 14.5 12.5 11.2" /><circle cx="15" cy="8.9" r="1.9" fill="currentColor" stroke="none" /><path d="M16.3 17.7L19.3 16.7L23.5 22.7H19.8z" fill="currentColor" stroke="none" /></g>
+  </svg>
+);
+
 // native modal <dialog>: focus moves in, the page behind is inert, Escape closes only the top one; focus returns on close.
 // head = the one shell: a title bar with a close button, a scrolling body (the children) and an optional foot (end-aligned actions, Secondary then Primary);
 // scroll makes the body itself a focusable, named scroll region (a long read-only body); a click on the backdrop closes too. children and foot may be functions of close(), which runs the exit transition. [data-focus] takes the focus on open.

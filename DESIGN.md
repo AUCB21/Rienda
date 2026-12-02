@@ -433,6 +433,7 @@ Every control is a shared, prop-driven component; a new screen reuses them rathe
 ### Navigation
 - **Tabs:** a `--sunken` track with a single `--fill-2` pill that slides to the selected tab on the spring; 12/500 labels, `--t-3` and `--t-hi` selected; Left and Right move and select. The Settings page nav uses the same sliding pill in `--accent-s`, carrying the selected 2px `--accent-t` bar with it.
 - **Menus** (`Menu`): a raised, 9px-cornered popover with a 1px `--line`, 4px padding, rows are `.ri`, a 12/500 group label, a 1px separator bleeding to the edge, key hints in 12 mono. It opens below its anchor and flips when there is no room; opacity plus a .97 scale.
+- **Brand mark** (`Logo`, sidebar, 24px): in the app, an ink R (`--t-hi`) with accent swooshes, dot and leg, no tile; the tiled teal icon is only for the OS.
 - **Dialog:** one shell with a 44px head (16/600 title, × at the right, hairline below), a body that alone scrolls, and a foot with Text then Primary. Standard is 800 wide, small is 520. A page with a reference table too long for its rows (Agent limits) keeps it in a dialog opened by one text button at the bottom, and marks the rows it covers with a plain " *".
 
 ### Pills and meters
