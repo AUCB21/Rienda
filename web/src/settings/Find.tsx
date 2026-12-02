@@ -10,7 +10,6 @@ export const INDEX: [page: string, title: string, desc: string, only?: Mode][] =
   ["general", "Use memory", "Give the agent what it remembers about you in every chat."],
   ["general", "Generate memory from chats", "Let the agent save facts about you while you talk."],
   ["general", "Import memory", "Paste facts, one per line, to add them to memory."],
-  ["general", "Export memory", "Download your memory as a Markdown file."],
   ["model", "Mode", "Local, LAN or Remote: where the model runs."],
   ["model", "Running model", "Start or stop a local model with its launch script.", "local"],
   ["model", "Server models", "Pick the model to run on your LAN server.", "lan"],

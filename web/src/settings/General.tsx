@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Button, tip } from "../ui";
-import Dialog, { Download, Upload } from "../Dialog";
+import { Button } from "../ui";
+import Dialog, { Upload } from "../Dialog";
 import { P, Row, Sec, Toggle } from "./ui";
 
 export default function General({ p }: { p: P }) {
@@ -22,8 +22,6 @@ export default function General({ p }: { p: P }) {
       <Toggle p={p} k="generate_memory" title="Generate memory from chats" desc="Let the agent save facts about you while you talk." />
       <div className="muted">What the agent remembers, and what each fact costs every prompt, is in the Run tab of any chat.</div>
       <Row title="Import memory" desc="Paste facts, one per line, to add them to memory."><Button icon={Upload} onClick={() => open("import")}>Import</Button></Row>
-      <Row title="Export memory" desc="Download your memory as a Markdown file.">
-        <Button icon={Download} href="/out/memory.md" download="memory.md" onClick={e => d.memory.length || e.preventDefault()} aria-disabled={!d.memory.length} {...tip(d.memory.length ? undefined : "Nothing in memory to export")}>Export</Button></Row>
     </Sec>
 
     {sub === "import" && <Dialog label="Import memory" head className="small" onClose={() => setSub(undefined)}
