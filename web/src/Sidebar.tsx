@@ -224,8 +224,8 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
         {icons && <>
           <button className="ri" aria-label="Search chats" {...tip("Search chats (/)")} onClick={openSearch}><Search /></button>
         </>}
-        <div className="ri nav-search hc">
-          <Search />
+        <div className="sfind nav-search hc">
+          <Search className="ic-s" />
           <input ref={search} type="search" placeholder="Search" aria-keyshortcuts="/" title="Search (/)" aria-label="Search chats" autoComplete="off" value={q}
             onChange={e => setQ(e.target.value)} onKeyDown={e => {
               const first = () => document.querySelector<HTMLElement>(".side-mid .chat-pick");  // ArrowDown goes into the results, Enter opens the first
@@ -233,7 +233,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
               else if (e.key === "ArrowDown") { e.preventDefault(); first()?.focus(); }
               else if (e.key === "Enter") first()?.click();
             }} />
-          {q ? <IconButton label="Clear search" onClick={() => setQ("")}><X className="ic-s" /></IconButton> : <kbd aria-hidden="true">/</kbd>}
+          {q ? <IconButton label="Clear search" onClick={() => setQ("")}><X className="ic-s" /></IconButton> : <kbd aria-hidden="true"><span>/</span><span>Ctrl K</span></kbd>}
         </div>
       </nav>
 

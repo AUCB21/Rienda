@@ -426,6 +426,7 @@ Every control is a shared, prop-driven component; a new screen reuses them rathe
 
 ### Inputs and fields
 - **Style:** 32px, 6px corners, `--bg` fill, 1px `--line-ui` border, 14px text. The textarea keeps its own height.
+- **Search field** (`.sfind`): the one search treatment, the sidebar search and the Settings search alike: a 16px icon inside at the left, a `--sunken` fill, `--line2` border. The sidebar one ends in muted mono hints, `/` and `Ctrl K`, which a click passes through to the field.
 - **Composer:** a `--surface` box with a `--line-ui` border and 12px corners; focus puts the 2px ring on the whole box. The Run button names what Enter does.
 - **Switch:** 36 by 20, flat. Off is a `--fill-3` track with an inset `--line-ui` ring, on is the Arctic fill; a 16px flat knob with a hairline moves on the spring and stretches to 19px while pressed.
 

@@ -213,12 +213,11 @@
   .side.collapsed :is(.nav, .side-foot) .ri { width:2.75rem; padding:0; justify-content:center }
   .nav-new { color:var(--t-hi) }
   .nav-l { flex:none }
-  .nav-search { cursor:text }
-  .nav-search input { flex:1; min-width:0; height:var(--h-m); padding:0; border:0; background:none; color:var(--t); font-size:var(--fs-sm); caret-color:var(--t-hi) }
-  .nav-search input::placeholder { color:var(--t-2) }
+  .nav-search input { padding-right:calc(var(--s-8) * 2 + var(--s-3)) }  /* room for the hints or the clear button */
   .nav-search input::-webkit-search-cancel-button { display:none }
   .welcome kbd { font:var(--fs-xs) var(--mono); color:var(--t-2) }  /* key hints: plain mono, no cap */
-  .nav-search kbd { flex:none; font:var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--t-3) }  /* plain muted text, no key cap */
+  .nav-search kbd { position:absolute; right:var(--pad-row); display:flex; gap:var(--s-2); font:var(--fs-xs)/var(--lh-ctl) var(--mono); color:var(--t-3); pointer-events:none }  /* plain muted text, no key cap; a click falls through to the field */
+  .nav-search .iconbtn { position:absolute; right:var(--s-1) }
   .sec { width:100% }
   .sec > :is(.label, .pg-h) > .chev { --r:-90deg }
   .sec.is-open > :is(.label, .pg-h) > .chev { --r:0deg }
@@ -530,7 +529,6 @@
   /* selected (R-D11), one rule: a current page or chat (aria-current), a search result or composer-list option (aria-selected), an open picker or diff row (aria-expanded) = --accent-s fill + a 2px --accent bar, 6px in from the top and bottom, + --t-hi. The Settings nav (.snav) is the sliding pill instead. Disclosure heads (thread steps, project groups) use aria-expanded too, so only these names qualify */
   :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:linear-gradient(var(--accent-t), var(--accent-t)) left center / 2px calc(100% - 2 * var(--s-1h)) no-repeat, var(--accent-s); color:var(--t-hi) }
   .frow:has([aria-expanded=true]) .file { color:var(--t-hi) }
-  @media (hover: hover) { .nav-search:hover input::placeholder { color:var(--t-hi) } }
   @media (hover: hover) { .pg-h:hover .pg-t { background:var(--hover); color:var(--t-hi) } }
   @media (hover: none) { .pg-new, .pg-h > .chev { opacity:1 } }
   @media (hover: hover) { .label:hover { color:var(--t-2) } }
