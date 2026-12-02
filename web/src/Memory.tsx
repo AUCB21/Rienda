@@ -7,11 +7,11 @@ type Mem = { use: boolean; exact: boolean; facts: { text: string; tokens: number
 
 // the Run tab's Memory card (R-D25): the user's facts with what each costs every prompt (≈ when estimated), Move to notes (out of the prompt, still found by recall), Remove and Add;
 // the project's AGENT.md cost is read-only. fresh: changes when a run ends or the chat changes, so facts the agent saved show up
-export default function Memory({ project, fresh }: { project: string | null; fresh: unknown }) {
+export default function Memory({ project, fresh, onChange }: { project: string | null; fresh: unknown; onChange: () => void }) {
   const [m, setM] = useState<Mem>(), [err, setErr] = useState(""), [text, setText] = useState("");
   const load = () => get("/api/memory?project=" + encodeURIComponent(project ?? "")).then(setM, (e: Error) => setErr(e.message));
   useEffect(() => { load(); }, [project, fresh]);
-  const act = (url: string, body: object) => post(url, body).then(() => (setErr(""), load()), (e: Error) => setErr(e.message));  // a refused change (a fact the agent just removed) shows here
+  const act = (url: string, body: object) => post(url, body).then(() => (setErr(""), load(), onChange()), (e: Error) => setErr(e.message));  // a refused change (a fact the agent just removed) shows here
   const add = (e: FormEvent) => { e.preventDefault(); if (text.trim()) act("/api/memory/add", { text: text.trim() }).then(() => setText("")); };
   if (!m) return null;
   const est = m.exact ? "" : "≈", total = m.facts.reduce((n, f) => n + f.tokens, 0);

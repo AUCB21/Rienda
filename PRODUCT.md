@@ -158,7 +158,11 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
   Manual: `/api/compact` (reports before/after tokens, exact in Local).
 - Each model call emits `budget` `{n, limit, n_ctx, exact, parts}` (`parts`: n split by each part's share of characters).
   The last one is saved in the turn's stats. The Run tab draws it as the context bar: amber at ≥70% of the limit,
-  red at ≥90%, because auto-compact (and often a failing run) is near.
+  red at ≥90%, because auto-compact (and often a failing run) is near. The Context card always shows: before a run it
+  uses `GET /api/budget` (the live budget wins, then the fetched one, then the last saved turn's), refetched when the chat,
+  project, Think, mode, model, saved turns or a Memory fact change, and its footer reads "Next run starts at ≈n / limit
+  tokens · auto-compacts at 100%". With an unknown window (`limit` null: Remote before its window is cached) there is no
+  meter and no percentage, only "Next run starts at ≈n tokens".
 - Tool-call cap: `n_ctx // tokens_per_call` (setting, 512). At the cap, after 6 failed calls, or on answer-now:
   one final turn without tools.
 - Stop signals (v2 extra, from the 2026-11-26 benchmark traces, where two runs looped 30 min / to the cap unnoticed):

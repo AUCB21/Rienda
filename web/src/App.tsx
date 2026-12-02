@@ -410,7 +410,7 @@ export default function App() {
           sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} />
       <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}
       <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("rail", 16, -1)} />
-      <RightPanel open={rail} idle={narrow && !rail} s={s} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
+      <RightPanel open={rail} idle={narrow && !rail} s={s} chat={chat} think={think} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
       </div>
       <Tip />
       <div className="scrim" hidden={!open} onClick={close} />{/* stays mounted so it can fade out */}
