@@ -3,7 +3,7 @@ import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, 
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import { base, nearStop, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status } from "./api";
-import { chatRoute, openSettings, useHash } from "./route";
+import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { forcedReason, parseEnding } from "./verified";
 import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
@@ -458,10 +458,10 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
             <h2><Terminal className="ic" />What should we work on?</h2>
             <p>Type <kbd>@</kbd> to tag a workspace file, <kbd>/</kbd> for commands, or drop text files anywhere here.</p>
             <p>{s.health === "ready" ? <>{modeLabel} is ready.</>
-              : s.mode !== "local" && s.health === "not set up" ? <>No model set up. <button type="button" onClick={() => openSettings("model")}>Set one up in Settings</button>.</>
-              : s.mode === "local" && !s.running ? <>{modeLabel}. Start one from the model picker below.</>
+              : s.mode !== "local" && s.health === "not set up" ? <>No model set up. Pick one in <a href="#settings/model" onClick={e => { e.preventDefault(); settingsTo("model"); }}>Settings &gt; Model</a>.</>
+              : s.mode === "local" && !s.running ? <>{modeLabel}: start one from the model picker below.</>
               : s.mode === "lan" && s.health === "stopped" ? <>Can't reach the LAN server.</>
-              : <>{modeLabel}. Model {s.health}.</>}{!project && " Files go to out/, the agent's own folder, until you pick a project from the folder chip."}</p>
+              : <>{modeLabel}. Model {s.health}.</>}{!project && " Files go to out/ until you pick a project."}</p>
           </div>}
 
           {pairs.map((p, i) => <Fragment key={p.id ?? i}>
