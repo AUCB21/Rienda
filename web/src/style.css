@@ -288,6 +288,7 @@
   .rail .panel > .muted { margin:0; padding:.125rem var(--s-3) var(--s-3) }
   .ring { flex:none; width:2.5rem; height:2.5rem; border-radius:var(--r-lg); border:1px dashed var(--line-ui); display:grid; place-items:center; color:var(--t-3) }
   .empty b { display:block; font-size:var(--fs-sm); font-weight:var(--fw-m); color:var(--t) }
+  .rail-panel .empty { font-size:var(--fs-xs) }  /* the Run tab's empty note sits beside 12px cards */
   .empty span:not(.ring) { font-size:var(--fs-xs) }
   .bframe { background:var(--bg); animation:pop var(--d-enter) var(--eo) both }
   .urlbar { display:flex; align-items:center; gap:var(--s-2); min-width:0; padding:var(--s-2) var(--pad-row); border-bottom:1px solid var(--line2); font:var(--fs-xs) var(--mono); color:var(--t-2) }
