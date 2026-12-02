@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Add, Num, P, Row, Sec, Spec } from "./ui";
-import { Button, IconButton } from "../ui";
-import Dialog, { Pencil, RotateCcw, X } from "../Dialog";
+import { Num, P, Row, Sec, Spec } from "./ui";
+import { Button } from "../ui";
+import Dialog, { Pencil, RotateCcw } from "../Dialog";
 
 const NUMS: Spec[] = [
   ["cmd_timeout", "Command timeout (s)", "Seconds a command may run before it is stopped.", 1, 3600, 10],
@@ -14,11 +14,6 @@ export default function Advanced({ p }: { p: P }) {
   const [prompt, setPrompt] = useState<string>();  // the system prompt being edited (modal open)
   return <>
     <Sec name="Advanced">
-      <Row title="Approval required for" desc="Tools that always ask before running." err={p.e("confirm_tools")} reset={p.reset("confirm_tools")}>
-        <div className="chips">{a.confirm_tools.map(t => <span key={t} className="pill mono"><span>{t}</span>
-          <IconButton label={"Remove " + t} title="Remove" tone="danger" onClick={() => p.sa("confirm_tools", a.confirm_tools.filter(x => x !== t))}><X /></IconButton></span>)}</div>
-        <Add ph="Tool name" onAdd={t => p.sa("confirm_tools", [...a.confirm_tools, t])} />
-      </Row>
       <div className="grid2">{NUMS.map(sp => <Num key={sp[0]} p={p} spec={sp} />)}</div>
       <Row title="System prompt" desc="The base instructions the agent starts every chat with." err={p.e("system_prompt")} reset={p.reset("system_prompt")}>
         <Button icon={Pencil} onClick={() => { setPrompt(a.system_prompt); p.clear(); }}>Edit</Button></Row>

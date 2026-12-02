@@ -43,7 +43,7 @@ export const INDEX: [page: string, title: string, desc: string, only?: Mode][] =
   ["tuning", "What fits", "Measured model and context sizes against VRAM."],
   ["tuning", "The rule", "Weights + KV cache + compute buffer must fit in free VRAM."],
   ["tuning", "Suggested values", "The suggested value of each limit."],
-  ["advanced", "Approval required for", "Tools that always ask before running."],
+  ["permissions", "Approval required for", "Tools that always ask before running."],
   ["advanced", "Command timeout (s)", "Seconds a command may run before it is stopped."],
   ["advanced", "Tool cache (days)", "How long a chat reuses identical searches and pages before refetching."],
   ["advanced", "Prompt-cache files kept", "Saved prompt caches kept on disk for fast chat switching."],
