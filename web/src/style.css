@@ -306,6 +306,7 @@
   .set-sec legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-b); color:var(--t-hi) }
   .set-sec-body { padding:var(--s-2) var(--s-4) }  /* a Settings section is a .panel card under its 16/600 title (R-D16); rows sit 16 in */
   .flush { margin-inline-start:calc(var(--s-2) * -1) }  /* wraps a small text button under text: its label, not its hover box, sits on the text's left edge */
+  .set-sec-body > .muted { max-width:72ch }  /* a note under a section title reads at the 72ch prose measure (the chat answer's), not the 40rem column */
   .set-sec-body > .muted + textarea { margin-top:var(--s-2) }
   /* the one bordered list row (R2-3): a --line2 hairline above, at least 60 tall with 10 of room. A Settings row, a model row (.item.model-row), a tuning note, a trusted command; the tuning table's cells share the hairline */
   .item, .ttab :is(th, td) { border-top:1px solid var(--line2) }
