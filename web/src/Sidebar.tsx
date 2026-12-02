@@ -1,4 +1,4 @@
-import { Button, IconButton, IconSwap, RenameInput, SwapText, tip, vt } from "./ui";
+import { Button, IconButton, IconSwap, RenameInput, SwapText, leave, tip, vt } from "./ui";
 import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { base, get, post, Queued, SearchHit, Status } from "./api";
 import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, Terminal, X } from "./Dialog";
@@ -109,7 +109,7 @@ function ChatMenu({ c, x, y, canDelete, canMove, project, projects, onClose, onM
   const act = (f: () => void) => () => { f(); onClose(); };
   const item = (label: string, key: string, onClick: () => void) =>
     <button role="menuitem" className="ri" data-key={key} onClick={onClick}><span>{label}</span>{key && <kbd>{key}</kbd>}</button>;
-  const pop = { ref, role: "menu", className: "menu", popover: "auto" as const, style: { left: pos.x, top: pos.y },  // closed natively (outside click, Escape): the chat menu goes; skipped if it was unmounted meanwhile
+  const pop = { ref, role: "menu", className: "menu", popover: "auto" as const, style: { left: pos.x, top: pos.y }, onBlur: leave,  // closed natively (outside click, Escape): the chat menu goes; skipped if it was unmounted meanwhile
     onToggle: (e: React.ToggleEvent<HTMLDivElement>) => {
       const el = e.currentTarget;
       if (e.newState === "closed" && el.isConnected) Promise.allSettled(el.getAnimations().map(a => a.finished)).then(() => el.isConnected && onClose());  // let the exit transition finish first

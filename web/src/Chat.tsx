@@ -521,7 +521,6 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
               aria-label={`Working folder: ${dir}. Change project`} popoverTarget="folder-menu"><Folder className="ic-s" />
               <span className="proj-chip-name">{base(dir)}</span><Chevron className="chev" /></button>
             <Menu ref={pickRef} id="folder-menu" anchor="--proj" minWidth="14rem" label="Project"
-              onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== chipRef.current) e.currentTarget.hidePopover(); }}  // Tab out closes it
               onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
               <button type="button" role="menuitem" className="ri" onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
               {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="ri" title={p.path} onClick={() => pickProject(p.path)}>
@@ -543,7 +542,6 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
               <span className="mode-t">{modeLabel}</span><Chevron className="chev" />
             </button>
             <Menu ref={modelRef} id="model-menu" anchor="--mode" minWidth="14rem" label="Model"
-              onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== modeRef.current) e.currentTarget.hidePopover(); }}
               onToggle={e => { setModelOpen(e.newState === "open"); if (e.newState === "open") (e.currentTarget.querySelector<HTMLElement>("[aria-checked=true]") ?? items(e.currentTarget)[0])?.focus(); }}>
               {s.mode === "remote" && <p className="menu-t">Code and files you send leave this PC</p>}
               {local ? <>
