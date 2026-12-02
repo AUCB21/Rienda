@@ -283,7 +283,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
   const dir = project ?? s.roots.out;  // where the agent works: the project, else out/
   const pickRef = useRef<HTMLDivElement>(null), chipRef = useRef<HTMLButtonElement>(null);
-  const launch = useLaunch(s, refresh), sx = { up: s.searxng === "up", busy: !!launch.pend?.startsWith("sx:") };  // the SearXNG row in the model menu
+  const launch = useLaunch(s, refresh);
   // the header's ⋯ menu (Rename, Fork, Clear): the sidebar row menu's actions on the open chat
   const menuRef = useRef<HTMLDivElement>(null), [armed, setArmed] = useState(false), [renaming, setRenaming] = useState(false);
   const title = s.chats.find(c => c.id === chat)?.title, saved = title != null, canClear = !!pairs.length && !running;
@@ -519,7 +519,6 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
             <Menu ref={modelRef} id="model-menu" anchor="--mode" minWidth="14rem" label="Model"
               onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== modeRef.current) e.currentTarget.hidePopover(); }}
               onToggle={e => { setModelOpen(e.newState === "open"); if (e.newState === "open") (e.currentTarget.querySelector<HTMLElement>("[aria-checked=true]") ?? items(e.currentTarget)[0])?.focus(); }}>
-              <div className="menu-t" role="presentation">{s.mode === "lan" ? "LAN" : local ? "Local" : "Remote"}</div>
               {s.mode === "remote" && <p className="menu-t">Code and files you send leave this PC</p>}
               {local ? <>
                 {s.models.map(m => {
@@ -529,7 +528,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
                 })}
                 {!s.models.length && <p className="menu-t">No .sh launchers found in llama/</p>}
                 {launch.stray && <button type="button" role="menuitem" className="ri" disabled={launch.pend === "stop"} onClick={launch.stop}><span>Model not from this list</span><span className="cm-bad">Stop</span></button>}
-                {launch.err && !launch.errKey.startsWith("sx:") && <p className="menu-t tone-bad" role="alert">{launch.err}</p>}
+                {launch.err && <p className="menu-t tone-bad" role="alert">{launch.err}</p>}
               </> : ml?.mode !== s.mode ? <button type="button" role="menuitem" className="ri" disabled>Loading…</button> : ml.error ? <p className="menu-t">{ml.error.startsWith("LAN_URL is not set") ? "No server URL yet" : ml.error}</p>
                 : ml.models.map(m => {
                   const need = s.mode === "lan" && m.context == null;  // a LAN model needs its context window first (Settings > Model)
@@ -538,12 +537,6 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
                   </button>;
                 })}
               {ml?.mode === s.mode && !ml.error && !ml.models.length && <p className="menu-t">{s.mode === "lan" ? "The server lists no models" : "No models in your list"}</p>}
-              <hr className="cm-sep" />
-              <div className="menu-t" role="presentation">Search</div>
-              <button type="button" role="menuitem" className="ri" disabled={sx.busy} title="The local SearXNG that web_search uses (Docker)" onClick={() => launch.searx(!sx.up)}>
-                <span className="live"><span className={sx.up ? "is-running" : ""}><span className="dot" aria-hidden /></span>Search engine · {sx.up ? "up" : "stopped"}</span>
-                <span className={sx.up ? "cm-bad" : "cm-ok"}><SwapText text={sx.busy ? (sx.up ? "Stopping…" : "Starting…") : sx.up ? "Stop" : "Start"} /></span></button>
-              {launch.errKey.startsWith("sx:") && <p className="menu-t tone-bad" role="alert">{launch.err}</p>}
               <hr className="cm-sep" />
               <button type="button" role="menuitem" className="ri" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
             </Menu>
