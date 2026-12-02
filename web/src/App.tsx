@@ -64,11 +64,12 @@ export default function App() {
   const setQueue = (q: Queued[]) => { L.current.queue = q; setQ(q); };
 
   const streaming = useRef(new Set<string>());  // chats whose event stream this page is consuming
-  const order = useRef<string[]>([]);
+  const order = useRef<string[]>([]), raw = useRef("");  // raw: the last status as text; an unchanged poll sets no state, so nothing re-renders
   const refresh = () => get("/api/status").then((r: Status) => {
     const ids = r.chats.map(c => c.id), was = order.current;
     order.current = ids;
-    ids.length === was.length && ids.some((id, i) => id !== was[i]) ? vt(() => setS(r), "vt-order") : setS(r);  // a reordered chat list glides (view transition, one name per row)
+    const j = JSON.stringify(r);
+    if (j !== raw.current) { raw.current = j; ids.length === was.length && ids.some((id, i) => id !== was[i]) ? vt(() => setS(r), "vt-order") : setS(r); }  // a reordered chat list glides (view transition, one name per row)
     const free = r.active?.filter(a => !streaming.current.has(a.chat));
     const a = free?.find(a => a.chat === L.current.chat) ?? free?.[0];  // the chat on screen first: a run started in another window shows live here
     if (a && !L.current.running) ask(a.task, a.chat, true);  // a run survived a reload: re-attach (one at a time; the next poll takes the rest)

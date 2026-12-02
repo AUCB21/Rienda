@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 // a non-2xx answer rejects (a refused assert: {"error"}, 400), so an error body never reaches code that expects data
 const json = async (r: Response) => r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? `HTTP ${r.status}`));
@@ -63,7 +63,8 @@ export const openOS = (url: string) => post("/api/open", { url }).catch((e: Erro
 export function useLaunch(s: Status, refresh: () => void) {
   const [pend, setPend] = useState<{ key: string; at: number } | null>(null), [err, setErr] = useState({ key: "", m: "" });
   const settled = pend && ({ stop: s.health === "stopped", "sx:up": s.searxng === "up", "sx:down": s.searxng === "down" }[pend.key] ?? s.health !== "stopped");
-  if (pend && (settled || Date.now() - pend.at > 200_000)) setPend(null);
+  if (pend && settled) setPend(null);
+  useEffect(() => { if (!pend) return; const t = setTimeout(() => setPend(null), Math.max(0, pend.at + 200_000 - Date.now())); return () => clearTimeout(t); }, [pend]);  // the 200 s give-up is a timer: an unchanged status poll no longer renders, so a render can't notice it
   const act = async (key: string, url: string, body?: object) => {
     setPend({ key, at: Date.now() }); setErr({ key: "", m: "" });
     const r = await post(url, body).catch((e: Error) => ({ error: e.message }));
