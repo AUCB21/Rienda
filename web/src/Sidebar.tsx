@@ -8,7 +8,7 @@ type Chat = Status["chats"][0];
 type Props = {
   s: Status; chat: string; drafts: Record<string, string>; queue: Queued[]; liveChat?: string; collapsed: boolean; phone: boolean;
   onToggle: () => void; onOpen: (id: string | null) => void; onDelete: (id: string) => void;
-  onSettings: () => void; settingsOpen: boolean; refresh: () => void;
+  onSettings: () => void; settingsOpen: boolean; away: boolean; refresh: () => void;
   projectOf: (id: string) => string | null; onNewIn: (path: string | null) => void;
 };
 
@@ -148,7 +148,7 @@ function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: st
   </Dialog>;
 }
 
-export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, refresh, projectOf, onNewIn }: Props) {
+export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, away, refresh, projectOf, onNewIn }: Props) {
   const [newProj, setNewProj] = useState(false);  // the "New project" modal is open
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem("folded") ?? "[]"));  // project paths ("" = No project) collapsed by the user
@@ -198,7 +198,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
     const meta = [c.pinned && "pinned", answering && "answering", nq > 0 && `${nq} queued`, draft && "draft"].filter(Boolean).join(" · ");
     const h = q && hitOf(c.id);  // a content match shows where it matched; the search marks it with [ ]
     const saved = s.chats.some(x => x.id === c.id);  // the unsaved "New chat" row has no menu
-    return <ChatRow key={c.id} i={i} c={c} q={q} hit={!!h} active={c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
+    return <ChatRow key={c.id} i={i} c={c} q={q} hit={!!h} active={!away && c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
       meta={h ? <>{h.snippet.split(/\[(.*?)\]/).map((p, i) => i % 2 ? <mark key={i}>{p}</mark> : p)}</> : meta}
       onOpen={() => open(c)} onMenu={saved ? (x, y) => openMenu(c.id, x, y) : undefined} onRename={v => rename(c, v)} />;
   };

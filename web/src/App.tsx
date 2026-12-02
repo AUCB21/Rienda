@@ -382,7 +382,7 @@ export default function App() {
       style={{ "--side": sideW && sideW + "rem", "--rail": railW && railW + "rem" } as CSSProperties}>
       <div className="glow" ref={glow} aria-hidden />
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed} phone={phone}
-        onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closePage() : openSettings(); }} settingsOpen={!!route}
+        onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closePage() : openSettings(); }} settingsOpen={!!route} away={away}
         refresh={refresh}
         projectOf={projectOf} onNewIn={pick(newChatIn)} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("side", 14, 1)} />}
