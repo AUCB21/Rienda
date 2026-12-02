@@ -1568,6 +1568,7 @@ async def stop_run():  # Stop: the task is cancelled while run() works
     finally: main.run = real
 assert '"type": "stopped"' in asyncio.run(stop_run())
 assert [(r["outcome"], r["detail"], r["title"], r["turn"]) for r in main.api_runs() if r["chat"] == "stp1"] == [("stopped", "", "stop me", None)] and history.turns("stp1") == []
+assert history.clip("x" * 80) == "x" * 80 and history.clip("word " * 30) == ("word " * 30)[:80] + "…"  # a long title ends in an ellipsis, a short one is whole
 history.delete_chat("stp1"); assert not [r for r in main.api_runs() if r["chat"] == "stp1"]  # deleting a chat takes its ledger rows
 FakeOpenAI.replies[:] = [(400, {"error": {"message": "bad request"}})]
 assert '"error": "bad request"' in asyncio.run(run_events())  # a dict body as before

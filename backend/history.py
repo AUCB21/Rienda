@@ -94,7 +94,7 @@ def _insert(chat, question, answer, trace, stats, msgs, ord=None, web=None, outc
 def chats():  # newest first; count and title ignore compacted turns; web: some turn used a web tool (trust is paused in that chat); a renamed chat's title and its other sidebar flags come from chat_meta
     meta = {c: json.loads(d) for c, d in db().execute("SELECT chat, data FROM chat_meta")}
     return [
-        {"id": r[0], "title": r[1][:80] + "…" * (len(r[1]) > 80), "count": r[2], "web": bool(r[3])} | meta.get(r[0], {})
+        {"id": r[0], "title": clip(r[1]), "count": r[2], "web": bool(r[3])} | meta.get(r[0], {})
         for r in db().execute(
             "SELECT chat, (SELECT question FROM turns u WHERE u.chat = t.chat AND NOT compacted ORDER BY ord LIMIT 1), count(*), max(web) "
             "FROM turns t WHERE NOT compacted AND chat != '_memory' GROUP BY chat ORDER BY CAST(chat AS INTEGER) DESC"
@@ -122,10 +122,14 @@ def run_failed(chat, question, outcome, detail, seconds):  # a run that ended in
                   (chat, question, outcome, detail[:300], seconds, datetime.now(timezone.utc).isoformat(timespec="seconds")))
 
 
+def clip(t, n=80):  # a title of at most n characters, ending in … when it was longer
+    return t[:n] + "…" * (len(t) > n)
+
+
 def runs(limit=300):  # the runs ledger, newest first. Saved turns: outcome done/forced, or None for one saved before outcomes were stored; "turn" is its 1-based place among the chat's shown turns (the #chat/<id>/t/<n> anchor), None once compacted. Then the failed and stopped runs, which have no turn. Compaction summaries (empty stats) and forks' copies are not runs
     names = {c["id"]: c["title"] for c in chats()}
     out = [
-        {"chat": r[0], "created": r[1], "outcome": r[2], "detail": r[3], "model": r[4], "seconds": r[5], "tokens": r[6], "est": r[7] == 0, "calls": r[8], "turn": r[9], "title": names.get(r[0]) or r[10][:80]}
+        {"chat": r[0], "created": r[1], "outcome": r[2], "detail": r[3], "model": r[4], "seconds": r[5], "tokens": r[6], "est": r[7] == 0, "calls": r[8], "turn": r[9], "title": names.get(r[0]) or clip(r[10])}
         for r in db().execute(
             "SELECT chat, created, json_extract(data, '$.outcome'), json_extract(data, '$.stats.forced'), json_extract(data, '$.stats.model'), json_extract(data, '$.stats.seconds'), "
             "json_extract(data, '$.stats.budget.n'), json_extract(data, '$.stats.budget.exact'), "
@@ -133,7 +137,7 @@ def runs(limit=300):  # the runs ledger, newest first. Saved turns: outcome done
             "CASE WHEN NOT compacted THEN (SELECT count(*) FROM turns u WHERE u.chat = t.chat AND NOT u.compacted AND u.ord <= t.ord) END, question "
             "FROM turns t WHERE chat != '_memory' AND json_extract(data, '$.stats') != '{}' AND json_extract(data, '$.fork') IS NULL ORDER BY created DESC, id DESC LIMIT ?", (limit,))
     ] + [
-        {"chat": r[0], "created": r[1], "outcome": r[2], "detail": r[3], "model": None, "seconds": r[4], "tokens": None, "est": False, "calls": None, "turn": None, "title": names.get(r[0]) or r[5][:80]}
+        {"chat": r[0], "created": r[1], "outcome": r[2], "detail": r[3], "model": None, "seconds": r[4], "tokens": None, "est": False, "calls": None, "turn": None, "title": names.get(r[0]) or clip(r[5])}
         for r in db().execute("SELECT chat, created, outcome, detail, seconds, question FROM failed_runs ORDER BY created DESC, id DESC LIMIT ?", (limit,))
     ]
     return sorted(out, key=lambda r: r["created"], reverse=True)[:limit]
