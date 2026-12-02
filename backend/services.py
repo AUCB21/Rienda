@@ -1,6 +1,6 @@
 """External processes: the local SearXNG container, the llama-server model and the embedding server."""
 
-import atexit, csv, json, os, re, secrets, shutil, subprocess, threading, time
+import csv, json, os, re, secrets, shutil, subprocess, threading, time
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -8,7 +8,6 @@ import config as C
 import llm
 
 EMBEDDER = None  # the embedding llama-server (C.EMBED_CMD), started on first embed(); stop_model kills it too, embed() restarts it
-atexit.register(lambda: EMBEDDER and EMBEDDER.kill())
 
 
 def embed_up():  # waits until it answers; an exit (bad model path, port taken) fails loud
@@ -61,16 +60,17 @@ def searx_secret():  # SearXNG's secret_key, made once per install: the tracked 
 
 
 def docker(*args):  # only the user's start/stop buttons call it: a failure raises and reaches the UI as a 400 with its output
-    assert shutil.which("docker"), "docker not found on PATH: install Docker Desktop"
-    r = subprocess.run(["docker", *args], cwd=C.HOME, env=os.environ | {"SEARXNG_SECRET": searx_secret()}, capture_output=True, text=True)  # compose passes it to the container
+    exe = shutil.which("docker")  # the full path: a PATH-first stub (.bat) wins, as it does for lifetime's waiter
+    assert exe, "docker not found on PATH: install Docker Desktop"
+    r = subprocess.run([exe, *args], cwd=C.HOME, env=os.environ | {"SEARXNG_SECRET": searx_secret()}, capture_output=True, text=True)  # compose passes it to the container
     assert r.returncode == 0, (r.stdout + r.stderr).strip() or f"docker {args[0]} exit code {r.returncode}"
     return (r.stdout + r.stderr).strip()
 
 
 def searxng_up():  # idempotent: starts Docker Desktop if it's closed (waits for its engine), then the container
-    return "\n".join(
-        filter(None, (docker("desktop", "start", "--timeout", "180"), docker("compose", "up", "-d", "searxng")))
-    )
+    out = "\n".join(filter(None, (docker("desktop", "start", "--timeout", "180"), docker("compose", "up", "-d", "searxng"))))
+    C.SEARX_FLAG.write_text("1")  # Rienda started it: its waiter stops the container when Rienda ends
+    return out
 
 
 def searxng_stop():
@@ -102,6 +102,7 @@ def health():  # Local: state of whatever llama-server listens on C.LLM_URL. LAN
             urlopen(llm.models_request(C.ENV["LAN_URL"], C.ENV.get("LAN_API_KEY")), timeout=2)
         else:
             urlopen(C.LLM_URL.removesuffix("/v1") + "/health", timeout=2)
+            STARTING[0] = 0.0
         return "ready"
     except HTTPError as e:
         return "loading" if e.code == 503 else f"error {e.code}"
@@ -109,26 +110,42 @@ def health():  # Local: state of whatever llama-server listens on C.LLM_URL. LAN
         return "stopped"
 
 
+START_TIMEOUT = 180  # s: a start that never answers stops blocking the next one after this
+STARTING = [0.0]  # monotonic time of the last start_model, 0 once the server answered or stop_model ran
+
+
+def llama_pids():  # every llama-server.exe, the embedder included
+    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq llama-server.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW).stdout
+    return {int(row[1]) for row in csv.reader(out.splitlines()) if len(row) > 1}  # "INFO: No tasks" has one column
+
+
+def model_pids():  # the chat model's servers: llama-server minus the embedder (Windows lets two bind the same port, so a double click makes copies)
+    return llama_pids() - ({EMBEDDER.pid} if EMBEDDER else set())
+
+
 def start_model(script):
     assert script in map(str, MODEL_SCRIPTS()), f"unknown script: {script!r}"
     assert health() == "stopped", "a model server is already running: stop it first"
+    assert not (STARTING[0] and time.monotonic() - STARTING[0] < START_TIMEOUT), "a model is still starting: wait for it, or stop it first"
+    assert not model_pids(), "a model server process is already running: stop it first"
     global CURRENT
     CURRENT = script  # cwd = script folder: some scripts use relative paths without cd "$(dirname "$0")"
-    # hidden, own process group: survives main.py restarts and Ctrl+C; output goes to C.LOG (shown in the UI's terminal panel)
+    STARTING[0] = time.monotonic()
+    # hidden; dies with Rienda (lifetime's job); output goes to C.LOG (shown in the UI's terminal panel)
     with C.LOG.open("wb") as f:
         subprocess.Popen(
             [C.BASH, script],
             cwd=Path(script).parent,
             stdout=f,
             stderr=subprocess.STDOUT,
-            creationflags=subprocess.CREATE_NO_WINDOW
-            | subprocess.CREATE_NEW_PROCESS_GROUP,
+            creationflags=subprocess.CREATE_NO_WINDOW,
         )
 
 
 def stop_model():  # ponytail: kills every llama-server, the embedder too (embed() restarts it in ~1 s on next use)
     global CURRENT
     CURRENT = None
+    STARTING[0] = 0.0
     r = subprocess.run(
         ["taskkill", "/F", "/T", "/IM", "llama-server.exe"],
         capture_output=True,

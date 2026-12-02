@@ -105,7 +105,8 @@ imports stay flat (`import config as C`, `from tools import ...`). `config.HOME`
 | `llm.py` | The model call: `PROVIDERS`, `active()` (provider, model, context, resolved once per run), `window()` (a Remote model's context window read from its provider, cached per process), `verbatim()` (the provider's error message, Gemini's list-shaped body unwrapped), `client()`, `stream()` (normalized deltas), `complete()`, token counts (Local exact, others estimated and calibrated from usage), `get_models()` |
 | `loop.py` | `run()`, system prompt, context budget (`budget` events), compaction, MCP spawn, tool dispatch, prompt-cache slots (Local) |
 | `history.py` | SQLite chat store, FTS5 search, vector search, hybrid recall, cache, rating, chat meta, the runs ledger |
-| `services.py` | SearXNG start/stop, llama-server start/stop, embedding server, GPU sampler (`GPU`, see "GPU and spill") |
+| `lifetime.py`, `waiter.py` | Process lifetime (see "Process lifetime"): `bind()` puts the agent in a kill-on-close Job Object and starts the SearXNG waiter first |
+| `services.py` | SearXNG start/stop, llama-server start/stop (with the Start guard), embedding server, GPU sampler (`GPU`, see "GPU and spill") |
 | `tools/__init__.py` | Imports all tool modules; exports `TOOLS` dict |
 | `tools/guard.py` | `@guard.tool(desc, props, required)` decorator, approval flow, `TOOLS` registry |
 | `tools/recall.py` | `recall(query)`: hybrid search of past chats, web-taint propagation |
@@ -241,7 +242,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 | POST | `/api/server/stop` | Stop a background dev server |
 | POST | `/api/upload` | Upload a text file attachment |
 | POST | `/api/confirm` | Answer a tool approval prompt |
-| POST | `/api/quit` | Graceful shutdown (SIGINT, atexit runs) |
+| POST | `/api/quit` | Graceful shutdown (SIGINT; ending the process ends everything it started, see "Process lifetime") |
 | POST | `/api/open` | Open a servable file with its default app, a folder under `out/` or `C:/Projects` in Explorer (scripts and executables are only revealed in Explorer), or an http(s) link in the default browser |
 
 A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post()` rejects with that message. Only `127.0.0.1` and `localhost` Host headers are accepted, and files served from `/out` and `/local` carry a sandbox Content-Security-Policy, so an agent-made page can't call `/api`.
@@ -456,7 +457,7 @@ shows as the card's error, and the sampler keeps going.
 
 `./run.sh` (Git Bash): installs deps, builds the UI, starts the agent, opens an Edge app window (`msedge --app`, profile in `.edge-profile`) so it feels like a desktop app.
 Desktop shortcut: `conhost --headless` runs `run.sh`, so no console window. Closing the app window
-calls `/api/quit` → `signal.raise_signal(SIGINT)` → uvicorn graceful shutdown → atexit cleanup (dev servers and the embedder stop; SearXNG and the model server keep running).
+calls `/api/quit` → `signal.raise_signal(SIGINT)` → uvicorn graceful shutdown, then the process ends and everything it started goes with it (see "Process lifetime").
 Graceful shutdown is capped at 5 s (`timeout_graceful_shutdown`): an open run stream used to keep the process alive
 forever after quit, and the next launch then started a second backend.
 `backend/main.py undo <project> [ref]` restores a checkpoint.
@@ -472,11 +473,19 @@ forever after quit, and the next launch then started a second backend.
   `ERROR` count as failures, `browser_*`/`read_page`/`web_search`/`fetch_page` names mean web taint, slot files matched
   by `*__<chat>.bin`, the source ledger reads `fetch_page`/`browser_navigate` calls' `url` argument.
 
+## Process lifetime
+
+Every process Rienda starts stops when Rienda ends, by any route (clean exit, Ctrl+C, `taskkill /F`, a crash): the model servers (bash and llama-server), the embedder, background commands from `tools/shell.py`, Playwright and the search engine. Files and links the user opens are out of scope.
+- `lifetime.bind()` runs first in `main.py`: it creates a Job Object with kill-on-job-close (no breakaway, which Git Bash would use to move native children out) and assigns the agent to it; children inherit it. There is no `atexit` cleanup and no own process group any more.
+- Docker owns the SearXNG container, which no job reaches. Before joining the job, `bind()` starts `waiter.py`, which stays outside it: it waits for the agent's PID to end, then runs `docker compose stop searxng` only if `etc/searxng.started` exists (written when `searxng_up` succeeds, removed at the next start). `taskkill /T` on the agent would kill the waiter too; plain `/F`, Ctrl+C and a crash do not.
+- Start guard: `start_model` refuses while a start is pending (`STARTING`, cleared when the server answers or by `stop_model`, and ignored after `START_TIMEOUT` 180 s) and while any `llama-server.exe` other than the embedder runs.
+- `backend/test_lifetime.py` force-kills a scratch agent and checks that the stand-ins (embedder, model, dev server) die and the waiter fires, on a temp etc and a stub `docker.bat`.
+
 ## Known rough edges
 
 - `/api/upload` has no size limit; `/api/log` reads whole logs.
 - `stop_command` stops background servers only, not a running foreground command.
-- Duplicate model servers: `services.start_model` only asserts `health() == "stopped"`, so a second Start while the first server is still loading launches another one, and Windows lets llama-server bind the same port twice. Seen 2026-12-01: one backend had three chat-model servers on 9931, spilling about 1.7 GB into system RAM. A guard is planned with the process-lifetime work.
+- A browser that was not running when Rienda opened a link for the user starts inside Rienda's job (Rienda is its parent), so it closes with Rienda. Run the browser first to avoid it.
 - SearXNG Start: a non-zero exit of `docker desktop start` now aborts the start (shown in Settings > Search); untested live.
 
 ## Planned (not built)

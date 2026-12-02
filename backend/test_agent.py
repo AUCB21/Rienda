@@ -1,4 +1,4 @@
-import tempfile
+import tempfile, types
 from pathlib import Path
 from urllib.error import URLError
 import config, history, llm, loop, main, services, tools
@@ -1673,4 +1673,31 @@ loop.TOOLS["web_search"] = ws_real
 loop.stdio_client, loop.ClientSession = saved_run
 llm.urlopen = fake_llm
 config.ENV.clear(); config.ENV.update(env_saved); config.SETTINGS = settings_saved
+# the start guard (fakes: no process starts or dies)
+config.save_settings({"mode": "local"})
+spawned, killed, pids = [], [], {101, 202, 303}
+sv_saved = {k: getattr(services, k) for k in ("MODEL_SCRIPTS", "llama_pids", "EMBEDDER")} | {"Popen": services.subprocess.Popen, "run": services.subprocess.run, "LOG": config.LOG}
+services.MODEL_SCRIPTS = lambda: ["fake.sh"]
+services.llama_pids = lambda: set(pids)
+services.subprocess.Popen = lambda *a, **kw: spawned.append(a)
+config.LOG = config.OUT / "llama-test.log"
+services.EMBEDDER = types.SimpleNamespace(pid=101)  # the embedder is not a chat model
+services.STARTING[0] = 0.0
+assert services.model_pids() == {202, 303}
+pids -= {202, 303}
+services.start_model("fake.sh"); assert len(spawned) == 1 and services.STARTING[0]  # embedder only: allowed
+for why, fix in [("a start is still pending", lambda: None), ("a chat-model llama-server is up", lambda: (services.STARTING.__setitem__(0, 0.0), pids.add(202)))]:
+    fix()
+    try: services.start_model("fake.sh"); raise SystemExit("double start allowed: " + why)
+    except AssertionError as e: assert "still starting" in str(e) or "already running" in str(e), e
+assert len(spawned) == 1
+services.STARTING[0] -= services.START_TIMEOUT + 1; pids.discard(202)
+services.start_model("fake.sh"); assert len(spawned) == 2  # a start that never answered stops blocking after the timeout
+services.subprocess.run = lambda cmd, **kw: (killed.append(cmd), types.SimpleNamespace(stdout="", stderr=""))[1]
+services.stop_model(); assert services.STARTING[0] == 0.0
+for k, v in sv_saved.items():
+    if k == "Popen": services.subprocess.Popen = v
+    elif k == "run": services.subprocess.run = v
+    elif k == "LOG": config.LOG = v
+    else: setattr(services, k, v)
 print("ok")

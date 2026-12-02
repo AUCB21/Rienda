@@ -16,6 +16,7 @@ OUT = (
     HOME / "out"
 )  # data files live in the project root, whatever folder it is started from
 BASH = r"C:\Program Files\Git\usr\bin\bash.exe"  # Git Bash; a plain "bash" resolves to WSL on Windows
+SEARX_FLAG = ETC / "searxng.started"  # written when Rienda starts SearXNG: lifetime's waiter stops the container only if it is there
 LOG = ETC / "llama.log"  # output of the model server started from the UI
 DB = ETC / "agent.db"  # chats: SQLite, see history.py
 ENV_FILE = Path(os.environ["APPDATA"]) / "Rienda" / ".env"  # API keys and the LAN URL: outside every workspace, so no file tool reaches it

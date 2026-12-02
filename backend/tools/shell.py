@@ -1,4 +1,4 @@
-import asyncio, atexit, itertools, re, subprocess, tempfile
+import asyncio, itertools, re, subprocess, tempfile
 from datetime import datetime
 from pathlib import Path
 import config as C
@@ -90,8 +90,7 @@ async def run_command(command, cwd=None, emit=None, background=False):
             stdout=f,
             stderr=subprocess.STDOUT,
             env=C.SHELL_ENV,
-            creationflags=subprocess.CREATE_NO_WINDOW
-            | subprocess.CREATE_NEW_PROCESS_GROUP,
+            creationflags=subprocess.CREATE_NO_WINDOW,
         )
     SERVERS[sid] = {"proc": proc, "log": log, "command": command, "cwd": d.as_posix()}
     await asyncio.sleep(
@@ -123,11 +122,6 @@ def stop_command(id):
         capture_output=True,
     )  # /T: node & co. too
     return f"background command {id} stopped"
-
-
-atexit.register(
-    lambda: [stop_command(i) for i in list(SERVERS)]
-)  # Ctrl+C on main.py doesn't leave dev servers behind
 
 
 def shell(

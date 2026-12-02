@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import config as C
-import history, llm, loop, services
+import history, lifetime, llm, loop, services
 from openai import APIConnectionError
 from config import cfg, load_perms, local_path, memory_facts, project_of, save_memory, save_perms, save_settings
 from history import add_to_history, compact_chat, delete_chat, select_chat, turns
@@ -620,7 +620,7 @@ def life(msg):  # lifecycle line in etc/agent.log: when this process started, wa
 
 
 @app.post("/api/quit")
-def api_quit():  # run.sh calls this when the app window closes: uvicorn's Ctrl+C path, so atexit cleanup (dev servers, embedder; SearXNG keeps running) runs
+def api_quit():  # run.sh calls this when the app window closes: uvicorn's Ctrl+C path; the process ending kills what it started (lifetime.py)
     life(f"quit requested, {len(RUNS)} run(s) active")
     signal.raise_signal(signal.SIGINT)
     return {"ok": True}
@@ -633,6 +633,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["undo"]:  # backend/main.py undo <project> [ref]
         sys.exit(undo(*sys.argv[2:4]))
     C.ETC.mkdir(exist_ok=True)
+    lifetime.bind()  # first: everything started from here on dies with this process
     C.OUT.mkdir(exist_ok=True)
     for note in C.migrate_settings():
         life(f"settings.json: {note}")
