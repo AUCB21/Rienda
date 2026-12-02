@@ -98,6 +98,14 @@ def signals(fails, fail_limit, calls, max_calls, seen):  # what ends a run early
     return {"type": "signals", "fails": fails, "fail_limit": fail_limit, "calls": calls, "max_calls": max_calls, "repeat": rep and {"name": rep[0], "n": rep[1]}}
 
 
+def complete(raw):  # arguments that already parse as JSON
+    try:
+        json.loads(raw)
+        return True
+    except json.JSONDecodeError:
+        return False
+
+
 def budget_parts(msgs, start, tools, n):  # n split by each part's share of characters; start: where this turn's messages begin (after its task)
     size = lambda ms: sum(len(json.dumps(m, ensure_ascii=False)) for m in ms)
     mine = msgs[start - 1 :]  # the task, then everything this turn added
@@ -405,7 +413,8 @@ async def run(
                 "",
                 [],
                 {},
-            )  # parts: tool call index -> call being assembled from deltas
+            )  # parts: our own call number -> call being assembled from deltas
+            cur = {}  # the provider's index -> the number of its latest call (Gemini sends parallel calls under one index)
             last_prog = 0.0  # throttles the live progress events to ~4/s
             last_draft = 0.0  # its own throttle for the live write_file/edit_file text
             shown = {}  # tool call index -> its trace item, listed on the page once the model has finished writing it (a write_file/edit_file at its first draft)
@@ -443,16 +452,12 @@ async def run(
                     add(items, "content", d["content"])
                     emit({"type": "content", "text": d["content"]})
                 for t in d["tools"]:
-                    if t["index"] not in parts:
+                    k = cur.get(t["index"])
+                    if k is None or (t["name"] and (g := parts[k]["function"])["name"] and complete(g["arguments"])):  # a new index, or a named piece after a finished call (a repeated name on every piece of one call has unfinished arguments or none yet)
                         show(list(parts))  # a new call starts: the earlier ones are complete
-                    f = parts.setdefault(
-                        t["index"],
-                        {
-                            "id": "",
-                            "type": "function",
-                            "function": {"name": "", "arguments": ""},
-                        },
-                    )
+                        k = cur[t["index"]] = len(parts)
+                        parts[k] = {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+                    f = parts[k]
                     f["id"] += t["id"]
                     f["function"]["name"] += t["name"]
                     f["function"]["arguments"] += t["args"]

@@ -1439,6 +1439,23 @@ del os.environ["OPENAI_API_KEY"]
 r3 = FakeOpenAI.reqs[2]
 assert r3["auth"] == "Bearer none" and FakeOpenAI.bad == [] and [c for m in r3["body"]["messages"] for c in m.get("tool_calls", [])][1]["extra_content"] == SIG
 assert st["forced"] == "cap of 1 tool calls reached"  # the capped run says what forced its answer
+# parallel tool calls streamed under ONE index (Gemini): each stays its own call, with its own id and result; one call split over pieces stays one
+tc = lambda **f: {"index": 0, **f}
+fn = lambda name="", args="": {"function": {"name": name, "arguments": args}}
+cases = {
+    "one chunk": [[tc(id="g1", **fn("web_search", '{"query": "a"}')), tc(id="g2", **fn("web_search", '{"query": "b"}'))]],
+    "two chunks": [[tc(id="g1", **fn("web_search", '{"query": "a"}'))], [tc(id="g2", **fn("web_search", '{"query": "b"}'))]],
+    "pieces": [[tc(id="g1", **fn("web_search", '{"query": '))], [tc(**fn("", '"a"}'))], [tc(id="g2", **fn("web_search", '{"query": "b"}'))]],
+}
+config.save_settings({"tokens_per_call": 2000})
+for label, pieces in cases.items():
+    FakeOpenAI.reqs[:], FakeOpenAI.replies[:] = [], [[ck({"tool_calls": ps}) for ps in pieces] + [ck({}, "tool_calls"), ck(usage={"prompt_tokens": 9, "completion_tokens": 1, "total_tokens": 10})], second]
+    asyncio.run(loop.run("par", emit=ev.append, control=ctl, log=logs.append, chat="lanchat"))
+    msgs2 = FakeOpenAI.reqs[1]["body"]["messages"]
+    made = [c for m in msgs2 for c in m.get("tool_calls", [])]
+    assert [(c["id"], c["function"]["name"], c["function"]["arguments"]) for c in made] == [("g1", "web_search", pieces[0][0]["function"]["arguments"] + (pieces[1][0]["function"]["arguments"] if label.startswith("pieces") else "")), ("g2", "web_search", '{"query": "b"}')], (label, made)
+    assert [(m["tool_call_id"], m["content"]) for m in msgs2 if m["role"] == "tool"] == [("g1", "hits for a"), ("g2", "hits for b")], label
+config.save_settings({"tokens_per_call": 20000})
 # runs ledger: a saved turn stores its outcome (done, or forced with the reason); /api/runs lists it with its place in the chat (the #chat/<id>/t/<n> anchor), tokens, calls and model
 async def ledger_run(chat, task):
     r = await main.api_run(task=task, think=False, chat=chat, project=None)
