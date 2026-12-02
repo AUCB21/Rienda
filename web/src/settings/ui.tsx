@@ -27,7 +27,7 @@ export type P = {
   reload: () => Promise<void>;  // after a change made outside save(): settings, status and the model list again
 };
 // number settings: [key, label, help, min, max, step]; the server enforces the same bounds (config.RANGES) and words the errors
-export type Spec = readonly [keyof Agent, string, ReactNode, number | undefined, number | undefined, number];
+export type Spec = readonly [keyof Agent, ReactNode, ReactNode, number | undefined, number | undefined, number];
 
 // a link to another settings page (replaces the history entry: Back still leaves Settings)
 export const SLink = ({ to, children }: { to: string; children: ReactNode }) =>
@@ -63,7 +63,7 @@ export function Num({ p, spec: [k, label, help, min, max, step], nullable }: { p
     <div className="muted" id={k + "-d"}>{help}</div>{err && <div className="tone-bad" role="alert">{err}</div>}</div>;
 }
 
-export function Toggle({ p, k, title, desc }: { p: P; k: "use_memory" | "generate_memory" | "all_browser_tools" | "verified_ending"; title: string; desc: ReactNode }) {
+export function Toggle({ p, k, title, desc }: { p: P; k: "use_memory" | "generate_memory" | "all_browser_tools" | "verified_ending"; title: ReactNode; desc: ReactNode }) {
   return <Row id={k} title={title} desc={desc} err={p.e(k)} reset={p.reset(k)}>
     <Switch id={k} aria-describedby={k + "-d"} checked={p.a[k]} onChange={on => p.sa(k, on)} /></Row>;
 }

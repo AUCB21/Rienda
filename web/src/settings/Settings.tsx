@@ -13,9 +13,8 @@ import Permissions from "./Permissions";
 import Providers from "./Providers";
 import Runs from "../Runs";
 import Search from "./Search";
-import Tuning from "./Tuning";
 
-const PAGES = [["general", "General"], ["model", "Model"], ["providers", "Providers"], ["search", "Search"], ["permissions", "Permissions"], ["limits", "Agent limits"], ["tuning", "Tuning guide"], ["advanced", "Advanced"], ["runs", "Runs"]] as const;
+const PAGES = [["general", "General"], ["model", "Model"], ["providers", "Providers"], ["search", "Search"], ["permissions", "Permissions"], ["limits", "Agent limits"], ["advanced", "Advanced"], ["runs", "Runs"]] as const;
 
 // the full page that replaces the chat column at #settings/<page>[/<anchor>]; the sidebar stays
 // the page links; a component of its own because Find swaps them out while a search shows results, and the sliding pill needs the nav mounted to measure
@@ -47,11 +46,11 @@ export default function Settings({ s, ml, onSaved, refresh, onTurn, onSide, side
     return () => { removeEventListener("keydown", esc); restoreFocus(document.querySelector<HTMLElement>('.side button[aria-label="Settings"]')); };
   }, []);
   const mode = d?.agent.mode ?? s.mode;
-  const pages = PAGES.filter(([k]) => mode !== "remote" || (k !== "limits" && k !== "tuning"));  // the small-model limits don't apply to Remote
+  const pages = PAGES.filter(([k]) => mode !== "remote" || k !== "limits");  // the small-model limits don't apply to Remote
   const cur = pages.find(([k]) => k === id)?.[0] ?? pages[0][0];
   useEffect(() => { if (route && cur !== id) go(cur); }, [cur, id]);  // an unknown or hidden page (reload in Remote at #settings/limits). Not once the hash has left Settings: this component renders once more with the new hash before it unmounts, and go() would write #settings/general back
 
-  useEffect(() => { if (at && cur !== "tuning") setTarget({ page: cur, title: decodeURIComponent(at) }); }, [cur, at]);  // #settings/<page>/<row title>: a palette result or a typed link
+  useEffect(() => { if (at) setTarget({ page: cur, title: decodeURIComponent(at) }); }, [cur, at]);  // #settings/<page>/<row title>: a palette result or a typed link
   const pick = (page: string, title: string) => { if (page === cur || go(page)) setTarget({ page, title }); };
 
   const save = async (k: string, body: object) => {  // the server answers {ok} or {error}; true when saved
@@ -69,11 +68,11 @@ export default function Settings({ s, ml, onSaved, refresh, onTurn, onSide, side
     reload: async () => { await load(); onSaved(); },
   };
   const page = p && { general: <General p={p} />, model: <Model p={p} />, providers: <Providers p={p} />, search: <Search p={p} />, permissions: <Permissions p={p} />,
-    limits: <Limits p={p} />, tuning: <Tuning p={p} at={at} />, advanced: <Advanced p={p} />, runs: <Runs s={s} onTurn={onTurn} /> }[cur];
+    limits: <Limits p={p} />, advanced: <Advanced p={p} />, runs: <Runs s={s} onTurn={onTurn} /> }[cur];
   useEffect(() => {  // a picked search result: scroll to its row, focus its control, flash it
     if (!target || !p || target.page !== cur) return;
     setTarget(undefined);
-    const b = [...document.querySelectorAll<HTMLElement>(".spane b, .spane legend")].find(x => x.textContent === target.title);
+    const b = [...document.querySelectorAll<HTMLElement>(".spane b, .spane legend")].find(x => x.textContent?.replace(/ \*$/, "") === target.title);
     const row = b?.closest<HTMLElement>(".item, .num-field, fieldset");
     if (!b || !row) return console.error("Settings search: no row titled " + target.title);
     const mark = b.tagName === "LEGEND" ? b : row, ctl = row.querySelector<HTMLElement>("input, textarea, select, button:not(.reset), [role=radio]");

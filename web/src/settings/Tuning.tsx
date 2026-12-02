@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { P, Sec } from "./ui";
 
 const gb = (mb: number) => (mb / 1024).toFixed(1);
@@ -16,10 +15,15 @@ const TIPS: [id: string, name: string, text: string][] = [
   ["verified_ending", "Verified ending: on", "Costs a few tokens at the end of a forced answer and shows what was checked."],
 ];
 
-export default function Tuning({ p, at }: { p: P; at?: string }) {
+// the body of the Suggested values dialog (Limits.tsx): the per-setting list, what fits, the rule, then a closing note
+export default function Tuning({ p }: { p: P }) {
   const g = p.s.gpu, local = p.a.mode === "local";
-  useEffect(() => { document.getElementById("tune-" + at)?.focus(); }, [at]);  // a link from Agent limits lands on its line
   return <>
+    <Sec name="Each limit">
+      <div className="item"><div><b>Context size</b><div className="muted">The largest that fits the table below: 64K for Q6_K, 24K for Q8_0. It is set in the launch script.</div></div></div>
+      <div className="item"><div><b>Answer token cap: 6,144</b><div className="muted">The room kept free in the context for one reply; the prompt may use the rest.</div></div></div>
+      {TIPS.map(([k, name, text]) => <div key={k} className="item"><div><b>{name}</b><div className="muted">{text}</div></div></div>)}
+    </Sec>
     <Sec name="What fits">
       <p className="muted">Measured on a GTX 1660 Super with 6 GB, of which about 5.1 GB is free once the desktop takes its share.</p>
       <table className="ttab"><thead><tr><th scope="col">Model</th><th scope="col">Context</th><th scope="col">VRAM used</th></tr></thead>
@@ -31,11 +35,6 @@ export default function Tuning({ p, at }: { p: P; at?: string }) {
       {local && g.model_vram != null && <p role="status">The running model uses {gb(g.model_vram)} GB VRAM, {gb(g.model_ram ?? 0)} GB system RAM.</p>}
       {!local && <p className="muted">The model runs on the server, so check its memory there and set its context window in Model.</p>}
     </Sec>
-    <Sec name="Suggested values">
-      <div className="muted">The defaults suit the 6 GB setup above. Each setting in Agent limits links to its line.</div>
-        <div className="item"><div><b>Context size</b><div className="muted">The largest that fits the table: 64K for Q6_K, 24K for Q8_0. It is set in the launch script.</div></div></div>
-        <div className="item"><div><b>Answer token cap: 6,144</b><div className="muted">The room kept free in the context for one reply; the prompt may use the rest.</div></div></div>
-        {TIPS.map(([k, name, text]) => <div key={k} id={"tune-" + k} tabIndex={-1} className="item"><div><b>{name}</b><div className="muted">{text}</div></div></div>)}
-    </Sec>
+    <p className="muted">The defaults suit the 6 GB setup in What fits. Each setting marked * in Agent limits has its line above.</p>
   </>;
 }

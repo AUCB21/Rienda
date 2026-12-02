@@ -30,7 +30,7 @@ export default function Palette({ s, files, refresh, onChat, onFile, onClose }: 
     { group: "Actions", label: "Open Settings", icon: Gear, run: () => settingsTo("general") },
   ];
   const chats: Row[] = s.chats.filter(c => !c.archived).map(c => ({ group: "Chats", label: c.title.replace(/\s+/g, " "), meta: c.project && base(c.project), run: () => onChat(c.id) }));
-  const rows: Row[] = (INDEX.filter(([pg, , , only]) => (!only || only === s.mode) && !(s.mode === "remote" && (pg === "limits" || pg === "tuning")))
+  const rows: Row[] = (INDEX.filter(([pg, , , only]) => (!only || only === s.mode) && !(s.mode === "remote" && pg === "limits"))
     .map(([pg, t, d]) => ({ group: "Settings", label: t, meta: pg[0].toUpperCase() + pg.slice(1), desc: d, run: () => settingsTo(pg + "/" + encodeURIComponent(t)) })));
   const projects: Row[] = s.projects.map(p => ({ group: "Projects", label: base(p.path), meta: "Project page", run: () => openPage(projectHash(base(p.path))) }));  // typed only: too many to list unasked
   const fl: Row[] = files.map(f => ({ group: "Files", label: f.name, run: () => onFile(f.name, f.url) }));
