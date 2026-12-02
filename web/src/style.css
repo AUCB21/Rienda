@@ -362,6 +362,10 @@
   .row-control .row { margin-top:0 }
   .row-control .row input:not([type=checkbox]) { flex:none; width:11rem; max-width:100% }
   .row-control > input:not([type=checkbox]) { flex:none; width:14rem; max-width:100% }
+  /* a URL field and a key form (Providers) share one column: the control is one width and stretches, the field fills it and the key input fills what its buttons leave */
+  .row-control:has(> input[type=url], > form.row) { flex:none; width:min(20rem, 100%); align-items:stretch }
+  .row-control:has(> input[type=url]) > input:not([type=checkbox]) { width:auto }
+  .row-control:has(> form.row) .row input:not([type=checkbox]) { flex:1; width:auto }
   .is-lan { --cols:minmax(0,1fr) 11rem }
   .is-remote { --cols:minmax(0,1fr) 8.5rem 7.5rem 1.75rem }  /* the id gets the room; "Key missing" may wrap in its cell */
   .test-out { padding:var(--s-1) 0 var(--s-2); font-size:var(--fs-xs); text-align:left }
