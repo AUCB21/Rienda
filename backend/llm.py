@@ -23,7 +23,7 @@ class ProviderError(Exception):  # a provider's error answer (400 context length
         self.status = status
 
 
-KINDS = {429: "quota", 503: "overloaded", 529: "overloaded", 401: "key", 403: "key", 404: "model"}  # HTTP status -> what the page tells the user to do (UNKIND in Chat.tsx and Runs.tsx)
+KINDS = {429: "quota", 503: "overloaded", 529: "overloaded", 401: "key", 403: "key", 404: "model"}  # HTTP status -> what the page tells the user to do (the lines live in web/src/Cause.tsx)
 
 
 def kind(e):  # "" = nothing to add: the page shows the provider's message alone
