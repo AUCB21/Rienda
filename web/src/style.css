@@ -152,7 +152,7 @@
   .swt-out { animation:swt-out var(--d-press) ease-out both }
   /* ---------- globals ---------- */
   /* the one pill (R2-3): a small label on --fill; a tone-* class colors the text, an IconButton may trail it, a .dot blinks (a wait). Before .mono so that wins the family */
-  .pill { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:1.25rem; padding:0 var(--s-2); border-radius:var(--r-pill); background:var(--fill); color:var(--t-hi); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans) }
+  .pill { display:inline-flex; white-space:nowrap; align-items:center; gap:var(--s-1h); min-height:1.25rem; padding:0 var(--s-2); border-radius:var(--r-pill); background:var(--fill); color:var(--t-hi); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans) }
   .pill > button { margin-right:calc(var(--s-1) * -1) }
   .pill .dot { background:currentColor; animation:blink var(--d-blink) steps(1) infinite }
   .mono { font-family:var(--mono) }
@@ -459,7 +459,8 @@
   /* status text colors, the only two (R2-3; in this layer so it beats .menu-t and the other text rules): amber for a warning or a wait, red for an error, green for a finished choice (the pill); --ok also keeps its own rules. tone-bad also keeps a provider message's newlines and wraps long URLs */
   .tone-ok { color:var(--ok-t) }
   .tone-warn { color:var(--warn-t) }
-  .tone-bad { color:var(--bad-t); white-space:pre-wrap; overflow-wrap:anywhere }
+  .tone-bad { color:var(--bad-t) }
+  .tone-bad:not(.pill) { white-space:pre-wrap; overflow-wrap:anywhere }
   .menu { position:fixed; inset:auto; margin:0; color:var(--t); z-index:70; min-width:13rem; padding:var(--s-1); background:var(--raised); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 1rem 2rem -.5rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
   .menu:not(:popover-open) { opacity:0; scale:.97 }
   /* Menu (ui.tsx): below its anchor, left edges aligned; with no room it flips above, or to the right edge, via the fallbacks (the trigger sets anchor-name; the menu's position-anchor is inline) */
