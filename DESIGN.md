@@ -415,9 +415,9 @@ Every control is a shared, prop-driven component; a new screen reuses them rathe
 - **Variants:** danger (a × that turns `--bad-t` on hover), Status icon (play in `--ok`, stop in `--bad`, a neutral spinner while busy), Floating (32px round, raised, hairline and shadow, for Jump to latest and the lightbox close).
 
 ### Rows and selection
-- **Row item** (`.ri`, the base of every list row): 32px (44 on touch), 6px corners, 10px side padding, a 16px `--t-3` icon 6px from a 14/400 `--t-2` label. Hover is the Arctic wash plus `--t-hi`. Chats, project groups, menu items, Settings nav, search results, thread headers and file rows are all this row.
+- **Row item** (`.ri`, the base of every list row): 32px (44 on touch), 6px corners, 10px side padding, a 16px `--t-3` icon 6px from a 14/400 `--t-2` label. Hover is the Arctic wash plus `--t-hi`. Chats (28px), project groups (hover as text: brighter label and an underline, no wash), menu items, Settings nav, search results, thread headers and file rows are all this row.
 - **Selected:** one pattern everywhere. An `aria-current` or `aria-selected` row, an open picker, or an open diff row gets the `--accent-s` tint, a 2px left bar in `--accent-t` inset 6px from the top and bottom, and a `--t-hi` label. Disclosure heads are not selections.
-- **Chat row:** one line, the title in 14 `--t-2` and a right-aligned state word in 12 `--t-3` (answering, queued, draft, pinned; nothing otherwise). A green LED or an unread dot sits in the left gutter.
+- **Chat row:** 28px (S; 44 on touch), one line, the title in 14 `--t-2` and a right-aligned state word in 12 `--t-3` (answering, queued, draft, pinned; nothing otherwise). A green LED or an unread dot sits in the left gutter.
 
 ### Cards and panels
 - **Panel** (`.panel`): `--surface`, 1px `--line`, 9px corners; the one bordered surface for rail cards, the approval card, answer quotes and tables. A rail card's head is 32px in 12/500 `--t-3`; card hover raises the border to `--edge-hi`.

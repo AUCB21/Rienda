@@ -240,7 +240,7 @@
   .side .empty { display:block; padding:var(--s-1) var(--pad-row) }  /* the no-results line: block, so the quoted query flows inline */
   .side .empty b { display:inline; color:var(--t-2) }
   .chat { position:relative; display:flex; align-items:center; min-width:0 }  /* the row's wrapper: the pick button is the .ri row, the ⋯ overlays its end */
-  .chat-pick { flex:1 }
+  .chat-pick { flex:1; min-height:var(--h-s) }  /* chat rows are S 28 (44 on touch, state layer) */
   /* the LED and the unread dot sit in the gutter left of the row (inside the group's indent), so titles always start at the same x */
   .chat-pick > .unread-dot, .chat.is-wait .chat-pick::before { position:absolute; left:calc(var(--s-2) * -1); top:50%; margin-top:-.1875rem; width:.375rem; height:.375rem; border-radius:50% }
   .chat.is-wait .chat-pick::before { content:''; background:var(--ok) }  /* the live LED */
@@ -259,7 +259,7 @@
   /* the ⋯ overlays the row end: the title and meta fade under it, so nothing reflows */
   .chat:is(:hover, :has(:focus-visible), .is-menu) :is(.chat-title, .chat-meta) { mask-image:linear-gradient(to left, transparent 2rem, #000 3.25rem) }
   .chat.is-menu .chat-more { color:var(--t-hi) }
-  .chat-rename { flex:1; height:var(--h-m); margin-right:var(--s-1); padding:0 var(--s-2); font-size:var(--fs-sm) }
+  .chat-rename { flex:1; height:var(--h-s); margin-right:var(--s-1); padding:0 var(--s-2); font-size:var(--fs-sm) }
   .model { position:relative; overflow:hidden; display:flex; align-items:center; gap:var(--pad-row); min-width:0; min-height:var(--h-m); padding:var(--s-1) var(--s-1) var(--s-1) var(--pad-row); border-radius:var(--r-md); transition:background var(--d-hover) var(--eo) }
   .model.is-running { background:var(--fill) }
   .model-name { flex:1; min-width:0; font:var(--fw-m) var(--fs-xs)/var(--lh-row) var(--mono); color:var(--t-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color var(--d-hover) var(--eo) }
@@ -523,13 +523,13 @@
   @media (hover: hover) { .iconbtn.status-icon:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.status-icon.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
   @media (hover: hover) { .iconbtn[data-tone=danger]:hover:not(:disabled) { color:var(--bad-t) } }  /* danger: x, always visible, red on hover only */
   /* row hover: the accent wash. A span is a static row (Run tab files without a link). A danger row keeps its red */
-  @media (hover: hover) { .ri:not(span, :disabled):hover, .chat:hover > .chat-pick { background:var(--hover); color:var(--t-hi) } }
+  @media (hover: hover) { .ri:not(span, :disabled, .pg-t):hover, .chat:hover > .chat-pick { background:var(--hover); color:var(--t-hi) } }
   .ri.danger:is(:hover, :focus-visible):not(:disabled) { color:var(--bad-t) }
   :is(.ri:is([aria-current], [aria-selected=true]), .ri:hover) :is(.muted, small) { color:var(--t-2) }  /* the wash under a row lowers --t-3 to 3.5:1 in dark: the hint steps up */
   /* selected (R-D11), one rule: a current page or chat (aria-current), a search result or composer-list option (aria-selected), an open picker or diff row (aria-expanded) = --accent-s fill + a 2px --accent bar, 6px in from the top and bottom, + --t-hi. The Settings nav (.snav) is the sliding pill instead. Disclosure heads (thread steps, project groups) use aria-expanded too, so only these names qualify */
   :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:linear-gradient(var(--accent-t), var(--accent-t)) left center / 2px calc(100% - 2 * var(--s-1h)) no-repeat, var(--accent-s); color:var(--t-hi) }
   .frow:has([aria-expanded=true]) .file { color:var(--t-hi) }
-  @media (hover: hover) { .pg-h:hover .pg-t { background:var(--hover); color:var(--t-hi) } }
+  @media (hover: hover) { .pg-h:hover .pg-t { color:var(--t-hi) } .pg-h:hover .pg-n { text-decoration:underline; text-underline-offset:3px } }  /* a project row hovers as a text link: brighter and underlined, no fill */
   @media (hover: none) { .pg-new, .pg-h > .chev { opacity:1 } }
   @media (hover: hover) { .label:hover { color:var(--t-2) } }
   /* touch (T5): every hit area is 44. Controls grow their real height (rows, buttons, tabs, fields; R-D10); the switch keeps its 36x20 look and gets a 44 hit area from ::before */
