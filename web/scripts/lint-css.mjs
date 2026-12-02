@@ -1,4 +1,4 @@
-// npm run lint:css: the rules hold no literals. Fails on a colour literal, a font-size / spacing / radius that isn't a token, and a transition or animation with no --d-* duration. Token blocks (a custom property on :root) are exempt: they are where the literals live.
+// npm run lint:css: the rules hold no literals. Fails on a colour literal, a font-size / line-height / spacing / radius that isn't a token, and a transition or animation with no --d-* duration. Token blocks (a custom property on :root) are exempt: they are where the literals live.
 import { STYLES, declarations, isToken } from "./css.mjs";
 
 const SPACING = /^(padding|margin|inset)(-(top|right|bottom|left|inline|block)(-(start|end))?)?$|^(gap|row-gap|column-gap|top|right|bottom|left)$/;
@@ -38,6 +38,7 @@ for (const url of STYLES) {
     if (isToken(d) || d.prop === "src" || d.prop === "unicode-range") continue;
     if (d.prop !== "content" && d.prop !== "font-family" && COLOR.test(d.value)) fail(d, file, "color", "a colour literal: use a token");
     if (d.prop === "font-size" && !/^(var\(--(fs-(xs|sm|md|title)|read)\)|inherit)$/.test(d.value)) fail(d, file, "font", "font-size must be --fs-xs/sm/md/title or --read");
+    if ((d.prop === "line-height" && !/^(var\(--lh-[a-z]+\)|inherit|normal)$/.test(d.value)) || (d.prop === "font" && /\/\s*[\d.]/.test(d.value))) fail(d, file, "line-height", "a raw line-height: use a --lh-* token");
     if (d.prop === "font" && lengths(d.value.replace(/\/[\d.]+/g, "")).length) fail(d, file, "font", "a font size in the shorthand: use a --fs-* token");
     if (SPACING.test(d.prop) && lengths(d.value, { em: true }).length) fail(d, file, "spacing", `off the --s-* scale: ${lengths(d.value, { em: true })}`);
     if (RADIUS.test(d.prop) && lengths(d.value, { nudge: HAIRLINE }).length) fail(d, file, "radius", `not a --r-* token: ${lengths(d.value, { nudge: HAIRLINE })}`);
