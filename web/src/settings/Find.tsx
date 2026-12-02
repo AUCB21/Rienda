@@ -65,7 +65,7 @@ export default function Find({ pages, mode, onPick, children }: { pages: readonl
   return <>
     <div className="sfind"><Search className="ic-s" />
       <input role="combobox" aria-label="Search settings" aria-autocomplete="list" aria-expanded={res.length > 0} aria-controls="sf-list" aria-activedescendant={res.length ? "sf-" + i : undefined}
-        autoComplete="off" placeholder="Search settings" value={q} onChange={e => { setQ(e.target.value); setI(0); }} onKeyDown={key} /></div>
+        autoComplete="off" placeholder="Search in settings" value={q} onChange={e => { setQ(e.target.value); setI(0); }} onKeyDown={key} /></div>
     {!n ? children : res.length ? <div id="sf-list" role="listbox" aria-label="Matching settings" className="find-results">
       {res.map((r, j) => <div key={r[0] + r[1]} id={"sf-" + j} role="option" aria-selected={j === i} className="ri find-opt" onMouseDown={e => e.preventDefault()} onClick={() => pick(r)}>
         <span>{r[1]}</span><span className="muted">{label[r[0]]}</span></div>)}</div>
