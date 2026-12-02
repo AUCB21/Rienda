@@ -201,7 +201,7 @@
   .side.collapsed .brand { justify-content:center }
   .mark { flex:none; width:1.5rem; height:1.5rem }  /* the brand mark (Logo): ink R, accent swooshes, dot and leg, no tile */
   .logo { color:var(--t-hi) }
-  .logo-a { color:var(--accent) }
+  .logo-a { color:var(--accent-t) }  /* the accent ink: deep on light, Arctic on dark */
   .brand-name { flex:1; min-width:0; font-weight:var(--fw-m); font-size:var(--fs-md); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .nav { display:flex; flex-direction:column; gap:.125rem; width:100% }
   /* the one row item (RowItem is a class, not a component: it wraps a button, a link or a div). 32 (44 on a touch screen), 14 sans; .mono = 12 mono data; .danger = red text. The hover wash and selection live in the state layer. Layout bits (a column, a flex share) stay on the container's own class */
