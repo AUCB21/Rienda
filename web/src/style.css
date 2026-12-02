@@ -19,7 +19,7 @@
   /* Rienda palette: two neutrals carry 90% (ink #0B0B0C, paper #F4F6F8), the Arctic blue #4DB6D6 is the 10% accent; sand and rose are data series only, never status. --accent is a fill, --accent-t is accent as text (the focus ring too), --hover and --press are the accent washes; status is green/amber/red (--ok is also the live LED); links are underlined */
   :root { color-scheme:dark; --bg:#0B0B0C; --panel:#18181B; --surface:#141416; --raised:#222226; --sunken:#070708;
           --fill:rgba(236,238,242,.06); --fill-2:rgba(236,238,242,.10); --fill-3:rgba(236,238,242,.18); --hover:rgba(77,182,214,.10); --press:rgba(77,182,214,.16);
-          --line:rgba(236,238,242,.10); --line2:rgba(236,238,242,.07); --line3:rgba(236,238,242,.045); --line-ui:#55555C; --edge:rgba(236,238,242,.12); --edge-hi:rgba(236,238,242,.22);
+          --line:rgba(236,238,242,.10); --line2:rgba(236,238,242,.07); --line3:rgba(236,238,242,.045); --line-ui:#626269; --edge:rgba(236,238,242,.12); --edge-hi:rgba(236,238,242,.22);
           --ink:#DCDCE0; --t-hi:#ECECEF; --t-2:#B4B4BB; --t-3:#8B8B93;
           --link:#4DB6D6; --link-hi:#A9E4F7;
           --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#4DB6D6; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.16); --ring:var(--accent); --bubble:var(--bg); --stage:var(--surface);
@@ -52,7 +52,7 @@
   :root[data-theme="light"] { color-scheme:light;
           --bg:#F4F6F8; --panel:#E6E9ED; --surface:#FBFCFD; --raised:#FFFFFF; --sunken:#E8EBEF;
           --fill:rgba(11,11,12,.05); --fill-2:rgba(11,11,12,.08); --fill-3:rgba(11,11,12,.16); --hover:rgba(30,126,160,.08); --press:rgba(30,126,160,.14);
-          --line:rgba(11,11,12,.11); --line2:rgba(11,11,12,.075); --line3:rgba(11,11,12,.05); --line-ui:#8A9099; --edge:rgba(11,11,12,.12); --edge-hi:rgba(11,11,12,.24);
+          --line:rgba(11,11,12,.11); --line2:rgba(11,11,12,.075); --line3:rgba(11,11,12,.05); --line-ui:#80868F; --edge:rgba(11,11,12,.12); --edge-hi:rgba(11,11,12,.24);
           --ink:#1C1D20; --t-hi:#0B0B0C; --t-2:#3D3F45; --t-3:#5F636B;
           --link:#156A89; --link-hi:#104E6F;
           --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#156A89; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.22); --ring:var(--accent-2); --bubble:var(--bg); --stage:var(--raised);
@@ -328,6 +328,7 @@
   /* Switch: a flat 36x20 track (off --fill-3, on accent: a switched-on option is live) and a flat knob with one hairline. The knob is --t-hi off and --on-accent on (--t-hi is too close to the accent in the dark theme); it keeps --spring */
   .sw { --off:var(--fill-3); --on:var(--accent); --p:0; --kw:16px; position:relative; flex:none; display:inline-block; width:36px; height:20px; min-height:0; padding:0; border-radius:10px; background:var(--off); transition:background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] { --p:1; background:var(--on) }
+  .sw:not([aria-checked=true]) { box-shadow:inset 0 0 0 1px var(--line-ui) }  /* off: the grey track is 1.4:1 on white; the ring makes the control's edge 3:1 */
   .sw:active:not(:disabled) { --kw:19px }  /* press-stretch: the knob grows 3px; on, its right edge stays put (the translate is 32 - width) */
   .sw i { position:absolute; top:2px; left:2px; width:var(--kw); height:16px; box-sizing:border-box; border:1px solid var(--edge); border-radius:8px; pointer-events:none; background:var(--t-hi); translate:calc(var(--p) * (32px - var(--kw))) 0; transition:translate var(--rel), width var(--rel), background var(--d-hover) var(--eo) }
   .sw[aria-checked=true] i { background:var(--on-accent) }
@@ -527,7 +528,7 @@
   .ri.danger:is(:hover, :focus-visible):not(:disabled) { color:var(--bad-t) }
   :is(.ri:is([aria-current], [aria-selected=true]), .ri:hover) :is(.muted, small) { color:var(--t-2) }  /* the wash under a row lowers --t-3 to 3.5:1 in dark: the hint steps up */
   /* selected (R-D11), one rule: a current page or chat (aria-current), a search result or composer-list option (aria-selected), an open picker or diff row (aria-expanded) = --accent-s fill + a 2px --accent bar, 6px in from the top and bottom, + --t-hi. The Settings nav (.snav) is the sliding pill instead. Disclosure heads (thread steps, project groups) use aria-expanded too, so only these names qualify */
-  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:linear-gradient(var(--accent), var(--accent)) left center / 2px calc(100% - 2 * var(--s-1h)) no-repeat, var(--accent-s); color:var(--t-hi) }
+  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:linear-gradient(var(--accent-t), var(--accent-t)) left center / 2px calc(100% - 2 * var(--s-1h)) no-repeat, var(--accent-s); color:var(--t-hi) }
   .frow:has([aria-expanded=true]) .file { color:var(--t-hi) }
   @media (hover: hover) { .nav-search:hover input::placeholder { color:var(--t-hi) } }
   @media (hover: hover) { .pg-h:hover .pg-t { background:var(--hover); color:var(--t-hi) } }

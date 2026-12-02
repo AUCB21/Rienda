@@ -389,7 +389,7 @@ Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set
 |---|---|---|
 | Text, four roles | `--t-hi` (titles, active) · `--t` (body) · `--t-2` (controls at rest, secondary) · `--t-3` (meta, placeholders, icons) | the only text colours; `--t` is `--ink` |
 | Surfaces | `--bg` `--panel` `--surface` `--raised`; `--sunken` for wells (code, tool I/O, terminal) | neutral ink and paper. Floating shell: the sidebar and rail sit on `--bg` with no separators, the chat and Settings are a stage card (`.main`: 8px top and bottom margin, 1px `--edge`, `--r-lg`, `0 1px 2px var(--shadow)`, fill `--stage` = `--surface` dark / `--raised` light); the user bubble is `--bubble` (= `--bg`), 1px `--edge`, `--r-lg` all round, no tail; on the phone (≤40em) the stage has no margin, border, radius or shadow; `--panel` is for dialogs; fills `--fill` `--fill-2` `--fill-3` for hover, selected, stronger hover |
-| Borders | `--line` (separators, cards; `--line2` `--line3` fainter) · `--line-ui` (fields, composer; opaque: 2.7:1 on the dark bg, 3:1 on the light) | see-through tints of the lightest ink; Text buttons have none; `--edge` = the switch knob's hairline, `--edge-hi` = card hover |
+| Borders | `--line` (separators, cards; `--line2` `--line3` fainter) · `--line-ui` (fields, composer; opaque: 3.3:1 on the dark bg, 3.4:1 on the light; 3.0 and 3.6 on the surfaces) | see-through tints of the lightest ink; Text buttons have none; `--edge` = the switch knob's hairline, `--edge-hi` = card hover |
 | Arctic `--accent` | the Primary fill, the focus ring (`--ring`), links, the switch's on track, the text selection (`--accent-s`), the hover and press washes (`--hover` `--press`, being adopted by buttons and rows); the selected row (`--accent-s` fill + 2px `--accent` bar) | never borders, chrome text, spinners, checks, tags, status, data series |
 | Semantic | `--ok` / `--ok-t` start, added lines, success, the live LED (green) · `--bad` / `--bad-t` / `--bad-s` stop, errors, deleted lines, danger · `--warn` / `--warn-t` warnings (amber); status text always takes the `-t` variant (`--ok`, `--warn` and `--bad` are fills, LEDs and icons: they miss 4.5:1 as text on the light theme), as `.tone-warn` / `.tone-bad` / `.tone-ok`, `.diff-add`, `.cm-ok`, `.cm-bad` (errors, provider messages, a pill) · `--sand` / `--rose` series only: the context meter's Tool results and Agent, the rest neutral steps · `--link` / `--link-hi` links, underlined | a warning is icon + text, never a tinted card; a setting still to be made is a neutral note, never error red |
 
@@ -411,7 +411,7 @@ Windows until the sidebar's Sun/Moon button picks one (`localStorage.theme`, set
 | `--line` | `rgba(236,238,242,.10)` | `rgba(11,11,12,.11)` |
 | `--line2` | `rgba(236,238,242,.07)` | `rgba(11,11,12,.075)` |
 | `--line3` | `rgba(236,238,242,.045)` | `rgba(11,11,12,.05)` |
-| `--line-ui` | `#55555C` | `#8A9099` |
+| `--line-ui` | `#626269` | `#80868F` |
 | `--edge` | `rgba(236,238,242,.12)` | `rgba(11,11,12,.12)` |
 | `--edge-hi` | `rgba(236,238,242,.22)` | `rgba(11,11,12,.24)` |
 | `--ink` | `#DCDCE0` | `#1C1D20` |

@@ -83,7 +83,7 @@
   .md-heading { margin:var(--s-6) 0 var(--pad-row); color:var(--t-hi); font-size:var(--fs-md); font-weight:var(--fw-b); line-height:var(--lh-row) }
   h2.md-heading { font-size:var(--fs-title) }
   .md-heading:first-child { margin-top:0 }  /* 20 / 16 over a 14px body: h1 and h2 are 20, h3+ are 16 and told from prose by size and weight */
-  .md code { font:var(--fs-xs) var(--mono); color:var(--t); background:var(--raised); padding:.1em .4em; border-radius:var(--r-sm) }
+  .md code { font:var(--fs-xs) var(--mono); color:var(--t); background:var(--fill); padding:.1em .4em; border-radius:var(--r-sm) }
   .md em { color:var(--t-hi); font-style:italic }
   .md hr { border:0; border-top:1px solid var(--line); margin:var(--s-5) 0 }
   .md .md-quote { margin:var(--s-3) 0; padding:var(--s-3) var(--s-4); color:var(--t-2) }
@@ -91,7 +91,7 @@
   .reply .md :is(.code, .mtable-wrap) { width:100cqw }
   .md .mtable-wrap { overflow-x:auto }
   .md .mtable { overflow-wrap:break-word; width:100%; border-collapse:separate; border-spacing:0; font-size:var(--fs-sm); margin:var(--s-3) 0 }  /* words stay whole in cells: the wrap scrolls instead (anywhere broke "unpinned" mid-word at 375px) */
-  .md .mtable th { background:var(--surface); font:var(--fw-m) var(--fs-xs) var(--sans); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
+  .md .mtable th { background:var(--fill); font:var(--fw-m) var(--fs-xs) var(--sans); color:var(--t-3); text-align:left; padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable td { padding:var(--s-2) var(--s-3); vertical-align:top }
   .md .mtable tbody tr td { border-top:1px solid var(--line3) }
   .mlink code { color:inherit; background:none; padding:0 }  /* a linked file name reads as a link, not a code chip */
@@ -162,7 +162,7 @@
 }
 @layer state {
   @media (hover: hover) { .queue-row:hover { background:var(--hover) } }
-  @media (hover: hover) { .md .mtable tbody tr:hover { background:var(--surface) } }
+  @media (hover: hover) { .md .mtable tbody tr:hover { background:var(--fill) } }
   @media (hover: hover) { .reply:hover .reply-actions { opacity:1 } }
   @media (hover: none) { .reply-actions { opacity:1 } }
   @media (hover: hover) { .box:hover { border-color:var(--t-3) } }
