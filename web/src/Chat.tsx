@@ -51,14 +51,15 @@ for (const [names, row] of [
 ] as [string, string[]][]) for (const n of names.split(" ")) SAY[n] = row;
 const OTHER = ["used", "using", "another tool", "N other tools"];  // MCP and anything unregistered
 const say = (row: string[], v: number, n: number) => `${row[v]} ${n === 1 ? row[2] : row[3].replace("N", String(n))}`;
-// finished calls in the past tense, the running one (if any) in the present: "Read 2 files, running a command"
-function summary(tools: Tool[], running?: Tool) {
+// finished calls in the past tense, the running one (if any) in the present: "Read 2 files, running a command"; tail: the fold's thoughts (a fold can hold thoughts only)
+function summary(tools: Tool[], running?: Tool, tail?: string) {
   const rows = new Map<string[], number>();
   for (const t of tools) if (t !== running) { const r = SAY[split(t.text)[0]] ?? OTHER; rows.set(r, (rows.get(r) ?? 0) + 1); }
   const parts = [...rows].map(([r, n]) => say(r, 0, n));
   if (running) parts.push(say(SAY[split(running.text)[0]] ?? OTHER, 1, 1));
+  if (tail) parts.push(tail);
   const text = parts.join(", ");
-  return text[0].toUpperCase() + text.slice(1);
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 // a diff's body: from the first "@@" on, hunk headers dropped (so "--- x" body lines stay); with no hunk, the file headers go
 const diffBody = (text: string): string[] => {
@@ -230,7 +231,7 @@ function Steps({ secs, children }: { secs: Item[][]; children: ReactNode }) {
   return <div className={"tool-group" + (open ? " is-open" : "")}>
     <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
       <Bolt className="ic-s" />
-      <span className="tool-group-count">{summary(tools)}{thoughts > 0 && `, thought ${thoughts === 1 ? "once" : thoughts + " times"}`}</span>
+      <span className="tool-group-count">{summary(tools, undefined, thoughts ? `thought ${thoughts === 1 ? "once" : thoughts + " times"}` : undefined)}</span>
       <Chevron className="chev" />
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div className="reply">{children}</div></div></div>
