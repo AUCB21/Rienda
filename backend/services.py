@@ -79,14 +79,16 @@ def searxng_stop():
 
 
 def searxng_health():
+    if not listening(C.SEARX):
+        return "down"
     try:
         return "up" if urlopen(C.SEARX + "/healthz", timeout=2).status == 200 else "down"
     except OSError:
         return "down"
 
 
-def listening():  # Windows takes ~2 s to fail a connect to a closed local port, so the /health GET would wait its whole timeout: a short connect first
-    u = urlsplit(C.LLM_URL)
+def listening(url):  # Windows takes ~2 s to fail a connect to a closed local port, so the /health GET would wait its whole timeout: a short connect first
+    u = urlsplit(url)
     try:
         socket.create_connection((u.hostname, u.port), timeout=0.3).close()
         return True
@@ -111,7 +113,7 @@ def health():  # Local: state of whatever llama-server listens on C.LLM_URL. LAN
                 return "not set up"
             urlopen(llm.models_request(C.ENV["LAN_URL"], C.ENV.get("LAN_API_KEY")), timeout=2)
         else:
-            if not listening():
+            if not listening(C.LLM_URL):
                 return "stopped"
             urlopen(C.LLM_URL.removesuffix("/v1") + "/health", timeout=2)
             STARTING[0] = 0.0

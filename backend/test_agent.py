@@ -32,7 +32,7 @@ def probe_urlopen(req, **kw):  # status() probes the model server and SearXNG: n
     if getattr(req, "full_url", req).startswith((config.LLM_URL.removesuffix("/v1"), config.SEARX)): raise URLError("test")
     return real_urlopen(req, **kw)
 services.urlopen = probe_urlopen
-real_listening, services.listening = services.listening, lambda: True  # the tests stub urlopen; the real socket probe would connect to 9931
+real_listening, services.listening = services.listening, lambda url: True  # the tests stub urlopen; the real socket probe would connect to 9931
 assert loop.tokens("a" * 40) == 10 and llm.prompt_tokens([{"role": "user", "content": "a" * 40}], [], False) == 10
 loop.trim_history(msgs, 20)  # each elision saves 13 tokens: two oldest go, then under
 assert [m["content"].startswith("[ELIDED") for m in msgs[1:]] == [True, True, False, False], msgs
@@ -57,7 +57,10 @@ import socket, time  # Local health on a closed port answers "stopped" fast (a W
 with socket.socket() as sk: sk.bind(("127.0.0.1", 0)); closed = sk.getsockname()[1]
 real_url, config.LLM_URL, services.listening = config.LLM_URL, f"http://127.0.0.1:{closed}/v1", real_listening
 t0 = time.perf_counter(); assert services.health() == "stopped" and time.perf_counter() - t0 < 0.6
-config.LLM_URL, services.listening = real_url, lambda: True
+config.LLM_URL = real_url
+real_searx, config.SEARX = config.SEARX, f"http://127.0.0.1:{closed}"  # the same for the SearXNG probe; never 8888
+t0 = time.perf_counter(); assert services.searxng_health() == "down" and time.perf_counter() - t0 < 0.6
+config.SEARX, services.listening = real_searx, lambda url: True
 def bad_probe(*a, **kw): raise ValueError("probe bug")
 services.urlopen = bad_probe  # only OSError reads as "down": a bug in the probe raises
 try:
