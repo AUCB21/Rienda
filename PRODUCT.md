@@ -499,6 +499,7 @@ forever after quit, and the next launch then started a second backend.
 
 UI run (2026-11-28 to 11-30): a redesign of the web UI around one catalog of controls and rows, recorded in `DESIGN.md`.
 - Closed as v1.4.0 on the maintainer's OK (2026-11-30). An outside UI audit came next; its fixes land as v1.4.N.
+- The audit follow-up and the maintainer's v1.5.0 list (v1.4.102 to v1.4.129: the 22 UI points, Remote mode's label, header and error, Claude Code-style tool summaries, the projects-and-chats sidebar, the palette gate fixes) closed as v1.5.0 on the maintainer's OK (2026-12-02).
 - The working plan and the specimen sheet are kept privately by the maintainer, not in this repo.
 - Gemini sends Gemma's thinking as content flagged `extra_content.google.thought`, wrapped in `<thought>`…`</thought>`; it now shows as thinking. A stream that ends with no finish_reason is an error line in the chat, and the turn isn't saved.
 
