@@ -19,7 +19,7 @@ function Clamp({ text, className }: { text: string; className?: string }) {
     check(); const ro = new ResizeObserver(check); ro.observe(t); return () => ro.disconnect();
   }, [text, open]);
   return <><div ref={el} className={(className ? className + " " : "") + (open ? "" : "clamp2")}>{text}</div>
-    {(long || open) && <Button size="s" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show more"}</Button>}</>;
+    {(long || open) && <div className="flush"><Button size="s" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show more"}</Button></div>}</>;
 }
 
 // Settings > Runs: every run newest first with how it ended (R-D26). Runs saved before outcomes were recorded show "—". A row opens its turn (#chat/<id>/t/<n>); ≈ marks a token count that was estimated.
