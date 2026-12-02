@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef } from "react";
 import { ArrowLeft, Sidebar as SidebarIcon } from "./Dialog";
-import { closePage } from "./route";
+import { closePage, restoreFocus } from "./route";
 import { Button, IconButton } from "./ui";
 
 // a full page that replaces the chat column (#runs, #project/<name>), the frame Settings has: Back to chat and Esc leave it (Esc not from a field, dialog, menu or drawer),
@@ -14,7 +14,7 @@ export default function Page({ title, onSide, sideOpen, children }: { title: str
       if (e.key === "Escape" && !e.defaultPrevented && !(e.target as Element).closest("input,textarea,select") && !document.querySelector("dialog[open],.menu:popover-open,.scrim:not([hidden])")) closePage();
     };
     addEventListener("keydown", esc);
-    return () => { removeEventListener("keydown", esc); was.focus(); };
+    return () => { removeEventListener("keydown", esc); restoreFocus(was); };
   }, []);
   return (
     <main className="main spage">

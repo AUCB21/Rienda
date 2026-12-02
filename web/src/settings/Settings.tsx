@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { get, ModelList, post, Status, useLaunch } from "../api";
 import { Button, IconButton, useSlidingPill } from "../ui";
 import { ArrowLeft, Sidebar as SidebarIcon } from "../Dialog";
-import { closePage, go, settingsRoute, useHash } from "../route";
+import { closePage, go, restoreFocus, settingsRoute, useHash } from "../route";
 import { Data, P } from "./ui";
 import Advanced from "./Advanced";
 import Find from "./Find";
@@ -43,7 +43,7 @@ export default function Settings({ s, ml, onSaved, refresh, onSide, sideOpen }: 
       if (e.key === "Escape" && !e.defaultPrevented && !(e.target as Element).closest("input,textarea,select") && !document.querySelector("dialog[open],.menu:popover-open,.scrim:not([hidden])")) closePage();
     };
     addEventListener("keydown", esc);
-    return () => { removeEventListener("keydown", esc); document.querySelector<HTMLElement>('.side button[aria-label="Settings"]')?.focus(); };
+    return () => { removeEventListener("keydown", esc); restoreFocus(document.querySelector<HTMLElement>('.side button[aria-label="Settings"]')); };
   }, []);
   const mode = d?.agent.mode ?? s.mode;
   const pages = PAGES.filter(([k]) => mode !== "remote" || (k !== "limits" && k !== "tuning"));  // the small-model limits don't apply to Remote

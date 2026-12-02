@@ -27,8 +27,16 @@ export const openSettings = (to = "general") => openPage("#settings/" + to);
 // no view transition between pages: it freezes the page in snapshots, which would hide the nav pill sliding (.spane-in fades the new page in instead). false: the user kept their edits
 export const go = (to: string) => { const ok = leave(); if (ok) { history.replaceState(history.state, "", "#settings/" + to); fire(); } return ok; };
 // to: a chat picked from the sidebar (its id, or null for a new one; turn: an anchor in it) replaces the page's entry instead of going Back, so Back's popstate can't reopen the chat that was left
+// where focus goes when a page unmounts (its DOM is gone by then, so closePage records it): "composer" after a Runs row opened a chat, "keep" after a sidebar pick (focus is on that row already), null: back to the opener
+let after: "composer" | "keep" | null = null;
+export const restoreFocus = (opener?: HTMLElement | null) => {
+  const a = after; after = null;
+  if (a === "composer") document.querySelector<HTMLElement>('textarea[aria-label="Message"]')?.focus({ preventScroll: true });  // preventScroll: keeps a #chat/<id>/t/<n> anchor in view
+  else if (!a) opener?.focus();
+};
 export const closePage = (to?: string | null, turn?: number | null) => {
   if (!leave()) return;
+  if (to !== undefined) after = turn === undefined ? "keep" : "composer";  // openTurn passes a turn (maybe null), the sidebar pick passes none
   if (to !== undefined) vt(() => { history.replaceState(null, "", location.pathname + location.search + (to ? chatHash(to, turn) : "")); fire(); }, "vt-swap");
   else if (history.state?.s) back();  // we pushed it
   else vt(() => { history.replaceState(null, "", location.pathname + location.search); fire(); }, "vt-swap");  // opened by a reload or a typed hash: nothing to go back to
