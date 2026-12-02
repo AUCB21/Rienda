@@ -21,8 +21,6 @@ export const INDEX: [page: string, title: string, desc: string, only?: Mode][] =
   ["model", "Answer token cap", "Longest single reply, and the room kept free in the context for it."],
   ["model", "Test", "Send a tiny message to the model and measure its speed."],
   ["providers", "Gemini key", "Used in Remote mode."],
-  ["providers", "Anthropic key", "Coming later."],
-  ["providers", "OpenAI key", "Coming later."],
   ["providers", "Server URL", "Where the LAN server listens, as http://host:port/v1."],
   ["providers", "Server key", "Optional: only if the LAN server asks for one."],
   ["search", "Results per search", "How many hits a web search gives the agent."],

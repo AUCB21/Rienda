@@ -1,6 +1,6 @@
 import { ReactNode, useRef, useState } from "react";
 import { post } from "../api";
-import { Pencil, Plus } from "../Dialog";
+import { Pencil } from "../Dialog";
 import { P, Row, Sec } from "./ui";
 import { Button } from "../ui";
 
@@ -43,10 +43,6 @@ export default function Providers({ p }: { p: P }) {
     <Sec name="Gemini">
       <KeyRow p={p} name="GEMINI_API_KEY" title="Gemini key" desc="Used in Remote mode." />
       <p className="muted">On Gemini's free tier, Google may use prompts and responses to improve its products, and human reviewers may read them. Don't send sensitive, confidential or personal information.</p>
-    </Sec>
-    <Sec name="Anthropic and OpenAI">
-      <Row title="Anthropic key" desc="Coming later."><Button icon={Plus} disabled>Add key</Button></Row>
-      <Row title="OpenAI key" desc="Coming later."><Button icon={Plus} disabled>Add key</Button></Row>
     </Sec>
     <Sec name="LAN server">
       <Row id="LAN_URL" title="Server URL" desc="Where the server listens, as http://host:port/v1: the same form for llama-server, Ollama, vLLM and LM Studio." err={err}>
