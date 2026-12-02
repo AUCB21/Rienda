@@ -396,8 +396,9 @@
   .paths { display:flex; flex-direction:column; gap:.125rem; margin-top:var(--s-5); padding-top:var(--s-3); border-top:1px solid var(--line) }
   .paths .muted { font-size:var(--fs-xs); overflow-wrap:anywhere }
   .test-out:empty { display:none }
-  .test-out, .spane .tone-bad { overflow:clip; transition:height var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
-  @starting-style { .test-out, .spane .tone-bad { height:0; opacity:0 } }
+  /* a status message opens from zero height; a run row (Runs: the outcome pill, the clamped error) is laid out final, so a list of them does not grow in steps */
+  .test-out, .spane .tone-bad:not(.pill, .clamp2) { overflow:clip; transition:height var(--d-open) var(--eo), opacity var(--d-open) var(--eo) }
+  @starting-style { .test-out, .spane .tone-bad:not(.pill, .clamp2) { height:0; opacity:0 } }
   /* tooltips (Chromium interest invokers, see tip() in ui.tsx): opens after .5s, closes quickly; anchored above its button, flips below at the viewport edge */
   [interestfor] { interest-delay:var(--d-tip) var(--d-close) }
   .glow{position:fixed;left:0;top:0;z-index:60;width:16rem;height:16rem;margin:-8rem 0 0 -8rem;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--accent-t) 14%,transparent) 0%,transparent 62%);mix-blend-mode:screen;opacity:0;transition:opacity var(--d-enter) var(--eo)}  /* pointer halo: shows where the cursor is (the user asked to keep it) */

@@ -36,6 +36,7 @@ export default function Project({ name, s, onNewIn, onSide, sideOpen }: { name: 
         {cps?.map(c => <Row key={c.ref} title={when(c.at)} desc={<>{c.n ? <>{c.files.join(", ")}{more(c)} <DiffNums adds={c.adds} dels={c.dels} /></> : "no changes since"}{c.title && ` · before a write in “${c.title}”`}</>}>
           <Button size="s" arm="Restore files?" disabled={running} title={running ? "A run is active: stop it first" : undefined} onClick={() => restore(c)}>Restore</Button></Row>)}
       </Sec>
+      {cps && <>  {/* Grants and Check wait for the checkpoints: they sit below the list, so it never pushes them down when it arrives */}
       <Sec name="Grants">
         {!g && <div className="muted">Nothing granted: the agent asks before it writes here.</div>}
         {g && <Row title="Write access" desc={(provText(g.meta?.write) || "The agent may write in this folder") + ". Revoking it removes this project's trust and command grants too."}>
@@ -50,6 +51,7 @@ export default function Project({ name, s, onNewIn, onSide, sideOpen }: { name: 
           {check.last && <span className={"pill " + (check.last.ok ? "tone-ok" : "tone-bad")}>{check.last.ok ? "exit 0" : check.last.head}</span>}</Row>
           : check && <div className="muted">No check line in this project's AGENT.md. Add <span className="mono">check: &lt;command&gt;</span> and the agent runs it after each step that edits files.</div>}
       </Sec>
+      </>}
     </>}
   </Page>;
 }
