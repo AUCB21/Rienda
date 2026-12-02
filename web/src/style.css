@@ -297,7 +297,7 @@
   .urlbar .ic { color:var(--ok) }
   .urlbar a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--link-hi) }
   img.shot { display:block; width:100%; cursor:zoom-in }
-  .term { height:clamp(10rem,24dvh,18rem) }
+  .term { height:clamp(10rem,24dvh,18rem); border-radius:0 }  /* a square terminal: no inner radius */
   .files { padding:0 var(--s-1) var(--s-1) }
   .frow { position:relative; display:flex; align-items:center; gap:var(--s-2); border-radius:var(--r-md) }
   .frow > :is(.diff-add, .diff-del):last-child { margin-right:var(--s-2) }  /* Run tab rows have no action after the counts */
@@ -519,8 +519,8 @@
   @media (hover: hover) { .btn[data-v=text]:not([data-armed]):hover:not(:disabled, [aria-disabled=true]) { background:var(--hover); color:var(--t-hi) } .btn[data-v=primary]:hover:not(:disabled) { filter:brightness(1.1) } .btn[data-v=danger]:hover:not(:disabled) { background:color-mix(in srgb, var(--bad) 28%, transparent) } }
   /* press (every pressable): scale .95 in 100ms; the rest transition (--rel) springs it back */
   :is(.btn, .iconbtn, button:where(:not([class]), [class=""])):active:not(:disabled, [aria-disabled=true]) { scale:.95; transition:scale var(--d-press) var(--eo), background-color var(--d-press) var(--eo), color var(--d-press) var(--eo) }
-  @media (hover: hover) { .iconbtn:hover:not(:disabled) { color:var(--t-hi) } .iconbtn:not([data-floating]):hover:not(:disabled) { background:var(--hover) } }
-  .iconbtn:not([data-floating]):active:not(:disabled) { background:var(--press) }
+  @media (hover: hover) { .iconbtn:hover:not(:disabled) { color:var(--t-hi) } }  /* an icon button never gets a fill: hover and press change the color only */
+  .iconbtn:active:not(:disabled) { color:var(--t-hi) }
   @media (hover: hover) { .iconbtn.status-icon:hover:not(:disabled) { color:var(--ok-t) } .iconbtn.status-icon.is-stop:hover:not(:disabled) { color:var(--bad-t) } }
   @media (hover: hover) { .iconbtn[data-tone=danger]:hover:not(:disabled) { color:var(--bad-t) } }  /* danger: x, always visible, red on hover only */
   /* row hover: the accent wash. A span is a static row (Run tab files without a link). A danger row keeps its red */
