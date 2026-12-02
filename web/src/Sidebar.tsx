@@ -170,13 +170,11 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
   }, [q]);
   const hitOf = (id: string) => hits.find(h => h.chat === id);
   const shown = rows.filter(c => c.title.toLowerCase().includes(q.toLowerCase()) || hitOf(c.id));
-  // every project is a group: those with chats first, by their newest chat (rows is newest first), then those without, A-Z, then "No project" (null) if it has chats.
-  // Archived chats stay in their own group at the bottom.
-  const projs = [...new Set([...s.projects.map(p => p.path), ...rows.map(c => projectOf(c.id)).filter((p): p is string => !!p)])];
-  const members = (p: string | null) => shown.filter(c => !c.archived && projectOf(c.id) === p);
-  const newest = (p: string | null) => rows.findIndex(c => !c.archived && projectOf(c.id) === p);
-  const withChats = projs.filter(p => newest(p) >= 0).sort((a, b) => newest(a) - newest(b)), without = projs.filter(p => newest(p) < 0).sort((a, b) => a.localeCompare(b));
-  const groups = [...withChats, ...without, ...newest(null) >= 0 ? [null] : []].map(p => ({ key: p, cs: members(p) })).filter(g => !q || g.cs.length);  // searching hides groups with no match
+  // the groups are the projects of the chats: ordered by their newest chat (rows is newest first), then "No project" (null) last if it has chats. Archived chats stay in their own group at the bottom.
+  const projs = [...new Set([...s.projects.map(p => p.path), ...rows.map(c => projectOf(c.id)).filter((p): p is string => !!p)])];  // every project, for the Move to project menu
+  const kept = rows.filter(c => !c.archived).map(c => projectOf(c.id) || null);
+  const groups = [...new Set(kept.filter(Boolean)), ...kept.includes(null) ? [null] : []]
+    .map(p => ({ key: p, cs: shown.filter(c => !c.archived && (projectOf(c.id) || null) === p) })).filter(g => !q || g.cs.length);  // searching hides groups with no match
   const archived = shown.filter(c => c.archived);
   const menuChat = menu && s.chats.find(c => c.id === menu.id);
   const patch = (body: Record<string, unknown>) => post("/api/chat/meta", body).then(() => refresh());
@@ -243,13 +241,12 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
         const k = key ?? "", name = key ? base(key) : "No project", info = key ? s.projects.find(p => p.path === key) : undefined;
         const tag = tagOf(info);
         const fixed = !!q;  // open for good while searching (no toggle, no chevron); otherwise every group folds, the open chat's too
-        const none = !cs.length && !q;  // an empty project is only its header: nothing to fold, so a click starts a chat in it
-        const open = !none && (fixed || !folded.includes(k));
+        const open = fixed || !folded.includes(k);
         const pinned = cs.filter(c => c.pinned), others = cs.filter(c => !c.pinned);  // pinned rows lead their group
         return <div key={k} className={"sec hc pg" + (open ? " is-open" : "")}>
           <div className="pg-h">
-            <button className="ri pg-t" aria-expanded={none ? undefined : open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={none ? () => onNewIn(key) : fixed ? undefined : () => toggleFold(k)}>
-              <span className="pg-n">{name}</span>{!none && !fixed && <Chevron className="chev" />}
+            <button className="ri pg-t" aria-expanded={open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={fixed ? undefined : () => toggleFold(k)}>
+              <span className="pg-n">{name}</span>{!fixed && <Chevron className="chev" />}
             </button>
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
           </div>
