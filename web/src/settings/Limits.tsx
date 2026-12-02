@@ -24,8 +24,8 @@ export default function Limits({ p }: { p: P }) {
     <div className="grid2">{LIMITS.map(sp => <Num key={sp[0]} p={p} spec={sp} />)}</div>
     <Toggle p={p} k="all_browser_tools" title={star("All browser tools")} desc="Give the model every browser tool, not only the few it needs. Off keeps its prompt small." />
     <Toggle p={p} k="verified_ending" title={star("Verified ending")} desc="A forced final answer ends with Verified and Not verified lists." />
-    <div><Button size="s" onClick={() => setTips(true)}>* Suggested values</Button></div>
+    <div className="flush"><Button size="s" onClick={() => setTips(true)}>* Suggested values</Button></div>
   </Sec>
-  {tips && <Dialog label="Suggested values" head onClose={() => setTips(false)}><div tabIndex={0}><Tuning p={p} /></div></Dialog>}
+  {tips && <Dialog label="Suggested values" head scroll onClose={() => setTips(false)}><Tuning p={p} /></Dialog>}
   </>;
 }

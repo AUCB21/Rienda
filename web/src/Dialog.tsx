@@ -50,9 +50,9 @@ export const OpenOut = icon("M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H
 
 // native modal <dialog>: focus moves in, the page behind is inert, Escape closes only the top one; focus returns on close.
 // head = the one shell: a title bar with a close button, a scrolling body (the children) and an optional foot (end-aligned actions, Secondary then Primary);
-// a click on the backdrop closes too. children and foot may be functions of close(), which runs the exit transition. [data-focus] takes the focus on open.
+// scroll makes the body itself a focusable, named scroll region (a long read-only body); a click on the backdrop closes too. children and foot may be functions of close(), which runs the exit transition. [data-focus] takes the focus on open.
 type Slot = ReactNode | ((close: () => void) => ReactNode);
-export default function Dialog({ label, head, foot, className = "", onClose, children }: { label: string; head?: boolean; foot?: Slot; className?: string; onClose: () => void; children: Slot }) {
+export default function Dialog({ label, head, scroll, foot, className = "", onClose, children }: { label: string; head?: boolean; scroll?: boolean; foot?: Slot; className?: string; onClose: () => void; children: Slot }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const back = document.activeElement as HTMLElement;
@@ -68,7 +68,7 @@ export default function Dialog({ label, head, foot, className = "", onClose, chi
     <dialog ref={ref} className={"modal " + className} aria-label={label}
       onCancel={e => (e.preventDefault(), shut())} onClick={e => e.target === e.currentTarget && shut()}>
       {head && <div className="hbar lg"><h1>{label}</h1><IconButton label="Close" onClick={shut}><X /></IconButton></div>}
-      {head ? <div className="mbody">{body}</div> : body}
+      {head ? <div className="mbody" {...scroll && { role: "region", "aria-label": label, tabIndex: 0 }}>{body}</div> : body}
       {foot && <div className="foot">{fill(foot)}</div>}
     </dialog>
   );
