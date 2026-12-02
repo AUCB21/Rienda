@@ -23,8 +23,8 @@
           --ink:#DCDCE0; --t-hi:#ECECEF; --t-2:#B4B4BB; --t-3:#8B8B93;
           --link:#4DB6D6; --link-hi:#A9E4F7;
           --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#4DB6D6; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.16); --ring:var(--accent); --bubble:var(--bg); --stage:var(--surface);
-          --ok:#5DB87E; --warn:#D9A441; --bad:#E06666; --sand:#D5BE4D; --rose:#D54D7B;
-          --ok-t:#8ED3A6; --warn-t:#EAC27A; --bad-t:#F29C9C; --ok-s:rgba(93,184,126,.14); --bad-s:rgba(224,102,102,.15);
+          --ok:#66BD62; --warn:#D9A441; --bad:#E06666; --sand:#D5BE4D; --rose:#D54D7B;
+          --ok-t:#8ED3A6; --warn-t:#EAC27A; --bad-t:#F29C9C; --ok-s:rgba(102,189,98,.14); --bad-s:rgba(224,102,102,.15);
           --code-bg:#1E1E1E; --code-fg:#D4D4D4; --code-kw:#569CD6; --code-ctl:#C586C0; --code-str:#CE9178; --code-num:#B5CEA8; --code-com:#6A9955; --code-type:#4EC9B0; --code-fn:#DCDCAA; --code-var:#9CDCFE;  /* code blocks read as code, not UI: VS Code Dark+ / Light+ */
           --scrim:rgba(0,0,0,.62); --shadow:rgba(0,0,0,.5);
           --eo:cubic-bezier(.22,1,.36,1);
@@ -50,7 +50,7 @@
   @keyframes swt-out { to { opacity:0 } }
   /* light: the same tokens on the pale end of the ramp; --panel sits below --bg on purpose (sidebars under the canvas); fills and the -t text colors darken instead of lighten so they read on white */
   :root[data-theme="light"] { color-scheme:light;
-          --bg:#F4F6F8; --panel:#E6E9ED; --surface:#FBFCFD; --raised:#FFFFFF; --sunken:#E8EBEF;
+          --bg:#F4F6F8; --panel:#E8EBEF; --surface:#FBFCFD; --raised:#FBFCFD; --sunken:#E8EBEF;
           --fill:rgba(11,11,12,.05); --fill-2:rgba(11,11,12,.08); --fill-3:rgba(11,11,12,.16); --hover:rgba(30,126,160,.08); --press:rgba(30,126,160,.14);
           --line:rgba(11,11,12,.11); --line2:rgba(11,11,12,.075); --line3:rgba(11,11,12,.05); --line-ui:#80868F; --edge:rgba(11,11,12,.12); --edge-hi:rgba(11,11,12,.24);
           --ink:#1C1D20; --t-hi:#0B0B0C; --t-2:#3D3F45; --t-3:#5F636B;
@@ -163,7 +163,7 @@
   .row { display:flex; align-items:center; gap:var(--s-3); margin-top:var(--pad-row) }
   b { font-weight:var(--fw-b) }  /* weights in use: 400, 500, 600 */
   .live { display:inline-flex; align-items:center; gap:var(--s-1h); font-size:var(--fs-xs); color:var(--t-2) }
-  .dot { position:relative; flex:none; width:.375rem; height:.375rem; border-radius:50%; background:var(--edge-hi); transition:background var(--d-open) var(--eo), box-shadow var(--d-open) var(--eo) }
+  .dot { position:relative; flex:none; width:.375rem; height:.375rem; border-radius:50%; background:var(--t-3); transition:background var(--d-open) var(--eo), box-shadow var(--d-open) var(--eo) }
   .is-running .dot { background:var(--ok) }  /* the live LED */
   .is-loading .dot { background:var(--t-2); animation:blink var(--d-blink) steps(1) infinite }
   /* Button (ui.tsx), data-v x data-s. Text (the base, no fill) · Primary: the one accent fill (Run, Create, Save, Confirm, Allow once); disabled turns neutral, never a faded accent · danger: the two Stops, the only tint */
