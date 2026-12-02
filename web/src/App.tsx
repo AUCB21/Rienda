@@ -265,8 +265,10 @@ export default function App() {
     const items: Item[] = [];
     const push = (it: Item) => (items.push(it), it);
     let th: Item | undefined, text: Item | undefined, st = "", bud: Budget | undefined, sig: Signals | undefined;  // current step's thinking block and text: the text is the answer unless a tool call follows it
-    const upd = () => setLive({ chat: forChat, task, items: [...items], budget: bud, signals: sig });
-    upd();
+    let raf = 0;  // one setLive per frame: a burst of events is one update; the end of a run flushes at once
+    const flush = () => { cancelAnimationFrame(raf); raf = 0; setLive({ chat: forChat, task, items: [...items], budget: bud, signals: sig }); };
+    const upd = () => { raf ||= requestAnimationFrame(flush); };
+    flush();
     const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
     const timer = setInterval(() => setMsg(`working… ${secs()} s${st}`), 1000);
     const call = (e: Extract<Ev, { step: number }>) => {  // the tool item a result or draft belongs to: its call is listed first
@@ -295,11 +297,11 @@ export default function App() {
         case "stopped": push({ type: "stopped", text: "" }); setMsg("stopped"); notify("", "Run stopped"); break;
         case "done":  // the saved answer replaces the live one
           if (e.chat === L.current.chat) setPairs(p => [...p, { id: e.turn, question: task, answer: e.answer, rating: 0, trace: e.trace, stats: e.stats }]);
-          setLive(null); notify("✓ ", "Run finished");
+          cancelAnimationFrame(raf); raf = 0; setLive(null); notify("✓ ", "Run finished");
           return setMsg(`done in ${secs()} s${st}`);
         default: { const x: never = e; throw new Error(`unknown event ${(x as any).type}`); }
       }
-      upd();
+      e.type === "error" || e.type === "stopped" ? flush() : upd();
     };
     try {
       const go = (url: string) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -322,6 +324,7 @@ export default function App() {
     } finally {
       clearInterval(timer);
       streaming.current.delete(forChat);
+      if (raf) flush();  // a lost connection: show what arrived
       if (resume && !got) setLive(null);  // nothing to attach to: the run already finished and saved
       setRunning(false); L.current.running = false;
       const [q, ...rest] = L.current.queue;
