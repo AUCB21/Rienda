@@ -317,6 +317,7 @@
   .set-sec-body > :is(.item, .grid2):first-child { border-top:0 }
   :is(.item, .num-field) .muted { font-size:var(--fs-sm); overflow-wrap:anywhere }  /* a long path in a description breaks instead of running off the card */
   :is(.item, .num-field) b { font-size:var(--fs-sm); font-weight:var(--fw-m) }
+  .item:has(> .row-control > .sw) { align-items:flex-start }  /* a switch sits level with the title, whatever the description's length */
   .row-control { display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-2); max-width:50% }
   .row-control input[type=number] { width:6.875rem; flex:none }
   .tone-bad:empty { display:none }
