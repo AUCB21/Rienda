@@ -1,14 +1,14 @@
 import { Button, IconButton, IconSwap, RenameInput, SwapText, tip, vt } from "./ui";
 import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { base, get, post, Queued, SearchHit, Status } from "./api";
-import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sliders, Sun, Terminal, X } from "./Dialog";
+import Dialog, { Check, Chevron, Folder, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, Terminal, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
 
 type Props = {
   s: Status; chat: string; drafts: Record<string, string>; queue: Queued[]; liveChat?: string; collapsed: boolean; phone: boolean;
   onToggle: () => void; onOpen: (id: string | null) => void; onDelete: (id: string) => void;
-  onSettings: () => void; settingsOpen: boolean; onProject: (name: string) => void; refresh: () => void;
+  onSettings: () => void; settingsOpen: boolean; refresh: () => void;
   projectOf: (id: string) => string | null; onNewIn: (path: string | null) => void;
 };
 
@@ -148,7 +148,7 @@ function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: st
   </Dialog>;
 }
 
-export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, onProject, refresh, projectOf, onNewIn }: Props) {
+export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, refresh, projectOf, onNewIn }: Props) {
   const [newProj, setNewProj] = useState(false);  // the "New project" modal is open
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem("folded") ?? "[]"));  // project paths ("" = No project) collapsed by the user
@@ -170,14 +170,13 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
   }, [q]);
   const hitOf = (id: string) => hits.find(h => h.chat === id);
   const shown = rows.filter(c => c.title.toLowerCase().includes(q.toLowerCase()) || hitOf(c.id));
-  // project groups that hold chats, ordered by their newest chat (rows is newest first), then "No project" (null) last; projects without chats
-  // fold into "Other projects". Archived chats stay in their own group at the bottom.
+  // every project is a group: those with chats first, by their newest chat (rows is newest first), then those without, A-Z, then "No project" (null) if it has chats.
+  // Archived chats stay in their own group at the bottom.
   const projs = [...new Set([...s.projects.map(p => p.path), ...rows.map(c => projectOf(c.id)).filter((p): p is string => !!p)])];
   const members = (p: string | null) => shown.filter(c => !c.archived && projectOf(c.id) === p);
   const newest = (p: string | null) => rows.findIndex(c => !c.archived && projectOf(c.id) === p);
-  const groups = [null, ...projs].filter(p => newest(p) >= 0).sort((a, b) => +(a === null) - +(b === null) || newest(a) - newest(b))
-    .map(p => ({ key: p, cs: members(p) })).filter(g => !q || g.cs.length);  // searching hides groups with no match
-  const empty = q ? [] : projs.filter(p => newest(p) < 0).sort((a, b) => a.localeCompare(b));
+  const withChats = projs.filter(p => newest(p) >= 0).sort((a, b) => newest(a) - newest(b)), without = projs.filter(p => newest(p) < 0).sort((a, b) => a.localeCompare(b));
+  const groups = [...withChats, ...without, ...newest(null) >= 0 ? [null] : []].map(p => ({ key: p, cs: members(p) })).filter(g => !q || g.cs.length);  // searching hides groups with no match
   const archived = shown.filter(c => c.archived);
   const menuChat = menu && s.chats.find(c => c.id === menu.id);
   const patch = (body: Record<string, unknown>) => post("/api/chat/meta", body).then(() => refresh());
@@ -244,29 +243,20 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
         const k = key ?? "", name = key ? base(key) : "No project", info = key ? s.projects.find(p => p.path === key) : undefined;
         const tag = tagOf(info);
         const fixed = !!q;  // open for good while searching (no toggle, no chevron); otherwise every group folds, the open chat's too
-        const open = fixed || !folded.includes(k);
+        const none = !cs.length && !q;  // an empty project is only its header: nothing to fold, so a click starts a chat in it
+        const open = !none && (fixed || !folded.includes(k));
         const pinned = cs.filter(c => c.pinned), others = cs.filter(c => !c.pinned);  // pinned rows lead their group
         return <div key={k} className={"sec hc pg" + (open ? " is-open" : "")}>
           <div className="pg-h">
-            <button className="ri pg-t"aria-expanded={open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={fixed ? undefined : () => toggleFold(k)}>
-              <Folder /><span className="pg-n">{name}</span>
-              <span className="pg-c">{cs.length}</span>
+            <button className="ri pg-t" aria-expanded={none ? undefined : open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={none ? () => onNewIn(key) : fixed ? undefined : () => toggleFold(k)}>
+              <span className="pg-n">{name}</span>{!none && !fixed && <Chevron className="chev" />}
             </button>
-            {info && <IconButton label={`Project page: ${name}`} className="pg-new" onClick={() => onProject(name)}><Sliders className="ic-s" /></IconButton>}
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
-            {!fixed && <Chevron className="chev" />}{/* after the +, outside the button; the row's ::after makes the whole row the toggle */}
           </div>
           <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{[...pinned, ...others].map(rowOf)}</div></div></div>
         </div>;
       })}
       {!shown.length && <p className="empty">{q ? <>No chat mentions <b>{q}</b>. Titles and messages were both searched.</> : "No chats yet"}</p>}
-
-      {empty.length > 0 && <Section title={`Other projects (${empty.length})`} {...sec("other")}>
-        <div className="list">{empty.map(p => {
-          const tag = tagOf(s.projects.find(x => x.path === p));
-          return <button key={p} className="ri" title={[p, tag].filter(Boolean).join(" · ")} aria-label={`New chat in ${base(p)}`} onClick={() => onNewIn(p)}><span className="mono">{base(p)}</span></button>;
-        })}</div>
-      </Section>}
 
       {archived.length > 0 && <Section title={`Archived (${archived.length})`} {...sec("arch", !!q)}>
         <div className="list">{archived.map(rowOf)}</div>

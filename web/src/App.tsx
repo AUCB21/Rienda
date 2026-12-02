@@ -5,7 +5,7 @@ import Chat from "./Chat";
 import RightPanel from "./RightPanel";
 import Settings from "./settings/Settings";
 import Project from "./Project";
-import { chatHash, chatRoute, closePage, onPage, openPage, openSettings, projectHash, projectRoute, settingsRoute, useHash } from "./route";
+import { chatHash, chatRoute, closePage, onPage, openSettings, projectRoute, settingsRoute, useHash } from "./route";
 import Preview, { IMG } from "./Preview";
 import Palette from "./Palette";
 import { Tip, vt } from "./ui";
@@ -383,7 +383,7 @@ export default function App() {
       <div className="glow" ref={glow} aria-hidden />
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed} phone={phone}
         onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closePage() : openSettings(); }} settingsOpen={!!route}
-        onProject={name => { if (phone) setCollapsed(true); openPage(projectHash(name)); }} refresh={refresh}
+        refresh={refresh}
         projectOf={projectOf} onNewIn={pick(newChatIn)} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("side", 14, 1)} />}
       {route && <Settings s={s} ml={ml} onSaved={onSaved} refresh={refresh} onTurn={openTurn} onSide={flip} sideOpen={!collapsed} />}
