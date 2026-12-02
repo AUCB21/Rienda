@@ -423,10 +423,13 @@ perms0 = config.load_perms()
 config.grant(pa, "echo m")
 config.grant(pa, trust=True)
 m = config.load_perms()[pa]["meta"]
-who = {"at": m["trust"]["at"], "chat": "c1", "title": "hello"}
-assert len(who["at"]) == 19 and m == {"cmd:echo m": who, "trust": who}  # pa was writable already: no "write" mark
+def sans_at(meta):  # each grant stamps its own second, so check the format per entry and compare the rest
+    assert all(len(e["at"]) == 19 for e in meta.values())
+    return {k: {f: v for f, v in e.items() if f != "at"} for k, e in meta.items()}
+who = {"chat": "c1", "title": "hello"}
+assert sans_at(m) == {"cmd:echo m": who, "trust": who}  # pa was writable already: no "write" mark
 config.grant(gp)
-assert config.load_perms()[gp]["meta"] == {"write": who}
+assert sans_at(config.load_perms()[gp]["meta"]) == {"write": who}
 M = {"at": "t", "chat": None, "title": ""}
 good = {"*": {"allow": ["echo a"], "meta": {"cmd:echo a": M}}, pa: {"allow": ["x"], "trust": True, "meta": {"write": M, "trust": M, "cmd:x": M}}}
 config.save_perms(good)
