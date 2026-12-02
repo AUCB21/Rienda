@@ -228,7 +228,7 @@
   .pg-h { position:relative; display:flex; align-items:center; gap:.125rem; margin-top:var(--s-2) }
   .pg-t::after { content:''; position:absolute; inset:0; border-radius:var(--r-md) }  /* the whole row toggles, the + (above it) and the chevron included */
   .pg-t { position:static; flex:0 1 auto; width:auto; min-width:0; min-height:var(--h-s); color:var(--t-3); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans) }  /* static: the ::after sizes to .pg-h */
-  .pg-n { min-width:0; overflow:hidden; text-overflow:ellipsis }
+  .pg-n { min-width:0; overflow:hidden; text-overflow:ellipsis; line-height:var(--lh-row) }
   .pg-new { position:relative; z-index:1; margin-left:auto }
   .pg-list { margin:.125rem 0 var(--s-1h) }  /* flush with the header */
   /* the + shows on hover or keyboard focus, always on touch */
@@ -316,7 +316,7 @@
   :is(.item, .num-field) .muted { font-size:var(--fs-sm); overflow-wrap:anywhere }  /* a long path in a description breaks instead of running off the card */
   :is(.item, .num-field) b { font-size:var(--fs-sm); font-weight:var(--fw-m) }
   .row-control { display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-2); max-width:50% }
-  .row-control input[type=number] { width:110px; flex:none }
+  .row-control input[type=number] { width:6.875rem; flex:none }
   .tone-bad:empty { display:none }
   :is(b, .tone-bad) + .btn[data-s=s], .tone-bad .btn[data-s=s] { margin:calc(var(--s-1) * -1) 0 calc(var(--s-1) * -1) var(--s-1); vertical-align:middle }  /* S in a title or error line: the 28px box overhangs the line instead of growing it */
   .shot-btn { display:block; width:100%; padding:0; border-radius:0 }
@@ -347,7 +347,8 @@
   .snav, .find-results { position:relative; display:flex; flex-direction:column; gap:.125rem }
   .snav-sel { display:none }
   /* Search settings: a field (M 32) with a leading icon; its results are Nav rows with the page name under the title */
-  .sfind { position:relative; display:flex; align-items:center }
+  .sfind { position:relative; display:flex; align-items:center; container-type:inline-size }
+  @container (max-width:11rem) { .nav-search kbd { display:none } .nav-search input:placeholder-shown { padding-right:var(--s-3) } }  /* the key hint goes when the field has no room for it (large root text) */
   .sfind .ic-s { position:absolute; left:var(--pad-row); color:var(--t-3); pointer-events:none }
   .sfind input { padding-left:var(--s-8); background:var(--sunken); border-color:var(--line2) }
   .find-opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:var(--s-1h); white-space:normal }
@@ -434,7 +435,7 @@
   }
   /* right panel: tabs, meters, key-value rows */
   /* Tabs (ui.tsx) and the Settings nav share the sliding pill (useSlidingPill): the container's ::before is one persistent highlight, sized and moved by --pill-x/y/w/h (measured off the selected item); no transition on first paint (data-pill is set a frame later), and the spring on every move. Tabs: a --fill-2 pill in a --sunken track; the nav: the --accent-s pill */
-  .tabs { position:relative; display:flex; gap:var(--s-1); padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
+  .tabs { position:relative; display:flex; flex-wrap:wrap; gap:var(--s-1); padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
   :is(.tabs, .snav)::before { content:''; position:absolute; left:0; top:0; width:var(--pill-w,0); height:var(--pill-h,0); translate:var(--pill-x,0) var(--pill-y,0); pointer-events:none }
   :is(.tabs, .snav)[data-pill]::before { transition:translate var(--rel), width var(--rel), height var(--rel) }
   .tabs::before { background:var(--fill-2); border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--s-1))) }
@@ -450,6 +451,7 @@
   .meter i { display:block; height:100%; background:var(--t-2); box-shadow:inset -1px 0 var(--surface) }
   /* the one key-value row (R2-3): label (+ a leading swatch) left, value right in mono; the legend's li are .kv too */
   .kv { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-3); font:var(--fs-xs) var(--sans); color:var(--t-3); font-variant-numeric:tabular-nums }
+  form.kv, .hbar:has(> .push-end) { flex-wrap:wrap }
   .kv b { margin-left:auto; font:var(--fw-r) var(--fs-xs) var(--mono); color:var(--t) }
   .kv i { flex:none; width:.625rem; height:.625rem; border-radius:var(--r-xs); background:var(--t-2) }
   .legend { list-style:none; margin:0; padding:0 }
