@@ -112,6 +112,14 @@ def window(provider, model_id):  # a Remote model's context window, fixed by its
     return WINDOWS[provider, model_id]
 
 
+def known(c, ready):  # active() with no provider call: "context" is None when it isn't known yet. Local asks only its own server, and only when it is ready; LAN reads settings; Remote reads only what window() cached
+    m = next((m for m in c["models"] if m["id"] == c["model"]), {})
+    if c["mode"] == "local":
+        return active(c) if ready else {"format": "llama", "model": "", "context": None}
+    ctx = m.get("context") if c["mode"] == "lan" else WINDOWS.get((m.get("provider"), c["model"]))
+    return {"format": "openai", "model": c["model"], "context": ctx if isinstance(ctx, int) and ctx >= 1 else None}
+
+
 def endpoint(provider):  # where and how to call a provider: format, URL, key ("none" for a keyless LAN server). A missing key or URL fails naming it
     p = PROVIDERS[provider]
     assert p["format"] != "anthropic", "the anthropic format isn't implemented yet: pick a gemini or openai model"

@@ -1685,6 +1685,24 @@ refuses(lambda: main.api_models_fetch(provider="openai"), "OPENAI_API_KEY is not
 seen.append(json.dumps([m, f, main.api_models()]))
 assert not any(KEY in x or "g-secret" in x for x in seen), "a key leaked"
 srv.shutdown()
+# GET /api/budget: the next run's budget with no provider call (LAN here: llm.urlopen and the client are stubbed to raise)
+loop.MCP_TOOLS.clear()  # no run has filled it: one (faked) stdio session does
+config.save_settings({"mode": "lan", "model": "fake", "models": [{"id": "fake", "context": 20000}], "answer_tokens": 256})
+b0 = asyncio.run(main.api_budget(chat="nb", project=None, think=False))
+assert loop.MCP_TOOLS and set(b0) == {"n", "limit", "n_ctx", "exact", "parts"} and b0["n_ctx"] == 20000 and b0["limit"] == 20000 - 256 and b0["exact"] is False  # the budget event's shape; LAN reads the configured context
+assert b0["parts"]["Task"] == b0["parts"]["Tool results"] == b0["parts"]["Agent"] == 0 and sum(b0["parts"].values()) == b0["n"]
+history.add_to_history("nb", "a question " * 50, "an answer " * 50, [], {})
+b1 = asyncio.run(main.api_budget(chat="nb", project=None, think=False))
+assert b1["n"] > b0["n"] and b1["parts"]["Earlier turns"] > 0  # a saved turn is replayed
+def no_window(*a): raise AssertionError("llm.window called")
+real_window, llm.window = llm.window, no_window
+config.save_settings({"mode": "remote", "model": "gemini-x", "models": [{"id": "gemini-x", "provider": "gemini"}]})
+llm.WINDOWS.clear()
+b2 = asyncio.run(main.api_budget(chat="nb", project=None, think=False))
+assert b2["limit"] is None and b2["n_ctx"] is None and b2["n"] > 0 and b2["exact"] is False  # Remote with no cached window: unknown, nothing asked
+llm.WINDOWS["gemini", "gemini-x"] = 1000
+assert asyncio.run(main.api_budget(chat="nb", project=None, think=False))["n_ctx"] == 1000  # a cached one is used
+llm.window = real_window
 loop.TOOLS["web_search"] = ws_real
 loop.stdio_client, loop.ClientSession = saved_run
 llm.urlopen = fake_llm

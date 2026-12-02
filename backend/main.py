@@ -172,6 +172,11 @@ def api_status():
     return status()
 
 
+@app.get("/api/budget")
+async def api_budget(chat: str, project: str | None = None, think: bool = False):  # what the next run starts with, same shape as a run's budget event; never a provider call
+    return await loop.next_budget(chat, project, think, cfg()["mode"] == "local" and await asyncio.to_thread(health) == "ready")
+
+
 @app.post("/api/rate")
 def api_rate(turn: int = Body(embed=True), rating: int = Body(embed=True)):
     history.rate_turn(turn, rating)

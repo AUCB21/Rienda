@@ -211,6 +211,41 @@ def replay(
     ]
 
 
+def first_msgs(project, past):  # what a run starts from, before its task: the system prompt and the earlier turns with their (compacted) tool calls and results
+    return [{"role": "system", "content": system_prompt(project)}] + replay(past)
+
+
+MCP_TOOLS = []  # the Playwright MCP server's tool schemas, all of them: every run fills it from its session, /api/budget once if no run has
+
+
+async def list_mcp(s):
+    MCP_TOOLS[:] = [{"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.input_schema}} for t in (await s.list_tools()).tools]
+
+
+async def mcp_cached():  # the list for a caller with no session of its own (/api/budget): one short stdio session if no run has filled it yet
+    if not MCP_TOOLS:
+        async with stdio_client(MCP) as (r, w), ClientSession(r, w) as s:
+            await s.initialize()
+            await list_mcp(s)
+
+
+def tool_list(lim):  # the schemas a model call carries: the browser tools it may see, then ours
+    tools = [t for t in MCP_TOOLS if lim["all_browser_tools"] or t["function"]["name"] in BROWSER_TOOLS]
+    assert tools, "MCP server exposed no tools"
+    return tools + [f.schema for n, f in TOOLS.items() if n != "remember" or cfg()["generate_memory"]]
+
+
+async def next_budget(chat, project, think, ready):  # the budget event the next run would start with, from this chat's saved turns and no provider call. ready: Local's server is up
+    await mcp_cached()
+    c = cfg()
+    a = llm.known(c, ready)
+    msgs, tools = first_msgs(project, history.turns(chat)), tool_list(c)
+    exact = a["format"] == "llama" and ready
+    n = await asyncio.to_thread(llm.count, a, msgs, tools, think) if exact else llm.estimate(a, llm.size(msgs, tools))
+    limit = a["context"] and a["context"] - c["answer_tokens"]
+    return {"n": n, "limit": limit, "n_ctx": a["context"], "exact": exact, "parts": budget_parts(msgs, len(msgs) + 1, tools, n)}
+
+
 URL = re.compile(r"https?://(?!localhost|127\.0\.0\.1)[^\s<>\"'`\]*]+")  # a link in an answer; not the local dev server, which is no source
 
 
@@ -325,23 +360,8 @@ async def run(
         await s.initialize()
         if chat and local:
             await asyncio.to_thread(slot, "restore", model, chat, log)
-        tools = [
-            {
-                "type": "function",
-                "function": {
-                    "name": t.name,
-                    "description": t.description,
-                    "parameters": t.input_schema,
-                },
-            }
-            for t in (await s.list_tools()).tools
-            if lim["all_browser_tools"] or t.name in BROWSER_TOOLS
-        ]
-        assert tools, "MCP server exposed no tools"
-        msgs = [{"role": "system", "content": system_prompt(project)}]
-        msgs += replay(
-            past
-        )  # earlier turns come with their (compacted) tool calls and results
+        await list_mcp(s)
+        msgs = first_msgs(project, past)
         msgs.append({"role": "user", "content": task})
         title = next((c["title"] for c in history.chats() if c["id"] == chat), task)  # grants record which chat made them
         RUN.set({"web": tainted(past), "checkpointed": set(), "chat": chat, "title": title[:80]})
@@ -394,7 +414,7 @@ async def run(
                         "content": ("You were asked to answer now" if asked else "Too many tool calls failed in a row" if forced else "Tool call limit reached") + ": you cannot call tools anymore. Write your final answer now in plain text." + (" End it with two short lists: 'Verified:' (only what a tool result in this run showed working) and 'Not verified:' (everything else you did or claim)." if lim["verified_ending"] else ""),
                     }
                 )
-            step_tools = tools + [f.schema for n, f in TOOLS.items() if n != "remember" or cfg()["generate_memory"]]
+            step_tools = tool_list(lim)
             limit = n_ctx - answer_tokens
             n = await asyncio.to_thread(llm.count, a, msgs, step_tools, think)
             if n > limit:
