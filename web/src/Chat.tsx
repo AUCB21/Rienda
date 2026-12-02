@@ -480,7 +480,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
           </div>)}
 
           {busy && <div className="reply-note" role="status"><span className="spin" aria-hidden />{busy}</div>}
-          {!running && !live && !busy && msg && !msg.startsWith("done in ") && <div className="reply-note">{msg}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
+          {!running && !live && !busy && msg && !msg.startsWith("done in ") && <div className={"reply-note" + (msg.startsWith("run failed: ") ? " tone-bad" : "")}>{msg}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
         </div>
       </div>
 
