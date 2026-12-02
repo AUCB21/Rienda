@@ -403,7 +403,7 @@ Every control is a shared, prop-driven component; a new screen reuses them rathe
 
 ### Buttons
 - **Shape:** 6px corners at M (32px), 4.5px at S (28px); label 14/500, an optional 16px icon leading in `--t-3`.
-- **Primary** (`Button variant="primary"`): Arctic fill, ink text, hover brightens 10%. Exactly one per view: Run, Save (only when dirty), Create, Confirm, Allow once. Disabled it goes neutral (`--fill-3` with `--t-3`) rather than dimming the accent.
+- **Primary** (`Button variant="primary"`): Arctic fill, ink text, hover brightens 10%. Exactly one per view: the composer's ↵ Send, Save (only when dirty), Create, Confirm, Allow once. Disabled it goes neutral (`--fill-3` with `--t-3`) rather than dimming the accent.
 - **Text** (the default): no fill or border at rest, `--t-2`; hover the Arctic wash plus `--t-hi`; pressed the stronger wash. Cancel, Back to chat, Deny, Retry, Add, Edit and almost everything else. A bare `<button>` looks the same.
 - **Stop** (`variant="danger"`): the one tinted button, `--bad-t` on `--bad-s`, hover 28% red. A destructive menu item is red text with no fill.
 - **Arm** (`arm="Restore files?"`): Text; the first click swaps the label for the question in red for 3 seconds and the second confirms. Deletes never use a dialog.
@@ -427,7 +427,7 @@ Every control is a shared, prop-driven component; a new screen reuses them rathe
 ### Inputs and fields
 - **Style:** 32px, 6px corners, `--bg` fill, 1px `--line-ui` border, 14px text. The textarea keeps its own height.
 - **Search field** (`.sfind`): the one search treatment, the sidebar search and the Settings search alike: a 16px icon inside at the left, a `--sunken` fill, `--line2` border. The sidebar one ends in muted mono hints, `/` and `Ctrl K`, which a click passes through to the field.
-- **Composer:** a `--surface` box with a `--line-ui` border and 12px corners; focus puts the 2px ring on the whole box. The Run button names what Enter does.
+- **Composer:** a `--surface` box with a `--line-ui` border and 12px corners; focus puts the 2px ring on the whole box. The main button is icon-only (↵, a 32px square; Stop while a run is live) and its tip and name say what Enter does; with no model ready it is `aria-disabled` and greyed, so the tip "Start a model to send the prompt" still shows.
 - **Switch:** 36 by 20, flat. Off is a `--fill-3` track with an inset `--line-ui` ring, on is the Arctic fill; a 16px flat knob with a hairline moves on the spring and stretches to 19px while pressed.
 
 ### Navigation

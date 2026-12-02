@@ -99,7 +99,7 @@
   h1, h2, h3, h4, h5, h6, legend { text-wrap:balance }
   :where(button, .btn) { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:var(--h-m); padding-inline:var(--s-3); border-radius:var(--r-md); color:var(--t-2); font:var(--fw-m) var(--fs-sm)/var(--lh-ctl) var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
   a.btn { color:var(--t-2) }  /* beats the global a { color:var(--link) } */
-  button:disabled, a.btn[aria-disabled=true] { opacity:.45; cursor:not-allowed }  /* the one disabled look */
+  button:disabled, .btn[aria-disabled=true] { opacity:.45; cursor:not-allowed }  /* the one disabled look */
   input, textarea, select { font:inherit; color:var(--t); border:1px solid var(--line-ui); border-radius:var(--r-md); background:var(--bg) }
   input:not([type=radio], [type=checkbox]), select { font-size:var(--fs-sm) }
   /* field layout lives at zero specificity: any class outranks it. Fields are M 32; the textarea keeps its own height */
@@ -171,7 +171,7 @@
   .btn[data-s=s] { min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm) }
   .btn .ic { color:var(--t-3) }
   .btn[data-v=primary] { background:var(--accent); color:var(--on-accent) }
-  .btn[data-v=primary]:disabled { background:var(--fill-3); color:var(--t-3); opacity:1 }
+  .btn[data-v=primary]:is(:disabled, [aria-disabled=true]) { background:var(--fill-3); color:var(--t-3); opacity:1 }
   .btn[data-v=danger] { background:var(--bad-s); color:var(--bad-t) }
   .btn:is([data-v=primary], [data-v=danger]) .ic { color:inherit }
   /* IconButton: one size, 28 (44 on a touch screen, state layer). floating = a round edged button over content; its place is the parent's rule */
@@ -522,7 +522,7 @@
   /* Button states: text = the --hover wash, pressed --press; primary brightens; danger deepens to 28%; armed (the confirm is pending) is red */
   .btn[data-armed] { background:var(--bad-s); color:var(--bad-t) }
   .btn[data-v=text]:not([data-armed]):active:not(:disabled, [aria-disabled=true]) { background:var(--press) }
-  @media (hover: hover) { .btn[data-v=text]:not([data-armed]):hover:not(:disabled, [aria-disabled=true]) { background:var(--hover); color:var(--t-hi) } .btn[data-v=primary]:hover:not(:disabled) { filter:brightness(1.1) } .btn[data-v=danger]:hover:not(:disabled) { background:color-mix(in srgb, var(--bad) 28%, transparent) } }
+  @media (hover: hover) { .btn[data-v=text]:not([data-armed]):hover:not(:disabled, [aria-disabled=true]) { background:var(--hover); color:var(--t-hi) } .btn[data-v=primary]:hover:not(:disabled, [aria-disabled=true]) { filter:brightness(1.1) } .btn[data-v=danger]:hover:not(:disabled) { background:color-mix(in srgb, var(--bad) 28%, transparent) } }
   /* press (every pressable): scale .95 in 100ms; the rest transition (--rel) springs it back */
   :is(.btn, .iconbtn, button:where(:not([class]), [class=""])):active:not(:disabled, [aria-disabled=true]) { scale:.95; transition:scale var(--d-press) var(--eo), background-color var(--d-press) var(--eo), color var(--d-press) var(--eo) }
   @media (hover: hover) { .iconbtn:hover:not(:disabled) { color:var(--t-hi) } }  /* an icon button never gets a fill: hover and press change the color only */

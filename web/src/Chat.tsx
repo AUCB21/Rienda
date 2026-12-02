@@ -1,6 +1,6 @@
 import "./chat.css";
 import { CSSProperties, Fragment, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, More, Paperclip, Play, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
+import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { base, nearStop, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, PROVIDER, Queued, Status } from "./api";
 import { chatRoute, openSettings, useHash } from "./route";
 import { Md, openLink } from "./md";
@@ -386,10 +386,9 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
   if (popOpen) snap.current = { list, at };  // the closing popup keeps its last rows while it fades
   const PopIcon = snap.current.at ? File : Terminal;
 
-  // S3: the primary names what Enter/click does. Stop (danger) with nothing typed, Steer with text, Queue behind another chat's run, Start <model> with none running
-  const startM: string | undefined = local && !running && !elsewhere && s.health === "stopped" ? (s.models.includes(localStorage.lastModel) ? localStorage.lastModel : s.models[0]) : undefined;
-  const steer = running && !!draft.trim(), stopping = running && !steer;
-  const main = stopping ? "Stop" : steer ? "Steer" : elsewhere ? "Queue" : startM ? "Start " + base(startM).replace(/^run_|\.sh$/g, "") : "Run";
+  // S3: the icon-only main button's name says what Enter/click does. Stop (danger) with nothing typed, steer with text, queue behind another chat's run; with no model ready it is aria-disabled (still hoverable) and says so
+  const steer = running && !!draft.trim(), stopping = running && !steer, noModel = !running && s.health !== "ready";
+  const main = stopping ? "Stop (Esc)" : steer ? "Send to the running task (Enter). Esc stops" : noModel ? "Start a model to send the prompt" : elsewhere ? "Queue (Enter)" : "Send (Enter)";
   const start = (m: string) => { localStorage.lastModel = m; launch.start(m); };
   // S2 (R-D22): where this chat's data goes, per mode, in the header's sub line (the same words as PRODUCT.md's Positioning)
   const boundary = local ? "Nothing leaves this PC" : s.mode === "lan" ? `Goes to ${lanHost || "the LAN server"} only` : `Goes to ${s.provider && s.provider !== "lan" ? PROVIDER[s.provider].name : "the provider"}`;
@@ -505,7 +504,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/"); }}><span>Open in Explorer</span></button>
             </Menu>
             <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
-            {s.health !== "ready" && !startM && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
+            {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
               : s.health === "stopped" && s.mode !== "local" ? "Can't reach the LAN server"
               : "Model " + s.health}</span>}
             {running && <Button type="button" variant={nearStop(live?.signals) ? "primary" : "text"} disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
@@ -540,9 +539,9 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, lanHost,
               <hr className="cm-sep" />
               <button type="button" role="menuitem" className="ri" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
             </Menu>
-            <Button variant={stopping ? "danger" : main === "Queue" ? "text" : "primary"} type="button" {...tip(stopping ? "Stop (Esc)" : steer ? "Send to the running task (Enter). Esc stops" : undefined, !chat)}
-              disabled={!chat || (startM ? !!launch.pend : !running && s.health !== "ready")} onClick={steer ? onEnter : startM ? () => start(startM) : () => onSubmit()}>
-              <IconSwap on={stopping} a={startM ? <Play className="ic-s" /> : <ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} /><SwapText text={main} />
+            <Button variant={stopping ? "danger" : elsewhere && !noModel ? "text" : "primary"} type="button" aria-label={main} {...tip(main, !chat)}
+              disabled={!chat} aria-disabled={noModel} onClick={noModel ? undefined : steer ? onEnter : () => onSubmit()}>
+              <IconSwap on={stopping} a={<Enter className="ic-s" />} b={<Stop className="ic-s" />} />
             </Button>
           </div>
         </div>
