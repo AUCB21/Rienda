@@ -26,7 +26,7 @@ function KeyRow({ p, name, title, desc }: { p: P; name: string; title: string; d
       {set && <Button type="button" onClick={() => { ref.current!.value = ""; setTyped(false); setEdit(false); setErr(""); }}>Cancel</Button>}
     </form> : <div className="row">
       <Button icon={Pencil} onClick={() => setEdit(true)}>Replace</Button>
-      <Button onClick={() => confirm(`Remove the ${title} key?`) && put("")}>Remove</Button>
+      <Button arm="Remove key?" onClick={() => put("")}>Remove</Button>
     </div>}
   </Row>;
 }

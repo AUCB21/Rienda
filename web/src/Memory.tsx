@@ -22,7 +22,7 @@ export default function Memory({ project, fresh }: { project: string | null; fre
       <span className="ri file" title={f.text}><span className="file-n">{f.text}</span></span>
       <span className="muted">{est}{f.tokens}</span>
       <IconButton label={"Move to notes: " + f.text} title="Move to notes: out of every prompt, still found by recall" onClick={() => act("/api/memory/note", { text: f.text })}><File /></IconButton>
-      <IconButton label={"Remove: " + f.text} title="Remove" tone="danger" onClick={() => confirm("Remove this fact from memory? This can't be undone.") && act("/api/memory/remove", { text: f.text })}><Trash /></IconButton>
+      <Button size="s" icon={Trash} arm="Remove fact?" title={"Remove: " + f.text} onClick={() => act("/api/memory/remove", { text: f.text })}>Remove</Button>
     </div>)}</div>
     {!m.facts.length && <p className="muted">Nothing remembered yet.</p>}
     <form className="kv" onSubmit={add}>
