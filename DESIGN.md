@@ -379,7 +379,7 @@ A three-part shell: sidebar, chat, activity rail. The sidebar and rail sit direc
 
 Spacing is a token scale on a 4px base: 4, 8, 12, 16, 20, 24, 32, 48, plus two named in-betweens, 6 (an icon and its label) and 10 (row padding). The page gutter is a clamp (`--pad`, 1rem to 2.5rem). Rows are 32px and controls 28 (S) or 32 (M); under `pointer: coarse` every hit area grows to 44 while the look stays.
 
-At 68em and below the rail is a right drawer and the sidebar starts collapsed. At 40em and below (phone) the sidebar is a left drawer, the stage card loses its margin, border, radius and shadow, the Settings nav becomes a select, and the model picker takes its own row in the composer bar. A tooltip, menu or dialog opens in the top layer above its trigger so overflow never clips it. A scroller that holds text is a labelled, focusable region.
+At 68em and below the rail is a right drawer and the sidebar starts collapsed. At 40em and below (phone) the sidebar is a left drawer, the stage card loses its margin, border, radius and shadow, the Settings nav becomes a select, and the composer bar keeps two rows: the model picker shares the second with Run, its label truncating. A tooltip, menu or dialog opens in the top layer above its trigger so overflow never clips it. A scroller that holds text is a labelled, focusable region.
 
 ### Named Rules
 **The Tokenised Space Rule.** Every padding, margin, gap and inset is a spacing token. Only 1 to 3px optical nudges and a few centring offsets stay raw, and the CSS lint enforces it.
