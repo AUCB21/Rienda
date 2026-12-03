@@ -18,7 +18,7 @@ one of three modes, one at a time, with no fallback between them (`settings.json
 - **Remote:** a cloud provider called directly: Gemini now, Anthropic and OpenAI in later versions.
 
 The reference setup is text-only Qwen3.5-4B, up to 64K ctx, on a 6 GB GTX 1660 Super. One model, one slot, one run per chat.
-SearXNG in Docker (`localhost:8888`, one shared `ollama-searxng` container) for web search; Playwright MCP
+SearXNG in Docker (`localhost:8888`, one shared `rienda-searxng` container) for web search; Playwright MCP
 (`npx @playwright/mcp@0.0.86 --headless --isolated`, pinned, spawned per run) for the browser. Windows only (Git Bash, `taskkill`).
 
 ## Users
@@ -499,21 +499,11 @@ Every process Rienda starts stops when Rienda ends, by any route (clean exit, Ct
 
 ## Working on it
 
-- Memory files: the coding agent's own memory folder for this project (project intent, coding preferences, agent
-  workflow). Opus plans and reviews; Sonnet subagents write code; Haiku subagents explore and read large files first.
-- Python modules are **CRLF**: edit with the Edit tool, never `sed -i` (`test_agent.py` too).
+- Python modules are **CRLF**: keep them CRLF (`sed -i` breaks them; `test_agent.py` too).
 - Verify: `.venv/Scripts/python backend/test_agent.py` must print `ok`. UI: `npm run build` in `web/`.
-- The llama-server is usually **busy**: don't probe port 9931 from tests or agents.
-- Commit only when asked. Work in a worktree, then `git merge --ff-only` into main. Push to GitHub only when asked, after checking the history for personal data.
 - Adding a tool: a function with `@guard.tool(description, properties, required)` in `backend/tools/<module>.py`, imported
   in `backend/tools/__init__.py`. The dispatcher passes `emit`/`session` if the signature names them.
 - Keep this file current when a change alters what it describes.
-- **Key rule:** handle doubts with the user, never assume. If something is unclear, ask rather than redo.
-
-UI run (2026-11-28 to 11-30): a redesign of the web UI around one catalog of controls and rows, recorded in `DESIGN.md`.
-- Closed as v1.4.0 on the maintainer's OK (2026-11-30). An outside UI audit came next; its fixes land as v1.4.N.
-- The audit follow-up and the maintainer's v1.5.0 list (v1.4.102 to v1.4.129: the 22 UI points, Remote mode's label, header and error, Claude Code-style tool summaries, the projects-and-chats sidebar, the palette gate fixes) closed as v1.5.0 on the maintainer's OK (2026-12-02).
-- The working plan and the specimen sheet are kept privately by the maintainer, not in this repo.
 - Gemini sends Gemma's thinking as content flagged `extra_content.google.thought`, wrapped in `<thought>`…`</thought>`; it now shows as thinking. A stream that ends with no finish_reason is an error line in the chat, and the turn isn't saved.
 
 Open items:

@@ -1,11 +1,11 @@
 # Self-contained SearXNG for the agent's web_search tool (keyless metasearch, local JSON API).
 # Started from the UI's Search engine button (services.searxng_up: Docker Desktop first, then `docker compose up -d searxng`),
 # never at app startup. restart:unless-stopped: if Docker Desktop starts on its own, a container left running comes back.
-name: ollama  # fixed project name: clones/worktrees in other folders reuse the same container instead of clashing on its name
+name: rienda  # fixed project name: clones/worktrees in other folders reuse the same container instead of clashing on its name
 services:
   searxng:
     image: searxng/searxng:latest
-    container_name: ollama-searxng
+    container_name: rienda-searxng
     ports:
       - "8888:8080"          # web_search hits http://localhost:8888/search?format=json
     volumes:
