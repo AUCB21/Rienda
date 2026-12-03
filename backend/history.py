@@ -106,8 +106,8 @@ def chats():  # newest first; count and title ignore compacted turns; web: some 
 
 def turns(chat):
     return [
-        {"id": i, "question": q, "answer": a, "rating": rt} | {k: v for k, v in json.loads(d).items()}
-        for i, q, a, d, rt in db().execute("SELECT id, question, answer, data, rating FROM turns WHERE chat = ? AND NOT compacted ORDER BY ord", (chat,))
+        {"id": i, "question": q, "answer": a, "rating": rt, "created": c} | {k: v for k, v in json.loads(d).items()}
+        for i, q, a, d, rt, c in db().execute("SELECT id, question, answer, data, rating, created FROM turns WHERE chat = ? AND NOT compacted ORDER BY ord", (chat,))
     ]
 
 

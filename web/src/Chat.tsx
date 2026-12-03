@@ -2,7 +2,7 @@ import "./chat.css";
 import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
-import { base, nearStop, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status } from "./api";
+import { ago, base, nearStop, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { forcedReason, parseEnding } from "./verified";
@@ -316,6 +316,7 @@ const Turn = memo(function Turn({ p, n, chat, last, running, file, link, choose,
       <Answer p={p} file={file} onContinue={last ? () => onSubmit("continue from Not verified") : undefined} />
       <Sources items={trace(p)} />
       <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}
+        {(typeof p.stats?.seconds === "number" || p.created) && <span className="muted" title={p.created ? when(p.created) : undefined}>{[typeof p.stats?.seconds === "number" && `Worked for ${p.stats.seconds} s`, p.created && ago(p.created)].filter(Boolean).join(" · ")}</span>}
         {cps.map(c => <Button key={c.ref} size="s" icon={Undo} arm="Restore files?" {...tip(cps.length > 1 ? `Restore ${c.project}'s files to this checkpoint` : "Restore the project's files to this checkpoint")} onClick={() => onUndo(c.project, c.ref)}>Undo changes</Button>)}</div>
     </article>
   </>;

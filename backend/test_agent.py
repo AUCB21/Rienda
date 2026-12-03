@@ -50,7 +50,9 @@ config.DB = config.OUT / "agent.db"  # chats: new ids, saving, reopening, unknow
 assert history.select_chat(None)["chat"] == "1" and history.select_chat(None)["chat"] == "1"  # empty chat isn't saved
 i1, i2 = history.add_to_history("1", "q1", "a1", [{"type": "tool", "text": "t"}], {"gen_tps": 1.5}), history.add_to_history("1", "q2", "a2", [], {})  # -> turn ids, for rating
 assert history.select_chat(None) == {"chat": "2", "pairs": []}
-assert history.select_chat("1")["pairs"] == [{"id": i1, "question": "q1", "answer": "a1", "rating": 0, "trace": [{"type": "tool", "text": "t"}], "stats": {"gen_tps": 1.5}}, {"id": i2, "question": "q2", "answer": "a2", "rating": 0, "trace": [], "stats": {}}]
+pairs = history.select_chat("1")["pairs"]
+assert all(isinstance(p.pop("created"), str) for p in pairs)  # a runtime timestamp: checked, then dropped from the exact comparison
+assert pairs == [{"id": i1, "question": "q1", "answer": "a1", "rating": 0, "trace": [{"type": "tool", "text": "t"}], "stats": {"gen_tps": 1.5}}, {"id": i2, "question": "q2", "answer": "a2", "rating": 0, "trace": [], "stats": {}}]
 assert [c["title"] for c in main.status()["chats"]] == ["q1"] and main.status()["chats"][0]["count"] == 2
 assert (main.status()["health"], main.status()["searxng"]) == ("stopped", "down")  # probe_urlopen refuses both
 import socket, time  # Local health on a closed port answers "stopped" fast (a Windows connect to one takes ~2 s); never 9931

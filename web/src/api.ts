@@ -30,10 +30,14 @@ export type Ev =
 // the prompt of one step against the auto-compact limit (n_ctx - answer tokens); parts: tokens by source, summing to n
 export type Budget = { n: number; limit: number; n_ctx: number; exact?: boolean; parts: Record<string, number> };  // exact: counted by llama-server; false: an estimate; old saved turns have none (exact)
 export type Stats = { model: string; prompt_tps: number | null; gen_tps: number; seconds: number; budget?: Budget };  // the turn's last budget is saved with it
-export type Pair = { id?: number; question: string; answer: string; rating?: number; trace?: Item[]; reasoning?: string; stats?: Stats };  // id: the turn, for /api/rate
+export type Pair = { id?: number; question: string; answer: string; rating?: number; trace?: Item[]; reasoning?: string; stats?: Stats; created?: string | null };  // id: the turn, for /api/rate; created: ISO UTC, null on old rows
 export type SearchHit = { chat: string; snippet: string };  // /api/search
 export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segment
 export const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });  // "1 Dec, 15:42"
+export const ago = (iso: string) => {  // "just now", "3 minutes ago": the largest whole unit
+  const s = (Date.now() - new Date(iso).getTime()) / 1000, f = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  return s < 60 ? "just now" : s < 3600 ? f.format(-Math.floor(s / 60), "minute") : s < 86400 ? f.format(-Math.floor(s / 3600), "hour") : f.format(-Math.floor(s / 86400), "day");
+};
 export type FileItem = { name: string; path: string; url: string; adds?: number; dels?: number; diff?: string };  // a file of the chat's workspace (/api/files); the newest 10 changed since the last checkpoint carry their counts and patch
 // what ends a run early (the loop's latest step): the failure score against its limit (forces the answer), tool calls against the cap (null: none), the worst repeated call (the guard refuses the 3rd)
 export type Signals = { fails: number; fail_limit: number; calls: number; max_calls: number | null; repeat: { name: string; n: number } | null };
