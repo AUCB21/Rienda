@@ -426,8 +426,7 @@
     .top-menu { display:grid }
     .top { flex-wrap:wrap }
     .top-t { flex-basis:6rem }  /* the title shares a row with the menu, ⋯ and activity buttons */
-    .mode { flex:1 1 100% }  /* the picker takes a row of the bar; Run then ends the next one */
-    .bar > .btn:last-child { margin-left:auto }
+    .mode { flex:1 1 0; min-width:0 }  /* the picker shares the second row with Run, its label truncating, so the bar stays two rows */
     .sbody { flex-direction:column; padding-left:0 }  /* the column pads itself */
     .scol { width:auto; padding:var(--s-3) var(--pad) 0; border-right:0; overflow:visible }
     .snav { display:none }

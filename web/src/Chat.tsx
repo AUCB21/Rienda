@@ -2,7 +2,7 @@ import "./chat.css";
 import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
-import { ago, base, nearStop, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import { ago, base, dur, nearStop, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { forcedReason, parseEnding } from "./verified";
@@ -316,7 +316,7 @@ const Turn = memo(function Turn({ p, n, chat, last, running, file, link, choose,
       <Answer p={p} file={file} onContinue={last ? () => onSubmit("continue from Not verified") : undefined} />
       <Sources items={trace(p)} />
       <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}
-        {(typeof p.stats?.seconds === "number" || p.created) && <span className="muted" title={p.created ? when(p.created) : undefined}>{[typeof p.stats?.seconds === "number" && `Worked for ${p.stats.seconds} s`, p.created && ago(p.created)].filter(Boolean).join(" · ")}</span>}
+        {(typeof p.stats?.seconds === "number" || p.created) && <span className="muted" title={p.created ? when(p.created) : undefined}>{[typeof p.stats?.seconds === "number" && `Worked for ${dur(p.stats.seconds)}`, p.created && ago(p.created)].filter(Boolean).join(" · ")}</span>}
         {cps.map(c => <Button key={c.ref} size="s" icon={Undo} arm="Restore files?" {...tip(cps.length > 1 ? `Restore ${c.project}'s files to this checkpoint` : "Restore the project's files to this checkpoint")} onClick={() => onUndo(c.project, c.ref)}>Undo changes</Button>)}</div>
     </article>
   </>;
@@ -329,6 +329,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
   const dir = project ?? s.roots.out;  // where the agent works: the project, else out/
+  const missing = !!project && !s.projects.some(p => p.path === project), gone = "This folder no longer exists. Pick another project from this menu.";  // status lists only the folders that exist
   const pickRef = useRef<HTMLDivElement>(null), chipRef = useRef<HTMLButtonElement>(null);
   const launch = useLaunch(s, refresh);
   // the header's ⋯ menu (Rename, Fork, Clear): the sidebar row menu's actions on the open chat
@@ -448,7 +449,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
         <div className="top-t">
           {renaming ? <RenameInput title={title!} onDone={rename} /> : <h1 className="page-title">{title ?? "New chat"}</h1>}
-          <div className="sub muted"><Folder className="ic-s" /> <span title={project ?? undefined}>{project ?? "No project"}</span> {s.chats.find(c => c.id === chat)?.web && <button type="button" className="pill" popoverTarget="web-menu" aria-haspopup="menu" style={{ anchorName: "--web" } as CSSProperties}>Web content in this chat</button>}</div>
+          <div className="sub muted"><Folder className="ic-s" /> <span className={missing ? "tone-warn" : undefined} title={missing ? gone : project ?? undefined}>{project ? project + (missing ? " (missing)" : "") : "No project"}</span> {s.chats.find(c => c.id === chat)?.web && <button type="button" className="pill" popoverTarget="web-menu" aria-haspopup="menu" style={{ anchorName: "--web" } as CSSProperties}>Web content in this chat</button>}</div>
           {s.chats.find(c => c.id === chat)?.web && (
             <Menu id="web-menu" anchor="--web" label="Web content" minWidth="16rem">
               <div className="menu-t">This chat has read the web, so trust is paused: commands ask before they run, even in a trusted project.</div>
@@ -531,9 +532,9 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
               <input className="sr" type="file" multiple aria-label="Attach files"
                 onChange={e => { const files = [...e.target.files!]; e.target.value = ""; upload(files); }} />
             </label>
-            <button ref={chipRef} className="proj-chip picker picker-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={dir}
-              aria-label={`Working folder: ${dir}. Change project`} popoverTarget="folder-menu"><Folder className="ic-s" />
-              <span className="proj-chip-name">{base(dir)}</span><Chevron className="chev" /></button>
+            <button ref={chipRef} className="proj-chip picker picker-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={missing ? gone : dir}
+              aria-label={`Working folder: ${dir}${missing ? " (missing)" : ""}. Change project`} popoverTarget="folder-menu"><Folder className="ic-s" />
+              <span className={"proj-chip-name" + (missing ? " tone-warn" : "")}>{base(dir)}{missing && " (missing)"}</span><Chevron className="chev" /></button>
             <Menu ref={pickRef} id="folder-menu" anchor="--proj" minWidth="14rem" label="Project"
               onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
               <button type="button" role="menuitem" className="ri" onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>

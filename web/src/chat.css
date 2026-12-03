@@ -98,10 +98,11 @@
   .md .code pre { margin:0; padding:var(--s-3); white-space:pre-wrap; overflow-wrap:anywhere }
   .md pre code { background:none; padding:0; font-size:inherit; color:inherit }
   .code .hbar .copy { position:static; padding:0; min-height:0 }
-  .reply-actions { display:flex; gap:.125rem; opacity:0; transition:opacity var(--d-hover) var(--eo) }
+  .reply-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.125rem; opacity:0; transition:opacity var(--d-hover) var(--eo) }
   .reply:focus-within .reply-actions, .reply-actions:focus-within { opacity:1 }
   .copied { color:var(--ok) }
   .reply-actions .is-on { color:var(--t-hi) }
+  .reply-actions > .muted { white-space:nowrap; padding-inline:var(--s-1h) }  /* "Worked for 6m 25s · 2 hours ago" stays one line; on a phone Undo wraps under it instead */
   .reply-actions:has(.is-on) { opacity:1 }
   .top-more { anchor-name:--more }
   .top-t .chat-rename { width:100%; height:1.5em; margin:0; font:var(--fw-b) var(--fs-title) var(--sans) }  /* the title as an input keeps the title's size and line, so the header does not jump */

@@ -31,6 +31,6 @@ export default function Memory({ project, fresh, onChange }: { project: string |
     </form>
     {m.agent != null && <div className="kv"><span>AGENT.md (this project)</span><b>{est}{m.agent.toLocaleString()}</b></div>}
     {!!m.notes.length && <p className="muted">{m.notes.length} note{m.notes.length === 1 ? "" : "s"}: free until the agent recalls one</p>}
-    {err && <p className="muted tone-bad" role="alert">{err}</p>}
+    {err && <p className="muted tone-bad" role="alert">{/^not a folder/.test(err) ? "This chat's project folder no longer exists." : err}</p>}
   </section>;
 }

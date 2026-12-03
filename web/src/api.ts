@@ -34,6 +34,7 @@ export type Pair = { id?: number; question: string; answer: string; rating?: num
 export type SearchHit = { chat: string; snippet: string };  // /api/search
 export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segment
 export const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });  // "1 Dec, 15:42"
+export const dur = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;  // "42s", "6m 25s", "1h 4m"
 export const ago = (iso: string) => {  // "just now", "3 minutes ago": the largest whole unit
   const s = (Date.now() - new Date(iso).getTime()) / 1000, f = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   return s < 60 ? "just now" : s < 3600 ? f.format(-Math.floor(s / 60), "minute") : s < 86400 ? f.format(-Math.floor(s / 3600), "hour") : f.format(-Math.floor(s / 86400), "day");

@@ -1,5 +1,5 @@
 import { ComponentType, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { get, Kind, Status, when } from "./api";
+import { dur, get, Kind, Status, when } from "./api";
 import { Cause } from "./Cause";
 import { Check, Stop, Warn, X } from "./Dialog";
 import { chatHash } from "./route";
@@ -9,7 +9,6 @@ import { Button, Tabs } from "./ui";
 type Run = { chat: string; created: string; outcome: "done" | "forced" | "error" | "stopped" | null; detail: string | null; model: string | null; seconds: number | null; tokens: number | null; est: boolean; calls: number | null; turn: number | null; title: string; kind?: Kind };
 const OUTCOME: Record<string, [string, ComponentType<{ className?: string }>, string]> = { done: ["Done", Check, "tone-ok"], forced: ["Forced", Warn, "tone-warn"], error: ["Error", X, "tone-bad"], stopped: ["Stopped", Stop, "muted"] };
 const FILTERS = [["all", "All"], ["forced", "Forced"], ["error", "Errors"]] as const;
-const dur = (s: number) => s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
 
 // an error's text in two lines; "Show more" appears only when it is longer (the whole text stays in the page either way)
 function Clamp({ text, className }: { text: string; className?: string }) {

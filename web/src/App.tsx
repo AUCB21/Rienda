@@ -1,5 +1,5 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import { get, Budget, Kind, Signals, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
+import { dur, get, Budget, Kind, Signals, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
@@ -279,7 +279,7 @@ export default function App() {
     const upd = () => { raf ||= requestAnimationFrame(flush); };
     flush();
     const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
-    const timer = setInterval(() => setMsg(`working… ${secs()} s${st}`), 1000);
+    const timer = setInterval(() => setMsg(`working… ${dur(secs())}${st}`), 1000);
     const call = (e: Extract<Ev, { step: number }>) => {  // the tool item a result or draft belongs to: its call is listed first
       const it = items.find(i => i.type === "tool" && i.step === e.step);
       if (!it) throw new Error(`${e.type} for missing step ${e.step}`);
@@ -307,7 +307,7 @@ export default function App() {
         case "done":  // the saved answer replaces the live one
           if (e.chat === L.current.chat) setPairs(p => [...p, { id: e.turn, question: task, answer: e.answer, rating: 0, trace: e.trace, stats: e.stats, created: new Date().toISOString() }]);  // created: the server's is set at save, a moment earlier
           cancelAnimationFrame(raf); raf = 0; setLive(null); notify("✓ ", "Run finished");
-          return setMsg(`done in ${secs()} s${st}`);
+          return setMsg(`done in ${dur(secs())}${st}`);
         default: { const x: never = e; throw new Error(`unknown event ${(x as any).type}`); }
       }
       e.type === "error" || e.type === "stopped" ? flush() : upd();
