@@ -1,6 +1,6 @@
 import "./chat.css";
 import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
+import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import { ago, base, nearStop, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
@@ -490,6 +490,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
           </Fragment>}
 
           {queue.map((q, i) => <div key={i} className="queue-row"><span>{q.text}</span>
+            <IconButton type="button" label="Edit queued message" title="Edit" onClick={() => { onDraft(draft.trim() ? draft + "\n" + q.text : q.text); onUnqueue(q); ta.current!.focus(); }}><Pencil /></IconButton>
             <IconButton tone="danger" type="button" label="Remove from queue" title="Remove" onClick={() => onUnqueue(q)}><X /></IconButton>
           </div>)}
 
