@@ -305,7 +305,7 @@ export default function App() {
         case "error": push({ type: "error", text: e.error, kind: e.kind }); setFailKind(e.kind ?? ""); setMsg(`run failed: ${e.error.split("\n")[0]}. Retry from the thread`); notify("✗ ", "Run failed: " + e.error); break;
         case "stopped": push({ type: "stopped", text: "" }); setMsg("stopped"); notify("", "Run stopped"); break;
         case "done":  // the saved answer replaces the live one
-          if (e.chat === L.current.chat) setPairs(p => [...p, { id: e.turn, question: task, answer: e.answer, rating: 0, trace: e.trace, stats: e.stats }]);
+          if (e.chat === L.current.chat) setPairs(p => [...p, { id: e.turn, question: task, answer: e.answer, rating: 0, trace: e.trace, stats: e.stats, created: new Date().toISOString() }]);  // created: the server's is set at save, a moment earlier
           cancelAnimationFrame(raf); raf = 0; setLive(null); notify("✓ ", "Run finished");
           return setMsg(`done in ${secs()} s${st}`);
         default: { const x: never = e; throw new Error(`unknown event ${(x as any).type}`); }
