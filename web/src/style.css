@@ -277,8 +277,10 @@
   /* a file open in the column (App's paneOn): it widens to --pane, giving way to the chat (.main keeps 28rem), and the file view scrolls itself */
   .rail.pane { flex:0 1 auto; width:var(--pane,clamp(26rem,42vw,52rem)); min-width:18rem; overflow:hidden }
   .ftabs { flex:none; flex-wrap:nowrap; overflow-x:auto }
-  .ftab { display:flex; align-items:center; flex:0 1 auto; min-width:0; max-width:14rem }
-  .ftab > .tab { flex:1 1 auto; min-width:0; justify-content:flex-start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .ftab { flex:0 1 auto; max-width:14rem; gap:var(--s-1); padding-right:var(--s-1) }
+  .ftab-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .ftab-x { flex:none; display:grid; place-items:center; padding:var(--s-1); border-radius:var(--r-sm); color:var(--t-3); transition:color var(--d-hover) var(--eo) }
+  @media (hover: hover) { .ftab-x:hover { color:var(--t-hi) } }
   .fp { flex:1; min-height:0; display:flex; flex-direction:column }
   .fp-more { anchor-name:--fp-more }
   .fp-find input { flex:1; min-width:0; height:var(--h-s); padding:0 var(--s-2) }

@@ -6,7 +6,7 @@ import { FileBody, LINE_CAP, needsText } from "./FileView";
 
 export type PaneTab = { name: string; url: string };  // name: the path shown (relative to the project); url: where it is served
 
-// the strip over the right column: Activity, then one closeable tab per open file. tab "" = Activity. A close button sits beside its tab, not inside it (a button in a tab is nested-interactive)
+// the strip over the right column: Activity, then one closeable tab per open file. tab "" = Activity. A tablist may hold only tabs, so the × is a glyph inside its tab (a click on it, Delete on the focused tab or a middle click closes)
 export function PaneTabs({ tabs, tab, onTab, onClose }: { tabs: PaneTab[]; tab: string; onTab: (url: string) => void; onClose: (url: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useSlidingPill(ref, tab);
@@ -18,14 +18,20 @@ export function PaneTabs({ tabs, tab, onTab, onClose }: { tabs: PaneTab[]; tab: 
     onTab(ids[(ids.indexOf(tab) + d + ids.length) % ids.length]);
     requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus());
   };
+  const del = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Delete" || !tab) return;
+    e.preventDefault(); onClose(tab);  // the focused tab is the selected one
+    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus());
+  };
   const tabBtn = (id: string, label: string, title?: string) =>
     <button type="button" role="tab" aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} className="tab" title={title} onClick={() => onTab(id)}>{label}</button>;
-  return <div ref={ref} className="tabs ftabs" role="tablist" aria-label="Right panel" onKeyDown={keys}>
+  return <div ref={ref} className="tabs ftabs" role="tablist" aria-label="Right panel" onKeyDown={e => { keys(e); del(e); }}>
     {tabBtn("", "Activity")}
-    {tabs.map(t => <span key={t.url} className="ftab">
-      {tabBtn(t.url, base(t.name), t.name)}
-      <IconButton label={`Close ${base(t.name)}`} onClick={() => onClose(t.url)}><X className="ic-s" /></IconButton>
-    </span>)}
+    {tabs.map(t => <button key={t.url} type="button" role="tab" aria-selected={tab === t.url} tabIndex={tab === t.url ? 0 : -1} className="tab ftab" title={`${t.name} (Delete closes it)`}
+      onClick={() => onTab(t.url)} onAuxClick={e => { if (e.button === 1) { e.preventDefault(); onClose(t.url); } }}>
+      <span className="ftab-t">{base(t.name)}</span>
+      <span className="ftab-x" aria-hidden onClick={e => { e.stopPropagation(); onClose(t.url); }}><X className="ic-s" /></span>
+    </button>)}
   </div>;
 }
 

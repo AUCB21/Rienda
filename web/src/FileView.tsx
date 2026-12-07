@@ -26,7 +26,8 @@ export function CodeLines({ name, text, hits, cur }: { name: string; text: strin
 // the body of a file view, in the pane and in the dialog: html runs sandboxed (no access to this page or its API), md is rendered, an image is an image, anything else is numbered lines.
 // text: undefined while it loads, null when there is none to show. ver: bumped when the file may have changed, so an html page reloads. hits/cur: a search in the numbered lines
 export function FileBody({ name, url, text, ver = 0, hits, cur }: { name: string; url: string; text?: string | null; ver?: number; hits?: number[]; cur?: number }) {
-  return <div className="pvbody" aria-busy={text === undefined && needsText(name)}>
+  const lines = text != null && needsText(name) && !/\.md$/i.test(name);  // numbered lines: a scroller that holds text
+  return <div className="pvbody" aria-busy={text === undefined && needsText(name)} {...(lines && { role: "region", "aria-label": "File contents", tabIndex: 0 })}>
     {/\.html?$/i.test(name) ? <iframe key={ver} sandbox="allow-scripts" src={url} title={name} />
       : IMG.test(name) ? <img src={url} alt={name} />
       : text === undefined ? null

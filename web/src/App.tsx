@@ -75,7 +75,7 @@ export default function App() {
     let live = true;  // a slower reply for the chat switched away from must not overwrite this one's list
     get("/api/files?project=" + encodeURIComponent(project ?? "")).then(f => live && setFiles(f), () => live && setFiles([]));
     return () => { live = false; };
-  }, [chat, project, running, wrote]);
+  }, [chat, project, running, wrote, away]);  // away: a page (Restore on the project page) can have changed the files
   const L = useRef({ chat, think, queue, running, projectOf });
   L.current = { chat, think, queue, running, projectOf };
   const setQueue = (q: Queued[]) => { L.current.queue = q; setQ(q); };
@@ -392,7 +392,7 @@ export default function App() {
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, []);
-  const onSubmit = useStable(submit), onUndo = useStable((project: string, ref: string) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message)));
+  const onSubmit = useStable(submit), onUndo = useStable((project: string, ref: string) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message)).finally(() => setWrote(w => w + 1)));
   const enter = () => {  // Enter during this chat's run steers it (lands at its next tool call); otherwise submit (which queues behind another chat's run)
     const text = (drafts[chat] ?? "").trim();
     if ((text === "/compact" || text === "/clear") && running) { setDraft(""); return setMsg("a run is active; stop it first"); }

@@ -71,8 +71,10 @@
   .diff-line { display:grid; grid-template-columns:3.5rem minmax(0,1fr); border-left:3px solid transparent }
   .diff-num { padding-right:var(--s-4); text-align:right; color:var(--t-3); user-select:none }
   .diff-text { min-height:1.65em; padding-right:var(--s-3); white-space:pre-wrap; overflow-wrap:anywhere }
-  .diff-line.is-hit { background:var(--fill-2) }
-  .diff-line.is-cur { background:var(--accent-s); border-left-color:var(--accent-t) }  /* a search match; the one in view takes the selection look: accent tint and a bar */
+  .diff-line.is-hit { border-left-color:var(--line-ui) }
+  .diff-line.is-cur { border-left-color:var(--accent-t) }
+  .diff-line:is(.is-hit, .is-cur) .diff-num { color:var(--t-hi) }
+  .diff-line.is-cur .diff-num { color:var(--accent-t) }  /* a search match is a bar and a bright number, the one in view in the accent: no tint, because any wash under the syntax colors drops the comment color below 4.5:1 */
   .diff-line.add { background:var(--ok-s); border-left-color:var(--ok) }
   .diff-line.del { background:var(--bad-s); border-left-color:var(--bad) }
   .diff-line.add .diff-num { color:var(--ok-t) }
