@@ -52,7 +52,9 @@ export default function App() {
   const [preview, setPreview] = useState<{ name: string; url: string; text: string | null } | null>(null);
   const [collapsed, setCollapsed] = useState<boolean>(() => NARROW.matches || pref());
   const [rail, setRail] = useState(false);  // activity drawer (narrow windows)
+  const [railOff, setRailOff] = useState(() => localStorage.getItem("rail") === "off");  // the wide-screen rail choice, remembered
   const narrow = useMq(NARROW), phone = useMq(PHONE);
+  const railHidden = !narrow && railOff;
   const [sideW, setSideW] = useState<number | null>(() => saved("sideW", 14));  // rem; null = the CSS default
   const [railW, setRailW] = useState<number | null>(() => saved("railW", 16));
   const app = useRef<HTMLDivElement>(null), glow = useRef<HTMLDivElement>(null), glowRaf = useRef(0), pt = useRef({ x: 0, y: 0 });
@@ -217,6 +219,7 @@ export default function App() {
 
   const flip = () => phone ? setCollapsed(!collapsed) : vt(() => setCollapsed(!collapsed), "vt-side");  // collapse = view transition; the phone drawer keeps its own slide
   const toggle = () => { if (!narrow) localStorage.setItem("sidebar", String(!collapsed)); flip(); };  // narrow: not remembered
+  const flipRail = () => narrow ? setRail(!rail) : vt(() => { localStorage.setItem("rail", railOff ? "on" : "off"); setRailOff(!railOff); }, "vt-side");  // narrow: the drawer; wide: collapse, remembered
   // narrow windows start collapsed without touching the stored choice; wide ones restore it
   useEffect(() => { setCollapsed(narrow || pref()); setRail(false); }, [narrow]);
   // overlay drawers (rail <= 68em, sidebar <= 40em): focus moves in, Esc closes, focus returns to the opener
@@ -407,10 +410,10 @@ export default function App() {
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onFile={openFile}
           onClear={clear} busy={busy}
           onUndo={onUndo}
-          sideOpen={!collapsed} onSide={flip} railOpen={rail} onRail={() => setRail(!rail)} />
+          sideOpen={!collapsed} onSide={flip} railOpen={narrow ? rail : !railOff} onRail={flipRail} />
       <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}
-      <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("rail", 16, -1)} />
-      <RightPanel open={rail} idle={narrow && !rail} s={s} chat={chat} think={think} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
+      {!railHidden && <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("rail", 16, -1)} />}
+      <RightPanel open={rail} hidden={railHidden} idle={railHidden || (narrow && !rail)} s={s} chat={chat} think={think} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
       </div>
       <Tip />
       <div className="scrim" hidden={!open} onClick={close} />{/* stays mounted so it can fade out */}

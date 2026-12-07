@@ -375,7 +375,7 @@ Headings use `text-wrap: balance` and answers `pretty`. Single-line labels trim 
 
 ## Layout
 
-A three-part shell: sidebar, chat, activity rail. The sidebar and rail sit directly on the page with no separators; the chat is a floating stage card between them with an 8px margin above and below. Side panels resize (sidebar at least 14rem, rail at least 16rem, each at most 20vw), dragging is instant, and the handle is a keyboard-operable separator. The thread and the composer share one 56rem column (`--col`); reading text stays at a 72ch measure; Settings content is at most 44rem, centred on the window.
+A three-part shell: sidebar, chat, activity rail. The sidebar and rail sit directly on the page with no separators; the chat is a floating stage card between them with an 8px margin above and below. Both side panels collapse (the sidebar from its own button; the rail from the header's Activity button at any width; each choice is remembered on a wide window) and resize (sidebar at least 14rem, rail at least 16rem, each at most 20vw), dragging is instant, and the handle is a keyboard-operable separator. The thread and the composer share one 56rem column (`--col`); reading text stays at a 72ch measure; Settings content is at most 44rem, centred on the window.
 
 Spacing is a token scale on a 4px base: 4, 8, 12, 16, 20, 24, 32, 48, plus two named in-betweens, 6 (an icon and its label) and 10 (row padding). The page gutter is a clamp (`--pad`, 1rem to 2.5rem). Rows are 32px and controls 28 (S) or 32 (M); under `pointer: coarse` every hit area grows to 44 while the look stays.
 

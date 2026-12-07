@@ -412,7 +412,7 @@
   /* four states: rest = the panel's border only; hover = a 2px line after 100ms (neutral: the accent is the focus ring's); drag = a stronger line + the live width; focus-visible = the line is the ring */
   .resizer.is-drag::before{content:attr(data-w);position:absolute;top:50%;translate:0 -50%;left:var(--s-2);padding:.125rem var(--s-1h);border:1px solid var(--line);border-radius:var(--r-xs);background:var(--raised);font:var(--fw-m) var(--fs-xs) var(--mono);color:var(--t-hi);pointer-events:none}
   .resizer:focus-visible{outline:0}
-  .top-menu, .top-act { display:none }
+  .top-menu { display:none }
   @media (max-width:68em) {
     .resizer { display:none }
     .top { flex-wrap:nowrap }
