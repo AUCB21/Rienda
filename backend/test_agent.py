@@ -781,6 +781,8 @@ main.os.startfile, main.subprocess.Popen = (lambda p: opened.append(("open", p.n
 (config.OUT / "doc.html").write_text("x"), (config.OUT / "s.py").write_text("x")
 main.api_open(url="/out/doc.html"), main.api_open(url="/out/s.py")
 assert opened[0] == ("open", "doc.html") and opened[1][0] == "show" and "s.py" in opened[1][1]
+main.api_open(url="/out/doc.html", reveal=True)  # reveal: a document is shown in Explorer too, not opened
+assert opened[2][0] == "show" and "doc.html" in opened[2][1] and len(opened) == 3
 for bad in ["/out/../config.py", "/local/ollama/config.py", "/api/status", "/out/nope.txt"]:
     try:
         main.api_open(url=bad)

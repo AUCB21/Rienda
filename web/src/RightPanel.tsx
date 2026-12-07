@@ -129,7 +129,7 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
       </section>
       </div>
       </div>
-      {cur && <FilePane key={cur.url} {...cur} rev={files} />}
+      {cur && <FilePane key={cur.url} {...cur} rev={files} roots={s.roots} />}
 
       {zoom && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}>{close => <>
         <img src={shot} alt="Agent browser" onClick={close} onLoad={e => setSize(`${e.currentTarget.naturalWidth}×${e.currentTarget.naturalHeight}`)} />

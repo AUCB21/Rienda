@@ -126,7 +126,7 @@ RUNS_ON_OPEN = {".py", ".pyw", ".pyz", ".bat", ".cmd", ".ps1", ".psm1", ".ps1xml
 
 
 @app.post("/api/open")
-def api_open(url: str = Body(embed=True)):  # a file or folder the UI links (/out/… or /local/…), opened by Windows with its default app
+def api_open(url: str = Body(embed=True), reveal: bool = Body(False, embed=True)):  # a file or folder the UI links (/out/… or /local/…), opened by Windows with its default app (reveal: shown in Explorer instead, as the programs below always are)
     if url.startswith(("http://", "https://")):  # a web link in an answer: the default browser, not the Edge app window
         assert urlsplit(url).netloc, f"not a web link: {url}"
         webbrowser.open(url)
@@ -136,7 +136,7 @@ def api_open(url: str = Body(embed=True)):  # a file or folder the UI links (/ou
     p = ((C.OUT if kind == "out" else C.LOCAL) / unquote(rel)).resolve()
     root = (C.OUT if kind == "out" else C.LOCAL).resolve()
     assert (p.is_dir() and p.is_relative_to(root)) or (p.is_file() and (p.is_relative_to(root) if kind == "out" else servable(p))), f"not a servable file or folder: {url}"  # a folder opens in Explorer
-    if p.suffix.lower() in RUNS_ON_OPEN:
+    if reveal is True or p.suffix.lower() in RUNS_ON_OPEN:  # `is True`: a direct call (test_agent.py) that leaves reveal out gets the Body() default object, which is truthy
         subprocess.Popen(f'explorer /select,"{p}"')
     else:
         os.startfile(p)

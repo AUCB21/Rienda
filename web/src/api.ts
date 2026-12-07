@@ -62,6 +62,8 @@ export type Status = {
 export const spillMsg = (s: Status) => `${(s.gpu.model_ram! / 1024).toFixed(1)} GB of the model is in system RAM: generation slows down. Lower the context size or use a smaller quant.`;
 // open a served file or web link with the OS default app; a refusal shows in the footer
 export const openOS = (url: string) => post("/api/open", { url }).catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })));
+// the same file or folder shown in Explorer (selected) instead of opened
+export const revealOS = (url: string) => post("/api/open", { url, reveal: true }).catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })));
 // a served file's text; null when it is over 2 MB, binary (a NUL in its first 8 KB) or refused. no-cache: a file the agent just changed is read again, not taken from the browser's copy
 export async function readText(url: string): Promise<string | null> {
   const r = await fetch(url, { cache: "no-cache" });
