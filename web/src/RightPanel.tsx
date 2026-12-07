@@ -5,6 +5,7 @@ import { LaunchBtn } from "./settings/ui";
 import { esc } from "./md";
 import { DiffView } from "./Chat";
 import RunTab from "./RunTab";
+import FilePane, { PaneTab, PaneTabs } from "./FilePane";
 import Dialog, { Bolt, Chevron, File, Globe, Lock, OpenOut, Terminal, Trash, X } from "./Dialog";
 
 // llama.cpp tags lines with a level letter: " E " = error, " W " = warning
@@ -13,7 +14,7 @@ const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="tone-ba
 const TABS = ["Run", "Files", "Machine"] as const;
 const gb = (mb: number) => (mb / 1024).toFixed(1);
 
-export default memo(function RightPanel({ open, hidden, idle, s, chat, think, files, pairs, live, project, onFile, refresh }: { open: boolean; hidden: boolean; idle: boolean; s: Status; chat: string; think: boolean; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void }) {
+export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onTab, onClose, s, chat, think, files, pairs, live, project, onFile, refresh }: { open: boolean; hidden: boolean; idle: boolean; tabs: PaneTab[]; fileTab: string; onTab: (url: string) => void; onClose: (url: string) => void; s: Status; chat: string; think: boolean; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void }) {
   const [tab, setTab] = useState<typeof TABS[number]>(() => TABS.find(t => t === localStorage.getItem("railTab")) ?? "Run");
   const pick = (t: typeof TABS[number]) => { setTab(t); localStorage.setItem("railTab", t); };
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
@@ -40,9 +41,12 @@ export default memo(function RightPanel({ open, hidden, idle, s, chat, think, fi
   }, [idle, tab, local]);
   const shot = `/api/shot?v=${s.shot}`;
   const state = s.health.split(" ")[0];
+  const cur = tabs.find(t => t.url === fileTab);  // the open file the column shows instead of the activity cards (they stay mounted, hidden)
   const [termState, termDot] = state === "ready" ? ["serving", "is-running"] : state === "loading" ? ["loading", "is-loading"] : ["idle", ""];
   return (
-    <aside id="rail" aria-label="Activity" className={"rail" + (open ? " is-open" : "")} hidden={hidden} tabIndex={-1} onAnimationEnd={e => e.target instanceof HTMLElement && e.target.matches("section.panel") && (e.target.dataset.seen = "")}>
+    <aside id="rail" aria-label="Activity" className={"rail" + (open ? " is-open" : "") + (cur ? " pane" : "")} hidden={hidden} tabIndex={-1} onAnimationEnd={e => e.target instanceof HTMLElement && e.target.matches("section.panel") && (e.target.dataset.seen = "")}>
+      {tabs.length > 0 && <PaneTabs tabs={tabs} tab={fileTab} onTab={onTab} onClose={onClose} />}
+      <div hidden={!!cur} style={{ display: "contents" }}>
       <Tabs id="rail" label="Activity" items={TABS.map(t => [t, t] as const)} value={tab} onChange={pick} />
 
       <div {...panel("Run")}><RunTab s={s} chat={chat} think={think} pairs={pairs} live={live} project={project} onFile={onFile} /></div>
@@ -124,6 +128,8 @@ export default memo(function RightPanel({ open, hidden, idle, s, chat, think, fi
         </div>
       </section>
       </div>
+      </div>
+      {cur && <FilePane key={cur.url} {...cur} rev={files} />}
 
       {zoom && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}>{close => <>
         <img src={shot} alt="Agent browser" onClick={close} onLoad={e => setSize(`${e.currentTarget.naturalWidth}×${e.currentTarget.naturalHeight}`)} />

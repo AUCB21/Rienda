@@ -1,18 +1,21 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import { dur, get, Budget, Kind, Signals, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
+import { dur, get, readText, Budget, Kind, Signals, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
 import Settings from "./settings/Settings";
 import Project from "./Project";
 import { chatHash, chatRoute, closePage, onPage, openSettings, projectRoute, settingsRoute, useHash } from "./route";
-import Preview, { IMG } from "./Preview";
+import Preview from "./Preview";
+import { needsText } from "./FileView";
+import { PaneTab } from "./FilePane";
 import Palette from "./Palette";
 import { Tip, useStable, vt } from "./ui";
 
 const REM = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
-const bound = (w: number, min: number) => Math.max(min, Math.min(w, innerWidth * 0.2 / REM()));  // rem; a panel never takes more than 20% of the window
-const saved = (k: string, min: number) => { const v = parseFloat(localStorage.getItem(k) ?? ""); return Number.isFinite(v) ? bound(v, min) : null; };
+const bound = (w: number, min: number, vw = 0.2) => Math.max(min, Math.min(w, innerWidth * vw / REM()));  // rem; a panel never takes more than 20% of the window (a file pane: 60%)
+const saved = (k: string, min: number, vw?: number) => { const v = parseFloat(localStorage.getItem(k) ?? ""); return Number.isFinite(v) ? bound(v, min, vw) : null; };
+const NONE: PaneTab[] = [];
 
 const NARROW = matchMedia("(max-width:68em)"), PHONE = matchMedia("(max-width:40em)");  // keep in sync with style.css
 const useMq = (m: MediaQueryList) => useSyncExternalStore(useCallback((f: () => void) => (m.addEventListener("change", f), () => m.removeEventListener("change", f)), [m]), () => m.matches);  // a stable subscribe: an inline one re-subscribes on every render
@@ -53,10 +56,13 @@ export default function App() {
   const [collapsed, setCollapsed] = useState<boolean>(() => NARROW.matches || pref());
   const [rail, setRail] = useState(false);  // activity drawer (narrow windows)
   const [railOff, setRailOff] = useState(() => localStorage.getItem("rail") === "off");  // the wide-screen rail choice, remembered
+  const [ptabs, setPtabs] = useState<PaneTab[]>([]), [ptab, setPtab] = useState("");  // files open in the right column and the one shown ("" = the activity cards)
   const narrow = useMq(NARROW), phone = useMq(PHONE);
   const railHidden = !narrow && railOff;
+  const paneOn = !railHidden && !narrow && ptabs.some(t => t.url === ptab);  // a file is showing: the column is the wide pane
   const [sideW, setSideW] = useState<number | null>(() => saved("sideW", 14));  // rem; null = the CSS default
   const [railW, setRailW] = useState<number | null>(() => saved("railW", 16));
+  const [paneW, setPaneW] = useState<number | null>(() => saved("paneW", 20, 0.6));
   const app = useRef<HTMLDivElement>(null), glow = useRef<HTMLDivElement>(null), glowRaf = useRef(0), pt = useRef({ x: 0, y: 0 });
   const drag = useRef<{ x: number; w: number; rem: number; last: number | null } | null>(null);
   const [, bump] = useReducer(x => x + 1, 0);
@@ -157,16 +163,16 @@ export default function App() {
   }, []);
 
   // resizer for one panel: drag (pointer capture; the width is only written to the DOM until release), arrow keys, double-click resets
-  const commitW = (key: "side" | "rail", w: number | null) => {
-    key === "side" ? setSideW(w) : setRailW(w);
+  const commitW = (key: "side" | "rail" | "pane", w: number | null) => {
+    key === "side" ? setSideW(w) : key === "rail" ? setRailW(w) : setPaneW(w);
     w == null ? (localStorage.removeItem(key + "W"), app.current!.style.removeProperty("--" + key)) : localStorage.setItem(key + "W", String(w));
   };
-  const resizer = (key: "side" | "rail", min: number, dir: 1 | -1) => {
+  const resizer = (key: "side" | "rail" | "pane", min: number, dir: 1 | -1, vw = 0.2) => {
     const el = () => app.current!.querySelector<HTMLElement>("." + key)!;
     // the separator's value in px (aria-valuenow, and data-w for the drag readout); run on every render and while dragging, since a drag writes the width straight to the DOM
     const sync = (b: HTMLElement) => {
       const w = Math.round(b.closest(".app")!.querySelector("." + key)!.getBoundingClientRect().width);
-      b.setAttribute("aria-valuenow", String(w)); b.setAttribute("aria-valuemin", String(Math.round(min * REM()))); b.setAttribute("aria-valuemax", String(Math.round(innerWidth * 0.2)));
+      b.setAttribute("aria-valuenow", String(w)); b.setAttribute("aria-valuemin", String(Math.round(min * REM()))); b.setAttribute("aria-valuemax", String(Math.round(innerWidth * vw)));
       b.dataset.w = w + "px";
     };
     const onPointerUp = () => {
@@ -188,7 +194,7 @@ export default function App() {
       onPointerMove: (e: RPointerEvent<HTMLButtonElement>) => {
         const d = drag.current;
         if (!d) return;
-        d.last = bound((d.w + dir * (e.clientX - d.x)) / d.rem, min);
+        d.last = bound((d.w + dir * (e.clientX - d.x)) / d.rem, min, vw);
         app.current!.style.setProperty("--" + key, d.last + "rem");
         sync(e.currentTarget);
       },
@@ -201,7 +207,7 @@ export default function App() {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
         e.preventDefault();
         const rem = REM();
-        commitW(key, bound(el().getBoundingClientRect().width / rem + dir * (e.key === "ArrowRight" ? 1 : -1), min));
+        commitW(key, bound(el().getBoundingClientRect().width / rem + dir * (e.key === "ArrowRight" ? 1 : -1), min, vw));
       },
     };
   };
@@ -260,14 +266,17 @@ export default function App() {
     setLive(l => l && { ...l });
   });
   // text only for small non-binary files (content-type is unreliable: .ts maps to video/mp2t); images and html render from the url
+  // the one way to a file view (Files tab, Run tab, chat links, Ctrl+K): a wide window opens (or shows) a tab in the right column, which un-collapses without touching the remembered rail choice; a narrow one has no room for it and keeps the dialog
   const openFile = useStable(async (name: string, url: string) => {
-    let text: string | null = null;
-    if (!IMG.test(name) && !/\.html?$/i.test(name)) {
-      const r = await fetch(url);
-      if (+(r.headers.get("content-length") ?? 0) > 2e6) r.body?.cancel();
-      else { const b = new Uint8Array(await r.arrayBuffer()); if (b.length <= 2e6 && !b.subarray(0, 8192).includes(0)) text = new TextDecoder().decode(b); }
-    }
-    setPreview({ name, url, text });
+    if (narrow) return setPreview({ name, url, text: needsText(name) ? await readText(url).catch(() => null) : null });
+    setPtabs(t => t.some(x => x.url === url) ? t : [...t, { name, url }]);
+    setPtab(url); setRailOff(false);
+  });
+  const closeTab = useStable((url: string) => {
+    const i = ptabs.findIndex(t => t.url === url), rest = ptabs.filter(t => t.url !== url);
+    setPtabs(rest);
+    if (ptab === url) setPtab(rest[Math.max(0, i - 1)]?.url ?? "");  // the tab to the left, else the one that slid into its place
+    if (!rest.length) setRailOff(localStorage.getItem("rail") === "off");  // the last file closed: the rail is as the user left it
   });
 
   async function ask(task: string, forChat: string, resume = false) {  // forChat: the chat the question belongs to, maybe not the one on screen (queued). resume: attach to its running run
@@ -396,7 +405,7 @@ export default function App() {
   if (!s) return <div className="app" role="status" style={{ alignItems: "center", justifyContent: "center", gap: "var(--pad-row)" }}><span className="spin" aria-hidden /><span className="muted">Connecting to the agent…</span></div>;
   return (
     <div className="app" ref={app} onPointerMove={onMove} onPointerLeave={onLeave}
-      style={{ "--side": sideW && sideW + "rem", "--rail": railW && railW + "rem" } as CSSProperties}>
+      style={{ "--side": sideW && sideW + "rem", "--rail": railW && railW + "rem", "--pane": paneW && paneW + "rem" } as CSSProperties}>
       <div className="glow" ref={glow} aria-hidden />
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed} phone={phone}
         onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closePage() : openSettings(); }} settingsOpen={!!route} away={away}
@@ -412,8 +421,8 @@ export default function App() {
           onUndo={onUndo}
           sideOpen={!collapsed} onSide={flip} railOpen={narrow ? rail : !railOff} onRail={flipRail} />
       <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}
-      {!railHidden && <button className="resizer" type="button" aria-label="Resize activity panel" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("rail", 16, -1)} />}
-      <RightPanel open={rail} hidden={railHidden} idle={railHidden || (narrow && !rail)} s={s} chat={chat} think={think} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
+      {!railHidden && <button className="resizer" type="button" aria-label={paneOn ? "Resize file panel" : "Resize activity panel"} title="Drag or press ← → to resize; double-click or Home resets" {...(paneOn ? resizer("pane", 20, -1, 0.6) : resizer("rail", 16, -1))} />}
+      <RightPanel open={rail} hidden={railHidden} idle={railHidden || paneOn || (narrow && !rail)} tabs={narrow ? NONE : ptabs} fileTab={ptab} onTab={setPtab} onClose={closeTab} s={s} chat={chat} think={think} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
       </div>
       <Tip />
       <div className="scrim" hidden={!open} onClick={close} />{/* stays mounted so it can fade out */}

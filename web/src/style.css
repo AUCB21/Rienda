@@ -274,6 +274,12 @@
   /* the one bordered surface (R2-3): approval card, thinking text, quote, table, rail cards. Layout stays on the user's own class (.ask, .think-b, .md-quote, .mtable); .inset = a panel set into a card (the browser frame) */
   .panel { min-width:0; overflow:hidden; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg) }
   .inset { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--pad-row) - 1px)) }
+  /* a file open in the column (App's paneOn): it widens to --pane, giving way to the chat (.main keeps 28rem), and the file view scrolls itself */
+  .rail.pane { flex:0 1 auto; width:var(--pane,clamp(26rem,42vw,52rem)); min-width:18rem; overflow:hidden }
+  .ftabs { flex:none; flex-wrap:nowrap; overflow-x:auto }
+  .ftab { display:flex; align-items:center; flex:0 1 auto; min-width:0; max-width:14rem }
+  .ftab > .tab { flex:1 1 auto; min-width:0; justify-content:flex-start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .fp { flex:1; min-height:0; display:flex; flex-direction:column }
   .rail section.panel { transition:border-color var(--d-hover) var(--eo) }
   .rail section.panel:not([data-seen]) { animation:rise var(--d-enter) var(--eo) both; animation-delay:calc(min(sibling-index(), 6) * var(--d-stagger)) }  /* once per card: RightPanel marks it seen when the rise ends, because [hidden] (display:none) restarts a running-or-finished animation on every tab visit */
   /* the one header bar (R-D15): 32; .lg = the dialog head, 44; .mono = a path or a language label. Cards, code views and dialogs hairline it below; its trailing icon button sits 4px from the edge */
@@ -413,6 +419,7 @@
   .resizer.is-drag::before{content:attr(data-w);position:absolute;top:50%;translate:0 -50%;left:var(--s-2);padding:.125rem var(--s-1h);border:1px solid var(--line);border-radius:var(--r-xs);background:var(--raised);font:var(--fw-m) var(--fs-xs) var(--mono);color:var(--t-hi);pointer-events:none}
   .resizer:focus-visible{outline:0}
   .top-menu { display:none }
+  @media (min-width:68.01em) { .main { min-width:28rem } }  /* the file pane squeezes the chat only down to this */
   @media (max-width:68em) {
     .resizer { display:none }
     .top { flex-wrap:nowrap }
@@ -507,11 +514,14 @@
   .lightbox .iconbtn[data-floating] { position:fixed; top:var(--s-4); right:var(--s-4) }
   .lb-cap { margin:0; font:var(--fs-xs) var(--mono); color:var(--t-2) }
   dialog.preview { width:min(1100px,92dvw); height:88dvh }
-  .hbar h1.path { font:var(--fw-m) var(--fs-xs) var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:rtl; text-align:left }  /* a path: rtl clips the folder's start and keeps the name */
-  .hbar h1.path .path-dir { color:var(--t-3) }
+  .hbar :is(h1, h2).path { font:var(--fw-m) var(--fs-xs) var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:rtl; text-align:left }  /* a path: rtl clips the folder's start and keeps the name */
+  .hbar :is(h1, h2).path .path-dir { color:var(--t-3) }
   .vsep { flex:none; width:1px; height:1rem; background:var(--line) }
   .pvbody { flex:1; min-height:0; overflow:auto; padding:var(--s-4) }
   .pvbody pre.code { margin:0; white-space:pre-wrap }
+  .pvbody:has(> .lines) { padding:0 }
+  .lines { padding:var(--s-2) 0; font:var(--fs-xs)/var(--lh-read) var(--mono); color:var(--code-fg) }
+  .lines-more { margin:0; padding:var(--s-3) var(--s-4) }
   .pvbody img { display:block; margin:auto; max-width:100%; max-height:100% }
   .pvbody iframe { width:100%; height:100%; border:1px solid var(--line); border-radius:var(--r-md); background:#fff }
   #tip { position:fixed; inset:auto; position-area:top; position-try-fallbacks:flip-block; margin:var(--s-1h) 0; width:max-content; max-width:18rem; padding:var(--s-1) var(--s-2); overflow:visible; pointer-events:none; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--raised); color:var(--t); font:var(--fw-r) var(--fs-xs)/var(--lh-row) var(--sans); box-shadow:0 .5rem 1rem -.5rem var(--shadow);

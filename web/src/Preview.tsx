@@ -1,11 +1,9 @@
-import { Md } from "./md";
 import Dialog, { CopyBtn, OpenOut, X } from "./Dialog";
 import { openOS } from "./api";
 import { Button, IconButton } from "./ui";
+import { FileBody } from "./FileView";
 
-export const IMG = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i;  // shown as <img>: openFile skips fetching their text
-
-// html runs sandboxed (no access to this page or its API), md is rendered, anything else shown as text
+// the file dialog: what a narrow window shows instead of the right column's file pane
 export default function Preview({ name, url, text, onClose }: { name: string; url: string; text: string | null; onClose: () => void }) {
   const dir = name.slice(0, name.lastIndexOf("/") + 1), base = name.slice(dir.length);
   return (
@@ -16,13 +14,7 @@ export default function Preview({ name, url, text, onClose }: { name: string; ur
           <IconButton label="Open with the default app" onClick={() => openOS(url)}><OpenOut /></IconButton>
           <Button href={url} download={base}>Download</Button>
           <span className="vsep" /><IconButton label="Close" onClick={close}><X /></IconButton></div>
-        <div className="pvbody">
-          {/\.html?$/i.test(name) ? <iframe sandbox="allow-scripts" src={url} />
-            : IMG.test(name) ? <img src={url} alt={name} />
-            : text == null ? <p className="muted">No preview for this file (binary or over 2 MB).</p>
-            : /\.md$/i.test(name) ? <div className="md"><Md text={text} /></div>
-            : <pre className="code"><code>{text}</code></pre>}
-        </div>
+        <FileBody name={name} url={url} text={text} />
     </>}</Dialog>
   );
 }

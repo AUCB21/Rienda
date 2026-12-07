@@ -34,3 +34,13 @@ export function hl(code: string, lang: string): string {
   }
   return out + esc(code.slice(at));
 }
+
+// hl() cut into lines for a numbered view: a comment or string that runs over a line break closes at the end of its line and reopens on the next (the spans are flat, never nested)
+export function hlLines(code: string, lang: string): string[] {
+  let open = "";
+  return hl(code, lang).split("\n").map(l => {
+    const pre = open && `<span class="${open}">`;
+    for (const m of l.matchAll(/<span class="([^"]+)">|<\/span>/g)) open = m[1] ?? "";
+    return pre + l + (open ? "</span>" : "");
+  });
+}
