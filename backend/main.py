@@ -197,7 +197,7 @@ def api_tree(project: str = "", dir: str = ""):  # one folder of the workspace (
                 continue
             out.append({"name": rel, "dir": isdir} | ({} if isdir else {"url": file_url(Path(e.path))}))
     out.sort(key=lambda x: (not x["dir"], x["name"].lower()))
-    return out[:500]  # ponytail: first 500 entries of a folder; paging if one ever has more
+    return out[:500] + [{"name": pre + "...", "dir": False, "more": len(out) - 500}] * (len(out) > 500)  # ponytail: first 500 entries of a folder, then one note entry; paging if one ever has more
 
 
 @app.get("/api/diff")

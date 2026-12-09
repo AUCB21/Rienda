@@ -531,6 +531,9 @@ for n in ("sub", "Zdir", "node_modules"): (config.OUT / "tr" / n).mkdir()
 top = main.api_tree(project=tr)
 assert [(x["name"], x["dir"]) for x in top][:3] == [("sub", True), ("Zdir", True), (".gitignore", False)] and not {"x.log", ".env", "node_modules"} & {x["name"] for x in top} and all("url" in x for x in top if not x["dir"]) and all("url" not in x for x in top if x["dir"]), top
 assert [x["name"] for x in main.api_tree(project=tr, dir="sub")] == ["sub/in.txt"] and main.api_tree(project=tr, dir="sub")[0]["url"] == main.api_files(tr)[[f["name"] for f in main.api_files(tr)].index("sub/in.txt")]["url"]  # the same url as the Files tab: an open tab is matched by it
+(config.OUT / "tr/many").mkdir()
+for k in range(502): (config.OUT / f"tr/many/{k:03}.txt").write_text("x")
+big = main.api_tree(project=tr, dir="many"); assert len(big) == 501 and big[-1]["more"] == 2 and "url" not in big[-1] and "more" not in big[0], big[-1]  # a cut folder says so
 for bad in [dict(project=tr, dir=".."), dict(project=tr, dir="node_modules"), dict(project=tr, dir="f.txt"), dict(project="C:/Windows")]:
     try: main.api_tree(**bad); raise SystemExit(f"bad tree request not caught: {bad}")
     except AssertionError: pass
@@ -599,6 +602,8 @@ assert tools.checkpoint.chat_base(p7, "c7").startswith("refs/agent/") and tools.
 ap = (cp7 / "a.txt").as_posix(); assert main.api_diff(project=p7, chat="c7", path=ap) == {}  # the file is as c7 found it
 (cp7 / "a.txt").write_text("one\nextra\n"); d = main.api_diff(project=p7, chat="c7", path=ap)
 assert (d["adds"], d["dels"]) == (1, 0) and d["patch"].startswith("diff --git") and "+extra" in d["patch"] and main.api_diff(project=p7, chat="nobody", path=ap) == {}, d
+(cp7 / "t.txt").write_text("a\n\n"); time.sleep(1.1); config.RUN.set({"web": False, "checkpointed": set(), "chat": "c9", "title": "t"}); tools.checkpoint.checkpoint(p7); (cp7 / "t.txt").write_text("b\n\n")
+assert main.api_diff(project=p7, chat="c9", path=(cp7 / "t.txt").as_posix())["patch"].endswith("\n "), "the trailing blank context line is kept"; (cp7 / "t.txt").unlink()  # it was stripped with the patch's whitespace: the diff's last fold then read one line too many
 (cp7 / ".env").write_text("k=1\n")
 for bad in [lambda: main.api_diff(project=p7, chat="c7", path=(cp7 / ".env").as_posix()), lambda: main.api_diff(project=p7, chat="c7", path="C:/Windows/win.ini"), lambda: main.api_diff(project="C:/Windows", chat="c7", path=ap)]:
     try: bad(); raise SystemExit("bad diff path not caught")

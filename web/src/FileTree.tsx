@@ -2,7 +2,7 @@ import { memo, useEffect, useState, type CSSProperties } from "react";
 import { base, get } from "./api";
 import { Chevron, File, Folder } from "./Dialog";
 
-type Entry = { name: string; dir: boolean; url?: string };  // name: relative to the workspace (/api/tree)
+type Entry = { name: string; dir: boolean; url?: string; more?: number };  // name: relative to the workspace (/api/tree); more: the last entry of a cut folder, how many it left out
 
 // the workspace as a tree that loads a folder when it is opened (/api/tree, one level a call). Folders are disclosure buttons (aria-expanded), not role=tree: no arrow-key model to keep. The open file's row is aria-current.
 // rev: the chat's file list, refetched on a run's writes: the opened folders are read again with it. Keyed by project by the parent, so another chat starts closed.
@@ -23,7 +23,7 @@ export default memo(function FileTree({ project, rev, current, onFile }: { proje
     if (l === undefined) return <p className="muted tree-note" style={{ "--lvl": lvl } as CSSProperties}>Loading</p>;
     if (typeof l === "string") return <p className="tone-bad tree-note" style={{ "--lvl": lvl } as CSSProperties} role="alert">{l}</p>;
     return <ul>{l.map(e => <li key={e.name} style={{ "--lvl": lvl } as CSSProperties}>
-      {e.dir ? <>
+      {e.more ? <p className="muted tree-note">{e.more} more not shown</p> : e.dir ? <>
         <button type="button" className="ri mono" aria-expanded={open.has(e.name)} title={e.name} onClick={() => toggle(e.name)}><Chevron className="chev" /><Folder className="ic-s" /><span className="file-n">{base(e.name)}</span></button>
         {open.has(e.name) && rows(e.name, lvl + 1)}
       </> : <button type="button" className="ri mono" title={e.name} aria-current={e.url === current || undefined} onClick={() => onFile(e.name, e.url!)}><File className="ic-s" /><span className="file-n">{base(e.name)}</span></button>}

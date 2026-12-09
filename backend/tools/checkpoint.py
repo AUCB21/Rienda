@@ -7,7 +7,7 @@ from .search import PRUNE
 KEEP = 20  # checkpoints kept per project
 
 def git(
-    project, *a, index=None
+    project, *a, index=None, strip=True
 ):  # git on a project's snapshots: in its own repo, or in one kept in C.CHECKPOINTS (nothing is added to the project)
     env = C.SHELL_ENV | (
         {"GIT_INDEX_FILE": str(index)} if index else {}
@@ -35,7 +35,7 @@ def git(
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
     assert r.returncode == 0, r.stderr.strip() or f"git {a[0]} exit code {r.returncode}"
-    return r.stdout.strip()
+    return r.stdout.strip() if strip else r.stdout  # strip=False: a patch's last line may be a blank context line, " "
 
 
 def checkpoint(
@@ -163,7 +163,7 @@ def changes(
         git(project, "add", "-A", "--", *rels, index=i)  # these files as they are now, new ones too
         d = ["-c", "core.quotepath=off", "diff", "--cached", "--no-renames"]
         stats = git(project, *d, "--numstat", ref, "--", *rels, index=i).splitlines()
-        patch = git(project, *d, ref, "--", *rels, index=i)
+        patch = git(project, *d, ref, "--", *rels, index=i, strip=False)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     parts = re.split(r"^(?=diff --git )", patch, flags=re.M)[1:]  # same order as numstat; only headers start a line with it (content lines start with " ", + or -)

@@ -78,7 +78,7 @@ export function DiffLines({ patch, total }: { patch: string; total: number }) {
     fold(total);
     return out;
   }, [patch, total]);
-  return <div className="lines">{rows}</div>;
+  return <div className="lines">{rows.slice(0, LINE_CAP)}{rows.length > LINE_CAP && <p className="muted lines-more">Showing the first {LINE_CAP} of {rows.length} rows of the diff. Open the file with the default app to see the rest.</p>}</div>;
 }
 
 // the body of a file view, in the pane and in the dialog: html runs sandboxed (no access to this page or its API), md is rendered, an image is an image, anything else is numbered lines.
