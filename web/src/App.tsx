@@ -129,7 +129,7 @@ export default function App() {
     for (const k of Object.keys(localStorage).filter(k => k.startsWith("project:"))) {
       const id = k.slice("project:".length), c = s.chats.find(c => c.id === id);
       if (c?.project) localStorage.removeItem(k);
-      else if (c) post("/api/chat/meta", { id, project: localStorage.getItem(k) }).then(() => { localStorage.removeItem(k); return refresh(); });
+      else if (c && !streaming.current.has(id)) post("/api/chat/meta", { id, project: localStorage.getItem(k) }).then(() => { localStorage.removeItem(k); return refresh(); });
       else if (id !== L.current.chat && !streaming.current.has(id)) localStorage.removeItem(k);  // a running unsaved chat keeps its project
     }
   }, [s]);
@@ -245,8 +245,8 @@ export default function App() {
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };
   const del = async (id: string) => {
+    setQueue(queue.filter(q => q.chat !== id));  // first: the run's "stopped" arrives before this returns, and ask() then starts the next queued question
     await post("/api/chat/delete", { id });
-    setQueue(queue.filter(q => q.chat !== id));
     setDrafts(({ [id]: _, ...d }) => d);
     localStorage.removeItem("project:" + id);
     return id === chat ? openChat(null) : refresh();

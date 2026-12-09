@@ -35,12 +35,12 @@ MCP = StdioServerParameters(
 # The model sees only these; the other Playwright tools cost context and don't help (it can't see screenshots;
 # Browser.shot calls browser_take_screenshot through the session directly).
 BROWSER_TOOLS = {"browser_navigate", "browser_snapshot", "browser_click", "browser_type", "browser_evaluate", "browser_console_messages"}
-LIVE = {
-    "v": 0,
-    "url": "",
-    "img": b"",
-    "mime": "",
-}  # latest screenshot of the agent's browser, shown in the UI
+
+
+def new_live():  # a chat's latest screenshot of the agent's browser, shown in the UI
+    return {"v": 0, "url": "", "img": b"", "mime": ""}
+
+
 MCP_TOOLS = []  # the Playwright MCP server's tool schemas, all of them: every run fills it from its session, /api/budget once if no run has
 
 

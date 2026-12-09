@@ -100,7 +100,8 @@ imports stay flat (`import config as C`, `from tools import ...`). `config.HOME`
 
 | File |
 |---|---|
-| `main.py` | FastAPI routes, SSE streaming, run orchestration (`RUNS`, `STEER`, `TASKS`), startup, `undo` CLI |
+| `main.py` | FastAPI routes, SSE streaming, run orchestration (`work()`), startup, `undo` CLI |
+| `runs.py` | The live runs: one handle per chat (replay buffer, subscribers, steering, task), the one busy rule, `stop`, each chat's last browser shot |
 | `config.py` | Paths (`C.NAME`), knobs, settings keyed by mode, `.env` keys (`ENV`, never `os.environ`), permissions, web taint, memory facts/notes |
 | `llm.py` | The model call: `PROVIDERS`, `active()` (provider, model, context, resolved once per run), `window()` (a Remote model's context window read from its provider, cached per process), `verbatim()` (the provider's error message, Gemini's list-shaped body unwrapped), `client()`, `stream()` (normalized deltas), `complete()`, token counts (Local exact, others estimated and calibrated from usage), `get_models()` |
 | `loop.py` | `run()`, system prompt, context budget (`budget` events), compaction, MCP spawn, tool dispatch, prompt-cache slots (Local) |
@@ -145,7 +146,7 @@ Shared paths/knobs: `import config as C`, tests repoint them (`config.OUT = ...`
 
 Event types: `meta`, `step`, `progress`, `reasoning`, `content`, `tool`, `result`, `stats`, `signals`, `confirm`, `approval`,
 `inject`, `diff`, `draft`, `budget` (context use per model call), `nar` (checkpoint note), `warn` (unverified sources), `done`, `error`, `stopped`. `progress`, `stats`, `signals` and `draft` are coalesced in the replay buffer (only the latest is replayed).
-The list is a checked contract: `config.EVENTS` (`main.emit` asserts each type) and `web/src/api.ts` `Ev` (App's `handle`
+The list is a checked contract: `config.EVENTS` (`runs.emit` asserts each type) and `web/src/api.ts` `Ev` (App's `handle`
 is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a missing step throws naming it).
 
 ### Context management (adapts to the server's n_ctx)

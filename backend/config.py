@@ -37,7 +37,7 @@ CHECKS = ETC / "checks.json"  # {"C:/Projects/<name>": {"cmd", "ok", "head", "at
 # The default dict serves code called outside run() (tests).
 RUN = contextvars.ContextVar("run", default={"web": False, "checkpointed": set(), "chat": None, "title": ""})
 WORKDIR = contextvars.ContextVar("workdir", default=None)  # the run's one workspace: the selected project, else OUT (None outside run(), e.g. tests)
-EVENTS = {"meta", "step", "reasoning", "content", "tool", "result", "progress", "draft", "stats", "signals", "budget", "confirm", "approval", "nar", "diff", "inject", "warn", "done", "error", "stopped"}  # SSE event types of a run: main.emit refuses others; web/src/api.ts Ev is the same list with fields
+EVENTS = {"meta", "step", "reasoning", "content", "tool", "result", "progress", "draft", "stats", "signals", "budget", "confirm", "approval", "nar", "diff", "inject", "warn", "done", "error", "stopped"}  # SSE event types of a run: runs.emit refuses others; web/src/api.ts Ev is the same list with fields
 CMD_TIMEOUT = 120  # seconds per run_command
 SETTINGS = (
     ETC / "settings.json"

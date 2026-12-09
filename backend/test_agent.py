@@ -7,9 +7,12 @@ def _tripwire(real):  # a stub that stops applying after a refactor must fail lo
 socket.socket.connect, socket.socket.connect_ex = _tripwire(socket.socket.connect), _tripwire(socket.socket.connect_ex)
 from pathlib import Path
 from urllib.error import URLError
-import config, dispatch, history, llm, loop, main, referee, services, tools
+import config, dispatch, history, llm, loop, main, referee, runs, services, tools
 import tools.checkpoint, tools.guard, tools.read, tools.search, tools.shell, tools.web, tools.write
 
+def seed(chat):  # a live run's handle with no task: the busy rule only asks whether it exists
+    runs.RUNS[chat] = h = runs.Run("t")
+    return h
 config.OUT = Path(tempfile.mkdtemp()).resolve()
 config.CHECKPOINTS = Path(tempfile.mkdtemp())  # snapshots of git-less test projects
 config.SETTINGS = config.OUT / "settings.json"  # never the real settings.json: defaults apply until a test saves some
@@ -500,13 +503,13 @@ asyncio.run(tools.write.write_any(f"{gp}/new/n.txt", "x", lines.append))  # undo
 assert tools.checkpoint.undo(gp) == f"{gp} restored to {refs[0]}" and (config.OUT / "gp/f.txt").read_text() == "before" and not (config.OUT / "gp/new").exists()
 assert git("status", "--porcelain") == "?? f.txt"
 assert wg("three").startswith("wrote") and main.api_undo(chat="u", project=gp, ref=refs[0]) == {"ok": True, "text": f"{gp} restored to {refs[0]}"} and (config.OUT / "gp/f.txt").read_text() == "before"  # the Undo button's endpoint
-main.RUNS["u"] = {"done": False}
+seed("u")
 try:
     main.api_undo(chat="u", project=gp, ref=refs[0])
     raise SystemExit("undo of running chat not caught")
 except AssertionError:
     pass
-main.RUNS.pop("u")
+runs.RUNS.pop("u")
 import time  # only the newest KEEP checkpoints stay
 tools.checkpoint.KEEP = 2
 for _ in range(3):
@@ -552,13 +555,13 @@ assert cm(cf, 1, "x = 1", "a")["text"] == "# a" and cm(cf, 3, "", "note")["text"
 free = config.OUT / "free.py"; free.write_text("z = 1\n")
 assert cm(config.OUT / "tr/s.css", 1, "a{}", "box")["text"] == "/* box */" and (config.OUT / "tr/s.css").read_text() == "a{}  /* box */\n" and cm(free, 1, "z = 1", "ok", project="")["text"] == "# ok" and free.read_text() == "z = 1  # ok\n"
 (config.OUT / "tr/bom.py").write_bytes(b"\xef\xbb\xbfx = 1\n"); assert cm(config.OUT / "tr/bom.py", 1, "x = 1", "bom")["text"] == "# bom" and (config.OUT / "tr/bom.py").read_bytes() == b"\xef\xbb\xbfx = 1  # bom\n"  # a BOM stays, and line 1 matches what the browser shows
-main.RUNS["cx"] = {"done": False}
+seed("cx")
 for bad in [lambda: cm(cf, 1, "x = 1  # a", "stale?", chat="cx"), lambda: cm(cf, 1, "x = 9", "stale"), lambda: cm(cf, 9, "", "far"), lambda: cm(cf, 1, "x = 1  # a", " "), lambda: cm(cf, 1, "x = 1  # a", "two\nlines"),
             lambda: cm(config.OUT / "tr/s.css", 1, "a{}  /* box */", "bad */ close"), lambda: cm(config.OUT / "tr/d.json", 1, "{}", "no syntax"), lambda: cm(config.OUT / "tr/.env", 1, "k=1", "secret"),
             lambda: cm(config.OUT / "gp/f.txt", 1, "r", "not writable", project=gp), lambda: cm(Path("C:/Windows/win.ini"), 1, "", "outside"), lambda: cm(cf, 1, "x = 1  # a", "wrong project", project=pa)]:
     try: bad(); raise SystemExit("bad comment not caught")
     except AssertionError: pass
-main.RUNS.pop("cx")
+runs.RUNS.pop("cx")
 for bad in [lambda: cm(cf, 1, "stale", "x", chat="fresh"), lambda: cm(config.OUT / "tr/d.json", 1, "{}", "x", chat="fresh")]:  # a refused comment leaves no checkpoint (it would take a KEEP slot, or become this chat's baseline)
     try: bad(); raise SystemExit("bad comment not caught")
     except AssertionError: pass
@@ -596,12 +599,12 @@ got = main.api_checkpoints(p7)["checkpoints"]
 assert [(c["chat"], c["title"]) for c in got] == [("c8", 'Say "hi" · ünï'), ("c7", "Neutral task"), (None, "")], got
 assert [(c["files"], c["n"], c["adds"], c["dels"]) for c in got[:2]] == [(["a.txt"], 1, 0, 1), (["a.txt", "b.txt"], 2, 3, 1)], got  # the newest against the working tree, the older against the next one
 assert got[0]["at"] == time.strftime("%Y-%m-%dT%H:%M:%S", time.strptime(got[0]["ref"][-15:], "%Y%m%d-%H%M%S")) and set(got[0]) == {"ref", "at", "chat", "title", "files", "n", "adds", "dels"}
-main.RUNS["any"] = {"done": False}
+seed("any")
 for kw, msg in [({"chat": None}, "a run is active"), ({"chat": "any"}, "chat is running")]:  # no chat id: any run may be writing here; with one: that chat
     try: main.api_undo(project=p7, ref=got[1]["ref"], **kw); raise SystemExit("restore during a run not caught")
     except AssertionError as e: assert msg in str(e)
 assert (cp7 / "a.txt").read_text() == "two\n" and main.api_undo(project=p7, ref=got[1]["ref"], chat="other")["ok"]  # another chat's run is no reason to refuse that chat's Undo
-main.RUNS.pop("any")
+runs.RUNS.pop("any")
 assert (cp7 / "a.txt").read_text() == "one\n" and not (cp7 / "b.txt").exists()  # restored to c7's checkpoint: changes reverted, the file created since removed
 # /api/diff: one file against the chat's first checkpoint; {} for a chat with none or a file it did not change; refuses what /api/files leaves out
 assert tools.checkpoint.chat_base(p7, "c7").startswith("refs/agent/") and tools.checkpoint.chat_base(p7, "c7") < tools.checkpoint.chat_base(p7, "c8") and tools.checkpoint.chat_base(p7, "nobody") is None
@@ -678,21 +681,21 @@ for bad in ["../home/backend/main.py", "../home/.venv/x.py", "n.py.", "n.py::$DA
 config.OUT = base
 # re-attachable runs: emit buffers events (collapsing progress/stats to the latest) and fans out to every subscriber;
 # finish delivers the terminal event to subscribers, then drops the run
-main.RUNS["x"] = {"task": "t", "events": [], "subs": set(), "done": False}
+seed("x")
 try:
-    main.emit("x", {"type": "bogus"})
+    runs.emit("x", {"type": "bogus"})
     raise SystemExit("unknown event not caught")
 except AssertionError:
     pass
 q = asyncio.Queue()
-main.RUNS["x"]["subs"].add(q)
+runs.RUNS["x"].subs.add(q)
 for e in [{"type": "tool"}, {"type": "progress", "gen": 1}, {"type": "progress", "gen": 2}, {"type": "stats"}, {"type": "signals", "fails": 1}, {"type": "signals", "fails": 2}]:
-    main.emit("x", e)
-assert [e["type"] for e in main.RUNS["x"]["events"]] == ["tool", "progress", "stats", "signals"]  # buffer keeps only the latest progress/stats/signals: a reconnect replays the current score
-assert main.RUNS["x"]["events"][3]["fails"] == 2
-assert main.RUNS["x"]["events"][1]["gen"] == 2
-main.finish("x", {"type": "done"})
-assert "x" not in main.RUNS  # run dropped after finish
+    runs.emit("x", e)
+assert [e["type"] for e in runs.RUNS["x"].events] == ["tool", "progress", "stats", "signals"]  # buffer keeps only the latest progress/stats/signals: a reconnect replays the current score
+assert runs.RUNS["x"].events[3]["fails"] == 2
+assert runs.RUNS["x"].events[1]["gen"] == 2
+runs.finish("x", {"type": "done"})
+assert "x" not in runs.RUNS  # run dropped after finish
 assert [q.get_nowait()["type"] for _ in range(q.qsize())] == ["tool", "progress", "progress", "stats", "signals", "signals", "done"]  # subs got every event + terminal
 # web_search: SearXNG JSON -> numbered hits; per chat, results are cached in the DB (history.cached), 14 days
 n = [0]
@@ -743,9 +746,9 @@ assert "[showing chars 0-1000 of" in tools.web.fetch_page("https://x.test/q", "q
 tools.web.urlopen = saved_urlopen
 history.delete_chat("fp1")
 # /api/compact refuses a busy chat and a too-short history before any model call
-main.RUNS["busy"] = {"done": False}
+seed("busy")
 assert asyncio.run(main.api_compact(chat="busy"))["error"].startswith("a run is active")
-main.RUNS.pop("busy")
+runs.RUNS.pop("busy")
 assert asyncio.run(main.api_compact(chat="no-such-chat-xyz"))["error"].startswith("not enough")
 # rating: rate a turn, verify in turns() and search(), invalid ratings assert, boost changes ordering
 history.conn.close(), setattr(history, "conn", None)
@@ -795,13 +798,13 @@ with history.db() as c: c.execute("INSERT INTO cache VALUES ('s3', 'fetch_page',
 sr = main.api_sources()
 assert sr["days"] == config.cfg()["cache_days"] and sorted((p["url"], p["chats"]) for p in sr["pages"]) == [("https://docs.example.org/a", 2), ("https://example.net/b", 1)], sr  # same-second reads: the order between them is not defined
 assert all(set(p) == {"url", "chats", "last"} for p in sr["pages"]) and "SECRET" not in json.dumps(sr)
-main.RUNS["busy2"] = {"done": False}
+seed("busy2")
 try:
     main.api_clear(chat="busy2")
     raise SystemExit("clear of running chat not caught")
 except AssertionError:
     pass
-main.RUNS.pop("busy2")
+runs.RUNS.pop("busy2")
 req = lambda p: type("Q", (), {"url": type("U", (), {"path": p})()})()  # agent-made files are sandboxed, the app itself is not
 hdr = lambda p: asyncio.run(main.sandbox_files(req(p), lambda r: asyncio.sleep(0, main.Response()))).headers.get("Content-Security-Policy", "")
 assert hdr("/out/a.html").startswith("sandbox") and "allow-same-origin" not in hdr("/local/p/a.html") and hdr("/") == hdr("/api/status") == ""
@@ -865,7 +868,7 @@ for o, ok in [("https://evil.example", False), ("null", False), (f"http://127.0.
 history.cache_put("unsaved", "web_search", "k", "cached")
 assert main.api_clear(chat="unsaved")["ok"] and history.cached("unsaved", "web_search", "k") is None
 try:
-    main.api_chat_delete(id="unsaved")
+    asyncio.run(main.api_chat_delete(id="unsaved"))
     raise SystemExit("delete of unknown chat not caught")
 except AssertionError:
     pass
@@ -873,10 +876,10 @@ except AssertionError:
 class FakeTask:
     def __init__(self): self.cancelled = False
     def cancel(self): self.cancelled = True
-main.TASKS.update(a=FakeTask(), b=FakeTask())
-assert asyncio.run(main.api_cancel(chat="a")) == {"cancelled": True} and main.TASKS["a"].cancelled and not main.TASKS["b"].cancelled
+seed("a").t, seed("b").t = FakeTask(), FakeTask()
+assert asyncio.run(main.api_cancel(chat="a")) == {"cancelled": True} and runs.RUNS["a"].t.cancelled and not runs.RUNS["b"].t.cancelled
 assert asyncio.run(main.api_cancel(chat="gone")) == {"cancelled": False}  # finished as Stop was clicked
-main.TASKS.clear()
+runs.RUNS.clear()
 # Answer now pressed while the model writes its 2nd tool call: generation stops, the listed call is skipped, the next step answers without tools
 import contextlib, os, urllib.error
 from types import SimpleNamespace as NS
@@ -1728,6 +1731,91 @@ assert '"type": "stopped"' in asyncio.run(stop_run())
 assert [(r["outcome"], r["detail"], r["title"], r["turn"]) for r in main.api_runs() if r["chat"] == "stp1"] == [("stopped", "", "stop me", None)] and history.turns("stp1") == []
 assert history.clip("x" * 80) == "x" * 80 and history.clip("word " * 30) == ("word " * 30)[:80] + "…"  # a long title ends in an ellipsis, a short one is whole
 history.delete_chat("stp1"); assert not [r for r in main.api_runs() if r["chat"] == "stp1"]  # deleting a chat takes its ledger rows
+# the busy rule, one for every route: a running chat refuses what would write under the run, allows the rest
+history.add_to_history("bz", "q", "a", [], {})
+bz = seed("bz")
+def refused(f, msg):
+    try: f(); raise SystemExit(f"{msg!r} not refused")
+    except AssertionError as e: assert msg in str(e), (msg, e)
+resp = asyncio.run(main.api_run(task="t", think=False, chat="bz", project=None))
+assert resp.status_code == 409 and resp.body == b'{"active":true}'  # the page attaches instead
+refused(lambda: main.api_clear(chat="bz"), "chat is running")
+refused(lambda: main.api_undo(chat="bz", project="p", ref="r"), "chat is running")
+refused(lambda: main.api_undo(chat=None, project="p", ref="r"), "a run is active")
+refused(lambda: main.api_comment(project="", path="x", line=1, expect="", comment="c", chat="bz"), "chat is running")
+assert asyncio.run(main.api_compact(chat="bz")) == {"ok": False, "error": "a run is active; stop it first"}
+real_health, main.health = main.health, lambda: "ready"
+refused(lambda: main.api_test(what="model"), "busy with a run")
+main.health = real_health
+refused(lambda: main.api_chat_meta(id="bz", pinned=None, title=None, unread=None, archived=None, project="somewhere"), "chat is running")  # the run's workdir is fixed
+assert main.api_chat_meta(id="bz", pinned=True, title="t", unread=True, archived=True, project=None) == {"ok": True}  # the rest may change meanwhile
+fk = main.api_chat_fork(id="bz")["chat"]; assert history.turns(fk)[0]["answer"] == "a"; history.delete_chat(fk)
+assert asyncio.run(main.api_steer(chat="bz", message=" go ", answer_now=True)) == {"ok": True} and bz.control == {"inject": ["go"], "answer_now": True}
+assert asyncio.run(main.api_steer(chat="other", message="x")) == {"ok": False, "error": "no active run for this chat"}
+assert [a["chat"] for a in main.status()["active"]] == ["bz"] and runs.busy("bz") and runs.busy() and not runs.busy("other")
+runs.RUNS.pop("bz"); history.delete_chat("bz")
+assert not runs.busy() and main.status()["active"] == []
+async def fake_run(slow):
+    async def fake(*a, **kw):
+        if slow: await asyncio.sleep(60)
+        return "ans", [], {"forced": False}, []
+    return fake
+async def drain(r): return "".join([c.decode() if isinstance(c, bytes) else c async for c in r.body_iterator])
+async def delete_running():  # Delete on a running chat stops it first; nothing the run does comes back
+    saved_slots, config.SLOTS = config.SLOTS, Path(tempfile.mkdtemp())
+    real, main.run = main.run, await fake_run(True)
+    try:
+        history.add_to_history("dl1", "old", "a", [], {})
+        slotf = config.SLOTS / "m__dl1.bin"; slotf.write_text("x")
+        r = await main.api_run(task="new", think=False, chat="dl1", project=None)
+        await asyncio.sleep(0.05)
+        runs.live("dl1").update(v=1, url="http://u", img=b"i", mime="image/jpeg")
+        assert await main.api_chat_delete(id="dl1") == {"ok": True}
+        assert '"type": "stopped"' in await drain(r)
+        assert history.turns("dl1") == [] and not [r for r in main.api_runs() if r["chat"] == "dl1"] and "dl1" not in [c["id"] for c in history.chats()]
+        assert not slotf.exists() and "dl1" not in runs.SHOTS and not runs.busy("dl1")
+        # a run that finishes on its own, then Delete at once: the saved turn goes, nothing is added back
+        main.run = await fake_run(False)
+        history.add_to_history("dl2", "old", "a", [], {})
+        r = await main.api_run(task="new", think=False, chat="dl2", project=None)
+        while runs.busy("dl2"): await asyncio.sleep(0)
+        await main.api_chat_delete(id="dl2")
+        await asyncio.sleep(0.05)
+        assert '"type": "done"' in await drain(r) and history.turns("dl2") == [] and not [r for r in main.api_runs() if r["chat"] == "dl2"] and not runs.busy()
+        # a cancel before work() starts: stop() still returns, with the stopped row written
+        r = await main.api_run(task="early", think=False, chat="dl3", project=None)
+        await asyncio.wait_for(runs.stop("dl3"), 2)
+        assert '"type": "stopped"' in await drain(r) and [x["outcome"] for x in main.api_runs() if x["chat"] == "dl3"] == ["stopped"] and not runs.busy()
+        history.delete_chat("dl3")
+    finally: main.run, config.SLOTS = real, saved_slots
+asyncio.run(delete_running())
+async def run_edges():
+    async def sleeper(r): await asyncio.sleep(60)
+    # delete race: a new run for the chat starts in the tick between the old run's end and the deleter waking; delete must stop that one too
+    history.add_to_history("dl4", "old", "a", [], {})
+    stopped = lambda: history.run_failed("dl4", "t", "stopped", "", 0)
+    runs.start("dl4", "t", sleeper, stopped)
+    runs.RUNS["dl4"].t.add_done_callback(lambda t: runs.start("dl4", "t", sleeper, stopped))  # runs right after end(), before the deleter resumes
+    await asyncio.sleep(0)
+    await main.api_chat_delete(id="dl4")
+    assert not runs.busy("dl4") and history.turns("dl4") == [] and not [x for x in main.api_runs() if x["chat"] == "dl4"]
+    # work() dies before finish(): the stream hears the error, the chat is free, ended is set
+    async def dies(r): raise UnicodeEncodeError("charmap", "x", 0, 1, "boom")
+    s = runs.start("dl5", "t", dies, lambda: None)
+    r = runs.RUNS["dl5"]
+    async def collect(): return "".join([c async for c in s])
+    out = await asyncio.wait_for(collect(), 2)  # without the fix the stream never ends
+    await asyncio.wait_for(r.ended.wait(), 2)
+    assert '"type": "error"' in out and "UnicodeEncodeError" in out and not runs.busy("dl5")
+asyncio.run(run_edges())
+# each chat has its own browser shot; status() reports the chats that browsed, /api/shot takes the chat
+runs.live("sa").update(v=2, url="http://a", img=b"A", mime="image/jpeg"); runs.live("sb").update(v=1, url="http://b", img=b"B", mime="image/png"); runs.live("sc")
+assert main.status()["shots"] == {"sa": {"v": 2, "url": "http://a"}, "sb": {"v": 1, "url": "http://b"}} and "shot" not in main.status()
+assert (main.api_shot(chat="sa").body, main.api_shot(chat="sb").media_type) == (b"A", "image/png")
+refused(lambda: main.api_shot(chat="sc"), "no screenshot")
+refused(lambda: main.api_shot(chat="nope"), "no screenshot")
+main.forget("sa"); assert "sa" not in main.status()["shots"]
+runs.SHOTS.clear()
 FakeOpenAI.replies[:] = [(400, {"error": {"message": "bad request"}})]
 assert '"error": "bad request"' in asyncio.run(run_events())  # a dict body as before
 class Resp: text = "<html>gateway down</html>"

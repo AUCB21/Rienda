@@ -64,11 +64,11 @@ const ChatRow = memo(function ChatRow({ c, q, snippet, active, answering, renami
   );
 });
 
-type MenuProps = { c: Chat; x: number; y: number; canDelete: boolean; canMove: boolean; project: string | null; projects: string[]; onClose: () => void;
+type MenuProps = { c: Chat; x: number; y: number; canDelete: boolean; canMove: boolean; running: boolean; project: string | null; projects: string[]; onClose: () => void;
   onMeta: (body: Record<string, unknown>) => void; onRename: () => void; onFork: () => void; onDelete: () => void };
 
 // the chat's context menu (right-click or the "..." button); letters are shortcuts, arrows move between items
-function ChatMenu({ c, x, y, canDelete, canMove, project, projects, onClose, onMeta, onRename, onFork, onDelete }: MenuProps) {
+function ChatMenu({ c, x, y, canDelete, canMove, running, project, projects, onClose, onMeta, onRename, onFork, onDelete }: MenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [moving, setMoving] = useState(false);  // the menu shows the project targets instead
   const [pos, setPos] = useState({ x, y });
@@ -132,7 +132,7 @@ function ChatMenu({ c, x, y, canDelete, canMove, project, projects, onClose, onM
       <hr className="cm-sep" />
       {item(c.archived ? "Unarchive" : "Archive", "A", act(() => onMeta({ archived: !c.archived })))}
       {canDelete && <button role="menuitem" className="ri danger" data-key="D"
-        onClick={() => armed ? act(onDelete)() : setArmed(true)}><SwapText text={armed ? "Click again to delete" : "Delete"} /><kbd>D</kbd></button>}
+        onClick={() => armed ? act(onDelete)() : setArmed(true)}><SwapText text={armed ? (running ? "Click again to stop and delete" : "Click again to delete") : "Delete"} /><kbd>D</kbd></button>}
     </div>
   );
 }
@@ -264,8 +264,8 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
       </div>
 
       {newProj && <NewProject root={s.roots.local} onClose={() => setNewProj(false)} onDone={p => { setNewProj(false); onNewIn(p); }} />}
-      {menuChat && menu && <ChatMenu key={menu.id} c={menuChat} x={menu.x} y={menu.y} canDelete={!!menuChat.count && menuChat.id !== liveChat}
-        canMove={menuChat.id !== liveChat} project={projectOf(menuChat.id)} projects={projs}
+      {menuChat && menu && <ChatMenu key={menu.id} c={menuChat} x={menu.x} y={menu.y} canDelete={!!menuChat.count}
+        canMove={menuChat.id !== liveChat} running={menuChat.id === liveChat} project={projectOf(menuChat.id)} projects={projs}
         onClose={closeMenu} onMeta={b => patch({ id: menuChat.id, ...b })} onRename={() => setRenaming(menuChat.id)}
         onFork={() => fork(menuChat.id)} onDelete={() => onDelete(menuChat.id)} />}
 

@@ -42,7 +42,7 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
     const t = setInterval(poll, 1000);
     return () => clearInterval(t);
   }, [idle, tab, local]);
-  const shot = `/api/shot?v=${s.shot}`;
+  const sh = s.shots[chat], shot = `/api/shot?chat=${encodeURIComponent(chat)}&v=${sh?.v}`;  // the open chat's own browser
   const state = s.health.split(" ")[0];
   const cur = tabs.find(t => t.url === fileTab);  // the open file the column shows instead of the activity cards (they stay mounted, hidden)
   const [termState, termDot] = state === "ready" ? ["serving", "is-running"] : state === "loading" ? ["loading", "is-loading"] : ["idle", ""];
@@ -84,15 +84,15 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
 
       <section className="panel">
         <div className="hbar"><Globe />Browser
-          {!!s.shot && <span className="live push-end"><span className="is-running"><span className="dot" /></span>Playwright</span>}
+          {!!sh?.v && <span className="live push-end"><span className="is-running"><span className="dot" /></span>Playwright</span>}
         </div>
-        {s.shot ? <div className="panel inset bframe">
-          <div className="urlbar"><Lock /><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a></div>
+        {sh?.v ? <div className="panel inset bframe">
+          <div className="urlbar"><Lock /><a href={sh.url} target="_blank" rel="noopener noreferrer">{sh.url}</a></div>
           <button type="button" className="shot-btn" aria-label="Enlarge agent browser" onClick={() => setZoom(true)}><img className="shot" src={shot} alt="" /></button>
         </div> : <div className="empty">
           <span className="ring"><Globe /></span><div><b>No browsing yet</b><span>A live preview opens here when the agent visits a page.</span></div>
         </div>}
-        {!s.shot && s.url && <p className="empty mono" style={{ overflowWrap: "anywhere" }}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a></p>}
+        {!sh?.v && sh?.url && <p className="empty mono" style={{ overflowWrap: "anywhere" }}><a href={sh.url} target="_blank" rel="noopener noreferrer">{sh.url}</a></p>}
       </section>
 
       {s.servers.length > 0 && <section className="panel">
@@ -137,7 +137,7 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
         {cur && <FilePane key={cur.url} {...cur} rev={files} roots={s.roots} project={project} chat={chat} tree={tree} onTree={setTree} canComment={project == null || s.projects.some(p => p.path === project && p.writable)} onWrote={onWrote} />}
       </div>}
 
-      {zoom && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}>{close => <>
+      {zoom && sh?.v && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}>{close => <>
         <img src={shot} alt="Agent browser" onClick={close} onLoad={e => setSize(`${e.currentTarget.naturalWidth}×${e.currentTarget.naturalHeight}`)} />
         <p className="lb-cap">Agent browser{size && ` · ${size}`}</p>
         <IconButton floating label="Close" onClick={close}><X /></IconButton>

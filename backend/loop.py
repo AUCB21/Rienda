@@ -221,9 +221,11 @@ async def run(
     project=None,
     log=lambda s: print(s, file=sys.stderr),
     chat=None,  # this chat's id: recall skips its own turns
+    live=None,  # the dict this run's browser puts its latest screenshot in (the chat's, see runs.live)
     control=None,  # {"inject": [user messages to add mid-run], "answer_now": stop tool-calling and answer}; see /api/steer
 ):
     control = control if control is not None else {"inject": [], "answer_now": False}
+    live = live if live is not None else dispatch.new_live()
     t0, tm, trace = (
         time.monotonic(),
         dict.fromkeys(("prompt_n", "prompt_ms", "predicted_n", "predicted_ms"), 0),
@@ -252,7 +254,7 @@ async def run(
     # client per run: closed with the run
     async with (
         llm.client(a) as cl,
-        dispatch.Browser(dispatch.LIVE, lim["page_chars"]) as browser,
+        dispatch.Browser(live, lim["page_chars"]) as browser,
     ):
         if chat and local:
             await asyncio.to_thread(slot, "restore", model, chat, log)
