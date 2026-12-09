@@ -41,7 +41,7 @@ def status():
     running = None if mode != "local" else (
         services.CURRENT
         if h == "loading"
-        else script_for(props["model_path"], scripts)
+        else script_for(props["model_path"], scripts) or (services.CURRENT if services.CURRENT and services.unmatchable(services.CURRENT) else None)
         if h == "ready"
         else None
     )

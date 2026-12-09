@@ -1925,6 +1925,8 @@ services.urlopen = lambda req, **kw: io.BytesIO(b"{}") if getattr(req, "full_url
 main.urlopen = fake_llm
 config.save_settings({"mode": "local"})
 assert main.status()["n_ctx"] == 65536
+services.CURRENT = str(sh[1]); assert main.status()["running"] == str(sh[1])  # an -hf launcher never matches script_for: ready keeps the started script
+services.CURRENT = str(sh[0]); assert main.status()["running"] is None; services.CURRENT = None  # an -m launcher that isn't the loaded model: stale, not shown
 services.urlopen = so
 assert main.status()["n_ctx"] is None  # stopped
 config.save_settings({"mode": "remote"})

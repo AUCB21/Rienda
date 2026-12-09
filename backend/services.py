@@ -129,7 +129,7 @@ STARTING = [0.0]  # monotonic time of the last start_model, 0 once the server an
 
 
 def llama_pids():  # every llama-server.exe, the embedder included
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq llama-server.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW).stdout
+    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq llama-server.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW).stdout
     return {int(row[1]) for row in csv.reader(out.splitlines()) if len(row) > 1}  # "INFO: No tasks" has one column
 
 
@@ -186,6 +186,10 @@ def script_for(
     )
 
 
+def unmatchable(script):  # an -hf launcher: script_for can't check it against the loaded model, so the one the UI started is taken as running
+    return not re.search(r"-m\s", Path(script).read_text("utf-8"))  # ponytail: a model started by hand after it still shows its name; tie CURRENT to the pid if that bites
+
+
 # GPU sampler. When VRAM is full the NVIDIA driver silently puts allocations in shared system memory. Measured, Q6 model: 64K context = 4,897 MB dedicated + 166 MB shared
 # (normal pinned host buffers); 128K = 4,978 MB + 1,560 MB shared (~1.4 GB spilled: generation much slower)
 SPILL_MB = 512
@@ -197,12 +201,12 @@ def sample_gpu():  # -> a GPU-shaped dict; llama-server's counters are summed ov
     r = {k: None for k in GPU} | {"spill": False, "error": None}
     try:
         r["util"], r["vram_used"], r["vram_total"] = map(int, run("nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits").split(","))
-        pids = {row[1] for row in csv.reader(run("tasklist", "/FI", "IMAGENAME eq llama-server.exe", "/FO", "CSV", "/NH").splitlines()) if len(row) > 1}  # "INFO: No tasks" has one column
+        pids = llama_pids()
         if pids:
             head, vals = list(csv.reader(l for l in run("typeperf", "-sc", "1", r"\GPU Process Memory(*)\Dedicated Usage", r"\GPU Process Memory(*)\Shared Usage").splitlines() if l.startswith('"')))[:2]
             mb = {"Dedicated": 0, "Shared": 0}
             for name, v in zip(head, vals):
-                if (m := re.search(r"\(pid_(\d+)_[^)]*\)\\(Dedicated|Shared) Usage", name)) and m[1] in pids:
+                if (m := re.search(r"\(pid_(\d+)_[^)]*\)\\(Dedicated|Shared) Usage", name)) and int(m[1]) in pids:
                     mb[m[2]] += float(v) / 2**20
             r["model_vram"], r["model_ram"] = round(mb["Dedicated"]), round(mb["Shared"])
             r["spill"] = r["model_ram"] > SPILL_MB
