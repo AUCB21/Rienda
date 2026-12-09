@@ -225,14 +225,16 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
 }
 
 // one assistant turn's trace; running = this is the live run (spinners, caret), retry = offered after a failed or stopped run
-// a finished run's long ladder of thoughts and plain tool calls (no approvals or diffs) folds into one line that opens to the same list
+// a finished turn's thoughts, tool calls and file changes fold into one line that opens to the same list, however short
 function Steps({ secs, children }: { secs: Item[][]; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const tools = secs.flat().filter(isStep), thoughts = secs.filter(s => s[0].type === "reasoning").length;
+  const diffs = secs.flat().filter(i => i.type === "diff"), [adds, dels] = diffs.map(i => diffStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
   return <div className={"tool-group" + (open ? " is-open" : "")}>
     <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
       <Bolt className="ic-s" />
-      <span className="tool-group-count">{summary(tools, undefined, thoughts ? `thought ${thoughts === 1 ? "once" : thoughts + " times"}` : undefined)}</span>
+      <span className="tool-group-count">{summary(tools, undefined, thoughts ? `thought ${thoughts === 1 ? "once" : thoughts + " times"}` : undefined) || `${diffs.length} file change${diffs.length === 1 ? "" : "s"}`}</span>
+      <DiffNums adds={adds} dels={dels} />
       <Chevron className="chev" />
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div className="reply">{children}</div></div></div>
@@ -279,15 +281,15 @@ function Answer({ p, file, onContinue }: { p: Pair; file: (c: string) => string 
 }
 
 function Ai({ id, items, running, retry, fix, link, choose }: { id: string; items: Item[]; running: boolean; retry?: () => void; fix: string; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
-  const plain = (sec: Item[]) => sec[0].type === "reasoning" || sec.every(isStep);
+  const plain = (sec: Item[]) => ["reasoning", "nar", "tool"].includes(sec[0].type) || grouped(sec[0]) && !sec.some(i => i.type === "confirm" && !i.chosen);  // a waiting approval stays out: it must be seen
   const runs: Item[][][] = [];  // consecutive plain sections share a run; anything else stands alone
   for (const sec of sections(items)) {
     const last = runs[runs.length - 1];
     if (plain(sec) && last && plain(last[0])) last.push(sec); else runs.push([sec]);
   }
   return <>{runs.map((run, r) => {
-    if (run.length < 4) return run.map((sec, j) => <Fragment key={r + "-" + j}>{one(sec, j)}</Fragment>);
-    const k = running && r === runs.length - 1 ? run.length - 2 : run.length;  // live: the newest two steps stay in view
+    const k = !plain(run[0]) ? 0 : running && r === runs.length - 1 ? run.length - 2 : run.length;  // live: the newest two steps stay in view
+    if (k < 1) return run.map((sec, j) => <Fragment key={r + "-" + j}>{one(sec, j)}</Fragment>);
     return <Fragment key={r}>
       <Steps secs={run.slice(0, k)}>{run.slice(0, k).map((sec, j) => <Fragment key={j}>{one(sec, j)}</Fragment>)}</Steps>
       {run.slice(k).map((sec, j) => <Fragment key={"t" + j}>{one(sec, k + j)}</Fragment>)}
