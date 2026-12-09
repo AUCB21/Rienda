@@ -241,7 +241,8 @@ async def next_budget(chat, project, think, ready):  # the budget event the next
     a = llm.known(c, ready)
     msgs, tools = first_msgs(project, history.turns(chat)), tool_list(c)
     exact = a["format"] == "llama" and ready
-    n = await asyncio.to_thread(llm.count, a, msgs, tools, think) if exact else llm.estimate(a, llm.size(msgs, tools))
+    probe = msgs if any(m["role"] == "user" for m in msgs) else msgs + [{"role": "user", "content": ""}]  # an empty chat has only the system prompt, and Qwen's template raises "No user query found"
+    n = await asyncio.to_thread(llm.count, a, probe, tools, think) if exact else llm.estimate(a, llm.size(msgs, tools))
     limit = a["context"] and a["context"] - c["answer_tokens"]
     return {"n": n, "limit": limit, "n_ctx": a["context"], "exact": exact, "parts": budget_parts(msgs, len(msgs) + 1, tools, n)}
 
