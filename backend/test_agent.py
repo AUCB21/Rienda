@@ -113,6 +113,20 @@ for f, text in zip(sh, ['llama-server -m "C:/m/Qwen-Q6.gguf" -c 1\n', "llama-ser
     f.write_text(text)
 assert services.script_for("D:\\x\\Qwen-Q6.gguf", map(str, sh)) == str(sh[0]) and services.script_for("C:/m/other.gguf", map(str, sh)) == str(sh[2])
 assert services.script_for("C:/m/none.gguf", map(str, sh)) is None
+assert config.MEMORY == config.ETC / "memory.md" and config.MEMORY_NOTES == config.ETC / "memory_notes.md"  # memory lives in etc/, not out/
+etc = Path(tempfile.mkdtemp()).resolve()  # startup move: out/memory*.md goes to etc/ once; never overwrites, no-op when absent
+config.MEMORY, config.MEMORY_NOTES = etc / "memory.md", etc / "memory_notes.md"
+config.move_memory(); assert not config.MEMORY.exists() and not config.MEMORY_NOTES.exists()
+(config.OUT / "memory.md").write_text("- old\n", "utf-8"); (config.OUT / "memory_notes.md").write_text("## n\nb\n", "utf-8")
+config.move_memory()
+assert config.memory_facts() == ["old"] and config.memory_notes() == [{"title": "n", "body": "b"}] and not (config.OUT / "memory.md").exists() and not (config.OUT / "memory_notes.md").exists()
+(config.OUT / "memory.md").write_text("- stray\n", "utf-8")
+try: config.move_memory(); raise SystemExit("both memory files present not caught")
+except AssertionError: pass
+assert config.memory_facts() == ["old"] and (config.OUT / "memory.md").read_text("utf-8") == "- stray\n"  # nothing lost
+(config.OUT / "memory.md").unlink(); config.MEMORY_NOTES.unlink(); config.MEMORY.unlink()
+config.save_memory(["x"]); assert config.MEMORY.read_text("utf-8") == "- x\n" and not (config.OUT / "memory.md").exists()  # saves land beside MEMORY
+config.MEMORY.unlink()
 config.MEMORY = config.OUT / "memory.md"  # global memory: appended facts end up in the system prompt
 config.MEMORY_NOTES = config.OUT / "memory_notes.md"
 today = datetime.date.today()

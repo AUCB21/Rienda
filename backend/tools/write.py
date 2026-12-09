@@ -34,6 +34,7 @@ def writable_file(p):  # the checks every write of a workspace file shares (the 
         C.SETTINGS,
         C.DB,
         C.MEMORY,
+        C.MEMORY_NOTES,
     ) and not any(p.is_relative_to(d) for d in (C.HOME / ".venv", C.HOME / "backend", C.CHECKPOINTS, C.LLAMA)), (
         f"{p.as_posix()} is the agent's own code/state and can only be changed by the user"
     )

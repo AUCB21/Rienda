@@ -1,6 +1,6 @@
 """Paths, knobs and settings shared by every module. Tests repoint these (config.OUT = ...): other modules read them as C.NAME."""
 
-import contextvars, json, os, re, sys
+import contextvars, json, os, re, shutil, sys
 from datetime import datetime
 from pathlib import Path
 
@@ -51,9 +51,9 @@ CONFIRM = {
     "browser_file_upload",
 }  # tools that can reach this PC: each call waits for Allow/Deny in the page
 MEMORY = (
-    OUT / "memory.md"
+    ETC / "memory.md"
 )  # global memory: one "- fact" per line, shared by all chats, editable by hand
-MEMORY_NOTES = OUT / "memory_notes.md"  # longer notes: ## title\nbody, searched via recall
+MEMORY_NOTES = ETC / "memory_notes.md"  # longer notes: ## title\nbody, searched via recall
 SYSTEM = """You are an agent on the user's Windows PC. Do the work with your tools, then answer in plain text.
 
 ## Workspace
@@ -233,6 +233,15 @@ def set_key(name, value):  # set, replace (same line) or, with "", remove one ke
 load_env()
 
 
+def move_memory():
+    """Startup, once: memory lived in out/ before v1.6.20. Never overwrites: both files present is a conflict for the user to resolve."""
+    for new in (MEMORY, MEMORY_NOTES):
+        old = OUT / new.name
+        assert not (old.exists() and new.exists()), f"{old} and {new} both exist: keep one, delete the other"
+        if old.exists():
+            shutil.move(old, new)
+
+
 def memory_facts():
     return (
         [
@@ -249,7 +258,7 @@ def save_memory(facts):
     assert all(isinstance(f, str) and f.strip() and "\n" not in f for f in facts), (
         "each fact must be one non-empty line"
     )
-    OUT.mkdir(exist_ok=True)
+    MEMORY.parent.mkdir(exist_ok=True)
     MEMORY.write_text("".join(f"- {f.strip()}\n" for f in facts), "utf-8")
 
 
@@ -267,7 +276,7 @@ def save_memory_note(title, body):
     title = title.strip()
     notes = [n for n in memory_notes() if n["title"] != title]
     notes.append({"title": title, "body": body.strip()})
-    OUT.mkdir(exist_ok=True)
+    MEMORY_NOTES.parent.mkdir(exist_ok=True)
     MEMORY_NOTES.write_text(
         "\n".join(f"## {n['title']}\n{n['body']}\n" for n in notes), "utf-8"
     )

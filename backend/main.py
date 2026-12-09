@@ -644,6 +644,8 @@ if __name__ == "__main__":
     C.ETC.mkdir(exist_ok=True)
     lifetime.bind()  # first: everything started from here on dies with this process
     C.OUT.mkdir(exist_ok=True)
+    if not os.environ.get("RIENDA_ETC"):  # a dev instance's etc/ is a copy: out/ belongs to the main app, never moved from here
+        C.move_memory()
     for note in C.migrate_settings():
         life(f"settings.json: {note}")
     shutil.rmtree(
