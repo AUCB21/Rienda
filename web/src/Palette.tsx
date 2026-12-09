@@ -1,5 +1,5 @@
 import { ComponentType, KeyboardEvent, useRef, useState } from "react";
-import { base, FileItem, Status, useLaunch } from "./api";
+import { base, FileItem, searxState, Status, useLaunch } from "./api";
 import Dialog, { Gear, Play, Plus, Search, Stop } from "./Dialog";
 import { chatHash, openPage, projectHash, settingsTo } from "./route";
 import { INDEX } from "./settings/Find";
@@ -18,14 +18,16 @@ const PREFIX: Record<string, string> = { ">": "Actions", "@": "Files", "#": "Set
 // Ctrl+K: actions (what the state allows), chats, Settings rows and the chat's files in one list. A leading > @ or # narrows it to one group.
 // Reuses Dialog, the .ri rows and the Settings INDEX; a chosen row runs once the dialog has closed (the page behind is inert while it is open)
 export default function Palette({ s, files, refresh, onChat, onFile, onClose }: { s: Status; files: FileItem[]; refresh: () => void; onChat: (id: string | null) => void; onFile: (name: string, url: string) => void; onClose: (run?: () => void) => void }) {
-  const launch = useLaunch(s, refresh), [q, setQ] = useState(""), [i, setI] = useState(0), chosen = useRef<() => void>(undefined);
+  const launch = useLaunch(s, refresh), sx = searxState(s, launch), [q, setQ] = useState(""), [i, setI] = useState(0), chosen = useRef<() => void>(undefined);
   const scope = PREFIX[q[0]], term = (scope ? q.slice(1) : q).trim().toLowerCase();
+  // a chosen action runs after this dialog is gone, so a failure goes to the footer: no row is left to show it
+  const fail = (what: string) => (m: string) => { if (m) dispatchEvent(new CustomEvent("msg", { detail: what + " failed: " + m })); };
   const local = s.mode === "local", model = s.models.includes(localStorage.lastModel) ? localStorage.lastModel : s.models[0];
   const actions: Row[] = [
     { group: "Actions", label: "New chat", icon: Plus, run: () => onChat(null) },
-    ...(local && s.health === "stopped" && model ? [{ group: "Actions", label: "Start " + base(model).replace(/^run_|\.sh$/g, ""), icon: Play, run: () => launch.start(model) }] : []),
-    ...(local && s.health !== "stopped" ? [{ group: "Actions", label: "Stop model", icon: Stop, run: () => launch.stop() }] : []),
-    { group: "Actions", label: s.searxng === "up" ? "Stop search engine" : "Start search engine", icon: s.searxng === "up" ? Stop : Play, run: () => launch.searx(s.searxng !== "up") },
+    ...(local && s.health === "stopped" && model ? [{ group: "Actions", label: "Start " + base(model).replace(/^run_|\.sh$/g, ""), icon: Play, run: () => launch.start(model).then(fail("start")) }] : []),
+    ...(local && s.health !== "stopped" ? [{ group: "Actions", label: "Stop model", icon: Stop, run: () => launch.stop().then(fail("stop")) }] : []),
+    { group: "Actions", label: sx.busy ? "Search engine is " + sx.word : sx.label, icon: sx.up ? Stop : Play, run: () => sx.busy || sx.toggle().then(fail(sx.up ? "stop" : "start")) },
     { group: "Actions", label: "Open Settings", icon: Gear, run: () => settingsTo("general") },
   ];
   const chats: Row[] = s.chats.filter(c => !c.archived).map(c => ({ group: "Chats", label: c.title.replace(/\s+/g, " "), meta: c.project && base(c.project), run: () => onChat(c.id) }));

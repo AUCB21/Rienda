@@ -1,6 +1,6 @@
 import { Button, DiffNums, IconButton, Tabs } from "./ui";
 import { memo, useEffect, useRef, useState } from "react";
-import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status, useLaunch } from "./api";
+import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status, searxState, useLaunch } from "./api";
 import { LaunchBtn } from "./settings/ui";
 import { esc } from "./md";
 import { DiffView } from "./Chat";
@@ -20,7 +20,7 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
   const pick = (t: typeof TABS[number]) => { setTab(t); localStorage.setItem("railTab", t); };
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
   const g = s.gpu, local = s.mode === "local";  // the GPU card and the model terminal are llama-server's: Local only
-  const launch = useLaunch(s, refresh), sx = { up: s.searxng === "up", busy: !!launch.pend?.startsWith("sx:") };
+  const sx = searxState(s, useLaunch(s, refresh));
   const [tree, setTree] = useState(() => localStorage.tree === "on");  // the pane's file tree
   useEffect(() => { localStorage.tree = tree ? "on" : "off"; }, [tree]);
   const [zoom, setZoom] = useState(false), [size, setSize] = useState(""), [shown, setShown] = useState<string>();  // shown: the file whose changes are open
@@ -76,10 +76,10 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
 
       <section className="panel">
         <div className="hbar"><Globe />Search engine
-          <span className="live push-end"><span className={sx.busy ? "is-loading" : sx.up ? "is-running" : ""}><span className="dot" /></span>{sx.busy ? (sx.up ? "stopping" : "starting") : sx.up ? "up" : "stopped"}</span>
-          <LaunchBtn label={sx.up ? "Stop search engine" : "Start search engine"} stop={sx.up} busy={sx.busy} onClick={() => launch.searx(!sx.up)} />
+          <span className="live push-end"><span className={sx.busy ? "is-loading" : sx.up ? "is-running" : ""}><span className="dot" /></span>{sx.word}</span>
+          <LaunchBtn label={sx.label} stop={sx.up} busy={sx.busy} onClick={sx.toggle} />
         </div>
-        <p className={"muted" + (launch.errKey.startsWith("sx:") && launch.err ? " tone-bad" : "")} role="status">{launch.errKey.startsWith("sx:") && launch.err ? launch.err : sx.up ? "SearXNG answers web_search on this PC." : "SearXNG is stopped: web_search finds nothing until it starts."}</p>
+        <p className={"muted" + (sx.err ? " tone-bad" : "")} role="status">{sx.err ? sx.err : sx.up ? "SearXNG answers web_search on this PC." : "SearXNG is stopped: web_search finds nothing until it starts."}</p>
       </section>
 
       <section className="panel">

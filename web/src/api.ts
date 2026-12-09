@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { createLaunch } from "./launch.ts";
 
 // a non-2xx answer rejects (a refused assert: {"error"}, 400), so an error body never reaches code that expects data
 const json = async (r: Response) => r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? `HTTP ${r.status}`));
@@ -72,20 +73,13 @@ export async function readText(url: string): Promise<string | null> {
   return b.length <= 2e6 && !b.subarray(0, 8192).includes(0) ? new TextDecoder().decode(b) : null;
 }
 
-// start/stop of the local model and SearXNG. A click shows at once (pend) and holds until the polled status catches up, or 200 s (a cold Docker start is slow).
-// err/errKey: the failure and the pend key it belongs to. refresh: re-reads /api/status
+const launches = createLaunch(post);
+// start/stop of the local model and SearXNG, one state for the whole app (launch.ts). refresh: re-reads /api/status.
+// err/errKey: the failure and the pend key it belongs to. start/stop/searx resolve to the failure message ("" on success)
 export function useLaunch(s: Status, refresh: () => void) {
-  const [pend, setPend] = useState<{ key: string; at: number } | null>(null), [err, setErr] = useState({ key: "", m: "" });
-  const settled = pend && ({ stop: s.health === "stopped", "sx:up": s.searxng === "up", "sx:down": s.searxng === "down" }[pend.key] ?? s.health !== "stopped");
-  if (pend && settled) setPend(null);
-  useEffect(() => { if (!pend) return; const t = setTimeout(() => setPend(null), Math.max(0, pend.at + 200_000 - Date.now())); return () => clearTimeout(t); }, [pend]);  // the 200 s give-up is a timer: an unchanged status poll no longer renders, so a render can't notice it
-  const act = async (key: string, url: string, body?: object) => {
-    setPend({ key, at: Date.now() }); setErr({ key: "", m: "" });
-    const r = await post(url, body).catch((e: Error) => ({ error: e.message }));
-    const m = r.error || (/ERROR/.test(r.output ?? "") ? r.output : "");  // taskkill's SUCCESS lines are noise; only a failure is worth showing
-    if (m) { setPend(null); setErr({ key, m }); }
-    refresh();
-  };
+  const { pend, err } = useSyncExternalStore(launches.subscribe, launches.get);
+  useEffect(() => launches.settle(s), [s.health, s.searxng, pend]);
+  const act = (key: string, url: string, body?: object) => launches.act(refresh, key, url, body);
   return {
     pend: pend?.key, err: err.m, errKey: err.key,
     start: (m: string) => act("start:" + m, "/api/start", { script: m }), stop: () => act("stop", "/api/stop"),
@@ -94,3 +88,8 @@ export function useLaunch(s: Status, refresh: () => void) {
   };
 }
 export type Launch = ReturnType<typeof useLaunch>;
+// the search-engine control, derived once for the card, the Settings row and the palette
+export const searxState = (s: Status, l: Launch) => {
+  const up = s.searxng === "up", busy = !!l.pend?.startsWith("sx:");
+  return { up, busy, word: busy ? (l.pend === "sx:up" ? "starting" : "stopping") : up ? "up" : "stopped", err: l.errKey.startsWith("sx:") ? l.err : "", label: (up ? "Stop" : "Start") + " search engine", toggle: () => l.searx(!up) };
+};
