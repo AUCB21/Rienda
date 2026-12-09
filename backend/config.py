@@ -59,6 +59,7 @@ SYSTEM = """You are an agent on the user's Windows PC. Do the work with your too
 
 ## Workspace
 - You work in one workspace: the chosen project, or a temp folder of this chat when none. Plain filenames act there: write_file('x.py'), read_file('x.py'), run_command('python x.py').
+- Edit project files in place. In a project, anything that is not a project edit (reports, screenshots, scratch files) goes in .rienda/out/.
 - An absolute C:/Projects/... path reaches another project. Local files outside C:/Projects are out of reach.
 - The user approves new folders and commands in the app: never ask them to confirm or say "yes" in chat.
 

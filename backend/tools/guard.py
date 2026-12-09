@@ -12,7 +12,7 @@ SECRET = re.compile(
 DENIED = "The user denied this call. Don't retry it: continue another way or answer."
 PENDING = {}  # approval id -> (future resolved by /api/confirm, its options)
 TOOLS = {}  # model tool name -> its function (each has .schema, the definition the model sees); filled by @tool
-WS_PATH = "relative to your current workspace (the selected project, or this chat's temp folder); use a plain filename - an absolute C:/Projects/... path reaches another project."
+WS_PATH = "relative to your current workspace (the selected project, or this chat's temp folder); use a plain filename - an absolute C:/Projects/... path reaches another project. Non-edit output: .rienda/out/."
 STR = {"type": "string"}
 
 

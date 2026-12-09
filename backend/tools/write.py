@@ -46,9 +46,11 @@ async def guard_local(
     path, emit, label, extra=""
 ):  # shared gate for write/delete: resolves path, checks safety, asks for project access if needed
     p = local_path(path)
-    free = p.is_relative_to(C.TMP)  # local_path let it through: it is this run's own chat folder
     writable_file(p)
     project = project_of(p)
+    free = p.is_relative_to(C.TMP) or (p.is_relative_to(o := Path(project) / ".rienda/out") and p != o and Path(project).is_dir())  # this run's chat folder, or a project's .rienda/out: not an edit, ignored, outside undo
+    if free and not p.is_relative_to(C.TMP):
+        C.rienda_dir(project)  # its .gitignore first
     assert not p.is_dir() and not (free and p.as_posix() == project), f"not a file: {path!r}"  # a folder (the chat folder's root included) is refused before any ask
     if not free and project not in load_perms():
         choice = await guard.approve(
@@ -101,7 +103,7 @@ def add_comment(path, line, expect, comment, before=None):  # the UI's "+" on a 
 
 
 @guard.tool(
-    "Delete a single file in your workspace (not a directory). Deleting in a project asks first and is undoable via the checkpoint.",
+    "Delete a single file in your workspace (not a directory). Deleting in a project asks first and is undoable via the checkpoint; .rienda/out is not.",
     {"path": {"type": "string", "description": guard.WS_PATH}},
     ["path"],
     writes=True,
@@ -119,7 +121,7 @@ async def delete_file(path, emit):  # same guards as write_any; a project delete
 
 
 @guard.tool(
-    "Write a UTF-8 text file in your workspace (the selected project, or this chat's temp folder).",
+    "Write a UTF-8 text file in your workspace (the selected project, or this chat's temp folder). Output that is not a project edit goes in .rienda/out/.",
     {
         "path": {"type": "string", "description": guard.WS_PATH},
         "append": {"type": "boolean", "description": "true adds content to the end of an existing file, to write a big file in parts"},  # before content: a cut-off call keeps it

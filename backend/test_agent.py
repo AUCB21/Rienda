@@ -603,6 +603,23 @@ assert tools.checkpoint.has_repo(mv.as_posix()) and tools.checkpoint.git(mv.as_p
 for bad in [".rienda/checkpoints/x", ".rienda/.gitignore", ".rienda/other"]:
     try: asyncio.run(tools.write.write_any(f"{up.as_posix()}/{bad}", "x", lines.append)); raise SystemExit(f"write to {bad} not refused")
     except AssertionError: pass
+# P5: a write under <project>/.rienda/out is free (no ask, no checkpoint, .gitignore made); any other write in the project still asks; its files stay listed and linked
+p5 = config.OUT / "p5"; p5.mkdir(); (p5 / "src").mkdir(); texts.clear(); config.RUN.set({"web": False, "checkpointed": set()})
+r5 = asyncio.run(tools.write.write_any(f"{p5.as_posix()}/.rienda/out/sub/r.md", "hi", lines.append))
+assert r5.startswith("wrote") and not texts and not tools.checkpoint.has_repo(p5.as_posix()) and (p5 / ".rienda/.gitignore").read_text() == "*\n" and (p5 / ".rienda/out/sub/r.md").read_text() == "hi"
+assert asyncio.run(tools.write.write_any(f"{p5.as_posix()}/src/x.py", "x", lines.append)) == tools.guard.DENIED and not (p5 / "src/x.py").exists()  # the same project, outside .rienda/out: asks
+assert [f["name"] for f in main.api_files(p5.as_posix())] == [".rienda/out/sub/r.md"] and main.api_files(p5.as_posix())[0]["url"].endswith("/p5/.rienda/out/sub/r.md")
+assert [x["name"] for x in main.api_tree(project=p5.as_posix())] == [".rienda/out", "src"] and [x["name"] for x in main.api_tree(project=p5.as_posix(), dir=".rienda/out")] == [".rienda/out/sub"] and [x["name"] for x in main.api_tree(project=p5.as_posix(), dir=".rienda/out/sub")] == [".rienda/out/sub/r.md"]
+assert main.servable((p5 / ".rienda/out/sub/r.md").resolve())  # the chat link (/local/...) and api_open serve it
+tools.checkpoint.checkpoint(p5.as_posix())  # a checkpoint exists now: the panel's +N -M must not git add the ignored file
+assert [f["name"] for f in main.api_files(p5.as_posix())] == [".rienda/out/sub/r.md"]
+assert main.api_diff(project=p5.as_posix(), chat="p5", path=(p5 / ".rienda/out/sub/r.md").as_posix()) == {}  # the pane's Diff: outputs have none, not an error
+q5 = Path(tempfile.mkdtemp(dir=config.OUT)); texts.clear()  # the bare .rienda/out path is not a free file: it asks
+assert asyncio.run(tools.write.write_any(f"{q5.as_posix()}/.rienda/out", "x", lines.append)) == tools.guard.DENIED and not (q5 / ".rienda/out").exists()
+for bad in [{"dir": ".rienda"}, {"dir": ".rienda/checkpoints"}, {"dir": ".rienda/out/../checkpoints"}]:
+    try: main.api_tree(project=p5.as_posix(), **bad); raise SystemExit(f"tree listed {bad}")
+    except AssertionError: pass
+assert ".rienda/out" in config.SYSTEM and ".rienda/out" in tools.guard.WS_PATH
 (config.OUT / "tr/f.txt").write_text("x\ny\n"); (config.OUT / "tr/h.txt").write_text("keep")  # files panel: +N -M and the patch against the newest checkpoint, bare repo
 tools.checkpoint.checkpoint(tr)
 (config.OUT / "tr/f.txt").write_text("x\nz\nw\n"); (config.OUT / "tr/n.txt").write_text("diff --git a/q b/q\n")  # a header-like line inside a file must not split the patch
@@ -1174,12 +1191,12 @@ notes.write_text("check: echo run >> n.txt; echo f.py:1 err; exit 1\n")
 config.save_perms(perms0 | {ck: {"allow": [], "trust": True}})
 wr = lambda i, p: NS(index=i, id=f"c{i}", function=NS(name="write_file", arguments=json.dumps({"path": p, "content": "x"})))
 loop.TOOLS["write_file"] = fake_wf
-ctl["answer_now"], streams[:], plan[:], ev[:] = False, [], [Stream([chunk([wr(0, "f.py"), wr(1, "g.py"), wr(2, str(config.OUT / "other.py"))])]), Stream([chunk(text="final")])], []
+ctl["answer_now"], streams[:], plan[:], ev[:] = False, [], [Stream([chunk([wr(0, "f.py"), wr(1, "g.py"), wr(2, ".rienda/out/s.py"), wr(3, str(config.OUT / "other.py"))])]), Stream([chunk(text="final")])], []
 trace, hist = asyncio.run(loop.run("q", project=ck, emit=ev.append, control=ctl, log=lambda s: None))[1::2]
 loop.TOOLS["write_file"] = real_wf
 CK = "wrote\nCHECK echo run >> n.txt; echo f.py:1 err; exit 1: exit code 1\nf.py:1 err"
-assert [m["content"] for m in hist if m["role"] == "tool"] == ["wrote", CK, "wrote"] and (config.OUT / "ck/n.txt").read_text() == "run\n"
-assert [e["text"] for e in ev if e["type"] == "result" and e["step"] == 2] == ["wrote", CK] and [i["out"] for i in trace if i["type"] == "tool"] == ["wrote", CK, "wrote"]
+assert [m["content"] for m in hist if m["role"] == "tool"] == ["wrote", CK, "wrote", "wrote"] and (config.OUT / "ck/n.txt").read_text() == "run\n"
+assert [e["text"] for e in ev if e["type"] == "result" and e["step"] == 2] == ["wrote", CK] and [i["out"] for i in trace if i["type"] == "tool"] == ["wrote", CK, "wrote", "wrote"]  # a .rienda/out write after g.py does not take the check note
 # a failing check makes its step's writes no progress (+1 per step, not -1 per edit): 6 steps of one good edit and a failing check force the answer, a passing check does not
 for check_cmd, forced in [("exit 1", True), ("exit 0", False)]:
     notes.write_text(f"check: {check_cmd}\n")

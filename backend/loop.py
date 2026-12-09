@@ -368,7 +368,7 @@ async def run(
                 result(item, out)  # the page puts it under the call with that step
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": out})
             ref.learned(msgs[-1 - len(parts):])  # this step's assistant message and its results
-            hit = [w for w in wrote if project and w[0].is_relative_to(WORKDIR.get())]
+            hit = [w for w in wrote if project and w[0].is_relative_to(WORKDIR.get()) and not w[0].is_relative_to(WORKDIR.get() / ".rienda")]  # .rienda/out is scratch, not the project
             if checked := hit and await shell.check(WORKDIR.get(), [w[0] for w in hit], note):
                 _, item, k = hit[-1]  # once per step, not per edit: the result rides on its last write
                 msgs[k]["content"] += "\n" + checked

@@ -171,6 +171,8 @@ def api_files(project: str = ""):  # the chat's workspace: its project folder, o
     root = workspace(project, history.CHAT)
     # ponytail: first 5000 files in walk order, newest 300 of those; an index if a project outgrows it
     fs = [p for _, p in itertools.islice(walk(root.as_posix(), "*", ignored(root.as_posix())), 5000) if not guard.SECRET.fullmatch(p.name)]  # gitignored files are not the project's
+    if (o := root / ".rienda/out").is_dir():  # what the agent produced: PRUNE and .gitignore hide .rienda (its checkpoints stay hidden), but not its out/
+        fs += [p for _, p in itertools.islice(walk(o.as_posix(), "*"), 1000) if not guard.SECRET.fullmatch(p.name)]
     fs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     items = [
         {
@@ -181,7 +183,7 @@ def api_files(project: str = ""):  # the chat's workspace: its project folder, o
         for p in fs[:300]
     ]
     if project:  # the panel's top 10: +N -M and the patch against the newest checkpoint, as Undo would revert
-        ch = changes(root.as_posix(), [f["name"] for f in items[:10]])
+        ch = changes(root.as_posix(), [f["name"] for f in items[:10] if not f["name"].startswith(".rienda/")])  # git add refuses ignored files
         for f in items[:10]:
             if f["name"] in ch:
                 f["adds"], f["dels"], f["diff"] = ch[f["name"]]
@@ -193,9 +195,11 @@ def api_tree(project: str = "", dir: str = ""):  # one folder of the workspace (
     root = workspace(project, history.CHAT)
     d = (root / dir).resolve()
     assert d.is_dir() and d.is_relative_to(root), f"not a folder of the workspace: {dir!r}"
-    ign, pre = ignored(root.as_posix()), "" if d == root else d.relative_to(root).as_posix() + "/"
-    assert not any(x in PRUNE for x in pre.split("/")) and not any(pre.startswith(i) for i in ign if i.endswith("/")), f"hidden folder: {dir!r}"  # asking for node_modules directly must not list what the tree hides
-    out = []
+    pre, ro = "" if d == root else d.relative_to(root).as_posix() + "/", ".rienda/out/"
+    inout = pre.startswith(ro)  # .rienda/out is the one part of .rienda that is listed
+    ign = frozenset() if inout else ignored(root.as_posix())
+    assert not any(x in PRUNE for x in pre.removeprefix(ro).split("/")) and not any(pre.startswith(i) for i in ign if i.endswith("/")), f"hidden folder: {dir!r}"  # asking for node_modules directly must not list what the tree hides
+    out = [{"name": ".rienda/out", "dir": True}] * (d == root and (root / ".rienda/out").is_dir())
     with os.scandir(d) as it:
         for e in it:
             rel, isdir = pre + e.name, e.is_dir()
@@ -213,6 +217,8 @@ def api_diff(project: str, chat: str, path: str):  # one file against the chat's
     p = Path(path).resolve()
     assert p.is_file() and p.is_relative_to(root) and not guard.SECRET.fullmatch(p.name), f"not a file of the project: {path!r}"
     rel, ign = p.relative_to(root).as_posix(), ignored(root.as_posix())
+    if rel.startswith(".rienda/out/"):  # outputs, outside checkpoints: no diff
+        return {}
     assert not any(rel == i or (i.endswith("/") and rel.startswith(i)) for i in ign), f"git ignores {rel}"  # the same files /api/files leaves out; git add refuses them
     base = chat_base(root.as_posix(), chat)
     ch = changes(root.as_posix(), [rel], base) if base else {}
