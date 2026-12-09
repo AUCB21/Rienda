@@ -7,7 +7,7 @@ def _tripwire(real):  # a stub that stops applying after a refactor must fail lo
 socket.socket.connect, socket.socket.connect_ex = _tripwire(socket.socket.connect), _tripwire(socket.socket.connect_ex)
 from pathlib import Path
 from urllib.error import URLError
-import config, dispatch, history, llm, loop, main, services, tools
+import config, dispatch, history, llm, loop, main, referee, services, tools
 import tools.checkpoint, tools.guard, tools.read, tools.search, tools.shell, tools.web, tools.write
 
 config.OUT = Path(tempfile.mkdtemp()).resolve()
@@ -1155,8 +1155,8 @@ fargs = lambda u: json.dumps({"url": u, "query": "q"})
 fcall = lambda i, name, u: {"id": i, "type": "function", "function": {"name": name, "arguments": fargs(u)}}
 fres = lambda i, content: {"role": "tool", "tool_call_id": i, "content": content}
 prior = [{"role": "assistant", "content": None, "tool_calls": [fcall("a", "fetch_page", "https://ok.test/a/#x"), fcall("b", "fetch_page", "https://bad.test/b"), fcall("c", "browser_navigate", "https://nav.test/c"), fcall("d", "browser_navigate", "https://err.test/d"), fcall("e", "web_search", "https://search.test/e")]}, fres("a", "text"), fres("b", "ERROR: cannot fetch"), fres("c", "### Page\n### Page text\nx"), fres("d", "### Error\nnet::ERR"), fres("e", "hits")]
-assert loop.read_urls(prior) == {"https://ok.test/a", "https://nav.test/c"}  # failed calls and search results are not reads; fragment and trailing slash don't matter
-assert {loop.norm(u) for u in loop.URL.findall("[a](https://x.test/a) (see https://x.test/b#s). `https://x.test/c/`, **https://x.test/d** http://localhost:5173/ http://127.0.0.1:8000")} == {f"https://x.test/{c}" for c in "abcd"}
+assert referee.read_urls(prior) == {"https://ok.test/a", "https://nav.test/c"}  # failed calls and search results are not reads; fragment and trailing slash don't matter
+assert {referee.norm(u) for u in referee.URL.findall("[a](https://x.test/a) (see https://x.test/b#s). `https://x.test/c/`, **https://x.test/d** http://localhost:5173/ http://127.0.0.1:8000")} == {f"https://x.test/{c}" for c in "abcd"}
 def fake_fp3(url, query): return "text"
 fake_fp3.__dict__.update(real_fp.__dict__)  # schema and kinds
 loop.TOOLS["fetch_page"] = fake_fp3
@@ -1175,6 +1175,51 @@ assert len(streams) == 2 and lasts[1]["role"] == "tool" and not warns() and hist
 answer, *_ = ledger(Stream([chunk(text="from https://ok.test/a and http://localhost:5173/")]), past=[{"question": "p", "answer": "a", "msgs": prior}])  # read in an earlier turn of the chat
 assert len(streams) == 1 and not warns()
 loop.TOOLS["fetch_page"] = real_fp
+# the referee alone: no loop, no streams; built from limits, fed calls and outcomes
+from dispatch import Outcome as O
+def ref(**kw): return referee.Referee(config.defaults() | {"search_budget": 0, "search_unread": 3, "fail_limit": 6, "verified_ending": False} | kw, 8, [])
+R = ref()
+assert [R.refuse("read_file", "{}", None, False) for _ in range(2)] == [None, None]  # polling tools are never refused; others are, from the 3rd
+r3 = R.refuse("read_file", "{}", None, False)
+assert r3 == O("ERROR: you already made this exact call 3 times with no file changed in between. Do something different (for a failed edit: read the file fresh and copy an exact UNIQUE snippet), or write your final answer now.", False)
+assert [R.refuse("command_output", "{}", None, False) for _ in range(5)] == [None] * 5 and R.signals()["repeat"] == {"name": "read_file", "n": 3}
+assert R.refuse("x", "{", "ERROR: bad", False) == O("ERROR: bad", False) and R.refuse("x", "{", "ERROR: bad", True) == O("skipped: answer requested")  # answer-now beats bad JSON
+R = ref()
+for i in range(5): R.refuse("edit_file", f"{i}", None, False); R.scored("edit_file", O("ERROR", False))
+assert R.fails == 5 and not R.forced and R.force(False) is None
+R.scored("edit_file", O("ERROR", False))
+assert R.forced and R.force(False)[0] == "too many tool calls failed" and R.late  # 6 failures force the answer
+R = ref(); R.scored("x", O("ERROR", False)); R.scored("x", O("ok")); R.scored("x", O("ok"))
+assert R.fails == 0  # a good call lowers the score, never below 0
+R = ref()
+for i in range(3): assert R.refuse("web_search", str(i), None, False) is None; R.scored("web_search", O("hits"))
+assert R.refuse("web_search", "3", None, False).text.startswith("ERROR: you searched 3 times")
+R.scored("fetch_page", O("page", read=True))
+assert R.refuse("web_search", "4", None, False) is None and R.searched == 3  # a read resets the count; searched keeps the total
+R = ref(search_budget=2)
+for i in range(2): R.refuse("web_search", str(i), None, False); R.scored("web_search", O("hits")); R.scored("fetch_page", O("p", read=True))
+assert R.refuse("web_search", "9", None, False).text == "ERROR: search budget used up (2): answer from what you have read"
+R = ref(); R.refuse("read_file", "{}", None, False); R.refuse("read_file", "{}", None, False)
+R.scored("write_file", O("ok", wrote=True))
+assert R.seen == {} and R.fails == 0  # a write clears seen and is not scored until the check
+R.checked("npm test: exit 1", 1)
+assert R.fails == 1  # a failing check after writes: +1 once
+R.checked("npm test: exit 0", 1); R.checked(None, 1)
+assert R.fails == 0
+R = ref(); R.refuse("browser_snapshot", "{}", None, False); R.refuse("read_file", "{}", None, False)
+R.scored("browser_click", O("### Error", False))
+assert len(R.seen) == 2  # a failed action keeps looks
+R.scored("browser_click", O("ok"))
+assert list(R.seen) == [("read_file", "{}")]  # a good one prunes them
+R = referee.Referee(config.defaults() | {"verified_ending": False}, 2, [])
+assert R.force(False) is None; R.number(); R.number()
+assert R.force(False)[0] == "cap of 2 tool calls reached" and R.late and R.force(True)[0] == "answer requested" and not R.late
+R = ref(); R.read = set()
+assert R.answer("see https://a.test/x.", {"m": 1}) == ("https://a.test/x", True) and R.rejected == {"m": 1}  # the first one is sent back
+assert R.answer("see https://a.test/x.", {"m": 2}) == ("https://a.test/x", False) and R.rejected == {"m": 1}  # the second one only warns
+assert R.answer("no links", {}) == ("", False)
+R = ref(); R.force(True)
+assert R.answer("see https://a.test/x", {}) == ("https://a.test/x", False) and R.rejected is None  # a capped run has no tools to read with
 # 1.3 limits: each is off at its off value and respected at N (search_budget and search_unread are tested with the searches above)
 Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="ran")]))
 clickn = lambda n: Stream([chunk([NS(index=i, id=f"c{i}", function=NS(name="browser_click", arguments=json.dumps({"ref": f"e{i}"}))) for i in range(n)])])

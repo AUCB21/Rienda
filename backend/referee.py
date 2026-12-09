@@ -1,0 +1,90 @@
+"""What stops or refuses a run: the counters and the rules over them. run() asks and informs; the referee never emits or appends."""
+
+import json, re
+from dispatch import Outcome
+from tools import TOOLS
+
+BROWSER_ACTIONS = {"browser_click", "browser_type", "browser_navigate"}  # change the page: after one that worked, looking again is no repeat
+BROWSER_LOOKS = {"browser_snapshot", "browser_console_messages", "browser_evaluate"}
+URL = re.compile(r"https?://(?!localhost|127\.0\.0\.1)[^\s<>\"'`\]*]+")  # a link in an answer; not the local dev server, which is no source
+
+
+def norm(u):  # a URL as the source ledger compares it: no #fragment, no trailing punctuation or slash
+    return u.split("#")[0].rstrip(".,;:)/")
+
+
+def read_urls(msgs):  # URLs of fetch_page and browser_navigate calls that succeeded: what was really read in this chat (search results don't count)
+    ok = {m["tool_call_id"] for m in msgs if m["role"] == "tool" and not m["content"].startswith(("ERROR", "skipped")) and "### Error" not in m["content"]}
+    return {norm(json.loads(c["function"]["arguments"])["url"]) for m in msgs for c in m.get("tool_calls", []) if c["function"]["name"] in ("fetch_page", "browser_navigate") and c["id"] in ok}
+
+
+class Referee:
+    def __init__(self, lim, max_calls, msgs):  # max_calls None = no cap; msgs: what the run starts from, for the source ledger
+        self.lim, self.max_calls = lim, max_calls
+        self.calls = self.fails = self.searches = self.searched = 0  # searches: web_search calls since the last read; searched: web_searches that ran this run
+        self.seen = {}  # (name, raw arguments) -> times made, however calls interleave
+        self.forced = self.capped = self.asked = False
+        self.why = None  # what forced the answer, saved in stats
+        self.read = read_urls(msgs)  # a set: compaction drops old messages
+        self.rejected = None  # the answer sent back once for citing URLs not in the ledger
+
+    def number(self):  # the next call's step number
+        self.calls += 1
+        return self.calls
+
+    def force(self, asked):  # before a model call: None, or (why, the user message) when this one must answer without tools
+        self.asked = asked
+        self.capped = (self.max_calls is not None and self.max_calls <= self.calls) or self.forced or asked
+        if not self.capped:
+            return None
+        self.why = "answer requested" if asked else "too many tool calls failed" if self.forced else f"cap of {self.max_calls} tool calls reached"
+        lead = "You were asked to answer now" if asked else "Too many tool calls failed in a row" if self.forced else "Tool call limit reached"
+        return self.why, lead + ": you cannot call tools anymore. Write your final answer now in plain text." + (" End it with two short lists: 'Verified:' (only what a tool result in this run showed working) and 'Not verified:' (everything else you did or claim)." if self.lim["verified_ending"] else "")
+
+    def refuse(self, name, raw, bad, answer_now):  # before a call runs: the refusal Outcome, or None to dispatch. bad: the ERROR text of unusable arguments, or None
+        key = name, raw  # the original string, so repeated broken calls still count as repeats
+        n = self.seen[key] = self.seen.get(key, 0) + 1
+        if answer_now:  # pressed during this step's calls: the rest don't run, but each still needs its tool message
+            return Outcome("skipped: answer requested")
+        if bad:
+            return Outcome(bad, False)
+        if name == "web_search" and (sb := self.lim["search_budget"]) and self.searched >= sb:  # engines rate-limit a run that keeps searching
+            return Outcome(f"ERROR: search budget used up ({sb}): answer from what you have read", False)
+        if name == "web_search" and (su := self.lim["search_unread"]) and self.searches >= su:
+            return Outcome(f"ERROR: you searched {su} times without reading a page. Open 2-3 of the results you already have with fetch_page before searching again.", False)
+        if n >= 3 and not getattr(TOOLS.get(name), "poll", False):  # polling a server is fine
+            return Outcome(f"ERROR: you already made this exact call {n} times with no file changed in between. Do something different (for a failed edit: read the file fresh and copy an exact UNIQUE snippet), or write your final answer now.", False)
+
+    def scored(self, name, o):  # after a call's Outcome. A write is scored later, by checked()
+        self.searches = 0 if o.read else self.searches + (name == "web_search")
+        self.searched += name == "web_search" and o.ok
+        if o.wrote:
+            self.seen.clear()  # files changed: re-reading, re-running or re-opening the same thing is a fresh check, not a loop
+        else:
+            self.fails = self.fails + 1 if not o.ok else max(self.fails - 1, 0)
+            self.forced |= 0 < self.lim["fail_limit"] <= self.fails
+        if name in BROWSER_ACTIONS and o.ok:
+            self.seen = {k: v for k, v in self.seen.items() if k[0] not in BROWSER_LOOKS}
+
+    def checked(self, result, writes):  # after a step's check: its output (falsy if none ran) and the step's write count
+        # writes are scored only now: a step whose check fails made no progress however many edits it had (+1 once), and undoing their -1s afterwards would break on the floor at 0
+        self.fails = self.fails + 1 if result and not result.endswith(": exit 0") else max(self.fails - writes, 0)
+        self.forced |= 0 < self.lim["fail_limit"] <= self.fails
+
+    def learned(self, msgs):  # after a step: its assistant message and results extend the source ledger
+        self.read |= read_urls(msgs)
+
+    def answer(self, content, msg):  # a final answer: (the unread URLs as text, whether to send it back once). msg: the assistant message, kept out of history if sent back
+        unread = ", ".join(sorted({norm(u) for u in URL.findall(content)} - self.read))  # a small model invents plausible URLs
+        retry = bool(unread) and not (self.rejected or self.capped)  # a capped one has no tools to read with
+        if retry:
+            self.rejected = msg
+        return unread, retry
+
+    @property
+    def late(self):  # the cap or the failure score ended the run, not the user
+        return self.capped and not self.asked
+
+    def signals(self):  # what ends a run early, for the Run tab; repeat names the tool only (its arguments may be file text), the guard refuses the 3rd
+        rep = max(((k[0], v) for k, v in self.seen.items() if not getattr(TOOLS.get(k[0]), "poll", False)), key=lambda x: x[1], default=None)
+        return {"type": "signals", "fails": self.fails, "fail_limit": self.lim["fail_limit"], "calls": self.calls, "max_calls": self.max_calls, "repeat": rep and {"name": rep[0], "n": rep[1]}}

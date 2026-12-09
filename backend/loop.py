@@ -8,13 +8,9 @@ import history
 import llm
 from llm import post, tokens
 from config import RUN, WORKDIR, cfg, local_path
-from dispatch import Outcome
+from referee import Referee
 from tools import TOOLS, shell
 from config import is_web, tainted
-
-BROWSER_ACTIONS = {"browser_click", "browser_type", "browser_navigate"}  # change the page: after one that worked, looking again is no repeat
-BROWSER_LOOKS = {"browser_snapshot", "browser_console_messages", "browser_evaluate"}
-
 
 TRACE_CHARS = 4000  # of each tool result, shown under its call in the page and kept in the chat's trace
 PAST_ARG_CHARS = 500  # a finished turn keeps string arguments cut to this (tool results: cfg()["past_result_chars"])
@@ -51,11 +47,6 @@ def system_prompt(
             )
         )
     return s
-
-
-def signals(fails, fail_limit, calls, max_calls, seen):  # what ends a run early, for the Run tab; repeat names the tool only (its arguments may be file text), the guard refuses the 3rd
-    rep = max(((k[0], v) for k, v in seen.items() if not getattr(TOOLS.get(k[0]), "poll", False)), key=lambda x: x[1], default=None)
-    return {"type": "signals", "fails": fails, "fail_limit": fail_limit, "calls": calls, "max_calls": max_calls, "repeat": rep and {"name": rep[0], "n": rep[1]}}
 
 
 def budget_parts(msgs, start, tools, n):  # n split by each part's share of characters; start: where this turn's messages begin (after its task)
@@ -176,18 +167,6 @@ async def next_budget(chat, project, think, ready):  # the budget event the next
     return {"n": n, "limit": limit, "n_ctx": a["context"], "exact": exact, "parts": budget_parts(msgs, len(msgs) + 1, tools, n)}
 
 
-URL = re.compile(r"https?://(?!localhost|127\.0\.0\.1)[^\s<>\"'`\]*]+")  # a link in an answer; not the local dev server, which is no source
-
-
-def norm(u):  # a URL as the source ledger compares it: no #fragment, no trailing punctuation or slash
-    return u.split("#")[0].rstrip(".,;:)/")
-
-
-def read_urls(msgs):  # URLs of fetch_page and browser_navigate calls that succeeded: what was really read in this chat (search results don't count)
-    ok = {m["tool_call_id"] for m in msgs if m["role"] == "tool" and not m["content"].startswith(("ERROR", "skipped")) and "### Error" not in m["content"]}
-    return {norm(json.loads(c["function"]["arguments"])["url"]) for m in msgs for c in m.get("tool_calls", []) if c["function"]["name"] in ("fetch_page", "browser_navigate") and c["id"] in ok}
-
-
 def compaction_span(msgs, lo, keep_tail):  # (lo, hi) of msgs to summarize, before the kept tail; None if nothing
     hi = len(msgs) - keep_tail
     while hi > lo and msgs[hi]["role"] == "tool":  # don't cut inside an assistant(tool_calls) + results group
@@ -256,13 +235,11 @@ async def run(
     n_ctx, model = a["context"], a["model"]
     answer_tokens = lim["answer_tokens"]  # the cap on one reply and the room kept free in n_ctx for it
     assert n_ctx > answer_tokens, f"n_ctx {n_ctx} leaves no room for a prompt (need > {answer_tokens})"
-    max_calls = n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None  # None = no cap on tool calls
     used = dict.fromkeys(("prompt_tokens", "completion_tokens", "cached_tokens"), 0)  # outside Local: what the provider's usage reported, summed over the run
     budget = None  # the newest context-budget event, saved in stats
-    why = None  # what forced the answer (cap, failures, Answer now), saved in stats: the turn's outcome is "forced" when set
     stats = lambda: {
         "model": model,
-        "forced": why,
+        "forced": ref.why,  # what forced the answer (cap, failures, Answer now): the turn's outcome is "forced" when set
         "prompt_tps": round(1000 * tm["prompt_n"] / (tm["prompt_ms"] or 1), 1) if local else None,  # None: a provider doesn't report it, not 0
         "gen_tps": round(1000 * tm["predicted_n"] / (tm["predicted_ms"] or 1), 1),
         "seconds": round(time.monotonic() - t0),
@@ -281,10 +258,11 @@ async def run(
             await asyncio.to_thread(slot, "restore", model, chat, log)
         msgs = first_msgs(project, past)
         msgs.append({"role": "user", "content": task})
+        ref = Referee(lim, n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None, msgs)  # None = no cap on tool calls
         title = next((c["title"] for c in history.chats() if c["id"] == chat), task)  # grants record which chat made them
         RUN.set({"web": tainted(past), "checkpointed": set(), "chat": chat, "title": title[:80]})
         WORKDIR.set(Path(project).resolve() if project else C.OUT)
-        emit({"type": "meta", "model": model, "n_ctx": n_ctx, "steps": max_calls})  # metrics bar: model, context size, tool-call cap
+        emit({"type": "meta", "model": model, "n_ctx": n_ctx, "steps": ref.max_calls})  # metrics bar: model, context size, tool-call cap
 
         def note(
             e,
@@ -298,41 +276,18 @@ async def run(
             emit({"type": "result", "step": item["step"], "text": item["out"]})
 
         dispatcher = dispatch.Dispatcher(note, browser)
-        start, calls, seen, fails, forced, searches, searched = (
-            len(msgs),
-            0,
-            {},
-            0,
-            False,
-            0,
-            0,
-        )  # start: where this turn's own messages begin; seen: call -> times made; fails: recent failure score; searches: web_search calls since the last good read_page or fetch_page; searched: web_searches that ran this run
-        read, rejected = read_urls(msgs), None  # read: the source ledger, URLs read in this chat (a set: compaction drops old messages); rejected: the answer sent back once for citing URLs not in it
+        start = len(msgs)  # where this turn's own messages begin
         while True:
             while control["inject"]:  # messages the user sent mid-run via /api/steer
                 m = control["inject"].pop(0)
                 msgs.append({"role": "user", "content": m})
                 note({"type": "inject", "text": m})
-            asked = control["answer_now"]
-            capped = (
-                (max_calls is not None and max_calls <= calls) or forced or asked
-            )  # cap reached, too many failures or answer-now: one last turn without tools, so the run ends with an answer
-            if capped:
-                why = "answer requested" if asked else "too many tool calls failed" if forced else f"cap of {max_calls} tool calls reached"
+            if forcing := ref.force(control["answer_now"]):  # cap reached, too many failures or answer-now: one last turn without tools, so the run ends with an answer
+                why, ask = forcing
                 log(f"> {why}, asking for a final answer")
-                emit(
-                    e := {
-                        "type": "tool",
-                        "text": f"{why}, asking for a final answer",
-                    }
-                )
+                emit(e := {"type": "tool", "text": f"{why}, asking for a final answer"})
                 trace.append(e)
-                msgs.append(
-                    {
-                        "role": "user",
-                        "content": ("You were asked to answer now" if asked else "Too many tool calls failed in a row" if forced else "Tool call limit reached") + ": you cannot call tools anymore. Write your final answer now in plain text." + (" End it with two short lists: 'Verified:' (only what a tool result in this run showed working) and 'Not verified:' (everything else you did or claim)." if lim["verified_ending"] else ""),
-                    }
-                )
+                msgs.append({"role": "user", "content": ask})
             step_tools = tool_list(lim)
             limit = n_ctx - answer_tokens
             n = await asyncio.to_thread(llm.count, a, msgs, step_tools, think)
@@ -345,13 +300,8 @@ async def run(
             assert n <= limit, f"prompt is {n} tokens, over the {limit}-token limit (n_ctx {n_ctx}) even after eliding old tool results and compacting"
             emit(budget := {"type": "budget", "n": n, "limit": limit, "n_ctx": n_ctx, "exact": a["format"] == "llama", "parts": budget_parts(msgs, start, step_tools, n)})  # n/limit: how close to auto-compact; the last one is saved with the turn's stats
             emit({"type": "step"})
-            deltas = llm.stream(cl, a, msgs, step_tools, think, answer_tokens, capped)  # sampling per mode, overrides the launch script's --temp (lower than Qwen3's recommended for coding: deterministic code, reliable tool-call JSON)
-            def number():
-                nonlocal calls
-                calls += 1
-                return calls
-
-            st = await llm.step(deltas, a, n, tm, used, emit, number, lambda: control["answer_now"] and not capped)
+            deltas = llm.stream(cl, a, msgs, step_tools, think, answer_tokens, ref.capped)  # sampling per mode, overrides the launch script's --temp (lower than Qwen3's recommended for coding: deterministic code, reliable tool-call JSON)
+            st = await llm.step(deltas, a, n, tm, used, emit, ref.number, lambda: control["answer_now"] and not ref.capped)
             if st.cut:  # the next step answers
                 for item in st.shown.values():  # calls already listed on the page never ran
                     result(item, "skipped: answer requested")
@@ -362,25 +312,24 @@ async def run(
             msgs.append(st.msg)
             if not parts:
                 trace += [i for i in items if i["type"] != "content"]  # the answer itself is returned, not traced
-                unread = ", ".join(sorted({norm(u) for u in URL.findall(content)} - read))  # a small model invents plausible URLs
-                if unread and not (rejected or capped):  # one corrective turn (a capped one has no tools to read with)
-                    rejected = msgs[-1]
+                unread, retry = ref.answer(content, msgs[-1])
+                if retry:  # one corrective turn
                     note({"type": "tool", "text": f"the answer cites URLs not read in this chat, asking again: {unread}"})
                     msgs.append({"role": "user", "content": f"These URLs were not read in this chat: {unread}. Remove them or fetch them."})
                     continue
                 if unread:
                     note({"type": "warn", "text": f"unverified source: {unread}"})
-                if capped and not asked:  # the cap or the failure score ended the run, not the user
-                    note({"type": "warn", "text": f"answered after {why}: claims may be unverified"})
+                if ref.late:
+                    note({"type": "warn", "text": f"answered after {ref.why}: claims may be unverified"})
                 if chat and local:
                     await asyncio.to_thread(slot, "save", model, chat, log)
                 return (
                     content,
                     trace,
                     stats(),
-                    compact([m for m in msgs[start:-1] if m["role"] != "user" and m is not rejected]),
+                    compact([m for m in msgs[start:-1] if m["role"] != "user" and m is not ref.rejected]),
                 )
-            assert not capped, "model called a tool after the cap"
+            assert not ref.capped, "model called a tool after the cap"
             st.show(list(parts))
             trace += items  # content next to tool calls is narration
             wrote = []  # this step's file changes: (path, its trace item, index of its tool message)
@@ -389,7 +338,7 @@ async def run(
                 name = c["function"]["name"]
                 RUN.get()["web"] |= is_web(name)
                 item["text"] = f"{name} {c['function']['arguments'][:200]}"  # show() may have listed it with partial arguments
-                log(f"> [{item['step']}/{max_calls or '-'}] {item['text']}")
+                log(f"> [{item['step']}/{ref.max_calls or '-'}] {item['text']}")
                 trace.append(item)
                 raw = c["function"]["arguments"]
                 salvaged = False  # a cut-off write_file whose whole lines are saved
@@ -404,46 +353,21 @@ async def run(
                     )
                     if finish == "length" and name == "write_file" and (saved := salvage(raw)):
                         args, bad, salvaged = saved, None, True
-                key = name, raw  # the original string, so repeated broken calls still count as repeats
-                seen[key] = seen.get(key, 0) + 1  # loop guard: total count, however calls interleave
-                if control["answer_now"]:  # pressed during this step's calls: the rest don't run, but each still needs its tool message
-                    o = Outcome("skipped: answer requested")
-                elif bad:
-                    o = Outcome(bad, False)
-                elif name == "web_search" and (sb := lim["search_budget"]) and searched >= sb:  # engines rate-limit a run that keeps searching
-                    o = Outcome(f"ERROR: search budget used up ({sb}): answer from what you have read", False)
-                elif name == "web_search" and (su := lim["search_unread"]) and searches >= su:
-                    o = Outcome(f"ERROR: you searched {su} times without reading a page. Open 2-3 of the results you already have with fetch_page before searching again.", False)
-                elif (
-                    seen[key] >= 3 and not getattr(TOOLS.get(name), "poll", False)
-                ):  # not executed, but it still needs its tool message (polling a server is fine)
-                    o = Outcome(f"ERROR: you already made this exact call {seen[key]} times with no file changed in between. Do something different (for a failed edit: read the file fresh and copy an exact UNIQUE snippet), or write your final answer now.", False)
-                else:
-                    o = await dispatcher.call(name, args, item["step"])
+                o = ref.refuse(name, raw, bad, control["answer_now"]) or await dispatcher.call(name, args, item["step"])  # a refusal still needs its tool message
                 out = o.text
                 if salvaged and o.wrote:
                     tail = "\n".join(args["content"].splitlines()[-15:])
                     out = f'CUT OFF at the {answer_tokens}-token output limit, but saved: {out}. Its last lines are:\n{tail}\nDo not re-read the file: its last lines are above. Continue exactly after the last line: write_file(path="{args["path"]}", append=true, content=<the rest>), at most about 400 lines per call.'
-                searches = 0 if o.read else searches + (name == "web_search")
-                searched += name == "web_search" and o.ok
+                ref.scored(name, o)
                 if o.wrote:
-                    seen.clear()  # files changed: re-reading, re-running or re-opening the same thing is a fresh check, not a loop
                     wrote.append((local_path(args["path"]), item, len(msgs)))  # the tool message below lands at len(msgs); scored after the step's check
-                else:
-                    fails = fails + 1 if not o.ok else max(fails - 1, 0)
-                    forced |= 0 < lim["fail_limit"] <= fails
-                if name in BROWSER_ACTIONS and o.ok:
-                    seen = {k: v for k, v in seen.items() if k[0] not in BROWSER_LOOKS}
                 result(item, out)  # the page puts it under the call with that step
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": out})
-            read |= read_urls(msgs[-1 - len(parts):])  # this step's assistant message and its results
+            ref.learned(msgs[-1 - len(parts):])  # this step's assistant message and its results
             hit = [w for w in wrote if project and w[0].is_relative_to(WORKDIR.get())]
             if checked := hit and await shell.check(WORKDIR.get(), [w[0] for w in hit], note):
                 _, item, k = hit[-1]  # once per step, not per edit: the result rides on its last write
                 msgs[k]["content"] += "\n" + checked
                 result(item, msgs[k]["content"])
-            # writes are scored only now: a step whose check fails made no progress however many edits it had (+1 once), and undoing their -1s afterwards would break on the floor at 0
-            fails = fails + 1 if checked and not checked.endswith(": exit 0") else max(fails - len(wrote), 0)
-            forced |= 0 < lim["fail_limit"] <= fails
-            emit(signals(fails, lim["fail_limit"], calls, max_calls, seen))
-
+            ref.checked(checked, len(wrote))
+            emit(ref.signals())
