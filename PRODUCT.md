@@ -460,7 +460,7 @@ shows as the card's error, and the sampler keeps going.
 
 ## Launch
 
-`./run.sh` (Git Bash): installs deps, builds the UI, starts the agent, opens an Edge app window (`msedge --app`, profile in `.edge-profile`) so it feels like a desktop app.
+`./run.sh` (Git Bash): installs deps, builds the UI, starts the agent, opens a maximized Edge app window (`msedge --app --start-maximized`, profile in `.edge-profile`) so it feels like a desktop app.
 Desktop shortcut: `conhost --headless` runs `run.sh`, so no console window. Closing the app window
 calls `/api/quit` → `signal.raise_signal(SIGINT)` → uvicorn graceful shutdown, then the process ends and everything it started goes with it (see "Process lifetime").
 Graceful shutdown is capped at 5 s (`timeout_graceful_shutdown`): an open run stream used to keep the process alive

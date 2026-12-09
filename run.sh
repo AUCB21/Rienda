@@ -21,7 +21,7 @@ cd ..
 
 # the app window: its own Edge profile, so msedge keeps running until the window closes (and gets its own taskbar icon)
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-app() { "$EDGE" --app="$URL" --user-data-dir="$(cygpath -w "$PWD/.edge-profile")" --no-first-run || true; }
+app() { "$EDGE" --app="$URL" --start-maximized --user-data-dir="$(cygpath -w "$PWD/.edge-profile")" --no-first-run || true; }
 
 if curl -sf -o /dev/null "$URL"; then app; exit; fi # agent already running: just open another window
 mkdir -p etc
