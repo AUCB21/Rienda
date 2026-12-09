@@ -37,9 +37,7 @@ export const INDEX: [page: string, title: string, desc: string, only?: Mode][] =
   ["limits", "Page text size (chars)", "Page text the browser gives the model per visit."],
   ["limits", "All browser tools", "Give the model every browser tool, not only the few it needs."],
   ["limits", "Verified ending", "A forced final answer ends with Verified and Not verified lists."],
-  ["limits", "What fits", "Measured model and context sizes against VRAM."],
-  ["limits", "The rule", "Weights + KV cache + compute buffer must fit in free VRAM."],
-  ["limits", "Suggested values", "The suggested value of each limit."],
+  ["limits", "Suggested values", "The suggested value of each limit. Opens its dialog."],  // no row title: Settings clicks the button (data-suggested)
   ["permissions", "Approval required for", "Tools that always ask before running."],
   ["advanced", "Command timeout (s)", "Seconds a command may run before it is stopped."],
   ["advanced", "Tool cache (days)", "How long a chat reuses identical searches and pages before refetching."],
