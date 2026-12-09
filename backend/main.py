@@ -20,11 +20,11 @@ from history import add_to_history, compact_chat, delete_chat, select_chat, turn
 from loop import run
 from services import health, script_for, searxng_health, searxng_stop, searxng_up, start_model, stop_model
 from tools import guard, shell
-from tools.checkpoint import changes, chat_base, ignored, listing, undo
+from tools.checkpoint import changes, chat_base, checkpoint, ignored, listing, undo
 from tools.search import PRUNE, walk
 from tools.web import searx
 from tools.shell import stop_command
-from tools.write import remember
+from tools.write import add_comment, remember
 
 WEB = (
     C.HOME / "web" / "dist"
@@ -326,6 +326,19 @@ def api_undo(project: str = Body(embed=True), ref: str = Body(embed=True), chat:
     assert chat is None or chat not in RUNS, "chat is running; stop it first"
     assert chat is not None or not RUNS, "a run is active; stop it first"
     return {"ok": True, "text": undo(project, ref)}
+
+
+@app.post("/api/comment")
+def api_comment(project: str = Body(embed=True), path: str = Body(embed=True), line: int = Body(embed=True), expect: str = Body(embed=True), comment: str = Body(embed=True), chat: str = Body(embed=True)):  # the file pane's "+" on a line: a comment appended to that line. A project needs write access already (granted by a run's approval; this never grants it) and is snapshotted first, so Undo restores the file; out/ is free
+    assert chat not in RUNS, "chat is running; stop it first"
+    p = Path(path).resolve()
+    root = Path(project).resolve() if project else C.OUT
+    assert p.is_relative_to(root) and root.is_relative_to(C.LOCAL), f"not a file of the workspace: {path!r}"
+    if project:
+        assert project in load_perms(), f"{project} is not writable yet: let a chat write there first"
+        C.RUN.set({"web": False, "checkpointed": set(), "chat": chat, "title": "Comment on " + p.name})
+        checkpoint(project)
+    return {"ok": True, "text": add_comment(p.as_posix(), line, expect, comment)}
 
 
 @app.post("/api/start")

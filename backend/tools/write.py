@@ -22,15 +22,11 @@ def remember(fact):
     return "remembered"
 
 
-async def guard_local(
-    path, emit, label, extra=""
-):  # shared gate for write/delete: resolves path, checks safety, asks for project access if needed
-    p = local_path(path)
-    free = not Path(path).is_absolute() and p.is_relative_to(C.OUT)
+def writable_file(p):  # the checks every write of a workspace file shares (the agent's, and the UI's inline comment)
     # Windows drops trailing dots/spaces and reads "x::$DATA" as x: such names would slip past the checks below
     assert all(
         ":" not in s and s == s.rstrip(". ") for s in p.relative_to(C.LOCAL).parts
-    ), f"not a plain file name: {path!r}"
+    ), f"not a plain file name: {p.as_posix()}"
     # the agent may edit the project (its UI in web/, etc.) but never its own code, control files, state or runtime
     assert p not in (
         C.HOME / "run.sh",
@@ -41,6 +37,14 @@ async def guard_local(
     ) and not any(p.is_relative_to(d) for d in (C.HOME / ".venv", C.HOME / "backend", C.CHECKPOINTS, C.LLAMA)), (
         f"{p.as_posix()} is the agent's own code/state and can only be changed by the user"
     )
+
+
+async def guard_local(
+    path, emit, label, extra=""
+):  # shared gate for write/delete: resolves path, checks safety, asks for project access if needed
+    p = local_path(path)
+    free = not Path(path).is_absolute() and p.is_relative_to(C.OUT)
+    writable_file(p)
     project = project_of(p)
     if free:
         assert p != C.OUT, f"not a file: {path!r}"
@@ -61,6 +65,36 @@ async def guard_local(
     if not free:
         await checkpoint_once(project, emit)  # before the write/delete, so the user can undo it
     return p, free
+
+
+# a line comment's syntax by file type: (before, after). A type that is not here has no comment to write (json, a binary, plain text)
+COMMENTS = {
+    **dict.fromkeys("js jsx mjs cjs ts tsx java c h cpp hpp cs go rs swift kt scala php scss dart".split(), ("// ", "")),
+    **dict.fromkeys("py sh bash zsh yaml yml toml rb ps1 r pl conf cfg ini gitignore dockerfile".split(), ("# ", "")),
+    **dict.fromkeys("sql lua hs".split(), ("-- ", "")),
+    **dict.fromkeys("css".split(), ("/* ", " */")),
+    **dict.fromkeys("html htm md xml svg vue".split(), ("<!-- ", " -->")),
+    "tex": ("% ", ""),
+    "bat": ("REM ", ""),
+}
+
+
+def add_comment(path, line, expect, comment):  # the UI's "+" on a line: append `comment` to that line of the file in the file's own comment syntax. Deterministic, no model. Refuses a line whose text is no longer `expect` (the view was stale). -> the text written
+    p = local_path(path)
+    writable_file(p)
+    assert p.is_file() and not guard.SECRET.fullmatch(p.name), f"not a file the UI may edit: {path!r}"
+    syn = COMMENTS.get(p.suffix.lower().lstrip(".") or p.name.lower().lstrip("."))
+    assert syn, f"no comment syntax known for {p.name}"
+    comment = comment.strip()
+    assert comment and not any(c in comment for c in "\r\n") and not (syn[1] and syn[1].strip() in comment), "a comment is one non-empty line" + (f" without {syn[1].strip()}" if syn[1] else "")
+    lines = p.read_bytes().decode("utf-8").split("\n")  # strict: a binary file fails here; "\r" stays on its line, so CRLF files keep their endings
+    assert 1 <= line <= len(lines), f"line {line} is not in {p.name} ({len(lines)} lines)"
+    cur, cr = lines[line - 1].removesuffix("\r"), "\r" * lines[line - 1].endswith("\r")
+    assert cur == expect, f"line {line} of {p.name} changed since it was shown: reload the file"
+    text = syn[0] + comment + syn[1]
+    lines[line - 1] = (cur + "  " + text if cur.strip() else cur + text) + cr
+    p.write_bytes("\n".join(lines).encode("utf-8"))
+    return text
 
 
 @guard.tool(

@@ -534,6 +534,21 @@ assert [x["name"] for x in main.api_tree(project=tr, dir="sub")] == ["sub/in.txt
 for bad in [dict(project=tr, dir=".."), dict(project=tr, dir="node_modules"), dict(project=tr, dir="f.txt"), dict(project="C:/Windows")]:
     try: main.api_tree(**bad); raise SystemExit(f"bad tree request not caught: {bad}")
     except AssertionError: pass
+# /api/comment: the pane's "+" on a line appends a comment in the file's syntax; stale line, secret, no syntax, closing token, a project not writable, a running chat are refused; a project is snapshotted first (under the chat), out/ is free
+cf = config.OUT / "tr/c.py"; cf.write_bytes(b"x = 1\r\ny = 2\n\n")
+def cm(path, line, expect, comment, project=tr, chat="cc"): return main.api_comment(project=project, path=path.as_posix(), line=line, expect=expect, comment=comment, chat=chat)
+assert tools.checkpoint.chat_base(tr, "cc") is None and cm(cf, 2, "y = 2", " why ")["text"] == "# why" and cf.read_bytes() == b"x = 1\r\ny = 2  # why\n\n" and tools.checkpoint.chat_base(tr, "cc")
+assert cm(cf, 1, "x = 1", "a")["text"] == "# a" and cm(cf, 3, "", "note")["text"] == "# note" and cf.read_bytes() == b"x = 1  # a\r\ny = 2  # why\n# note\n", cf.read_bytes()  # a CRLF line keeps its ending, a blank line gets the comment alone
+(config.OUT / "tr/s.css").write_text("a{}\n"); (config.OUT / "tr/d.json").write_text("{}\n")
+free = config.OUT / "free.py"; free.write_text("z = 1\n")
+assert cm(config.OUT / "tr/s.css", 1, "a{}", "box")["text"] == "/* box */" and (config.OUT / "tr/s.css").read_text() == "a{}  /* box */\n" and cm(free, 1, "z = 1", "ok", project="")["text"] == "# ok" and free.read_text() == "z = 1  # ok\n"
+main.RUNS["cx"] = {"done": False}
+for bad in [lambda: cm(cf, 1, "x = 1  # a", "stale?", chat="cx"), lambda: cm(cf, 1, "x = 9", "stale"), lambda: cm(cf, 9, "", "far"), lambda: cm(cf, 1, "x = 1  # a", " "), lambda: cm(cf, 1, "x = 1  # a", "two\nlines"),
+            lambda: cm(config.OUT / "tr/s.css", 1, "a{}  /* box */", "bad */ close"), lambda: cm(config.OUT / "tr/d.json", 1, "{}", "no syntax"), lambda: cm(config.OUT / "tr/.env", 1, "k=1", "secret"),
+            lambda: cm(config.OUT / "gp/f.txt", 1, "r", "not writable", project=gp), lambda: cm(Path("C:/Windows/win.ini"), 1, "", "outside"), lambda: cm(cf, 1, "x = 1  # a", "wrong project", project=pa)]:
+    try: bad(); raise SystemExit("bad comment not caught")
+    except AssertionError: pass
+main.RUNS.pop("cx")
 (config.OUT / "ck").mkdir()  # check: AGENT.md's `check:` line runs for the files a step changed, with run_command's approvals; the file's own lines come first, 3000 chars at most
 ck, notes, ckf = (config.OUT / "ck").as_posix(), config.OUT / "ck/AGENT.md", config.OUT / "ck/f.py"
 chk = lambda text, choice="deny": asyncio.run((notes.write_text(text, newline=""), setattr(tools.guard, "approve", answer(choice)), tools.shell.check(ck, [ckf], None))[2])
