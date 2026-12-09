@@ -195,7 +195,7 @@ def api_tree(project: str = "", dir: str = ""):  # one folder of the workspace (
             rel, isdir = pre + e.name, e.is_dir()
             if (isdir and (e.name in PRUNE or rel + "/" in ign)) or (not isdir and (rel in ign or guard.SECRET.fullmatch(e.name))):
                 continue
-            out.append({"name": rel, "dir": isdir} | ({} if isdir else {"url": file_url(Path(e.path).resolve())}))
+            out.append({"name": rel, "dir": isdir} | ({} if isdir else {"url": file_url(Path(e.path))}))
     out.sort(key=lambda x: (not x["dir"], x["name"].lower()))
     return out[:500]  # ponytail: first 500 entries of a folder; paging if one ever has more
 

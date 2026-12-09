@@ -16,7 +16,7 @@ export default memo(function FileTree({ project, rev, current, onFile }: { proje
     const o = new Set(open);
     if (o.delete(dir)) return setOpen(o);
     setOpen(o.add(dir));
-    if (!lists[dir]) load(dir);
+    load(dir);  // every time: a folder collapsed while the agent wrote in it holds an old list (the cached rows show until the reply lands)
   };
   const rows = (dir: string, lvl: number) => {  // a function, not a component: a new component type every render would remount the rows and drop the focus
     const l = lists[dir];
