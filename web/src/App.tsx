@@ -1,5 +1,7 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import { dur, get, readText, Budget, Kind, Signals, FileItem, post, Ev, Item, Live, ModelList, Pair, Queued, Status } from "./api";
+import { flushSync } from "react-dom";
+import { get, readText, FileItem, post, Item, ModelList, Pair, Status } from "./api";
+import { createRunSession } from "./runSession";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
@@ -42,11 +44,7 @@ export default function App() {
   const [chat, setChat] = useState("");
   const [pairs, setPairs] = useState<Pair[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});  // unsent text per chat, the open chat's included
-  const [queue, setQ] = useState<Queued[]>([]);
-  const [live, setLive] = useState<Live | null>(null);  // the answer being streamed, kept when another chat is opened
-  const [running, setRunning] = useState(false);
   const [think, setThink] = useState(false);
-  const [msg, setMsg] = useState(""), [failKind, setFailKind] = useState<Kind>("");  // failKind: the cause line of the "run failed" note
   const [palette, setPalette] = useState(false);  // Ctrl+K
   const [busy, setBusy] = useState<string | null>(null);  // /compact in progress: its status line
   const hash = useHash(), route = settingsRoute(hash), proj = projectRoute(hash), away = onPage(hash);  // #settings/<page> or #project/<name>: the page replaces the chat column
@@ -71,34 +69,40 @@ export default function App() {
   const projectOf = (id: string) => s?.chats.find(c => c.id === id)?.project ?? localStorage.getItem("project:" + id);
   const [files, setFiles] = useState<FileItem[]>([]), [wrote, setWrote] = useState(0);  // the chat's workspace: its project folder, or out/; wrote: bumped by each write a run reports, so the list refetches mid-run
   const project = projectOf(chat);
+  const L = useRef({ chat, think, projectOf });  // latest values for the run session, which outlives the render that started a run
+  L.current = { chat, think, projectOf };
+  const [session] = useState(() => createRunSession({
+    fetch: (...a) => fetch(...a), post, notify, now: Date.now,
+    frame: f => { const h = requestAnimationFrame(f); return () => cancelAnimationFrame(h); },
+    every: (f, ms) => { const h = setInterval(f, ms); return () => clearInterval(h); },
+    chat: () => L.current.chat, think: () => L.current.think, projectOf: id => L.current.projectOf(id),
+    onDone: (c, p) => { if (c === L.current.chat) flushSync(() => setPairs(ps => [...ps, p])); },  // flushSync: the pair commits before the session's live: null (sync priority)
+    onWrote: () => setWrote(w => w + 1), refresh: () => refresh(),
+  }));
+  const { live, running, queue, slot } = useSyncExternalStore(session.subscribe, session.get);
+  const setQueue = session.setQueue;
   useEffect(() => {
     let live = true;  // a slower reply for the chat switched away from must not overwrite this one's list
     get("/api/files?project=" + encodeURIComponent(project ?? "")).then(f => live && setFiles(f), () => live && setFiles([]));
     return () => { live = false; };
   }, [chat, project, running, wrote, away]);  // away: a page (Restore on the project page) can have changed the files
-  const L = useRef({ chat, think, queue, running, projectOf });
-  L.current = { chat, think, queue, running, projectOf };
-  const setQueue = (q: Queued[]) => { L.current.queue = q; setQ(q); };
 
-  const streaming = useRef(new Set<string>());  // chats whose event stream this page is consuming
   const order = useRef<string[]>([]), raw = useRef("");  // raw: the last status as text; an unchanged poll sets no state, so nothing re-renders
   const refresh = useStable(() => get("/api/status").then((r: Status) => {
     const ids = r.chats.map(c => c.id), was = order.current;
     order.current = ids;
     const j = JSON.stringify(r);
     if (j !== raw.current) { raw.current = j; const n = share(s, r); ids.length === was.length && ids.some((id, i) => id !== was[i]) ? vt(() => setS(n), "vt-order") : setS(n); }  // a reordered chat list glides (view transition, one name per row)
-    const free = r.active?.filter(a => !streaming.current.has(a.chat));
-    const a = free?.find(a => a.chat === L.current.chat) ?? free?.[0];  // the chat on screen first: a run started in another window shows live here
-    if (a && !L.current.running) ask(a.task, a.chat, true);  // a run survived a reload: re-attach (one at a time; the next poll takes the rest)
+    session.attach(r.active);  // a run survived a reload (or started in another window): re-attach
     return r;
   }));
   // project: the pending one for a new chat (none by default); the server may hand back the id of a running unsaved chat, which keeps its own
   async function openChat(id: string | null, project: string | null = null) {
     disarm();
     const r = await post("/api/chat", { id });
-    if (id === null && !streaming.current.has(r.chat)) project ? localStorage.setItem("project:" + r.chat, project) : localStorage.removeItem("project:" + r.chat);
+    if (id === null && !session.streaming(r.chat)) project ? localStorage.setItem("project:" + r.chat, project) : localStorage.removeItem("project:" + r.chat);
     setChat(r.chat); setPairs(r.pairs);  // a chat switch is instant: no transition
-    if (!L.current.running) setLive(null);
+    session.drop();
     refresh();
     return r.chat as string;
   }
@@ -107,7 +111,7 @@ export default function App() {
     refresh().then(r => { const id = r.chats.some(c => c.id === want) ? want! : r.chats.some(c => c.id === r.chat) ? r.chat : null; return openChat(id, localStorage.getItem("project:" + (id ?? r.chat))); });
     let flying = false;  // skip a tick while the previous poll is still in flight
     const down = "can't reach the agent server: check that it is running";  // a failed poll says so (cleared by the next good one) instead of leaving stale state looking live
-    const t = setInterval(() => { if (!flying) { flying = true; refresh().then(() => setMsg(m => m === down ? "" : m), () => setMsg(down)).finally(() => flying = false); } }, 2000);
+    const t = setInterval(() => { if (!flying) { flying = true; refresh().then(() => session.unnote(down), () => session.note(down)).finally(() => flying = false); } }, 2000);
     return () => clearInterval(t);
   }, []);
 
@@ -129,8 +133,8 @@ export default function App() {
     for (const k of Object.keys(localStorage).filter(k => k.startsWith("project:"))) {
       const id = k.slice("project:".length), c = s.chats.find(c => c.id === id);
       if (c?.project) localStorage.removeItem(k);
-      else if (c && !streaming.current.has(id)) post("/api/chat/meta", { id, project: localStorage.getItem(k) }).then(() => { localStorage.removeItem(k); return refresh(); });
-      else if (id !== L.current.chat && !streaming.current.has(id)) localStorage.removeItem(k);  // a running unsaved chat keeps its project
+      else if (c && !session.streaming(id)) post("/api/chat/meta", { id, project: localStorage.getItem(k) }).then(() => { localStorage.removeItem(k); return refresh(); });
+      else if (id !== L.current.chat && !session.streaming(id)) localStorage.removeItem(k);  // a running unsaved chat keeps its project
     }
   }, [s]);
 
@@ -157,7 +161,7 @@ export default function App() {
     return () => document.removeEventListener("visibilitychange", f);
   }, []);
   useEffect(() => {  // md.tsx's openLink reports a refused open here
-    const f = (e: Event) => setMsg((e as CustomEvent<string>).detail);
+    const f = (e: Event) => session.note((e as CustomEvent<string>).detail);
     addEventListener("msg", f);
     return () => removeEventListener("msg", f);
   }, []);
@@ -245,7 +249,7 @@ export default function App() {
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };
   const del = async (id: string) => {
-    setQueue(queue.filter(q => q.chat !== id));  // first: the run's "stopped" arrives before this returns, and ask() then starts the next queued question
+    setQueue(session.get().queue.filter(q => q.chat !== id));  // first: the run's "stopped" arrives before this returns, and ask() then starts the next queued question
     await post("/api/chat/delete", { id });
     setDrafts(({ [id]: _, ...d }) => d);
     localStorage.removeItem("project:" + id);
@@ -254,17 +258,13 @@ export default function App() {
   const clear = async () => {  // the backend deletes the chat's turns (refused while it runs); a fresh chat takes its place, in the same project
     const p = projectOf(chat);
     const err = await post("/api/clear", { chat }).then(() => "", (e: Error) => e.message);
-    if (err) return setMsg("clear failed: " + err);
-    setQueue(queue.filter(q => q.chat !== chat));  // setQueue takes an array, not an updater; same as del
+    if (err) return session.note("clear failed: " + err);
+    setQueue(session.get().queue.filter(q => q.chat !== chat));  // setQueue takes an array, not an updater; read now: a question queued during the await stays
     setDrafts(({ [chat]: _, ...d }) => d);
     localStorage.removeItem("project:" + chat);
     openChat(null, p);
   };
-  const choose = useStable((it: Item, v: string) => {  // a choice on a tool call that waits for approval
-    post("/api/confirm", { id: it.id, choice: v });
-    it.chosen = it.options![v];
-    setLive(l => l && { ...l });
-  });
+  const choose = useStable((it: Item, v: string) => session.choose(it, v));
   // text only for small non-binary files (content-type is unreliable: .ts maps to video/mp2t); images and html render from the url
   // the one way to a file view (Files tab, Run tab, chat links, Ctrl+K): a wide window opens (or shows) a tab in the right column, which un-collapses without touching the remembered rail choice; a narrow one has no room for it and keeps the dialog
   const openFile = useStable(async (name: string, url: string) => {
@@ -281,103 +281,29 @@ export default function App() {
     if (!rest.length) setRailOff(localStorage.getItem("rail") === "off");  // the last file closed: the rail is as the user left it
   });
 
-  async function ask(task: string, forChat: string, resume = false) {  // forChat: the chat the question belongs to, maybe not the one on screen (queued). resume: attach to its running run
-    streaming.current.add(forChat);
-    setRunning(true); L.current.running = true;
-    let got = false, fin = false;  // fin: the run sent its end (done, stopped or error)
-    const items: Item[] = [];
-    const push = (it: Item) => (items.push(it), it);
-    let th: Item | undefined, text: Item | undefined, st = "", bud: Budget | undefined, sig: Signals | undefined;  // current step's thinking block and text: the text is the answer unless a tool call follows it
-    let raf = 0;  // one setLive per frame: a burst of events is one update; the end of a run flushes at once
-    const flush = () => { cancelAnimationFrame(raf); raf = 0; setLive({ chat: forChat, task, items: [...items], budget: bud, signals: sig }); };
-    const upd = () => { raf ||= requestAnimationFrame(flush); };
-    flush();
-    const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
-    const timer = setInterval(() => setMsg(`working… ${dur(secs())}${st}`), 1000);
-    const call = (e: Extract<Ev, { step: number }>) => {  // the tool item a result or draft belongs to: its call is listed first
-      const it = items.find(i => i.type === "tool" && i.step === e.step);
-      if (!it) throw new Error(`${e.type} for missing step ${e.step}`);
-      return it;
-    };
-    const handle = (e: Ev) => {
-      got = true; fin ||= ["done", "stopped", "error"].includes(e.type);
-      if (!["reasoning", "progress", "stats", "meta"].includes(e.type) && th) { th.open = false; th = undefined; }  // background metric events must not split one thinking stream into many blocks
-      switch (e.type) {
-        case "step": text = undefined; break;
-        case "meta": case "progress": break;  // the run header and token progress feed nothing in the UI: the thread shows the work itself
-        case "reasoning": th ??= push({ type: "reasoning", text: "", open: true }); th.text += e.text; break;
-        case "content": text ??= push({ type: "content", text: "" }); text.text += e.text; break;
-        case "tool": if (text) text.type = "nar"; text = undefined; push(e); break;
-        case "confirm": push({ type: "confirm", id: e.id, text: e.text, options: e.options }); notify("● ", "Approval waiting: " + e.text.split("\n")[0]); break;
-        case "approval": { const c = items.find(i => i.type === "confirm" && i.id === e.id); if (c) c.chosen = e.label; break; }  // also replayed after a reload: the card shows answered
-        case "result": call(e).out = e.text; break;  // under its call
-        case "nar": case "diff": case "inject": case "warn": push(e); if (e.type === "diff") setWrote(w => w + 1); break;  // checkpoint line, what a write changed, a message sent mid-run, a warning about the answer
-        case "draft": call(e).draft = e.text; break;
-        case "budget": bud = e; break;
-        case "signals": sig = e; break;
-        case "stats": st = ` · ${e.model}${e.prompt_tps != null ? ` · prompt ${e.prompt_tps} t/s` : ""} · gen ${e.gen_tps} t/s`; break;  // no prompt speed outside Local
-        case "error": push({ type: "error", text: e.error, kind: e.kind }); setFailKind(e.kind ?? ""); setMsg(`run failed: ${e.error.split("\n")[0]}. Retry from the thread`); notify("✗ ", "Run failed: " + e.error); break;
-        case "stopped": push({ type: "stopped", text: "" }); setMsg("stopped"); notify("", "Run stopped"); break;
-        case "done":  // the saved answer replaces the live one
-          if (e.chat === L.current.chat) setPairs(p => [...p, { id: e.turn, question: task, answer: e.answer, rating: 0, trace: e.trace, stats: e.stats, created: new Date().toISOString() }]);  // created: the server's is set at save, a moment earlier
-          cancelAnimationFrame(raf); raf = 0; setLive(null); notify("✓ ", "Run finished");
-          return setMsg(`done in ${dur(secs())}${st}`);
-        default: { const x: never = e; throw new Error(`unknown event ${(x as any).type}`); }
-      }
-      e.type === "error" || e.type === "stopped" ? flush() : upd();
-    };
-    try {
-      const go = (url: string) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ task, think: L.current.think, chat: forChat, project: L.current.projectOf(forChat) || null }) });
-      let res = await go(resume ? "/api/attach" : "/api/run");
-      if (res.status === 409) res = await go("/api/attach");  // this chat already has a live run
-      if (!res.ok) return handle({ type: "error", error: (await res.json()).error });  // e.g. 400 from a failed route assert
-      const reader = res.body!.getReader(), dec = new TextDecoder();
-      let buf = "";
-      for (let r; !(r = await reader.read()).done;) {
-        buf += dec.decode(r.value, { stream: true });
-        const events = buf.split("\n\n");
-        buf = events.pop()!;  // incomplete tail: wait for the next chunk
-        events.forEach(l => handle(JSON.parse(l.slice(6))));  // "data: " prefix
-      }
-      if (got && !fin) setMsg("connection lost: the server closed the stream before the run finished. Check that it is running, then Retry");  // e.g. the backend restarted mid-run
-      if (!got && !resume) handle({ type: "error", error: "the run ended without a response (see etc/agent.log)" });
-    } catch (err) {
-      setMsg("connection lost: " + err + ". Check that the server is running, then Retry");
-    } finally {
-      clearInterval(timer);
-      streaming.current.delete(forChat);
-      if (raf) flush();  // a lost connection: show what arrived
-      if (resume && !got) setLive(null);  // nothing to attach to: the run already finished and saved
-      setRunning(false); L.current.running = false;
-      const [q, ...rest] = L.current.queue;
-      if (q) { setQueue(rest); ask(q.text, q.chat); } else refresh();
-    }
-  }
-
   const here = running && live?.chat === chat;  // the chat on screen is the one running: Stop, steer, Esc; other chats keep Run (queued)
   const submit = (text?: string) => {  // Run / Stop button; a text (the Verified card's Continue) is sent in place of the draft, which stays
-    if (here) { setQueue([]); return post("/api/cancel", { chat }); }  // this chat's run; its handler then gets the "stopped" event
+    if (here) return session.stop(chat);  // this chat's run; its handler then gets the "stopped" event
     const task = (text ?? drafts[chat] ?? "").trim();
     if (!task || (s?.health !== "ready" && task !== "/clear")) return;  // no model: no run (Enter lands here too)
     if (task === "/clear" && !armed.current) {
       const armMsg = "Press Enter again to clear this chat";
-      armed.current = window.setTimeout(() => { disarm(); setMsg(m => m === armMsg ? "" : m); }, 3000);  // blank only our own prompt
-      return setMsg(armMsg);
+      armed.current = window.setTimeout(() => { disarm(); session.unnote(armMsg); }, 3000);  // blank only our own prompt
+      return session.note(armMsg);
     }
     if (text === undefined) setDraft("");
     if (task === "/clear") return clear();
     if (task === "/compact") {  // manual compaction: summarize older turns (all but the last 2), no run
       const k = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;
       const n = Math.max(pairs.length - 2, 0);
-      setBusy(`Compacting ${n} older turn${n === 1 ? "" : "s"}`); setMsg("");
+      setBusy(`Compacting ${n} older turn${n === 1 ? "" : "s"}`); session.note("");
       return post("/api/compact", { chat }).then(
-        r => setMsg(r.ok ? `compacted: ~${k(r.before)} → ~${k(r.after)} tokens` : r.error),
-        (e: Error) => setMsg("compact failed: " + e.message)).finally(() => { setBusy(null); openChat(chat); });
+        r => session.note(r.ok ? `compacted: ~${k(r.before)} → ~${k(r.after)} tokens` : r.error),
+        (e: Error) => session.note("compact failed: " + e.message)).finally(() => { setBusy(null); openChat(chat); });
     }
     if (Notification.permission === "default") Notification.requestPermission();
     if (running) return setQueue([...queue, { chat, text: task }]);  // this window follows another chat's run: start after it
-    ask(task, chat);
+    session.ask(task, chat);
   };
   // global shortcuts: Ctrl+K the command palette, / the sidebar search (outside a field), Ctrl+L composer, Esc in the composer stops the run (unless Esc belongs to a popup, menu or dialog)
   const key = useStable((e: KeyboardEvent) => {  // one listener for good; the handler always sees the latest render
@@ -394,14 +320,14 @@ export default function App() {
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, []);
-  const onSubmit = useStable(submit), onUndo = useStable((project: string, ref: string) => post("/api/undo", { chat, project, ref }).then(r => setMsg(r.text), (e: Error) => setMsg("undo failed: " + e.message)).finally(() => setWrote(w => w + 1)));
+  const onSubmit = useStable(submit), onUndo = useStable((project: string, ref: string) => post("/api/undo", { chat, project, ref }).then(r => session.note(r.text), (e: Error) => session.note("undo failed: " + e.message)).finally(() => setWrote(w => w + 1)));
   const enter = () => {  // Enter during this chat's run steers it (lands at its next tool call); otherwise submit (which queues behind another chat's run)
     const text = (drafts[chat] ?? "").trim();
-    if ((text === "/compact" || text === "/clear") && running) { setDraft(""); return setMsg("a run is active; stop it first"); }
+    if ((text === "/compact" || text === "/clear") && running) { setDraft(""); return session.note("a run is active; stop it first"); }
     if (!here) return submit();
     if (!text) return;
     setDraft("");
-    post("/api/steer", { chat, message: text });
+    session.steer(chat, text);
   };
 
   if (!s) return <div className="app" role="status" style={{ alignItems: "center", justifyContent: "center", gap: "var(--pad-row)" }}><span className="spin" aria-hidden /><span className="muted">Connecting to the agent…</span></div>;
@@ -416,9 +342,9 @@ export default function App() {
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("side", 14, 1)} />}
       {route && <Settings s={s} ml={ml} onSaved={onSaved} refresh={refresh} onTurn={openTurn} onSide={flip} sideOpen={!collapsed} />}
       {proj != null && <Project name={proj} s={s} onNewIn={pick(newChatIn)} onSide={flip} sideOpen={!collapsed} />}
-      <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={away} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} msg={running && !here ? "" : msg} failKind={failKind} think={think} onThink={setThink}
-          draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={onSubmit} onEnter={enter} onAnswerNow={() => live && post("/api/steer", { chat: live.chat, answer_now: true })} choose={choose}
-          queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && ask(live.task, live.chat)} onFile={openFile}
+      <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={away} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} slot={running && !here ? null : slot} think={think} onThink={setThink}
+          draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={onSubmit} onEnter={enter} onAnswerNow={() => live && session.answerNow(live.chat)} choose={choose}
+          queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && session.ask(live.task, live.chat)} onFile={openFile}
           onClear={clear} busy={busy}
           onUndo={onUndo}
           sideOpen={!collapsed} onSide={flip} railOpen={narrow ? rail : !railOff} onRail={flipRail} />

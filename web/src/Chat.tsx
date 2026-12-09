@@ -2,7 +2,8 @@ import "./chat.css";
 import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
-import { ago, base, dur, nearStop, rootUrl, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import type { Slot } from "./runSession";
+import { ago, base, dur, nearStop, rootUrl, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
@@ -22,7 +23,7 @@ const CMDS: Record<string, string> = { "/compact": "Summarize older turns to fre
 
 type Props = {
   ml?: ModelList; onSaved: () => void; refresh: () => Promise<unknown>; onOpen: (id: string) => void;  // the model list outside Local (the composer's picker switches it); a selection is a settings save
-  s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; msg: string; failKind: Kind; think: boolean; onThink: (v: boolean) => void;
+  s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; slot: Slot | null; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: (text?: string) => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
   onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
@@ -220,8 +221,8 @@ const Turn = memo(function Turn({ p, n, chat, last, running, file, link, choose,
   </>;
 });
 
-export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, msg, failKind, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
-  const local = s.mode === "local";
+export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+  const local = s.mode === "local", note = slot?.kind === "working" ? null : slot;  // the ticker is not a note: the run on screen shows its own state
   const link = useCallback((l: string) => linkLine(l, s.roots, onFile), [s.roots, onFile]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
@@ -395,7 +396,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
           </div>)}
 
           {busy && <div className="reply-note" role="status"><span className="spin" aria-hidden />{busy}</div>}
-          {!running && !live && !busy && msg && !msg.startsWith("done in ") && <div className={"reply-note" + (msg.startsWith("run failed: ") ? " tone-bad" : "")}>{msg}{msg.startsWith("run failed: ") && <Cause kind={failKind} />}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
+          {!running && !live && !busy && note && note.kind !== "done" && <div className={"reply-note" + (note.kind === "error" ? " tone-bad" : "")}>{note.text}{note.kind === "error" && <Cause kind={note.cause} />}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
         </div>
       </div>
 
@@ -404,7 +405,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
           onClick={() => { stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }}>{/* instant: a smooth scroll aims at the old bottom and drifts back up while text streams in */}
           <ArrowDown />{unseen && <span className="jump-dot" aria-hidden />}
         </IconButton>
-        <span className="sr" role="status">{running ? "Working…" : msg}</span>  {/* announces transitions only, not the per-second ticker */}
+        <span className="sr" role="status">{running ? "Working…" : note?.text}</span>  {/* announces transitions only, not the per-second ticker */}
         <div className="box">
           <div className="pop" id="composer-pop" role="listbox" aria-label={snap.current.at ? "Files" : "Commands"} data-open={popOpen || undefined}>
             <div className="menu-t" aria-hidden>{snap.current.at ? "Files" : "Commands"}</div>
