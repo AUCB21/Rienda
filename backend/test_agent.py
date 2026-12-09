@@ -976,6 +976,27 @@ def dcall(name, args, text="ran", choice="once"):  # -> (Outcome, the session's 
         got.append(e)
         if e["type"] == "confirm": tools.guard.PENDING[e["id"]][0].set_result(choice)
     return asyncio.run(dispatch.Dispatcher(note, dispatch.Browser({}, 8000, sess)).call(name, args, 1)), sess.calls, got
+# Browser.__aenter__ closes the MCP session when listing its tools fails or is cancelled (Stop)
+real_session, closed = dispatch.session, []
+class FakeCm:  # a class, not a generator: an unclosed generator is finalized by the loop and would hide the leak
+    def __init__(self, boom): self.boom = boom
+    async def __aenter__(self): return NS(list_tools=self.boom)
+    async def __aexit__(self, *exc): closed.append(1)
+fake_session = lambda boom: lambda: FakeCm(boom)
+async def raising(): raise RuntimeError("no tools")
+async def hanging(): await asyncio.sleep(60)
+async def enter(): await dispatch.Browser({}, 8000).__aenter__()
+for boom, exc in [(raising, RuntimeError), (hanging, asyncio.CancelledError)]:
+    dispatch.session, closed[:] = fake_session(boom), []
+    async def go():
+        t = asyncio.ensure_future(enter()); await asyncio.sleep(0.05)
+        if exc is asyncio.CancelledError: t.cancel()
+        await t
+    try: asyncio.run(go())
+    except exc: pass
+    else: raise AssertionError("no raise")
+    assert closed == [1], (boom, closed)
+dispatch.session = real_session
 probed = []
 @tools.guard.tool("probe")
 def probe(): probed.append(1); return "probed"
@@ -1272,7 +1293,7 @@ assert [drem[k] for k in config.LIMITS] == [0, 0, 0, 0, 0, 0, 0, True, False] an
 def err500(req, timeout=0): raise urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(b'{"error": "Failed to parse tool call arguments"}'))
 llm.urlopen = err500
 try:
-    loop.post("/apply-template", {})
+    llm.post("/apply-template", {})
     raise SystemExit("500 not raised")
 except OSError as e:
     assert "/apply-template: HTTP 500" in str(e) and "Failed to parse tool call arguments" in str(e), e

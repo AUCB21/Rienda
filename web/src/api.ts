@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { createLaunch } from "./launch.ts";
+import { createLaunch, view } from "./launch.ts";
 
 // a non-2xx answer rejects (a refused assert: {"error"}, 400), so an error body never reaches code that expects data
 const json = async (r: Response) => r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? `HTTP ${r.status}`));
@@ -83,11 +83,11 @@ const launches = createLaunch(post);
 // start/stop of the local model and SearXNG, one state for the whole app (launch.ts). refresh: re-reads /api/status.
 // err/errKey: the failure and the pend key it belongs to. start/stop/searx resolve to the failure message ("" on success)
 export function useLaunch(s: Status, refresh: () => void) {
-  const { pend, err } = useSyncExternalStore(launches.subscribe, launches.get);
-  useEffect(() => launches.settle(s), [s.health, s.searxng, pend]);
+  const state = useSyncExternalStore(launches.subscribe, launches.get);
+  useEffect(() => launches.settle(s), [s.health, s.searxng, state.pend]);
   const act = (key: string, url: string, body?: object) => launches.act(refresh, key, url, body);
   return {
-    pend: pend?.key, err: err.m, errKey: err.key,
+    ...view(state),
     start: (m: string) => act("start:" + m, "/api/start", { script: m }), stop: () => act("stop", "/api/stop"),
     searx: (up: boolean) => act(up ? "sx:up" : "sx:down", up ? "/api/searxng/start" : "/api/searxng/stop"),
     stray: s.health !== "stopped" && !s.running,  // a model is up that isn't from the launcher list: only Stop applies
@@ -96,6 +96,6 @@ export function useLaunch(s: Status, refresh: () => void) {
 export type Launch = ReturnType<typeof useLaunch>;
 // the search-engine control, derived once for the card, the Settings row and the palette
 export const searxState = (s: Status, l: Launch) => {
-  const up = s.searxng === "up", busy = !!l.pend?.startsWith("sx:");
-  return { up, busy, word: busy ? (l.pend === "sx:up" ? "starting" : "stopping") : up ? "up" : "stopped", err: l.errKey.startsWith("sx:") ? l.err : "", label: (up ? "Stop" : "Start") + " search engine", toggle: () => l.searx(!up) };
+  const up = s.searxng === "up", busy = !!l.sxPend;
+  return { up, busy, word: busy ? (l.sxPend === "sx:up" ? "starting" : "stopping") : up ? "up" : "stopped", err: l.sxErr, label: (up ? "Stop" : "Start") + " search engine", toggle: () => l.searx(!up) };
 };

@@ -249,7 +249,7 @@ export default function App() {
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };
   const del = async (id: string) => {
-    setQueue(session.get().queue.filter(q => q.chat !== id));  // first: the run's "stopped" arrives before this returns, and ask() then starts the next queued question
+    setQueue(session.get().queue.filter(q => q.chat !== id));  // first: the run's "stopped" arrives before this returns, and the session's ask then starts the next queued question
     await post("/api/chat/delete", { id });
     setDrafts(({ [id]: _, ...d }) => d);
     localStorage.removeItem("project:" + id);

@@ -18,7 +18,8 @@ export function parsePatch(text: string, total?: number): Row[] {
     const h = HUNK.exec(l);
     if (h) { shown = Math.max(shown, n - 1); started = true; n = +h[1] - (h[2] === "0" ? 0 : 1); fold(n); n++; continue; }  // "+N,0": the hunk sits after line N
     if (!started || l[0] === "\\" || l === "") continue;  // file headers; "\ No newline at end of file"; the text's closing newline
-    if (l[0] === "-") out.push({ kind: "del", n: "", text: l.slice(1) });
+    if (!" +-@".includes(l[0])) out.push({ kind: "ctx", n: "", text: l });  // config.clip's "[TRUNCATED: ...]" marker: not a source line
+    else if (l[0] === "-") out.push({ kind: "del", n: "", text: l.slice(1) });
     else out.push({ kind: l[0] === "+" ? "add" : "ctx", n: n++, text: l.slice(1) });
   }
   shown = Math.max(shown, n - 1);

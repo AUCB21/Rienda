@@ -123,7 +123,7 @@ export const touched = (items: Item[]) => {
   return files;
 };
 
-// A forced answer (cap, failure score, Answer now) ends with "Verified:" and "Not verified:" lists (backend/loop.py asks for them).
+// A forced answer (cap, failure score, Answer now) ends with "Verified:" and "Not verified:" lists (backend/referee.py asks for them: Referee.force).
 // The card shows them in two columns: the answer text before and after them stays prose, and no heading means no card.
 export type Ending = { head: string; verified: string[]; notVerified: string[]; tail: string };
 

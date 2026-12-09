@@ -6,6 +6,15 @@ export type Polled = { health: string; searxng: string };
 
 const GIVE_UP = 200_000;
 
+// A SearXNG launch (keys "sx:") must not disable a model button or show as the model menu's alert, nor the reverse
+export const view = ({ pend, err }: LaunchState) => {
+  const sx = (k = "") => k.startsWith("sx:");
+  return {
+    pend: pend && !sx(pend.key) ? pend.key : undefined, err: sx(err.key) ? "" : err.m, errKey: err.key,
+    sxPend: pend && sx(pend.key) ? pend.key : undefined, sxErr: sx(err.key) ? err.m : "",
+  };
+};
+
 export function createLaunch(post: (url: string, body?: object) => Promise<{ error?: string; output?: string }>) {
   let state: LaunchState = { pend: null, err: { key: "", m: "" } }, timer: ReturnType<typeof setTimeout> | undefined;
   const subs = new Set<() => void>();

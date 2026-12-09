@@ -55,14 +55,13 @@ test("budget, signals, stats and meta", () => {
 
 test("error, stopped and done set the outcome", () => {
   let s = run([{ type: "error", error: "boom\nmore", kind: "quota" }]);
-  assert.deepEqual(s.out, { kind: "error", error: "boom\nmore", cause: "quota" });
+  assert.equal(s.out, "error");
   assert.deepEqual(s.items, [{ type: "error", text: "boom\nmore", kind: "quota" }]);
-  assert.deepEqual(run([{ type: "error", error: "x" }]).out, { kind: "error", error: "x", cause: "" });
-  s = run([{ type: "stopped" }]);
-  assert.deepEqual(s.out, { kind: "stopped" }); assert.equal(s.items[0].type, "stopped");
+    s = run([{ type: "stopped" }]);
+  assert.equal(s.out, "stopped"); assert.equal(s.items[0].type, "stopped");
   const done: Ev = { type: "done", turn: 3, answer: "a", trace: [], chat: "c", stats: { model: "m", prompt_tps: null, gen_tps: 1, seconds: 2 } };
   s = run([{ type: "content", text: "a" }, done]);
-  assert.deepEqual(s.out, { kind: "done", ev: done });
+  assert.equal(s.out, "done");
   assert.equal(s.got, true); assert.equal(init("c", "q").got, false);
 });
 

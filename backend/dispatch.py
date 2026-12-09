@@ -1,6 +1,6 @@
 """Runs every tool call the model makes, local or browser, and says what came of it (an Outcome), so the loop never re-reads result text."""
 
-import asyncio, base64, inspect, json, re, tempfile
+import asyncio, base64, inspect, json, re, sys, tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import NamedTuple
@@ -85,7 +85,11 @@ class Browser:
     async def __aenter__(self):
         self._cm = session()
         self.s = await self._cm.__aenter__()
-        await list_schemas(self.s)
+        try:
+            await list_schemas(self.s)
+        except BaseException:  # incl. Stop's cancel: a failed __aenter__ never gets __aexit__, so close the session (and its npx child) here
+            await self._cm.__aexit__(*sys.exc_info())
+            raise
         return self
 
     async def __aexit__(self, *exc):

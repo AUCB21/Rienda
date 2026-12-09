@@ -555,7 +555,7 @@ def api_test(what: str = Body(embed=True)):  # Settings' Test buttons: a one-lin
     if not local:
         return {"text": asyncio.run(test_model())}
     props = json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5))
-    r = loop.post("/v1/chat/completions", {"messages": [{"role": "user", "content": "Say hi."}], "max_tokens": 16, "chat_template_kwargs": {"enable_thinking": False}})
+    r = llm.post("/v1/chat/completions", {"messages": [{"role": "user", "content": "Say hi."}], "max_tokens": 16, "chat_template_kwargs": {"enable_thinking": False}})
     return {"text": f"{Path(props['model_path']).name} · {props['default_generation_settings']['n_ctx']:,} context · {r['timings']['predicted_per_second']:.0f} tok/s"}
 
 

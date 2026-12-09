@@ -1,6 +1,6 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { createLaunch } from "./launch.ts";
+import { createLaunch, view } from "./launch.ts";
 
 mock.timers.enable({ apis: ["setTimeout", "Date"] });  // a pending start holds a real 200 s timer that would keep node alive
 const up = { health: "ready", searxng: "down" }, down = { health: "stopped", searxng: "down" };
@@ -51,4 +51,14 @@ test("two subscribers see the same state, and act refreshes and returns the erro
   assert.equal(m, "nope"); assert.equal(refreshed, 1);
   assert.deepEqual(a, b); assert.equal(a.length, 2);
   assert.equal(a.at(-1), l.get());
+});
+
+test("a SearXNG launch is invisible to the model controls, and a model one to SearXNG's", async () => {
+  const l = make(async () => ({ error: "boom" }));
+  await l.act(noop, "sx:up", "/api/searxng/start");  // fails: its err is the SearXNG one
+  assert.deepEqual(view(l.get()), { pend: undefined, err: "", errKey: "sx:up", sxPend: undefined, sxErr: "boom" });
+  const p = make(); await p.act(noop, "sx:up", "/api/searxng/start");  // pending
+  assert.deepEqual([view(p.get()).pend, view(p.get()).sxPend], [undefined, "sx:up"]);
+  await l.act(noop, "start:a.sh", "/api/start");
+  assert.deepEqual(view(l.get()), { pend: undefined, err: "boom", errKey: "start:a.sh", sxPend: undefined, sxErr: "" });
 });

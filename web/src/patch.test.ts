@@ -60,3 +60,10 @@ test("adds and dels equal the old diffStat (counted by hand)", () => {
   assert.deepEqual(patchStat(difflib), [2, 1]);
   assert.deepEqual(patchStat("--- a/x\n+++ b/x\n@@ -5,2 +4,0 @@\n-a\n-b"), [0, 2]);
 });
+
+test("config.clip's marker after a patch is one unnumbered row with its whole line", () => {
+  const m = "[TRUNCATED: showing 10 of 99 chars]";
+  const rows = parsePatch(difflib + "\n" + m);
+  assert.deepEqual(rows.at(-1), { kind: "ctx", n: "", text: m });
+  assert.deepEqual(nums(difflib + "\n" + m).slice(0, -1), nums(difflib));
+});

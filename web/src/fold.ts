@@ -1,10 +1,7 @@
 // The rules that turn a run's events into what the thread draws. Pure: no input is mutated, so React sees new objects. React-free so node --test runs it.
-import type { Budget, Ev, Item, Kind, Signals } from "./api.ts";
+import type { Budget, Ev, Item, Signals } from "./api.ts";
 
-export type Outcome =
-  | { kind: "done"; ev: Extract<Ev, { type: "done" }> }
-  | { kind: "error"; error: string; cause: Kind }
-  | { kind: "stopped" };
+export type Outcome = "done" | "error" | "stopped";
 // th, text: indices in items of the current step's thinking block and text (-1: none); the text is the answer unless a tool call follows it
 export type Fold = { chat: string; task: string; items: Item[]; budget?: Budget; signals?: Signals; st: string; th: number; text: number; got: boolean; out?: Outcome };
 
@@ -36,9 +33,9 @@ export function fold(s: Fold, e: Ev): Fold {
     case "budget": budget = e; break;
     case "signals": signals = e; break;
     case "stats": st = ` · ${e.model}${e.prompt_tps != null ? ` · prompt ${e.prompt_tps} t/s` : ""} · gen ${e.gen_tps} t/s`; break;  // no prompt speed outside Local
-    case "error": push({ type: "error", text: e.error, kind: e.kind }); out = { kind: "error", error: e.error, cause: e.kind ?? "" }; break;
-    case "stopped": push({ type: "stopped", text: "" }); out = { kind: "stopped" }; break;
-    case "done": out = { kind: "done", ev: e }; break;  // the saved answer replaces the live one
+    case "error": push({ type: "error", text: e.error, kind: e.kind }); out = "error"; break;
+    case "stopped": push({ type: "stopped", text: "" }); out = "stopped"; break;
+    case "done": out = "done"; break;  // the saved answer replaces the live one
     default: { const x: never = e; throw new Error(`unknown event ${(x as any).type}`); }
   }
   return { ...s, items, th, text, st, budget, signals, out, got: true };
