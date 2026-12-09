@@ -8,7 +8,7 @@ for (const url of STYLES) for (const d of declarations(url)) {
   const r = rows.get(d.prop) ?? rows.set(d.prop, ["", ""]).get(d.prop);
   r[d.sel.includes("light") ? 1 : 0] = d.value.replace(/\s+/g, " ");
 }
-const cell = v => (v ? "`" + v.replace(/\|/g, "\\|") + "`" : "·");
+const cell = v => (v ? "`" + v.replace(/[\\|]/g, "\\$&") + "`" : "·");
 const table = ["| Token | Dark (or the only value) | Light |", "|---|---|---|", ...[...rows].map(([k, [a, b]]) => `| \`${k}\` | ${cell(a)} | ${cell(b)} |`)];
 
 const file = new URL("../../DESIGN.md", import.meta.url);
