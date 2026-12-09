@@ -419,7 +419,8 @@
   [interestfor] { interest-delay:var(--d-tip) var(--d-close) }
   .glow{position:fixed;left:0;top:0;z-index:60;width:16rem;height:16rem;margin:-8rem 0 0 -8rem;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--accent-t) 14%,transparent) 0%,transparent 62%);mix-blend-mode:screen;opacity:0;transition:opacity var(--d-enter) var(--eo)}  /* pointer halo: shows where the cursor is (the user asked to keep it) */
   .resizer{position:relative;z-index:6;flex:none;width:.5rem;margin:0 calc(var(--s-2) * -1) 0 0;padding:0;border:0;background:none;cursor:col-resize;touch-action:none}  /* sits right of the border, off the scrollbars on its left (sidebar, chat) */
-  .resizer::after{content:'';position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:transparent;transition:background var(--d-hover) var(--eo) var(--d-press)}
+  .resizer::after{content:'';position:absolute;top:50%;left:0;width:var(--s-1);height:var(--s-12);margin-left:var(--s-1);translate:0 -50%;border-radius:var(--r-pill);background:transparent;transition:background var(--d-hover) var(--eo) var(--d-press)}
+  .side + .resizer::after{margin-left:calc(var(--s-2) * -1)}  /* a short grip centred on the edge, floating in the gutter beside the chat card (the sidebar's handle on the sidebar's side, the rail's on the rail's), not a line on the card's border */
   /* four states: rest = the panel's border only; hover = a 2px line after 100ms (neutral: the accent is the focus ring's); drag = a stronger line + the live width; focus-visible = the line is the ring */
   .resizer.is-drag::before{content:attr(data-w);position:absolute;top:50%;translate:0 -50%;left:var(--s-2);padding:.125rem var(--s-1h);border:1px solid var(--line);border-radius:var(--r-xs);background:var(--raised);font:var(--fw-m) var(--fs-xs) var(--mono);color:var(--t-hi);pointer-events:none}
   .resizer:focus-visible{outline:0}
@@ -581,7 +582,7 @@
   @media (hover:hover){.resizer:hover::after{background:var(--line-ui)}}
   .resizer.is-drag::after{background:var(--t-3);transition-delay:0s}
   .resizer:focus-visible::after{background:var(--ring)}  /* after hover and drag: the ring wins */
-  @media (pointer:coarse){.resizer{width:var(--h-row);margin-right:calc(var(--h-row) * -1)}}  /* hit area only, laid over the chat's edge (not the sidebar's buttons); the line stays 2px */
+  @media (pointer:coarse){.resizer{width:var(--h-row);margin-right:calc(var(--h-row) * -1)}}  /* hit area only, laid over the chat's edge (not the sidebar's buttons); the grip stays small */
   @media (prefers-reduced-motion:reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important }
     *, *::before, *::after, ::backdrop { animation:none !important; transition:opacity var(--d-press) linear, color var(--d-press) linear, background-color var(--d-press) linear, border-color var(--d-press) linear !important }
