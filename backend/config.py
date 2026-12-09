@@ -1,6 +1,6 @@
 """Paths, knobs and settings shared by every module. Tests repoint these (config.OUT = ...): other modules read them as C.NAME."""
 
-import contextvars, json, os, re, shutil, sys
+import contextvars, json, os, re, shutil, sys, tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -15,6 +15,7 @@ ETC = Path(os.environ.get("RIENDA_ETC") or HOME / "etc")  # runtime data: db, lo
 OUT = (
     HOME / "out"
 )  # data files live in the project root, whatever folder it is started from
+TMP = Path(tempfile.gettempdir()).resolve() / ("Rienda" if not os.environ.get("RIENDA_ETC") else f"Rienda-{PORT}")  # a dev instance gets its own: its chat ids and sweep must never reach the app's; a no-project run works in TMP/<chat id>, removed with the chat (main.forget) or at startup if orphaned
 BASH = r"C:\Program Files\Git\usr\bin\bash.exe"  # Git Bash; a plain "bash" resolves to WSL on Windows
 SEARX_FLAG = ETC / "searxng.started"  # written when Rienda starts SearXNG: lifetime's waiter stops the container only if it is there
 LOG = ETC / "llama.log"  # output of the model server started from the UI
@@ -36,7 +37,7 @@ CHECKS = ETC / "checks.json"  # {"C:/Projects/<name>": {"cmd", "ok", "head", "at
 # chat/title = who asks (recorded in grants).
 # The default dict serves code called outside run() (tests).
 RUN = contextvars.ContextVar("run", default={"web": False, "checkpointed": set(), "chat": None, "title": ""})
-WORKDIR = contextvars.ContextVar("workdir", default=None)  # the run's one workspace: the selected project, else OUT (None outside run(), e.g. tests)
+WORKDIR = contextvars.ContextVar("workdir", default=None)  # the run's one workspace: the selected project, else the chat's folder in TMP (None outside run(); tests set it)
 EVENTS = {"meta", "step", "reasoning", "content", "tool", "result", "progress", "draft", "stats", "signals", "budget", "confirm", "approval", "nar", "diff", "inject", "warn", "done", "error", "stopped"}  # SSE event types of a run: runs.emit refuses others; web/src/api.ts Ev is the same list with fields
 CMD_TIMEOUT = 120  # seconds per run_command
 SETTINGS = (
@@ -57,7 +58,7 @@ MEMORY_NOTES = ETC / "memory_notes.md"  # longer notes: ## title\nbody, searched
 SYSTEM = """You are an agent on the user's Windows PC. Do the work with your tools, then answer in plain text.
 
 ## Workspace
-- You work in one workspace: the chosen project, or out/ when none. Plain filenames act there: write_file('x.py'), read_file('x.py'), run_command('python x.py').
+- You work in one workspace: the chosen project, or a temp folder of this chat when none. Plain filenames act there: write_file('x.py'), read_file('x.py'), run_command('python x.py').
 - An absolute C:/Projects/... path reaches another project. Local files outside C:/Projects are out of reach.
 - The user approves new folders and commands in the app: never ask them to confirm or say "yes" in chat.
 
@@ -302,6 +303,7 @@ def save_perms(
     perms,
 ):  # {project or "*": {"allow": [prefixes], "trust"?: bool, "meta"?: {...}}}; meta of removed items is dropped, the rest is validated
     for k, v in perms.items():
+        assert k == "*" or not Path(k).is_relative_to(TMP), f"a chat folder is deleted with its chat: no grant for {k}"
         assert k == "*" or project_of(local_path(k)) == k, (
             f"not a project folder (C:/Projects/<name>): {k}"
         )
@@ -332,6 +334,7 @@ def load_perms():
 def grant(
     project, prefix=None, trust=False
 ):  # an "Always" click: the project becomes writable, plus a command prefix if given ("*" = every project); trust = every command runs without asking. Each new item records who granted it
+    assert not Path(project).is_relative_to(TMP), f"a chat folder is deleted with its chat: no grant for {project}"
     p = load_perms()
     marks = ["write"] * (project not in p and project != "*")
     e = p.setdefault(project, {"allow": []})
@@ -348,12 +351,14 @@ def grant(
     save_json(PERMS, p)
 
 
-def project_of(path):  # C:/Projects/<name>/... -> "C:/Projects/<name>"; out/ is its own project, not Rienda's repo it sits in (else checkpoints and trust would cover the source tree)
+def project_of(path):  # C:/Projects/<name>/... -> "C:/Projects/<name>"; TMP/<chat>/... -> TMP/<chat>; out/ is its own project, not Rienda's repo it sits in (else checkpoints and trust would cover the source tree)
     if OUT != LOCAL and path.is_relative_to(OUT):  # OUT == LOCAL only in tests, where each folder of it is a project
         return OUT.as_posix()
-    rel = path.relative_to(LOCAL)
+    root = TMP if path.is_relative_to(TMP) else LOCAL
+    assert path.is_relative_to(root), f"outside {LOCAL} and {TMP}: {path.as_posix()}"
+    rel = path.relative_to(root)
     assert rel.parts, f"not inside a project folder: {path.as_posix()}"
-    return (LOCAL / rel.parts[0]).as_posix()
+    return (root / rel.parts[0]).as_posix()
 
 
 def read_json(path):  # {} until the file exists
@@ -368,13 +373,20 @@ def save_json(
     tmp.replace(path)
 
 
+def chat_dir(chat):  # a no-project chat's folder. Numeric ids only: path-safe, and None fails loud
+    assert str(chat).isdigit(), f"not a chat id: {chat!r}"
+    return TMP / str(chat)
+
+
 def workdir():
-    return WORKDIR.get() or OUT
+    assert WORKDIR.get() is not None, "no workspace: only run() sets one (tests set config.WORKDIR)"
+    return WORKDIR.get()
 
 
-def local_path(path):  # relative paths resolve against the run's workspace; absolute ones as-is, both must stay under LOCAL
-    p = (workdir() / path).resolve()
-    assert p.is_relative_to(LOCAL), f"outside {LOCAL}: {path!r}"
+def local_path(path):  # relative paths resolve against the run's workspace; absolute ones as-is. Both must stay under LOCAL, or in the run's own chat folder (not another chat's)
+    p = Path(path)
+    p = (p if p.is_absolute() else workdir() / p).resolve()  # absolute: routes call this outside run(), with no workspace
+    assert p.is_relative_to(LOCAL) or p.is_relative_to(workdir()), f"outside {LOCAL} and the workspace: {path!r}"
     return p
 
 

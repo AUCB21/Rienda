@@ -1,4 +1,4 @@
-import socket, tempfile, types
+import shutil, socket, tempfile, types
 def _tripwire(real):  # a stub that stops applying after a refactor must fail loud, never reach the real model server (9931) or SearXNG (8888)
     def guard(self, addr):
         assert not (isinstance(addr, tuple) and addr[1] in (9931, 8888)), f"test reached real port {addr[1]}: a fake no longer applies"
@@ -15,6 +15,11 @@ def seed(chat):  # a live run's handle with no task: the busy rule only asks whe
     return h
 config.OUT = Path(tempfile.mkdtemp()).resolve()
 config.CHECKPOINTS = Path(tempfile.mkdtemp())  # snapshots of git-less test projects
+config.TMP = Path(tempfile.mkdtemp()).resolve() / "Rienda"  # no-project chat folders
+real_chat_dir = config.chat_dir
+shim_chat_dir = lambda chat: real_chat_dir(chat if str(chat).isdigit() else "1")  # the tests' chat ids are words, or None: they share chat 1's folder
+config.chat_dir = shim_chat_dir
+config.WORKDIR.set(config.OUT)  # outside run() there is no workspace: these tests' relative paths are in out/ (as the projects below are)
 config.SETTINGS = config.OUT / "settings.json"  # never the real settings.json: defaults apply until a test saves some
 p = config.OUT / "sub/r.md"; p.parent.mkdir(parents=True, exist_ok=True); p.write_text("hi"); assert p.read_text() == "hi"
 
@@ -193,7 +198,25 @@ real_approve = tools.guard.approve
 answer = lambda choice: lambda emit, text, options: asked.append(options) or asyncio.sleep(0, choice)
 w = lambda path, choice: asyncio.run((setattr(tools.guard, "approve", answer(choice)), tools.write.write_any(path, "x", None))[1])
 cmd = lambda c, choice="deny": asyncio.run((setattr(tools.guard, "approve", answer(choice)), tools.shell.run_command(c, str(config.OUT / "app"), None))[1])
-assert w("rel.md", "deny").startswith("wrote") and not asked  # relative: out/, never asks
+c7, c8 = config.chat_dir("7"), config.chat_dir("8")  # a no-project run: its folder in TMP is the workspace, writes are free there
+for c in (c7, c8): c.mkdir(parents=True)
+(c8 / "s.txt").write_text("s")
+config.WORKDIR.set(c7)
+assert w("rel.md", "deny").startswith("wrote") and w(str(c7 / "abs.md"), "deny").startswith("wrote") and not asked and (c7 / "rel.md").exists() and (c7 / "abs.md").exists()  # relative or absolute: never asks
+try:
+    w(str(c7), "always")  # the folder itself is not a file
+    raise SystemExit("a chat folder written as a file")
+except AssertionError:
+    pass
+for bad in [str(c8 / "s.txt"), str(config.TMP / "x.txt"), str(config.TMP.parent / "x.txt")]:  # another chat's folder, the TMP root, the rest of %TEMP%: refused to write and read
+    for f in (lambda: w(bad, "always"), lambda: tools.read.read_file(bad)):
+        try:
+            f()
+            raise SystemExit(f"outside the chat folder not caught: {bad}")
+        except AssertionError:
+            pass
+assert not asked and list(config.load_perms()) == []
+config.WORKDIR.set(config.OUT)
 assert w(str(config.OUT / "app/a.py"), "deny") == tools.guard.DENIED and not (config.OUT / "app/a.py").exists()
 assert w(str(config.OUT / "app/a.py"), "always").startswith("wrote") and list(config.load_perms()) == [(config.OUT / "app").as_posix()]
 asked.clear()
@@ -224,9 +247,11 @@ except AssertionError:
     pass
 # delete_file: same gate as write (via guard_local); removes a file, never a directory or missing path
 dl = lambda path, choice="deny": asyncio.run((setattr(tools.guard, "approve", answer(choice)), tools.write.delete_file(path, None))[1])
-(config.OUT / "del.md").write_text("x")
+(c7 / "del.md").write_text("x")
 asked.clear()
-assert dl("del.md").startswith("deleted") and not (config.OUT / "del.md").exists() and not asked  # free out/: no ask
+config.WORKDIR.set(c7)
+assert dl("del.md").startswith("deleted") and not (c7 / "del.md").exists() and not asked  # free in the chat folder: no ask
+config.WORKDIR.set(config.OUT)
 (config.OUT / "app/d.py").write_text("x")  # app/ was granted ("always") above, so no ask
 assert dl(str(config.OUT / "app/d.py")).startswith("deleted") and not (config.OUT / "app/d.py").exists()
 for bad in ["sub", "nope.md"]:  # a directory, and a missing path: both rejected, not silently ok
@@ -497,12 +522,19 @@ assert ask("echo q2 again", "deny").startswith("exit code 0") and ask("echo q2",
 assert ask("echo q2 && echo y", "deny") == tools.guard.DENIED and asked and "everywhere" not in asked[-1]  # chained still asks
 assert "*" not in [p["path"] for p in main.status()["projects"]] and all(p["path"].startswith(config.LOCAL.as_posix()) for p in main.status()["projects"])
 config.save_perms(perms0)
-lc, config.LOCAL = config.LOCAL, config.OUT.parent  # no cwd: runs in the out/ workspace
-assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("pwd", emit=None))[1]).endswith(config.OUT.name + "\n")
-assert config.project_of(config.OUT / "a/b.txt") == config.OUT.as_posix()  # out/ is its own project, never the repo that encloses it
-tools.checkpoint.checkpoint(config.OUT.as_posix())
-assert (config.CHECKPOINTS / config.OUT.name).is_dir() and not (config.OUT / ".git").exists()  # its snapshots live in the bare repo
-config.LOCAL = lc
+config.WORKDIR.set(c7); asked.clear()  # no cwd: a command runs in the chat folder
+assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("pwd", emit=None))[1]).endswith("/7\n") and list(asked[-1]) == ["once", "everywhere", "deny"]  # no "Always" on a folder deleted with its chat
+config.WORKDIR.set(config.OUT)
+assert config.project_of(c7 / "a/b.txt") == c7.as_posix()  # a chat folder is its own project
+for bad in [lambda: config.project_of(config.TMP.parent / "x"), lambda: config.project_of(config.TMP), lambda: config.grant(c7.as_posix()), lambda: config.save_perms({c7.as_posix(): {"allow": []}})]:  # outside both roots (AssertionError, not ValueError), the TMP root, no grants on a chat folder
+    try:
+        bad()
+        raise SystemExit("chat folder rules not enforced")
+    except AssertionError:
+        pass
+asyncio.run(tools.checkpoint.checkpoint_once(c7.as_posix(), None))
+assert not (config.CHECKPOINTS / "7").exists() and not (c7 / ".git").exists() and c7.as_posix() not in config.load_perms()  # no snapshot repo for a folder that is deleted
+for c in (c7, c8): shutil.rmtree(c)
 config.RUN.set({"web": True, "checkpointed": set()})  # tainted: asks, says why
 texts = []
 tools.guard.approve = lambda emit, text, options: texts.append(text) or asyncio.sleep(0, "deny")
@@ -675,12 +707,13 @@ multi = [t("system"), t("user"), t("assistant"), t("user")] + [t("assistant")] *
 assert loop.compaction_span(multi, 4, 6) == (4, 6) and multi[3]["role"] == "user"  # summarizes only [4:6]; the task at index 3 stays out of the span
 bp = loop.budget_parts(multi + [t("tool")], 4, [], 1000)  # this turn begins at 4: the task is at 3, Earlier turns are 1-2
 assert sum(bp.values()) == 1000 and list(bp) == ["System & tools", "Earlier turns", "Task", "Tool results", "Agent"] and bp["Tool results"] > 0, bp
-# one workspace: relative paths of every file tool resolve against WORKDIR (the project), else out/
-base = config.OUT  # tests run with LOCAL == OUT: nest a real out/ inside it
-config.OUT = base / "outd"
-config.OUT.mkdir()
+# one workspace: relative paths of every file tool resolve against WORKDIR (the project), else the chat's folder
+base = config.OUT  # tests run with LOCAL == OUT
+(base / "outd").mkdir()
+config.chat_dir("7").mkdir(parents=True)
+config.WORKDIR.set(config.chat_dir("7"))
 asked.clear()
-assert w("t.py", "deny").startswith("wrote") and tools.read.read_file("t.py") == "x" + EOF1 and not asked  # write then read: same file, free in out/
+assert w("t.py", "deny").startswith("wrote") and tools.read.read_file("t.py") == "x" + EOF1 and not asked  # write then read: same file, free in the chat folder
 (base / "proj").mkdir()
 config.WORKDIR.set(base / "proj")
 assert w("t.py", "deny") == tools.guard.DENIED and not (base / "proj/t.py").exists()  # project workspace: asks like an absolute project path
@@ -695,14 +728,15 @@ for bad in ["../..", "C:/Windows/win.ini"]:  # and still can't leave LOCAL
         raise SystemExit(f"escape not caught: {bad}")
     except AssertionError:
         pass
-config.WORKDIR.set(None)
-for bad in ["../home/backend/main.py", "../home/.venv/x.py", "n.py.", "n.py::$DATA", "../memory.md", "."]:  # guards hold for relative paths in out/ too
+config.WORKDIR.set(base / "outd")
+for bad in ["../home/backend/main.py", "../home/.venv/x.py", "n.py.", "n.py::$DATA", "../memory.md"]:  # guards hold for relative paths too
     try:
         w(bad, "always")
         raise SystemExit(f"bad write not caught: {bad}")
     except AssertionError:
         pass
-config.OUT = base
+config.WORKDIR.set(config.OUT)
+shutil.rmtree(config.chat_dir("7"))
 # re-attachable runs: emit buffers events (collapsing progress/stats to the latest) and fans out to every subscriber;
 # finish delivers the terminal event to subscribers, then drops the run
 seed("x")
@@ -1069,6 +1103,13 @@ def script(*sts, **kw):  # a scripted run: each Stream is one model reply; `choi
 def refusals(*calls):  # one step making these (name, arguments) calls: which of them the loop guard refused
     trace = script(Stream([chunk([NS(index=i, id=f"c{i}", function=NS(name=n, arguments=a)) for i, (n, a) in enumerate(calls)])]), Stream([chunk(text="final")]))
     return [e["out"].startswith("ERROR: you already made this exact call") for e in trace if e["type"] == "tool"]
+config.chat_dir = real_chat_dir  # a no-project run needs a numeric chat id: None fails loud, before anything is created
+try:
+    script(Stream([chunk(text="final")]))
+    raise SystemExit("a no-project run without a chat id")
+except AssertionError as e:
+    assert "not a chat id" in str(e), e
+config.chat_dir = shim_chat_dir
 SNAP, CLICK = ("browser_snapshot", "{}"), ("browser_click", "{}")
 assert refusals(SNAP, CLICK, SNAP, CLICK, SNAP) == [False] * 5  # a page change makes looking again fresh
 assert refusals(SNAP, SNAP, SNAP) == [False, False, True] and refusals(CLICK, CLICK, CLICK) == [False, False, True]  # nothing in between: still a loop
@@ -1864,6 +1905,11 @@ assert (main.api_shot(chat="sa").body, main.api_shot(chat="sb").media_type) == (
 refused(lambda: main.api_shot(chat="sc"), "no screenshot")
 refused(lambda: main.api_shot(chat="nope"), "no screenshot")
 main.forget("sa"); assert "sa" not in main.status()["shots"]
+for n in ("41", "77", "78"): (config.chat_dir(n) / "sub").mkdir(parents=True); (config.chat_dir(n) / "sub/f.txt").write_text("x")
+main.forget("41"); assert not config.chat_dir("41").exists()  # deleting a chat removes its folder
+history.add_to_history("77", "q", "a", [], {}); main.sweep_chat_dirs()
+assert (config.chat_dir("77") / "sub/f.txt").exists() and not config.chat_dir("78").exists()  # the sweep keeps the folder of a chat that exists, removes the orphan
+history.delete_chat("77"); main.sweep_chat_dirs(); assert not config.chat_dir("77").exists()
 runs.SHOTS.clear()
 FakeOpenAI.replies[:] = [(400, {"error": {"message": "bad request"}})]
 assert '"error": "bad request"' in asyncio.run(run_events())  # a dict body as before

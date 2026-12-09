@@ -263,7 +263,9 @@ async def run(
         ref = Referee(lim, n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None, msgs)  # None = no cap on tool calls
         title = next((c["title"] for c in history.chats() if c["id"] == chat), task)  # grants record which chat made them
         RUN.set({"web": tainted(past), "checkpointed": set(), "chat": chat, "title": title[:80]})
-        WORKDIR.set(Path(project).resolve() if project else C.OUT)
+        if not project:
+            C.chat_dir(chat).mkdir(parents=True, exist_ok=True)
+        WORKDIR.set(Path(project).resolve() if project else C.chat_dir(chat))
         emit({"type": "meta", "model": model, "n_ctx": n_ctx, "steps": ref.max_calls})  # metrics bar: model, context size, tool-call cap
 
         def note(

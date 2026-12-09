@@ -19,8 +19,7 @@ def driver(tmp):
     import config as C, lifetime, services
     from tools import guard, shell
     lifetime.bind()
-    C.CHECKPOINTS = tmp / "checkpoints"  # the shell's checkpoint of out/ goes here, not into the real checkpoints/
-    C.CHECKPOINTS.mkdir()
+    C.TMP = tmp / "Rienda"  # the command's workspace is a no-project chat folder: here, not in the real %TEMP%
     services.llama_pids = lambda: set()  # the real machine's model servers are not this test's business
     C.EMBED_CMD, C.EMBED_URL = [PY, "-c", SERVE, "embed", str(tmp / "embed.pid"), "19945"], "http://127.0.0.1:19945"
     services.embed_up()
@@ -30,7 +29,8 @@ def driver(tmp):
     guard.approve = once
     C.RUN.set({"web": False, "checkpointed": set(), "chat": "t"})
     shell.SERVER_WARMUP = 1
-    C.OUT.mkdir(exist_ok=True)
+    C.chat_dir("1").mkdir(parents=True)
+    C.WORKDIR.set(C.chat_dir("1"))
     asyncio.run(shell.run_command(f'"{PY}" -c "{STANDIN}" dev "{tmp / "dev.pid"}"'.replace("\\", "/"), None, None, True))
     print("ready", os.getpid(), flush=True)  # the real interpreter: the venv python.exe is a launcher in front of it
     time.sleep(600)

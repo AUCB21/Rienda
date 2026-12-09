@@ -25,6 +25,7 @@ async def command_ok(
     d = local_path(cwd)
     assert d.is_dir(), f"not a folder: {cwd}"
     project, chained = project_of(d), SHELL_OPS.search(command)
+    scratch = d.is_relative_to(C.TMP)  # a no-project chat folder: nothing "Always" can be granted on it
     perms = load_perms()
     trust, allowed = perms.get(project, {}).get("trust"), perms.get(project, {"allow": []})["allow"] + perms.get("*", {"allow": []})["allow"]  # "*": prefixes for every project
     if trust and not RUN.get()["web"]:
@@ -42,11 +43,11 @@ async def command_ok(
                 "once": "Allow once",
                 **(
                     {"always": f"Always allow \u201c{prefix}\u201d in {project}"}
-                    if prefix
+                    if prefix and not scratch
                     else {}
                 ),
                 **({"everywhere": f"Always allow “{prefix}” in every project"} if prefix else {}),
-                **({} if trust else {"trust": f"Always allow all commands in {project}"}),
+                **({} if trust or scratch else {"trust": f"Always allow all commands in {project}"}),
                 "deny": "Deny",
             },
         )

@@ -25,7 +25,7 @@ def remember(fact):
 def writable_file(p):  # the checks every write of a workspace file shares (the agent's, and the UI's inline comment)
     # Windows drops trailing dots/spaces and reads "x::$DATA" as x: such names would slip past the checks below
     assert all(
-        ":" not in s and s == s.rstrip(". ") for s in p.relative_to(C.LOCAL).parts
+        ":" not in s and s == s.rstrip(". ") for s in p.relative_to(C.TMP if p.is_relative_to(C.TMP) else C.LOCAL).parts
     ), f"not a plain file name: {p.as_posix()}"
     # the agent may edit the project (its UI in web/, etc.) but never its own code, control files, state or runtime
     assert p not in (
@@ -44,12 +44,11 @@ async def guard_local(
     path, emit, label, extra=""
 ):  # shared gate for write/delete: resolves path, checks safety, asks for project access if needed
     p = local_path(path)
-    free = not Path(path).is_absolute() and p.is_relative_to(C.OUT)
+    free = p.is_relative_to(C.TMP)  # local_path let it through: it is this run's own chat folder
     writable_file(p)
     project = project_of(p)
-    if free:
-        assert p != C.OUT, f"not a file: {path!r}"
-    elif project not in load_perms():
+    assert not p.is_dir() and not (free and p.as_posix() == project), f"not a file: {path!r}"  # a folder (the chat folder's root included) is refused before any ask
+    if not free and project not in load_perms():
         choice = await guard.approve(
             emit,
             f"{label} {p.as_posix()}{extra}\nin {project}, not writable yet",
@@ -106,11 +105,11 @@ def add_comment(path, line, expect, comment, before=None):  # the UI's "+" on a 
     writes=True,
 )
 async def delete_file(path, emit):  # same guards as write_any; a project delete is checkpointed (undoable)
+    assert local_path(path).is_file(), f"not an existing file (a directory or missing path can't be deleted): {path!r}"  # before any ask
     g = await guard_local(path, emit, "delete_file")
     if g is None:
         return guard.DENIED
     p, _ = g
-    assert p.is_file(), f"not an existing file (a directory or missing path can't be deleted): {path!r}"
     p.unlink()
     if emit:
         emit({"type": "diff", "text": f"deleted {p.as_posix()}"})
@@ -118,7 +117,7 @@ async def delete_file(path, emit):  # same guards as write_any; a project delete
 
 
 @guard.tool(
-    "Write a UTF-8 text file in your workspace (the selected project, or out/).",
+    "Write a UTF-8 text file in your workspace (the selected project, or this chat's temp folder).",
     {
         "path": {"type": "string", "description": guard.WS_PATH},
         "append": {"type": "boolean", "description": "true adds content to the end of an existing file, to write a big file in parts"},  # before content: a cut-off call keeps it
@@ -130,7 +129,7 @@ async def delete_file(path, emit):  # same guards as write_any; a project delete
 )
 async def write_any(
     path, content, emit, append=False
-):  # relative -> the run's workspace; free under out/, else (a project) asking first if it isn't writable yet
+):  # relative -> the run's workspace; free in a chat folder, else (a project) asking first if it isn't writable yet
     assert not append or local_path(path).is_file(), f"append needs an existing file: {path!r} does not exist (write it first without append)"
     g = await guard_local(path, emit, "write_file", f" ({len(content)} chars)")
     if g is None:

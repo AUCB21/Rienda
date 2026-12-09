@@ -263,6 +263,13 @@ def forget(chat):  # its turns, its saved prompt cache (loop.slot) and its last 
     delete_chat(chat)
     runs.SHOTS.pop(chat, None)
     for f in C.SLOTS.glob(f"*__{chat}.bin"): f.unlink()
+    shutil.rmtree(C.chat_dir(chat), ignore_errors=True)  # a no-project chat's files (a project's .rienda/out stays)
+
+
+def sweep_chat_dirs():  # startup: folders of chats that no longer exist (the app died before forget, or the DB was edited)
+    for d in C.TMP.iterdir():
+        if not history._exists(d.name):  # not chats(): a chat whose turns are all compacted is unlisted but alive
+            shutil.rmtree(d, ignore_errors=True)
 
 
 @app.post("/api/chat/delete")
@@ -644,6 +651,8 @@ if __name__ == "__main__":
     C.ETC.mkdir(exist_ok=True)
     lifetime.bind()  # first: everything started from here on dies with this process
     C.OUT.mkdir(exist_ok=True)
+    C.TMP.mkdir(parents=True, exist_ok=True)
+    sweep_chat_dirs()
     if not os.environ.get("RIENDA_ETC"):  # a dev instance's etc/ is a copy: out/ belongs to the main app, never moved from here
         C.move_memory()
     for note in C.migrate_settings():

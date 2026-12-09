@@ -179,6 +179,8 @@ def changes(
 async def checkpoint_once(
     project, emit
 ):  # before the first write or command of a project in a run; emit may be None
+    if Path(project).is_relative_to(C.TMP):  # a chat folder is scratch, deleted with its chat: no snapshot repo
+        return
     if project not in (done := RUN.get()["checkpointed"]):
         text = Path(project).is_dir() and await asyncio.to_thread(checkpoint, project)  # a failure raises: the write/command doesn't happen, nor do later ones; a new folder has nothing to snapshot
         done.add(project)
