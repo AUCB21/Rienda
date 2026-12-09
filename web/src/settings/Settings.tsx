@@ -72,7 +72,8 @@ export default function Settings({ s, ml, onSaved, refresh, onTurn, onSide, side
   useEffect(() => {  // a picked search result: scroll to its row, focus its control, flash it
     if (!target || !p || target.page !== cur) return;
     setTarget(undefined);
-    if (target.title === "Suggested values") return document.querySelector<HTMLElement>(".spane [data-suggested]")!.click();  // a dialog, not a row: open it
+    const sug = target.title === "Suggested values" && document.querySelector<HTMLElement>(".spane [data-suggested]");  // a dialog, not a row: open it
+    if (sug) return sug.click();  // not on the page (Remote hides Limits): logged below like any missing row
     const b = [...document.querySelectorAll<HTMLElement>(".spane b, .spane legend")].find(x => x.textContent?.replace(/ \*$/, "") === target.title);
     const row = b?.closest<HTMLElement>(".item, .num-field, fieldset");
     if (!b || !row) return console.error("Settings search: no row titled " + target.title);
