@@ -2054,6 +2054,9 @@ b2 = asyncio.run(main.api_budget(chat="nb", project=None, think=False))
 assert b2["limit"] is None and b2["n_ctx"] is None and b2["n"] > 0 and b2["exact"] is False  # Remote with no cached window: unknown, nothing asked
 llm.WINDOWS["gemini", "gemini-x"] = 1000
 assert asyncio.run(main.api_budget(chat="nb", project=None, think=False))["n_ctx"] == 1000  # a cached one is used
+tok = config.WORKDIR.set(None)  # a route runs outside run(): no workspace
+assert asyncio.run(main.api_budget(chat="", project="", think=False))["n_ctx"] == 1000  # the UI sends "" for no project
+config.WORKDIR.reset(tok)
 llm.window = real_window
 loop.TOOLS["web_search"] = ws_real
 dispatch.stdio_client, dispatch.ClientSession = saved_run
