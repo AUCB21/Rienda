@@ -37,10 +37,17 @@ def fake_llm(req, **kw):  # the model server: props, /apply-template = message c
     return io.BytesIO(json.dumps(out).encode())
 llm.urlopen = fake_llm
 real_urlopen = services.urlopen
-def probe_urlopen(req, **kw):  # status() probes the model server and SearXNG: never the real ones; the embedder (recall) stays real
+def probe_urlopen(req, **kw):  # status() probes the model server and SearXNG: never the real ones; the embedder (recall) stays real, its process is reaped at exit
     if getattr(req, "full_url", req).startswith((config.LLM_URL.removesuffix("/v1"), config.SEARX)): raise URLError("test")
     return real_urlopen(req, **kw)
 services.urlopen = probe_urlopen
+import atexit
+started, real_embed_up = [], services.embed_up
+def embed_up():  # record only embedders this test starts (an app's own on 9932 is never touched); finally: a failed readiness wait still leaves the process
+    try: return real_embed_up()
+    finally: started.append(services.EMBEDDER)
+services.embed_up = embed_up
+atexit.register(lambda: [(p.kill(), p.wait()) for p in started if p])
 real_listening, services.listening = services.listening, lambda url: True  # the tests stub urlopen; the real socket probe would connect to 9931
 assert loop.tokens("a" * 40) == 10 and llm.prompt_tokens([{"role": "user", "content": "a" * 40}], [], False) == 10
 loop.trim_history(msgs, 20)  # each elision saves 13 tokens: two oldest go, then under
