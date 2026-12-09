@@ -236,6 +236,7 @@ def tool_list(lim):  # the schemas a model call carries: the browser tools it ma
 
 
 async def next_budget(chat, project, think, ready):  # the budget event the next run would start with, from this chat's saved turns and no provider call. ready: Local's server is up
+    assert project is None or local_path(project).is_dir(), f"no such project folder: {project}"  # as run() checks: first_msgs reads its AGENT.md
     await mcp_cached()
     c = cfg()
     a = llm.known(c, ready)

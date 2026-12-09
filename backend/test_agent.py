@@ -805,6 +805,12 @@ main.webbrowser.open = real_wb
 # a route's assert reaches the page as JSON {"error"} with status 400
 r = asyncio.run(main.refused(None, AssertionError("nope")))
 assert main.app.exception_handlers[AssertionError] is main.refused and r.status_code == 400 and json.loads(r.body) == {"error": "nope"}
+# a POST from another origin (or a sandboxed page's "null") is refused before any route runs; the app's own origin and none at all pass
+from starlette.requests import Request
+async def nxt(_): return "ran"
+for o, ok in [("https://evil.example", False), ("null", False), (f"http://127.0.0.1:{config.PORT}", True), (None, True)]:
+    rq = Request({"type": "http", "method": "POST", "path": "/api/stop", "headers": [(b"origin", o.encode())] if o else []})
+    assert (asyncio.run(main.same_origin(rq, nxt)) == "ran") == ok, o
 # clearing an unsaved chat (no turns, maybe cache rows) works; deleting an unknown chat is refused
 history.cache_put("unsaved", "web_search", "k", "cached")
 assert main.api_clear(chat="unsaved")["ok"] and history.cached("unsaved", "web_search", "k") is None

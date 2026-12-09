@@ -97,6 +97,17 @@ async def refused(request, e):  # a route's assert reaches the page as {"error"}
     return JSONResponse({"error": str(e)}, status_code=400)
 
 
+OWN = {f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (C.PORT, 5199)}  # the app and vite's dev server (web/vite.config.ts)
+
+
+@app.middleware("http")
+async def same_origin(request, call_next):  # CSRF: any page in the browser can POST here (no-cors); a body-less one stops the model or quits the app
+    o = request.headers.get("origin")
+    if request.method != "GET" and o is not None and o not in OWN:  # a sandboxed page sends "null"; curl and run.sh send none
+        return JSONResponse({"error": f"cross-origin {request.method} refused from {o}"}, status_code=403)
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def sandbox_files(request, call_next):  # agent-made pages open in a tab: an opaque origin, so their scripts can't call /api
     r = await call_next(request)
