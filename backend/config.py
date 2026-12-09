@@ -373,6 +373,14 @@ def save_json(
     tmp.replace(path)
 
 
+def rienda_dir(project):  # <project>/.rienda, which ignores itself (`*`): git-backed or not, Rienda's files never show up in the project. Every creator calls this
+    d = Path(project) / ".rienda"
+    d.mkdir(exist_ok=True)
+    if not (g := d / ".gitignore").exists():
+        g.write_text("*" + chr(10))
+    return d
+
+
 def chat_dir(chat):  # a no-project chat's folder. Numeric ids only: path-safe, and None fails loud
     assert str(chat).isdigit(), f"not a chat id: {chat!r}"
     return TMP / str(chat)

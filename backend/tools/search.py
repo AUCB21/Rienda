@@ -15,6 +15,7 @@ PRUNE = {
     "build",
     ".next",
     "target",
+    ".rienda",
 }  # folders search and find_files never enter
 
 

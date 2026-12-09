@@ -27,6 +27,8 @@ def writable_file(p):  # the checks every write of a workspace file shares (the 
     assert all(
         ":" not in s and s == s.rstrip(". ") for s in p.relative_to(C.TMP if p.is_relative_to(C.TMP) else C.LOCAL).parts
     ), f"not a plain file name: {p.as_posix()}"
+    rel = p.relative_to(C.TMP if p.is_relative_to(C.TMP) else C.LOCAL).parts  # <project>/.rienda holds Rienda's state (snapshots, .gitignore); only its out/ is the agent's
+    assert not (rel[1:2] == (".rienda",) and rel[2:3] != ("out",)), f"{p.as_posix()} is Rienda's state and can only be changed by Rienda"
     # the agent may edit the project (its UI in web/, etc.) but never its own code, control files, state or runtime
     assert p not in (
         C.HOME / "run.sh",

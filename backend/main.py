@@ -487,7 +487,10 @@ async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summari
 @app.post("/api/upload")
 def api_upload(name: str = Body(embed=True), content: str = Body(embed=True), project: str = Body("", embed=True)):
     # text files only (the browser reads them as text); saved where the agent's read_file can reach them: the project's .rienda/out, or the chat's temp folder
-    p = workspace(project, history.CHAT) / ("attachments" if not project else ".rienda/out/attachments") / Path(name).name
+    root = workspace(project, history.CHAT)
+    if project:
+        C.rienda_dir(root)
+    p = root / ("attachments" if not project else ".rienda/out/attachments") / Path(name).name
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(content, encoding="utf-8")
     return {"path": p.as_posix()}

@@ -577,8 +577,32 @@ assert ran("curl --version", str(config.OUT / "tr")).startswith("exit code 0") a
 config.RUN.set({"web": False, "checkpointed": set()})  # no .git: snapshot kept outside the project, once per run; undo works the same
 lines.clear()
 assert asyncio.run(tools.write.write_any(f"{tr}/f.txt", "x", lines.append)).startswith("wrote") and asyncio.run(tools.write.write_any(f"{tr}/g.txt", "x", lines.append)).startswith("wrote")
-assert [l["type"] for l in lines] == ["nar", "diff", "diff"] and lines[0]["text"].startswith("checkpoint refs/agent/") and not (config.OUT / "tr/.git").exists() and (config.CHECKPOINTS / "tr").is_dir(), lines
+assert [l["type"] for l in lines] == ["nar", "diff", "diff"] and lines[0]["text"].startswith("checkpoint refs/agent/") and not (config.OUT / "tr/.git").exists() and (config.OUT / "tr/.rienda/checkpoints").is_dir() and not (config.CHECKPOINTS / "tr").exists(), lines
 assert tools.checkpoint.undo(tr).startswith(f"{tr} restored") and not (config.OUT / "tr/f.txt").exists() and not (config.OUT / "tr/g.txt").exists()
+# P4: .rienda ignores itself and is never snapshotted; an upload there survives checkpoint + undo; the old global repo moves in; Rienda's state is not writable
+up = config.OUT / "up4"; up.mkdir(); (up / "a.txt").write_text("a\n"); (up / ".gitignore").write_text("*.log\n")
+r = main.api_upload(name="n.txt", content="x", project=up.as_posix())  # first creator of .rienda: an upload
+assert (up / ".rienda/.gitignore").read_text() == "*\n" and (up / ".gitignore").read_text() == "*.log\n"
+config.RUN.set({"web": False, "checkpointed": set()}); tools.checkpoint.checkpoint(up.as_posix()); (up / "b.txt").write_text("b\n")
+time.sleep(1.1); tools.checkpoint.checkpoint(up.as_posix())
+refs4 = sorted(tools.checkpoint.git(up.as_posix(), "for-each-ref", "--format=%(refname)", "refs/agent").splitlines())
+assert (up / ".rienda/checkpoints").is_dir() and not any(".rienda" in l for l in tools.checkpoint.git(up.as_posix(), "ls-tree", "-r", "--name-only", refs4[-1]).splitlines())  # the second checkpoint holds no .rienda
+assert ".rienda/" in tools.checkpoint.ignored(up.as_posix()) and ".rienda" not in [x["name"] for x in main.api_tree(project=up.as_posix())]
+tools.checkpoint.undo(up.as_posix(), refs4[0])
+assert not (up / "b.txt").exists() and Path(r["path"]).read_text() == "x" and (up / ".rienda/.gitignore").is_file()  # undo removed b.txt, kept the attachment
+ug = config.OUT / "up5"; ug.mkdir(); subprocess.run(["git", "init", "-q"], cwd=ug, check=True); (ug / "a.txt").write_text("a\n")  # git-backed: .rienda stays out of git status
+r = main.api_upload(name="n.txt", content="y", project=ug.as_posix()); tools.checkpoint.checkpoint(ug.as_posix()); (ug / "b.txt").write_text("b\n"); tools.checkpoint.undo(ug.as_posix())
+assert Path(r["path"]).read_text() == "y" and not (ug / "b.txt").exists() and ".rienda" not in tools.checkpoint.git(ug.as_posix(), "status", "--porcelain")
+(ug / ".rienda/.gitignore").unlink(); (ug / ".rienda/out/old.txt").write_text("o")  # a v1.6.23 .rienda: no .gitignore
+tools.checkpoint.undo(ug.as_posix())  # a restore before any new checkpoint: clean must not take it
+assert (ug / ".rienda/out/old.txt").read_text() == "o" and (ug / ".rienda/.gitignore").read_text() == "*\n"
+assert not any(".rienda" in f.as_posix() for _, f in tools.search.walk(up.as_posix(), "*"))  # find_files/search skip it
+old = config.CHECKPOINTS / "mv4"; subprocess.run(["git", "init", "-q", "--bare", str(old)], check=True); mv = config.OUT / "mv4"; mv.mkdir()
+subprocess.run(["git", "update-ref", "refs/agent/20000101-000000", subprocess.run(["git", "commit-tree", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-m", "old"], cwd=old, capture_output=True, text=True, check=True, env=config.SHELL_ENV | {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@b", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@b"}).stdout.strip()], cwd=old, check=True)
+assert tools.checkpoint.has_repo(mv.as_posix()) and tools.checkpoint.git(mv.as_posix(), "for-each-ref", "--format=%(refname)", "refs/agent") == "refs/agent/20000101-000000" and not old.exists() and (mv / ".rienda/.gitignore").is_file()  # the old repo moved, its refs kept
+for bad in [".rienda/checkpoints/x", ".rienda/.gitignore", ".rienda/other"]:
+    try: asyncio.run(tools.write.write_any(f"{up.as_posix()}/{bad}", "x", lines.append)); raise SystemExit(f"write to {bad} not refused")
+    except AssertionError: pass
 (config.OUT / "tr/f.txt").write_text("x\ny\n"); (config.OUT / "tr/h.txt").write_text("keep")  # files panel: +N -M and the patch against the newest checkpoint, bare repo
 tools.checkpoint.checkpoint(tr)
 (config.OUT / "tr/f.txt").write_text("x\nz\nw\n"); (config.OUT / "tr/n.txt").write_text("diff --git a/q b/q\n")  # a header-like line inside a file must not split the patch
@@ -634,7 +658,7 @@ r = chk("check: echo other.txt:1 warn; echo f.py:2 error; exit 1\n")
 assert r == "CHECK echo other.txt:1 warn; echo f.py:2 error; exit 1: exit code 1\nf.py:2 error\nother.txt:1 warn", r
 cr = config.read_json(config.CHECKS)[ck]  # the project page's last check result: the command, whether it passed, the exit line and when; only while AGENT.md still names that command
 assert (cr["cmd"], cr["ok"], cr["head"]) == ("echo other.txt:1 warn; echo f.py:2 error; exit 1", False, "exit code 1") and cr["at"]
-assert main.api_checkpoints(ck) == {"checkpoints": [], "check": {"cmd": cr["cmd"], "last": cr}} and not (config.CHECKPOINTS / "ck").exists()  # asking creates no snapshot repo
+assert main.api_checkpoints(ck) == {"checkpoints": [], "check": {"cmd": cr["cmd"], "last": cr}} and not (config.OUT / "ck/.rienda").exists()  # asking creates no snapshot repo
 notes.write_text("check: another command", "utf-8"); assert main.api_checkpoints(ck)["check"] == {"cmd": "another command", "last": None}
 notes.write_text("no check line", "utf-8"); assert main.api_checkpoints(ck)["check"] == {"cmd": None, "last": None}
 setrc(10_000)  # above the cap: the shell's own clip must not cut first
@@ -644,7 +668,7 @@ assert len(r) == 3000 and r.startswith("CHECK seq 2000; echo f.py:9 late; exit 1
 # S7: a checkpoint carries a JSON trailer (its chat and title); /api/checkpoints lists them newest first with what changed after each (until the next one, the newest until now); Restore is /api/undo without a chat id, refused while any run is active
 tools.checkpoint.KEEP = 20
 cp7 = config.OUT / "cp7"; cp7.mkdir(); p7 = cp7.as_posix(); (cp7 / "a.txt").write_text("one\n")
-assert main.api_checkpoints(p7) == {"checkpoints": [], "check": {"cmd": None, "last": None}} and not (config.CHECKPOINTS / "cp7").exists()
+assert main.api_checkpoints(p7) == {"checkpoints": [], "check": {"cmd": None, "last": None}} and not (config.OUT / "cp7/.rienda").exists()
 config.RUN.set({"web": False, "checkpointed": set(), "chat": "c7", "title": "Neutral task"}); tools.checkpoint.checkpoint(p7)
 (cp7 / "a.txt").write_text("two\nthree\n"); (cp7 / "b.txt").write_text("x\n")
 time.sleep(1.1); config.RUN.set({"web": False, "checkpointed": set(), "chat": "c8", "title": 'Say "hi" · ünï'}); tools.checkpoint.checkpoint(p7)
@@ -1934,6 +1958,10 @@ main.forget("41"); assert not config.chat_dir("41").exists()  # deleting a chat 
 history.add_to_history("77", "q", "a", [], {}); main.sweep_chat_dirs()
 assert (config.chat_dir("77") / "sub/f.txt").exists() and not config.chat_dir("78").exists()  # the sweep keeps the folder of a chat that exists, removes the orphan
 history.delete_chat("77"); main.sweep_chat_dirs(); assert not config.chat_dir("77").exists()
+history.add_to_history("79", "q", "a", [], {}); history.db().execute("UPDATE turns SET compacted = 1 WHERE chat = '79'")  # every turn compacted: alive, but chats() does not list it
+config.chat_dir("79").mkdir(parents=True); assert history._exists("79") and "79" not in [c["id"] for c in history.chats()]
+main.sweep_chat_dirs(); assert config.chat_dir("79").exists()
+history.delete_chat("79"); main.sweep_chat_dirs(); assert not config.chat_dir("79").exists()
 runs.SHOTS.clear()
 FakeOpenAI.replies[:] = [(400, {"error": {"message": "bad request"}})]
 assert '"error": "bad request"' in asyncio.run(run_events())  # a dict body as before

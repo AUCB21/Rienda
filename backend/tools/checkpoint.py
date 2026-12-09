@@ -6,14 +6,25 @@ from .search import PRUNE
 
 KEEP = 20  # checkpoints kept per project
 
+def snap_repo(project):  # a git-less project's snapshot repo: inside its .rienda/, which ignores itself
+    return Path(project) / ".rienda/checkpoints"
+
+
 def git(
     project, *a, index=None, strip=True
-):  # git on a project's snapshots: in its own repo, or in one kept in C.CHECKPOINTS (nothing is added to the project)
+):  # git on a project's snapshots: in its own repo, or in .rienda/checkpoints (the project's files are untouched; .rienda ignores itself)
     env = C.SHELL_ENV | (
         {"GIT_INDEX_FILE": str(index)} if index else {}
     )  # a separate index: the user's stays as it is
+    if (Path(project) / ".rienda").is_dir():  # a .rienda from before v1.6.25 has no .gitignore: undo's clean would delete .rienda/out, listing would count it
+        C.rienda_dir(project)
     if not (Path(project) / ".git").exists():
-        if not (d := C.CHECKPOINTS / Path(project).name).exists():
+        d = snap_repo(project)
+        if not d.exists() and (old := C.CHECKPOINTS / Path(project).name).exists():  # the old global location: moved once, undo history kept
+            C.rienda_dir(project)
+            shutil.move(old, d)
+        if not d.exists():
+            C.rienda_dir(project)
             subprocess.run(
                 ["git", "init", "-q", "--bare", str(d)],
                 check=True,
@@ -45,7 +56,8 @@ def checkpoint(
     own = (idx := Path(project) / ".git/index").is_file()
     index = (
         tmp / "index" if (Path(project) / ".git").exists() else None
-    )  # a C.CHECKPOINTS repo has an index of its own to reuse
+    )  # a .rienda/checkpoints repo has an index of its own to reuse
+    C.rienda_dir(project)  # its .gitignore first: git add must never take .rienda along
     try:
         if own:
             shutil.copyfile(idx, index)  # a warm index: git doesn't rehash every file
@@ -116,7 +128,7 @@ def listing(project):  # the project's checkpoints, newest first: {ref, at (loca
             if i:
                 stat = git(project, *d, ref, refs[i - 1].partition(" ")[0]).splitlines()
             else:  # the working tree: a copy of the index git already has, so only changed files are hashed
-                idx = Path(project) / ".git/index" if (Path(project) / ".git").exists() else C.CHECKPOINTS / Path(project).name / "index"
+                idx = Path(project) / ".git/index" if (Path(project) / ".git").exists() else snap_repo(project) / "index"
                 if idx.is_file():
                     shutil.copyfile(idx, tmp / "index")
                 git(project, "add", "-A", index=tmp / "index")
@@ -132,7 +144,7 @@ def listing(project):  # the project's checkpoints, newest first: {ref, at (loca
 
 
 def has_repo(project):  # its own .git or a snapshot repo already exists: asking git() then creates nothing
-    return (Path(project) / ".git").exists() or (C.CHECKPOINTS / Path(project).name).exists()
+    return (Path(project) / ".git").exists() or snap_repo(project).exists() or (C.CHECKPOINTS / Path(project).name).exists()  # the old repo counts: git() moves it
 
 
 def chat_base(project, chat):  # the oldest checkpoint this chat made = the project as it was before the chat's first change (the JSON trailer names the chat); None when it made none, or its oldest was pruned (KEEP)
