@@ -542,6 +542,7 @@ assert cm(cf, 1, "x = 1", "a")["text"] == "# a" and cm(cf, 3, "", "note")["text"
 (config.OUT / "tr/s.css").write_text("a{}\n"); (config.OUT / "tr/d.json").write_text("{}\n")
 free = config.OUT / "free.py"; free.write_text("z = 1\n")
 assert cm(config.OUT / "tr/s.css", 1, "a{}", "box")["text"] == "/* box */" and (config.OUT / "tr/s.css").read_text() == "a{}  /* box */\n" and cm(free, 1, "z = 1", "ok", project="")["text"] == "# ok" and free.read_text() == "z = 1  # ok\n"
+(config.OUT / "tr/bom.py").write_bytes(b"\xef\xbb\xbfx = 1\n"); assert cm(config.OUT / "tr/bom.py", 1, "x = 1", "bom")["text"] == "# bom" and (config.OUT / "tr/bom.py").read_bytes() == b"\xef\xbb\xbfx = 1  # bom\n"  # a BOM stays, and line 1 matches what the browser shows
 main.RUNS["cx"] = {"done": False}
 for bad in [lambda: cm(cf, 1, "x = 1  # a", "stale?", chat="cx"), lambda: cm(cf, 1, "x = 9", "stale"), lambda: cm(cf, 9, "", "far"), lambda: cm(cf, 1, "x = 1  # a", " "), lambda: cm(cf, 1, "x = 1  # a", "two\nlines"),
             lambda: cm(config.OUT / "tr/s.css", 1, "a{}  /* box */", "bad */ close"), lambda: cm(config.OUT / "tr/d.json", 1, "{}", "no syntax"), lambda: cm(config.OUT / "tr/.env", 1, "k=1", "secret"),
@@ -549,6 +550,10 @@ for bad in [lambda: cm(cf, 1, "x = 1  # a", "stale?", chat="cx"), lambda: cm(cf,
     try: bad(); raise SystemExit("bad comment not caught")
     except AssertionError: pass
 main.RUNS.pop("cx")
+for bad in [lambda: cm(cf, 1, "stale", "x", chat="fresh"), lambda: cm(config.OUT / "tr/d.json", 1, "{}", "x", chat="fresh")]:  # a refused comment leaves no checkpoint (it would take a KEEP slot, or become this chat's baseline)
+    try: bad(); raise SystemExit("bad comment not caught")
+    except AssertionError: pass
+assert tools.checkpoint.chat_base(tr, "fresh") is None
 (config.OUT / "ck").mkdir()  # check: AGENT.md's `check:` line runs for the files a step changed, with run_command's approvals; the file's own lines come first, 3000 chars at most
 ck, notes, ckf = (config.OUT / "ck").as_posix(), config.OUT / "ck/AGENT.md", config.OUT / "ck/f.py"
 chk = lambda text, choice="deny": asyncio.run((notes.write_text(text, newline=""), setattr(tools.guard, "approve", answer(choice)), tools.shell.check(ck, [ckf], None))[2])

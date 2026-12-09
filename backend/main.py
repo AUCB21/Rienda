@@ -334,11 +334,13 @@ def api_comment(project: str = Body(embed=True), path: str = Body(embed=True), l
     p = Path(path).resolve()
     root = Path(project).resolve() if project else C.OUT
     assert p.is_relative_to(root) and root.is_relative_to(C.LOCAL), f"not a file of the workspace: {path!r}"
-    if project:
-        assert project in load_perms(), f"{project} is not writable yet: let a chat write there first"
+    assert not project or project in load_perms(), f"{project} is not writable yet: let a chat write there first"
+
+    def snapshot():  # after add_comment's checks, so a refused comment takes none (it would use a KEEP slot and could become the chat's baseline)
         C.RUN.set({"web": False, "checkpointed": set(), "chat": chat, "title": "Comment on " + p.name})
         checkpoint(project)
-    return {"ok": True, "text": add_comment(p.as_posix(), line, expect, comment)}
+
+    return {"ok": True, "text": add_comment(p.as_posix(), line, expect, comment, snapshot if project else None)}
 
 
 @app.post("/api/start")

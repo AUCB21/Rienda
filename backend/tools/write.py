@@ -79,7 +79,7 @@ COMMENTS = {
 }
 
 
-def add_comment(path, line, expect, comment):  # the UI's "+" on a line: append `comment` to that line of the file in the file's own comment syntax. Deterministic, no model. Refuses a line whose text is no longer `expect` (the view was stale). -> the text written
+def add_comment(path, line, expect, comment, before=None):  # the UI's "+" on a line: append `comment` to that line of the file in the file's own comment syntax. Deterministic, no model. Refuses a line whose text is no longer `expect` (the view was stale). before: called once everything is checked, just ahead of the write (the checkpoint, so a refused comment leaves none). -> the text written
     p = local_path(path)
     writable_file(p)
     assert p.is_file() and not guard.SECRET.fullmatch(p.name), f"not a file the UI may edit: {path!r}"
@@ -90,9 +90,10 @@ def add_comment(path, line, expect, comment):  # the UI's "+" on a line: append 
     lines = p.read_bytes().decode("utf-8").split("\n")  # strict: a binary file fails here; "\r" stays on its line, so CRLF files keep their endings
     assert 1 <= line <= len(lines), f"line {line} is not in {p.name} ({len(lines)} lines)"
     cur, cr = lines[line - 1].removesuffix("\r"), "\r" * lines[line - 1].endswith("\r")
-    assert cur == expect, f"line {line} of {p.name} changed since it was shown: reload the file"
+    assert cur.removeprefix("\ufeff") == expect, f"line {line} of {p.name} changed since it was shown: reload the file"  # the browser drops a BOM from line 1, so the view never has it
     text = syn[0] + comment + syn[1]
     lines[line - 1] = (cur + "  " + text if cur.strip() else cur + text) + cr
+    before and before()
     p.write_bytes("\n".join(lines).encode("utf-8"))
     return text
 
