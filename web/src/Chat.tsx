@@ -487,6 +487,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
             <div className="user-wrap"><div className="user-msg">{live.task}</div></div>
             <article className="reply">
               <Ai id={live.chat + "|" + live.task} items={live.items} running={running} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
+              {running && !live.items.length && <div className="think is-live" role="status"><span className="ri think-h"><Lightbulb className="ic-s think-ic" /><span className="think-l shine">{think ? "Thinking" : "Working"}</span></span></div>}  {/* sent, nothing streamed yet (the model is reading the prompt): the real block takes its place */}
             </article>
           </Fragment>}
 
