@@ -76,7 +76,7 @@ export default function App() {
     every: (f, ms) => { const h = setInterval(f, ms); return () => clearInterval(h); },
     chat: () => L.current.chat, think: () => L.current.think, projectOf: id => L.current.projectOf(id),
     onDone: (c, p) => { if (c === L.current.chat) flushSync(() => setPairs(ps => [...ps, p])); },  // flushSync: the pair commits before the session's live: null (sync priority)
-    onWrote: () => setWrote(w => w + 1), refresh: () => refresh(),
+    onWrote: () => setWrote(w => w + 1), refresh: () => refresh(), clear: id => clearChat(id),
   }));
   const { live, running, queue, slot } = useSyncExternalStore(session.subscribe, session.get);
   const setQueue = session.setQueue;
@@ -254,15 +254,16 @@ export default function App() {
     localStorage.removeItem("project:" + id);
     return id === chat ? openChat(null) : refresh();
   };
-  const clear = async () => {  // the backend deletes the chat's turns (refused while it runs); a fresh chat takes its place, in the same project
-    const p = projectOf(chat);
-    const err = await post("/api/clear", { chat }).then(() => "", (e: Error) => e.message);
+  const clear = async (id = chat): Promise<void> => {  // the backend deletes the chat's turns (refused while it runs); on screen, a fresh chat takes its place, in the same project. id: a queued /clear may be for a chat no longer open
+    const p = projectOf(id);
+    const err = await post("/api/clear", { chat: id }).then(() => "", (e: Error) => e.message);
     if (err) return session.note("clear failed: " + err);
-    setQueue(session.get().queue.filter(q => q.chat !== chat));  // setQueue takes an array, not an updater; read now: a question queued during the await stays
-    setDrafts(({ [chat]: _, ...d }) => d);
-    localStorage.removeItem("project:" + chat);
-    openChat(null, p);
+    setQueue(session.get().queue.filter(q => q.chat !== id));  // setQueue takes an array, not an updater; read now: a question queued during the await stays
+    setDrafts(({ [id]: _, ...d }) => d);
+    localStorage.removeItem("project:" + id);
+    id === L.current.chat ? openChat(null, p) : refresh();
   };
+  const clearChat = useStable(clear);  // for the run session, which is built once
   const choose = useStable((it: Item, v: string) => session.choose(it, v));
   // text only for small non-binary files (content-type is unreliable: .ts maps to video/mp2t); images and html render from the url
   // the one way to a file view (Files tab, Run tab, chat links, Ctrl+K): a wide window opens (or shows) a tab in the right column, which un-collapses without touching the remembered rail choice; a narrow one has no room for it and keeps the dialog
@@ -322,7 +323,10 @@ export default function App() {
   const onSubmit = useStable(submit), onUndo = useStable((project: string, ref: string) => post("/api/undo", { chat, project, ref }).then(r => session.note(r.text), (e: Error) => session.note("undo failed: " + e.message)).finally(() => setWrote(w => w + 1)));
   const enter = () => {  // Enter during this chat's run steers it (lands at its next tool call); otherwise submit (which queues behind another chat's run)
     const text = (drafts[chat] ?? "").trim();
-    if ((text === "/compact" || text === "/clear") && running) { setDraft(""); return session.note("a run is active; stop it first"); }
+    if (running && (text === "/compact" || text === "/clear")) {  // a command can't run beside a run: /clear waits in the queue (the session clears it when the run ends), /compact is refused
+      setDraft("");
+      return text === "/clear" ? setQueue([...queue, { chat, text }]) : session.note("a run is active; stop it first");
+    }
     if (!here) return submit();
     if (!text) return;
     setDraft("");
@@ -344,7 +348,7 @@ export default function App() {
       <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={away} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} slot={running && !here ? null : slot} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={onSubmit} onEnter={enter} onAnswerNow={() => live && session.answerNow(live.chat)} choose={choose}
           queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && session.ask(live.task, live.chat)} onFile={openFile}
-          onClear={clear} busy={busy}
+          onClear={() => clear()} busy={busy}
           onUndo={onUndo}
           sideOpen={!collapsed} onSide={flip} railOpen={narrow ? rail : !railOff} onRail={flipRail} />
       <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}

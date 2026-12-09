@@ -15,6 +15,7 @@ export type Deps = {
   onDone: (chat: string, pair: Pair) => void;  // the saved answer: App appends it when that chat is open
   onWrote: () => void;  // a write happened: the file lists read again
   refresh: () => void;  // a run ended with nothing queued: re-read /api/status
+  clear: (chat: string) => Promise<void>;  // a queued /clear reaching the front: clear that chat
 };
 
 export function createRunSession(d: Deps) {
@@ -78,6 +79,7 @@ export function createRunSession(d: Deps) {
       streams.delete(forChat);
       if (cancelFrame) flush();  // a lost connection: show what arrived
       if (resume && !cur!.got) { cur = null; set({ live: null }); }  // nothing to attach to: the run already finished and saved
+      for (let c; (c = state.queue[0])?.text === "/clear";) { set({ queue: state.queue.slice(1) }); await d.clear(c.chat); }  // a queued /clear is a command, never a question: it clears when its turn comes; running stays true meanwhile so a submit queues
       const [q, ...rest] = state.queue;
       set({ running: false, queue: q ? rest : state.queue });
       q ? ask(q.text, q.chat) : d.refresh();

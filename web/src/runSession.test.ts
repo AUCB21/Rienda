@@ -21,7 +21,7 @@ function setup(replies: (url: string, body: any) => Response | Promise<Response>
     frame: f => { frames.push(f); return () => { const i = frames.indexOf(f); if (i >= 0) frames.splice(i, 1); }; },
     every: f => { ticks.push(f); return () => { ticks.splice(ticks.indexOf(f), 1); }; },
     chat: () => open, think: () => true, projectOf: id => id === "c" ? "/p" : null,
-    onDone: (c, p) => dones.push([c, p]), onWrote: () => wrote++, refresh: () => refreshed++, ...extra,
+    onDone: (c, p) => dones.push([c, p]), onWrote: () => wrote++, refresh: () => refreshed++, clear: async () => {}, ...extra,
   });
   return { session, calls, posts, dones, notes, frames, ticks, get refreshed() { return refreshed; }, get wrote() { return wrote; }, setNow: (n: number) => now = n, setOpen: (c: string) => open = c };
 }
@@ -100,6 +100,17 @@ test("no events and not a resume is the error item", async () => {
   await t.session.ask("q", "c");
   assert.deepEqual(t.session.get().slot, { kind: "error", text: "run failed: the run ended without a response (see etc/agent.log). Retry from the thread" });
   assert.equal(t.session.get().live?.items[0].text, "the run ended without a response (see etc/agent.log)");
+});
+
+test("a queued /clear clears its chat after the run, never reaches the model, and the next item still runs", async () => {
+  const cleared: string[] = [];
+  const t = setup((_, b) => sse([{ type: "content", text: b.task }, done(b.chat)]), { clear: async c => { cleared.push(c); } });
+  t.session.setQueue([{ chat: "c", text: "/clear" }, { chat: "a", text: "next" }]);
+  await t.session.ask("first", "c");
+  await tick(); await tick(); await tick();
+  assert.deepEqual(cleared, ["c"]);
+  assert.deepEqual(t.calls.map(c => c.body.task), ["first", "next"]);
+  assert.equal(t.session.get().running, false);
 });
 
 test("the queue drains in order after a run ends", async () => {

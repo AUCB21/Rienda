@@ -334,7 +334,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
   const PopIcon = snap.current.at ? File : Terminal;
 
   // S3: the icon-only main button's name says what Enter/click does. Stop (danger) with nothing typed, steer with text, queue behind another chat's run; with no model ready it is aria-disabled (still hoverable) and says so
-  const steer = running && !!draft.trim(), stopping = running && !steer, noModel = !running && s.health !== "ready";
+  const steer = running && !!draft.trim(), stopping = running && !steer, noModel = !running && s.health !== "ready" && draft.trim() !== "/clear";  // /clear is local: no model needed
   const main = stopping ? "Stop (Esc)" : steer ? "Send to the running task (Enter). Esc stops" : noModel ? "Start a model to send the prompt" : elsewhere ? "Queue (Enter)" : "Send (Enter)";
   const start = (m: string) => { localStorage.lastModel = m; launch.start(m); };
   const modeLabel = [  // "Local · qwen4b", "LAN · model", "Remote · model": never the host or the provider; what isn't known yet is left out
@@ -480,7 +480,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
               <button type="button" role="menuitem" className="ri" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
             </Menu>
             <Button variant={stopping ? "danger" : elsewhere && !noModel ? "text" : "primary"} type="button" aria-label={main} {...tip(main, !chat)}
-              disabled={!chat} aria-disabled={noModel} onClick={noModel ? undefined : steer ? onEnter : () => onSubmit()}>
+              disabled={!chat} aria-disabled={noModel} onClick={noModel ? undefined : stopping ? () => onSubmit() : onEnter}>
               <IconSwap on={stopping} a={<Enter className="ic-s" />} b={<Stop className="ic-s" />} />
             </Button>
           </div>
