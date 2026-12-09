@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
-import { base, get, openOS, readText, revealOS, Status } from "./api";
+import { base, get, openOS, post, readText, revealOS, Status } from "./api";
 import { CopyBtn, More, OpenOut, Sidebar, X } from "./Dialog";
 import { DiffNums, IconButton, items, Menu, Switch, useSlidingPill } from "./ui";
 import { FileBody, LINE_CAP, needsText } from "./FileView";
@@ -42,7 +42,7 @@ const diskPath = (url: string, roots: Status["roots"]) => {
 };
 
 // a file open in the right column. It reads its text again whenever rev changes (the chat's file list is refetched on a run's start, end and each write), so it follows what the agent edits
-export default memo(function FilePane({ name, url, rev, roots, project, chat, tree, onTree }: PaneTab & { rev: unknown; roots: Status["roots"]; project: string | null; chat: string; tree: boolean; onTree: Dispatch<SetStateAction<boolean>> }) {
+export default memo(function FilePane({ name, url, rev, roots, project, chat, tree, onTree, canComment, onWrote }: PaneTab & { rev: unknown; roots: Status["roots"]; project: string | null; chat: string; tree: boolean; onTree: Dispatch<SetStateAction<boolean>>; canComment: boolean; onWrote: () => void }) {
   const [text, setText] = useState<string | null>();  // undefined: loading
   const [seen, setSeen] = useState({ rev, ver: 0 });
   if (seen.rev !== rev) setSeen({ rev, ver: seen.ver + 1 });
@@ -98,6 +98,6 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
       {d === undefined ? <span className="muted">Loading changes</span> : typeof d === "string" ? <span className="diff-del">{d}</span>
         : d.patch ? <><span className="muted">Changes since this chat started</span><DiffNums adds={d.adds} dels={d.dels} /></> : <span className="muted">This chat has not changed this file</span>}
     </div>}
-    <FileBody name={name} url={url} text={text} ver={seen.ver} patch={diff && typeof d === "object" && d.patch ? d.patch : undefined} hits={find != null && canFind ? hits : undefined} cur={hits.length ? hits[cur] : undefined} />
+    <FileBody name={name} url={url} text={text} ver={seen.ver} onComment={canComment && !diff && !/\.md$/i.test(name) ? (line, expect, comment) => post("/api/comment", { project: project ?? "", path: disk, line, expect, comment, chat }).then(onWrote) : undefined} patch={diff && typeof d === "object" && d.patch ? d.patch : undefined} hits={find != null && canFind ? hits : undefined} cur={hits.length ? hits[cur] : undefined} />
   </section>;
 });

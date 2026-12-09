@@ -272,6 +272,7 @@ export default function App() {
     setPtabs(t => t.some(x => x.url === url) ? t : [...t, { name, url }]);
     setPtab(url); setRailOff(false);
   });
+  const onWrote = useStable(() => setWrote(w => w + 1));  // the file pane wrote a comment: the Files tab and the open tabs read again
   const closeTab = useStable((url: string) => {
     const i = ptabs.findIndex(t => t.url === url), rest = ptabs.filter(t => t.url !== url);
     setPtabs(rest);
@@ -422,7 +423,7 @@ export default function App() {
           sideOpen={!collapsed} onSide={flip} railOpen={narrow ? rail : !railOff} onRail={flipRail} />
       <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}
       {!railHidden && <button className="resizer" type="button" aria-label={paneOn ? "Resize file panel" : "Resize activity panel"} title="Drag or press ← → to resize; double-click or Home resets" {...(paneOn ? resizer("pane", 20, -1, 0.6) : resizer("rail", 16, -1))} />}
-      <RightPanel open={rail} hidden={railHidden} idle={railHidden || paneOn || (narrow && !rail)} tabs={narrow ? NONE : ptabs} fileTab={ptab} onTab={setPtab} onClose={closeTab} s={s} chat={chat} think={think} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} />
+      <RightPanel open={rail} hidden={railHidden} idle={railHidden || paneOn || (narrow && !rail)} tabs={narrow ? NONE : ptabs} fileTab={ptab} onTab={setPtab} onClose={closeTab} s={s} chat={chat} think={think} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} onWrote={onWrote} />
       </div>
       <Tip />
       <div className="scrim" hidden={!open} onClick={close} />{/* stays mounted so it can fade out */}

@@ -15,7 +15,7 @@ const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="tone-ba
 const TABS = ["Run", "Files", "Machine"] as const;
 const gb = (mb: number) => (mb / 1024).toFixed(1);
 
-export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onTab, onClose, s, chat, think, files, pairs, live, project, onFile, refresh }: { open: boolean; hidden: boolean; idle: boolean; tabs: PaneTab[]; fileTab: string; onTab: (url: string) => void; onClose: (url: string) => void; s: Status; chat: string; think: boolean; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void }) {
+export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onTab, onClose, s, chat, think, files, pairs, live, project, onFile, refresh, onWrote }: { open: boolean; hidden: boolean; idle: boolean; tabs: PaneTab[]; fileTab: string; onTab: (url: string) => void; onClose: (url: string) => void; s: Status; chat: string; think: boolean; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void; onWrote: () => void }) {
   const [tab, setTab] = useState<typeof TABS[number]>(() => TABS.find(t => t === localStorage.getItem("railTab")) ?? "Run");
   const pick = (t: typeof TABS[number]) => { setTab(t); localStorage.setItem("railTab", t); };
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
@@ -134,7 +134,7 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
       </div>
       {!!tabs.length && <div className="pane-body" hidden={!cur}>
         {tree && <FileTree key={project ?? ""} project={project ?? ""} rev={files} current={fileTab} onFile={onFile} />}
-        {cur && <FilePane key={cur.url} {...cur} rev={files} roots={s.roots} project={project} chat={chat} tree={tree} onTree={setTree} />}
+        {cur && <FilePane key={cur.url} {...cur} rev={files} roots={s.roots} project={project} chat={chat} tree={tree} onTree={setTree} canComment={project == null || s.projects.some(p => p.path === project && p.writable)} onWrote={onWrote} />}
       </div>}
 
       {zoom && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}>{close => <>
