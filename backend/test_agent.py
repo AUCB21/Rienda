@@ -525,6 +525,15 @@ assert "x.log" not in [f["name"] for f in main.api_files(tr)]
 assert main.api_files(gp)[0]["name"] == "f.txt" and main.api_files(gp)[0]["adds"] == 1 and git("status", "--porcelain") == "?? f.txt"
 (config.OUT / "gp/.git/info/exclude").write_text("*.log\n"); (config.OUT / "gp/x.log").write_text("l\n")  # a gitignored file (git add would refuse it)
 assert [f["name"] for f in main.api_files(gp)] == ["f.txt"]  # not listed at all
+# /api/tree: one folder, folders first, without what /api/files hides; refuses a path out of the workspace and a hidden folder
+for n in ("sub", "Zdir", "node_modules"): (config.OUT / "tr" / n).mkdir()
+(config.OUT / "tr/sub/in.txt").write_text("i\n"); (config.OUT / "tr/.env").write_text("k=1\n"); (config.OUT / "tr/node_modules/m.js").write_text("m\n")
+top = main.api_tree(project=tr)
+assert [(x["name"], x["dir"]) for x in top][:3] == [("sub", True), ("Zdir", True), (".gitignore", False)] and not {"x.log", ".env", "node_modules"} & {x["name"] for x in top} and all("url" in x for x in top if not x["dir"]) and all("url" not in x for x in top if x["dir"]), top
+assert [x["name"] for x in main.api_tree(project=tr, dir="sub")] == ["sub/in.txt"] and main.api_tree(project=tr, dir="sub")[0]["url"] == main.api_files(tr)[[f["name"] for f in main.api_files(tr)].index("sub/in.txt")]["url"]  # the same url as the Files tab: an open tab is matched by it
+for bad in [dict(project=tr, dir=".."), dict(project=tr, dir="node_modules"), dict(project=tr, dir="f.txt"), dict(project="C:/Windows")]:
+    try: main.api_tree(**bad); raise SystemExit(f"bad tree request not caught: {bad}")
+    except AssertionError: pass
 (config.OUT / "ck").mkdir()  # check: AGENT.md's `check:` line runs for the files a step changed, with run_command's approvals; the file's own lines come first, 3000 chars at most
 ck, notes, ckf = (config.OUT / "ck").as_posix(), config.OUT / "ck/AGENT.md", config.OUT / "ck/f.py"
 chk = lambda text, choice="deny": asyncio.run((notes.write_text(text, newline=""), setattr(tools.guard, "approve", answer(choice)), tools.shell.check(ck, [ckf], None))[2])

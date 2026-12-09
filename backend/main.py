@@ -21,7 +21,7 @@ from loop import run
 from services import health, script_for, searxng_health, searxng_stop, searxng_up, start_model, stop_model
 from tools import guard, shell
 from tools.checkpoint import changes, chat_base, ignored, listing, undo
-from tools.search import walk
+from tools.search import PRUNE, walk
 from tools.web import searx
 from tools.shell import stop_command
 from tools.write import remember
@@ -154,6 +154,10 @@ def api_open(url: str = Body(embed=True), reveal: bool = Body(False, embed=True)
     return {"ok": True}
 
 
+def file_url(p: Path):  # where a file of out/ or a project is served: the one spelling every list uses, because an open tab is matched by it
+    return "/out/" + quote(p.relative_to(C.OUT).as_posix()) if p.is_relative_to(C.OUT) else "/local/" + quote(p.relative_to(C.LOCAL).as_posix())
+
+
 @app.get("/api/files")
 def api_files(project: str = ""):  # the chat's workspace: its project folder, or out/
     root = Path(project).resolve() if project else C.OUT
@@ -165,7 +169,7 @@ def api_files(project: str = ""):  # the chat's workspace: its project folder, o
         {
             "name": p.relative_to(root).as_posix(),
             "path": p.as_posix(),
-            "url": "/out/" + quote(p.relative_to(C.OUT).as_posix()) if p.is_relative_to(C.OUT) else "/local/" + quote(p.relative_to(C.LOCAL).as_posix()),
+            "url": file_url(p),
         }
         for p in fs[:300]
     ]
@@ -175,6 +179,25 @@ def api_files(project: str = ""):  # the chat's workspace: its project folder, o
             if f["name"] in ch:
                 f["adds"], f["dels"], f["diff"] = ch[f["name"]]
     return items
+
+
+@app.get("/api/tree")
+def api_tree(project: str = "", dir: str = ""):  # one folder of the workspace (the project, or out/), folders first: [{name (relative to the workspace), dir, url (files)}]; what /api/files leaves out (pruned, gitignored, secret-looking) is not listed here either
+    root = Path(project).resolve() if project else C.OUT
+    assert root.is_relative_to(C.LOCAL) and root.is_dir(), f"not a folder under {C.LOCAL}: {project!r}"
+    d = (root / dir).resolve()
+    assert d.is_dir() and d.is_relative_to(root), f"not a folder of the workspace: {dir!r}"
+    ign, pre = ignored(root.as_posix()), "" if d == root else d.relative_to(root).as_posix() + "/"
+    assert not any(x in PRUNE for x in pre.split("/")) and not any(pre.startswith(i) for i in ign if i.endswith("/")), f"hidden folder: {dir!r}"  # asking for node_modules directly must not list what the tree hides
+    out = []
+    with os.scandir(d) as it:
+        for e in it:
+            rel, isdir = pre + e.name, e.is_dir()
+            if (isdir and (e.name in PRUNE or rel + "/" in ign)) or (not isdir and (rel in ign or guard.SECRET.fullmatch(e.name))):
+                continue
+            out.append({"name": rel, "dir": isdir} | ({} if isdir else {"url": file_url(Path(e.path).resolve())}))
+    out.sort(key=lambda x: (not x["dir"], x["name"].lower()))
+    return out[:500]  # ponytail: first 500 entries of a folder; paging if one ever has more
 
 
 @app.get("/api/diff")
