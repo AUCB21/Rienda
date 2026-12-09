@@ -339,7 +339,9 @@ def grant(
     save_json(PERMS, p)
 
 
-def project_of(path):  # C:/Projects/<name>/... -> "C:/Projects/<name>"
+def project_of(path):  # C:/Projects/<name>/... -> "C:/Projects/<name>"; out/ is its own project, not Rienda's repo it sits in (else checkpoints and trust would cover the source tree)
+    if OUT != LOCAL and path.is_relative_to(OUT):  # OUT == LOCAL only in tests, where each folder of it is a project
+        return OUT.as_posix()
     rel = path.relative_to(LOCAL)
     assert rel.parts, f"not inside a project folder: {path.as_posix()}"
     return (LOCAL / rel.parts[0]).as_posix()

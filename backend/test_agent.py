@@ -485,6 +485,9 @@ assert "*" not in [p["path"] for p in main.status()["projects"]] and all(p["path
 config.save_perms(perms0)
 lc, config.LOCAL = config.LOCAL, config.OUT.parent  # no cwd: runs in the out/ workspace
 assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("pwd", emit=None))[1]).endswith(config.OUT.name + "\n")
+assert config.project_of(config.OUT / "a/b.txt") == config.OUT.as_posix()  # out/ is its own project, never the repo that encloses it
+tools.checkpoint.checkpoint(config.OUT.as_posix())
+assert (config.CHECKPOINTS / config.OUT.name).is_dir() and not (config.OUT / ".git").exists()  # its snapshots live in the bare repo
 config.LOCAL = lc
 config.RUN.set({"web": True, "checkpointed": set()})  # tainted: asks, says why
 texts = []

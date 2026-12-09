@@ -19,6 +19,8 @@ def driver(tmp):
     import config as C, lifetime, services
     from tools import guard, shell
     lifetime.bind()
+    C.CHECKPOINTS = tmp / "checkpoints"  # the shell's checkpoint of out/ goes here, not into the real checkpoints/
+    C.CHECKPOINTS.mkdir()
     services.llama_pids = lambda: set()  # the real machine's model servers are not this test's business
     C.EMBED_CMD, C.EMBED_URL = [PY, "-c", SERVE, "embed", str(tmp / "embed.pid"), "19945"], "http://127.0.0.1:19945"
     services.embed_up()
