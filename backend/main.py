@@ -20,7 +20,7 @@ from history import add_to_history, compact_chat, delete_chat, select_chat, turn
 from loop import run
 from services import health, script_for, searxng_health, searxng_stop, searxng_up, start_model, stop_model
 from tools import guard, shell
-from tools.checkpoint import changes, ignored, listing, undo
+from tools.checkpoint import changes, chat_base, ignored, listing, undo
 from tools.search import walk
 from tools.web import searx
 from tools.shell import stop_command
@@ -175,6 +175,19 @@ def api_files(project: str = ""):  # the chat's workspace: its project folder, o
             if f["name"] in ch:
                 f["adds"], f["dels"], f["diff"] = ch[f["name"]]
     return items
+
+
+@app.get("/api/diff")
+def api_diff(project: str, chat: str, path: str):  # one file against the chat's first checkpoint (the project before the chat's first change): {adds, dels, patch}; {} when the chat made no checkpoint or did not change this file
+    root = Path(project).resolve()
+    assert root.is_relative_to(C.LOCAL) and root.is_dir(), f"not a folder under {C.LOCAL}: {project!r}"
+    p = Path(path).resolve()
+    assert p.is_file() and p.is_relative_to(root) and not guard.SECRET.fullmatch(p.name), f"not a file of the project: {path!r}"
+    rel, ign = p.relative_to(root).as_posix(), ignored(root.as_posix())
+    assert not any(rel == i or (i.endswith("/") and rel.startswith(i)) for i in ign), f"git ignores {rel}"  # the same files /api/files leaves out; git add refuses them
+    base = chat_base(root.as_posix(), chat)
+    ch = changes(root.as_posix(), [rel], base) if base else {}
+    return dict(zip(("adds", "dels", "patch"), ch[rel])) if rel in ch else {}
 
 
 @app.get("/api/status")

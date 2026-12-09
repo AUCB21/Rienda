@@ -135,16 +135,25 @@ def has_repo(project):  # its own .git or a snapshot repo already exists: asking
     return (Path(project) / ".git").exists() or (C.CHECKPOINTS / Path(project).name).exists()
 
 
+def chat_base(project, chat):  # the oldest checkpoint this chat made = the project as it was before the chat's first change (the JSON trailer names the chat); None when it made none, or its oldest was pruned (KEEP)
+    if not has_repo(project):
+        return None
+    for line in git(project, "for-each-ref", "--sort=refname", "--format=%(refname) %(contents:subject)", "refs/agent").splitlines():
+        ref, _, subject = line.partition(" ")
+        if str(json.loads(subject.removeprefix("agent checkpoint").strip() or "{}").get("chat")) == str(chat):
+            return ref
+
+
 def ignored(project):  # what git ignores there (.gitignore, the snapshot repo's PRUNE excludes; "dir/" for whole folders): not listed as its files, and `git add` refuses it
     return frozenset(git(project, "-c", "core.quotepath=off", "ls-files", "--others", "--ignored", "--exclude-standard", "--directory").splitlines()) if has_repo(project) else frozenset()
 
 
 def changes(
-    project, rels
-):  # {rel: (adds, dels, patch)} of these files (none ignored) against the newest checkpoint = what undo would revert; {} without one. Creates no snapshot repo (git add only stores the files' blobs)
+    project, rels, ref=None
+):  # {rel: (adds, dels, patch)} of these files (none ignored) against a checkpoint (ref; default the newest = what undo would revert); {} without one. Creates no snapshot repo (git add only stores the files' blobs)
     if not has_repo(project):
         return {}
-    ref = git(project, "for-each-ref", "--sort=-refname", "--count=1", "--format=%(refname)", "refs/agent")
+    ref = ref or git(project, "for-each-ref", "--sort=-refname", "--count=1", "--format=%(refname)", "refs/agent")
     if not ref or not rels:
         return {}
     tmp = Path(tempfile.mkdtemp())

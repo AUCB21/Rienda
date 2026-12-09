@@ -565,6 +565,16 @@ for kw, msg in [({"chat": None}, "a run is active"), ({"chat": "any"}, "chat is 
 assert (cp7 / "a.txt").read_text() == "two\n" and main.api_undo(project=p7, ref=got[1]["ref"], chat="other")["ok"]  # another chat's run is no reason to refuse that chat's Undo
 main.RUNS.pop("any")
 assert (cp7 / "a.txt").read_text() == "one\n" and not (cp7 / "b.txt").exists()  # restored to c7's checkpoint: changes reverted, the file created since removed
+# /api/diff: one file against the chat's first checkpoint; {} for a chat with none or a file it did not change; refuses what /api/files leaves out
+assert tools.checkpoint.chat_base(p7, "c7").startswith("refs/agent/") and tools.checkpoint.chat_base(p7, "c7") < tools.checkpoint.chat_base(p7, "c8") and tools.checkpoint.chat_base(p7, "nobody") is None
+ap = (cp7 / "a.txt").as_posix(); assert main.api_diff(project=p7, chat="c7", path=ap) == {}  # the file is as c7 found it
+(cp7 / "a.txt").write_text("one\nextra\n"); d = main.api_diff(project=p7, chat="c7", path=ap)
+assert (d["adds"], d["dels"]) == (1, 0) and d["patch"].startswith("diff --git") and "+extra" in d["patch"] and main.api_diff(project=p7, chat="nobody", path=ap) == {}, d
+(cp7 / ".env").write_text("k=1\n")
+for bad in [lambda: main.api_diff(project=p7, chat="c7", path=(cp7 / ".env").as_posix()), lambda: main.api_diff(project=p7, chat="c7", path="C:/Windows/win.ini"), lambda: main.api_diff(project="C:/Windows", chat="c7", path=ap)]:
+    try: bad(); raise SystemExit("bad diff path not caught")
+    except AssertionError: pass
+(cp7 / ".env").unlink(); (cp7 / "a.txt").write_text("one\n")
 for bad in [lambda: main.api_undo(project=p7, ref="--help", chat=None), lambda: main.api_undo(project=p7, ref="refs/heads/main", chat=None), lambda: main.api_checkpoints("C:/Windows")]:
     try: bad(); raise SystemExit("bad ref or folder not caught")
     except AssertionError: pass
