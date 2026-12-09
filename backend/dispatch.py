@@ -51,12 +51,12 @@ class Outcome(NamedTuple):
     read: bool = False  # a page was read: resets the count of searches without reading
 
 
-def file_outside(url):  # the browser reads file:// only where read_file can (C.LOCAL); returns the refusal, or None
+def file_outside(url):  # the browser reads file:// only where read_file can (C.LOCAL, or this run's chat folder); returns the refusal, or None
     # ponytail: checks browser_navigate only; a file:// page could still script its way to another file. Upgrade: a Playwright route filter
     if not url.lower().startswith("file:"):
         return None
     p = Path(url2pathname(urlparse(url).path)).resolve()
-    return None if p.is_relative_to(C.LOCAL) and not guard.SECRET.fullmatch(p.name) else f"ERROR: file:// can only open non-secret files under {C.LOCAL.as_posix()}: {url}"
+    return None if (p.is_relative_to(C.LOCAL) or p.is_relative_to(C.workdir())) and not guard.SECRET.fullmatch(p.name) else f"ERROR: file:// can only open non-secret files under {C.LOCAL.as_posix()} or this chat's folder: {url}"
 
 
 @asynccontextmanager

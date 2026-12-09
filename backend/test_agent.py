@@ -608,7 +608,7 @@ def cm(path, line, expect, comment, project=tr, chat="cc"): return main.api_comm
 assert tools.checkpoint.chat_base(tr, "cc") is None and cm(cf, 2, "y = 2", " why ")["text"] == "# why" and cf.read_bytes() == b"x = 1\r\ny = 2  # why\n\n" and tools.checkpoint.chat_base(tr, "cc")
 assert cm(cf, 1, "x = 1", "a")["text"] == "# a" and cm(cf, 3, "", "note")["text"] == "# note" and cf.read_bytes() == b"x = 1  # a\r\ny = 2  # why\n# note\n", cf.read_bytes()  # a CRLF line keeps its ending, a blank line gets the comment alone
 (config.OUT / "tr/s.css").write_text("a{}\n"); (config.OUT / "tr/d.json").write_text("{}\n")
-free = config.OUT / "free.py"; free.write_text("z = 1\n")
+free = config.chat_dir("cc") / "free.py"; free.parent.mkdir(parents=True, exist_ok=True); free.write_text("z = 1\n")  # no project: the chat folder
 assert cm(config.OUT / "tr/s.css", 1, "a{}", "box")["text"] == "/* box */" and (config.OUT / "tr/s.css").read_text() == "a{}  /* box */\n" and cm(free, 1, "z = 1", "ok", project="")["text"] == "# ok" and free.read_text() == "z = 1  # ok\n"
 (config.OUT / "tr/bom.py").write_bytes(b"\xef\xbb\xbfx = 1\n"); assert cm(config.OUT / "tr/bom.py", 1, "x = 1", "bom")["text"] == "# bom" and (config.OUT / "tr/bom.py").read_bytes() == b"\xef\xbb\xbfx = 1  # bom\n"  # a BOM stays, and line 1 matches what the browser shows
 seed("cx")
@@ -889,12 +889,15 @@ assert not history.db().execute("SELECT 1 FROM chat_meta WHERE chat = 'm1'").fet
 # /api/open: Windows opens documents with their default app; programs are only shown in Explorer; nothing outside the agent's files
 opened, real = [], (main.os.startfile, main.subprocess.Popen)
 main.os.startfile, main.subprocess.Popen = (lambda p: opened.append(("open", p.name))), (lambda c: opened.append(("show", c)))
-(config.OUT / "doc.html").write_text("x"), (config.OUT / "s.py").write_text("x")
-main.api_open(url="/out/doc.html"), main.api_open(url="/out/s.py")
+c7 = config.chat_dir("7"); c7.mkdir(parents=True, exist_ok=True)  # /out/ serves the chat folders of config.TMP
+(c7 / "doc.html").write_text("x"), (c7 / "s.py").write_text("x")
+assert [Path(r.app.directory).name for r in main.app.routes if r.path == "/out"] == ["Rienda"] and main.status()["roots"]["out"] == config.TMP.as_posix()  # the mount is bound at import, to the real temp base  # the mount and the UI's root are the temp base, not out/
+main.api_open(url="/out/7/doc.html"), main.api_open(url="/out/7/s.py")
 assert opened[0] == ("open", "doc.html") and opened[1][0] == "show" and "s.py" in opened[1][1]
-main.api_open(url="/out/doc.html", reveal=True)  # reveal: a document is shown in Explorer too, not opened
+main.api_open(url="/out/7/doc.html", reveal=True)  # reveal: a document is shown in Explorer too, not opened
 assert opened[2][0] == "show" and "doc.html" in opened[2][1] and len(opened) == 3
-for bad in ["/out/../config.py", "/local/ollama/config.py", "/api/status", "/out/nope.txt"]:
+(config.OUT / "o.txt").write_text("x")  # out/ is no longer served
+for bad in ["/out/../config.py", "/out/7/../../o.txt", "/out/o.txt", "/local/ollama/config.py", "/api/status", "/out/7/nope.txt"]:
     try:
         main.api_open(url=bad)
         raise SystemExit(f"bad open not caught: {bad}")
@@ -913,6 +916,23 @@ for bad in ["https://", "file:///C:/x", "ms-settings:"]:
     except AssertionError:
         pass
 main.webbrowser.open = real_wb
+# no project: Files lists the chat's temp folder (created on first look), urls are /out/<chat>/…; an upload lands where read_file reads it, in the temp folder or the project's .rienda/out
+chat0, history.CHAT = history.CHAT, "9"
+shutil.rmtree(config.chat_dir("9"), ignore_errors=True)
+assert main.api_files() == [] and config.chat_dir("9").is_dir() and main.api_tree() == []
+config.WORKDIR.set(config.chat_dir("9"))  # the run in this chat: read_file reaches its folder, by absolute or relative path
+r = main.api_upload(name="../n.txt", content="x", project="")  # a folder in the name stays out
+assert r["path"] == (config.chat_dir("9") / "attachments/n.txt").as_posix() and tools.read.read_file(r["path"]) == "x" + EOF1
+assert [(f["name"], f["url"]) for f in main.api_files()] == [("attachments/n.txt", "/out/9/attachments/n.txt")] and main.api_tree(dir="attachments")[0]["url"] == "/out/9/attachments/n.txt"
+assert tools.read.read_file("attachments/n.txt") == "x" + EOF1
+config.WORKDIR.set(config.OUT)
+pu = config.OUT / "upl"; pu.mkdir(exist_ok=True)
+r = main.api_upload(name="a.txt", content="x", project=pu.as_posix())
+assert r["path"] == (pu / ".rienda/out/attachments/a.txt").as_posix() and tools.read.read_file(r["path"]) == "x" + EOF1
+for bad in [lambda: main.api_files(project="C:/Windows"), lambda: main.api_upload(name="a", content="x", project="C:/Windows")]:
+    try: bad(); raise SystemExit("a folder outside LOCAL was served")
+    except AssertionError: pass
+history.CHAT = chat0
 # a route's assert reaches the page as JSON {"error"} with status 400
 r = asyncio.run(main.refused(None, AssertionError("nope")))
 assert main.app.exception_handlers[AssertionError] is main.refused and r.status_code == 400 and json.loads(r.body) == {"error": "nope"}
@@ -1023,6 +1043,10 @@ Session.call_tool = mcp_err  # an MCP protocol error is the model's tool result,
 assert r["out"] == "ERROR: timed out"
 # file:// in the browser: only under C.LOCAL, like read_file; other URLs pass through
 assert dispatch.file_outside("http://localhost:8080/x") is None and dispatch.file_outside((config.LOCAL / "a/x.html").as_uri()) is None
+c7, c8 = config.chat_dir("7"), config.chat_dir("8")  # a no-project run's browser reads its own chat folder only
+config.WORKDIR.set(c7)
+assert dispatch.file_outside((c7 / "r.html").as_uri()) is None and dispatch.file_outside((c8 / "r.html").as_uri()).startswith("ERROR") and dispatch.file_outside((config.TMP / "x.html").as_uri()).startswith("ERROR")
+config.WORKDIR.set(config.OUT)
 assert dispatch.file_outside("FILE:///C:/Users/x/.ssh/id_rsa").startswith("ERROR") and dispatch.file_outside(config.LOCAL.as_uri() + "/../win.ini").startswith("ERROR")
 # dispatch directly, with a fake session: a local tool in confirm_tools asks too; the Outcome says what happened; a refused file:// neither asks nor calls the session
 class FakeSession:
@@ -1399,7 +1423,7 @@ asyncio.run(confirm_api())
 p = main.api_project(name="demo")["path"]  # "New project": a folder in LOCAL, listed, not writable until granted
 assert {"path": p, "writable": False, "trusted": False} in main.status()["projects"]
 for n in ("a.md", ".env", "node_modules/x.js"): (Path(p) / n).parent.mkdir(exist_ok=True); (Path(p) / n).write_text("x")
-assert [(f["name"], f["url"]) for f in main.api_files(p)] == [("a.md", "/out/" + Path(p).relative_to(config.OUT).as_posix() + "/a.md")]  # project files: no secrets, no pruned dirs
+assert [(f["name"], f["url"]) for f in main.api_files(p)] == [("a.md", "/local/" + Path(p).relative_to(config.LOCAL).as_posix() + "/a.md")]  # project files: no secrets, no pruned dirs
 for n in ["demo", "", "../x", ".x", "a/b", "x.", "C:"]:  # taken, or not a plain folder name
     try:
         main.api_project(name=n)

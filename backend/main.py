@@ -59,7 +59,7 @@ def status():
         "active": runs.active(),
         "gpu": dict(services.GPU),
         "shots": runs.shots(),
-        "roots": {"out": C.OUT.as_posix(), "local": C.LOCAL.as_posix()},
+        "roots": {"out": C.TMP.as_posix(), "local": C.LOCAL.as_posix()},
         "chats": history.chats(),
         "servers": [
             {
@@ -87,8 +87,8 @@ app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"]
 )  # no DNS names pointing at 127.0.0.1 (see BLOCKED)
 app.mount(
-    "/out", StaticFiles(directory=C.OUT, check_dir=False)
-)  # generated files, for preview and download
+    "/out", StaticFiles(directory=C.TMP, check_dir=False)
+)  # the files of chats without a project (TMP/<chat>/…), for preview and download
 
 
 @app.exception_handler(AssertionError)
@@ -143,8 +143,8 @@ def api_open(url: str = Body(embed=True), reveal: bool = Body(False, embed=True)
         return {"ok": True}
     kind, _, rel = url.removeprefix("/").partition("/")
     assert kind in ("out", "local"), f"not a file link: {url}"
-    p = ((C.OUT if kind == "out" else C.LOCAL) / unquote(rel)).resolve()
-    root = (C.OUT if kind == "out" else C.LOCAL).resolve()
+    root = (C.TMP if kind == "out" else C.LOCAL).resolve()
+    p = (root / unquote(rel)).resolve()
     assert (p.is_dir() and p.is_relative_to(root)) or (p.is_file() and (p.is_relative_to(root) if kind == "out" else servable(p))), f"not a servable file or folder: {url}"  # a folder opens in Explorer
     if reveal is True or p.suffix.lower() in RUNS_ON_OPEN:  # `is True`: a direct call (test_agent.py) that leaves reveal out gets the Body() default object, which is truthy
         subprocess.Popen(f'explorer /select,"{p}"')
@@ -153,14 +153,22 @@ def api_open(url: str = Body(embed=True), reveal: bool = Body(False, embed=True)
     return {"ok": True}
 
 
-def file_url(p: Path):  # where a file of out/ or a project is served: the one spelling every list uses, because an open tab is matched by it
-    return "/out/" + quote(p.relative_to(C.OUT).as_posix()) if p.is_relative_to(C.OUT) else "/local/" + quote(p.relative_to(C.LOCAL).as_posix())
+def file_url(p: Path):  # where a file of a chat folder or a project is served: the one spelling every list uses, because an open tab is matched by it
+    return "/out/" + quote(p.relative_to(C.TMP).as_posix()) if p.is_relative_to(C.TMP) else "/local/" + quote(p.relative_to(C.LOCAL).as_posix())
+
+
+def workspace(project, chat):  # a chat's workspace folder: the project (under LOCAL), else its temp folder, created on first look
+    root = Path(project).resolve() if project else C.chat_dir(chat)
+    if not project:
+        root.mkdir(parents=True, exist_ok=True)
+    assert root.is_dir() and (root.is_relative_to(C.LOCAL) or not project), f"not a folder under {C.LOCAL}: {project!r}"
+    C.WORKDIR.set(root)  # routes run outside a run: local_path must admit this chat's folder
+    return root
 
 
 @app.get("/api/files")
-def api_files(project: str = ""):  # the chat's workspace: its project folder, or out/
-    root = Path(project).resolve() if project else C.OUT
-    assert root.is_relative_to(C.LOCAL) and root.is_dir(), f"not a folder under {C.LOCAL}: {project!r}"
+def api_files(project: str = ""):  # the chat's workspace: its project folder, or its temp folder
+    root = workspace(project, history.CHAT)
     # ponytail: first 5000 files in walk order, newest 300 of those; an index if a project outgrows it
     fs = [p for _, p in itertools.islice(walk(root.as_posix(), "*", ignored(root.as_posix())), 5000) if not guard.SECRET.fullmatch(p.name)]  # gitignored files are not the project's
     fs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
@@ -181,9 +189,8 @@ def api_files(project: str = ""):  # the chat's workspace: its project folder, o
 
 
 @app.get("/api/tree")
-def api_tree(project: str = "", dir: str = ""):  # one folder of the workspace (the project, or out/), folders first: [{name (relative to the workspace), dir, url (files)}]; what /api/files leaves out (pruned, gitignored, secret-looking) is not listed here either
-    root = Path(project).resolve() if project else C.OUT
-    assert root.is_relative_to(C.LOCAL) and root.is_dir(), f"not a folder under {C.LOCAL}: {project!r}"
+def api_tree(project: str = "", dir: str = ""):  # one folder of the workspace (the project, or the chat's temp folder), folders first: [{name (relative to the workspace), dir, url (files)}]; what /api/files leaves out (pruned, gitignored, secret-looking) is not listed here either
+    root = workspace(project, history.CHAT)
     d = (root / dir).resolve()
     assert d.is_dir() and d.is_relative_to(root), f"not a folder of the workspace: {dir!r}"
     ign, pre = ignored(root.as_posix()), "" if d == root else d.relative_to(root).as_posix() + "/"
@@ -337,11 +344,11 @@ def api_undo(project: str = Body(embed=True), ref: str = Body(embed=True), chat:
 
 
 @app.post("/api/comment")
-def api_comment(project: str = Body(embed=True), path: str = Body(embed=True), line: int = Body(embed=True), expect: str = Body(embed=True), comment: str = Body(embed=True), chat: str = Body(embed=True)):  # the file pane's "+" on a line: a comment appended to that line. A project needs write access already (granted by a run's approval; this never grants it) and is snapshotted first, so Undo restores the file; out/ is free
+def api_comment(project: str = Body(embed=True), path: str = Body(embed=True), line: int = Body(embed=True), expect: str = Body(embed=True), comment: str = Body(embed=True), chat: str = Body(embed=True)):  # the file pane's "+" on a line: a comment appended to that line. A project needs write access already (granted by a run's approval; this never grants it) and is snapshotted first, so Undo restores the file; a chat folder is free
     assert not runs.busy(chat), "chat is running; stop it first"
     p = Path(path).resolve()
-    root = Path(project).resolve() if project else C.OUT
-    assert p.is_relative_to(root) and root.is_relative_to(C.LOCAL), f"not a file of the workspace: {path!r}"
+    root = workspace(project, chat)
+    assert p.is_relative_to(root), f"not a file of the workspace: {path!r}"
     assert not project or project in load_perms(), f"{project} is not writable yet: let a chat write there first"
 
     def snapshot():  # after add_comment's checks, so a refused comment takes none (it would use a KEEP slot and could become the chat's baseline)
@@ -477,9 +484,9 @@ async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summari
 
 
 @app.post("/api/upload")
-def api_upload(name: str = Body(embed=True), content: str = Body(embed=True)):
-    # text files only (the browser reads them as text); saved where the agent's read_file can reach them
-    p = C.OUT / "attachments" / Path(name).name
+def api_upload(name: str = Body(embed=True), content: str = Body(embed=True), project: str = Body("", embed=True)):
+    # text files only (the browser reads them as text); saved where the agent's read_file can reach them: the project's .rienda/out, or the chat's temp folder
+    p = workspace(project, history.CHAT) / ("attachments" if not project else ".rienda/out/attachments") / Path(name).name
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(content, encoding="utf-8")
     return {"path": p.as_posix()}
@@ -510,7 +517,7 @@ def api_settings():  # everything the Settings view edits
         "defaults": C.defaults(cfg()["mode"]),
         "keys": {k: bool(C.ENV.get(k)) for k in C.KEYS},  # set or not, never the value
         "lan_url": C.ENV.get("LAN_URL", ""),  # a URL, not a secret: shown and editable. LAN_API_KEY and the API keys are never returned
-        "paths": {"Chats, settings and logs": C.ETC.as_posix(), "Files of chats without a project": C.OUT.as_posix(), "Prompt cache": C.SLOTS.as_posix()},
+        "paths": {"Chats, settings and logs": C.ETC.as_posix(), "Files of chats without a project": C.TMP.as_posix(), "Prompt cache": C.SLOTS.as_posix()},
     }
 
 

@@ -227,7 +227,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
-  const dir = project ?? s.roots.out;  // where the agent works: the project, else out/
+  const dir = project ?? s.roots.out + "/" + chat;  // where the agent works: the project, else this chat's temp folder
   const missing = !!project && !s.projects.some(p => p.path === project), gone = "This folder no longer exists. Pick another project from this menu.";  // status lists only the folders that exist
   const pickRef = useRef<HTMLDivElement>(null), chipRef = useRef<HTMLButtonElement>(null);
   const launch = useLaunch(s, refresh);
@@ -298,11 +298,11 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
     el.addEventListener("animationend", () => el.classList.remove("flash"), { once: true });
   }, [hash, pairs, hidden]);
 
-  // files: text files are saved under out/attachments, the model reads them with read_file (drop and the paperclip share this)
+  // files: text files are saved in the workspace, the model reads them with read_file (drop and the paperclip share this)
   const upload = async (files: File[]) => {
     let d = draft;
     for (const f of files) {
-      const r = await post("/api/upload", { name: f.name, content: await f.text() });
+      const r = await post("/api/upload", { name: f.name, content: await f.text(), project: project ?? "" });
       d += `${d && "\n"}Attached file at ${r.path}; read it with read_file.`;
     }
     onDraft(d);
@@ -377,7 +377,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
               : s.mode !== "local" && s.health === "not set up" ? <>No model set up. Pick one in <a href="#settings/model" onClick={e => { e.preventDefault(); settingsTo("model"); }}>Settings &gt; Model</a>.</>
               : s.mode === "local" && !s.running ? <>{modeLabel}: start one from the model picker below.</>
               : s.mode === "lan" && s.health === "stopped" ? <>Can't reach the LAN server.</>
-              : <>{modeLabel}. Model {s.health}.</>}{!project && " Files go to out/ until you pick a project."}</p>
+              : <>{modeLabel}. Model {s.health}.</>}</p>
           </div>}
 
           {pairs.map((p, i) => <Turn key={p.id ?? i} p={p} n={i + 1} chat={chat} last={i === pairs.length - 1 && !running && !elsewhere} running={running} file={fileUrl} link={link} choose={choose} onUndo={onUndo} onSubmit={onSubmit} />)}
@@ -442,7 +442,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
                 <span><span className="mono">{base(p.path)}</span>{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
               </button>)}
               <hr className="cm-sep" />
-              <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/"); }}><span>Open in Explorer</span></button>
+              <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/" + chat); }}><span>Open in Explorer</span></button>
             </Menu>
             <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
             {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
@@ -488,7 +488,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
       </div>
 
       {dragging && <div className="drop" aria-hidden><div className="drop-in">
-        <span className="drop-ic"><Upload /></span><b>Drop to attach</b><span>Text files are saved to out/attachments.</span>
+        <span className="drop-ic"><Upload /></span><b>Drop to attach</b>
       </div></div>}
     </main>
   );
