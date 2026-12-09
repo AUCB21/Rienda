@@ -4,7 +4,8 @@ import { Bolt, File, Globe } from "./Dialog";
 import { openLink } from "./md";
 import { DiffNums } from "./ui";
 import Memory from "./Memory";
-import { diffPath, diffStat, hostsOf, rootUrl, trace } from "./Chat";
+import { hostsOf, rootUrl, trace } from "./Chat";
+import { isDelete, patchPath, patchStat } from "./patch.ts";
 
 // what the chat on screen has done so far: its saved turns plus the live run
 type Next = Omit<Budget, "limit" | "n_ctx"> & { limit: number | null; n_ctx: number | null };  // /api/budget: what the next run starts with; null: the window isn't known without asking a provider
@@ -13,8 +14,8 @@ export default function RunTab({ s, chat, think, pairs, live, project, onFile }:
   const hosts = hostsOf(items);
   const files = new Map<string, { adds: number; dels: number; gone: boolean }>();  // path -> its changes over the chat
   for (const it of items) if (it.type === "diff") {
-    const p = diffPath(it), [a, d] = diffStat(it.text), f = files.get(p);
-    files.set(p, { adds: (f?.adds ?? 0) + a, dels: (f?.dels ?? 0) + d, gone: it.text.startsWith("deleted ") });
+    const p = patchPath(it.text), [a, d] = patchStat(it.text), f = files.get(p);
+    files.set(p, { adds: (f?.adds ?? 0) + a, dels: (f?.dels ?? 0) + d, gone: isDelete(it.text) });
   }
   const [next, setNext] = useState<Next>(), [facts, setFacts] = useState(0);  // facts: bumped when the Memory card adds or removes one
   useEffect(() => {  // refetched when the chat, its project, Think, the mode or model, the saved turns (a run ended, /compact, /clear) or a fact changes

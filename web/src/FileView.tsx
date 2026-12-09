@@ -2,6 +2,7 @@ import { Fragment, memo, useEffect, useMemo, useRef, useState, type PointerEvent
 import { Md } from "./md";
 import { esc, hlLines } from "./highlight";
 import { Button, useStable } from "./ui";
+import { parsePatch, type Row } from "./patch.ts";
 
 export const IMG = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i;  // shown as <img>: their text is never read
 export const needsText = (name: string) => !IMG.test(name) && !/\.html?$/i.test(name);  // html runs in an iframe from its url
@@ -61,25 +62,15 @@ export function CodeLines({ name, text, hits, cur, onComment }: { name: string; 
   </div>;
 }
 
-// a unified patch as numbered lines (new-file numbers; a removed line has none), with each stretch the patch leaves out folded into "N unchanged lines"; total: the file's line count, for the fold after the last hunk. Plain text, no syntax colors: a wash under them fails contrast (as in the chat's diffs)
+// patch rows as numbered lines, a fold for each stretch the patch leaves out. Plain text, no syntax colors: a wash under them fails contrast (as in the chat's diffs)
+const DiffRows = ({ rows }: { rows: Row[] }) => <>{rows.map((r, i) => r.kind === "fold"
+  ? <div key={i} className="diff-fold">{r.count} unchanged line{r.count > 1 ? "s" : ""}</div>
+  : <Line key={i} n={r.n} html={esc(r.text)} kind={r.kind === "ctx" ? undefined : r.kind} />)}</>;
+
+// a unified patch in the pane; total: the file's line count, for the fold after the last hunk
 export function DiffLines({ patch, total }: { patch: string; total: number }) {
-  const rows = useMemo(() => {
-    const out: ReactNode[] = [];
-    let n = 0, shown = 0, started = false;  // n: the new-side line the next row is; shown: lines up to this one are drawn or folded
-    const fold = (to: number) => { if (to > shown) out.push(<div key={"f" + out.length} className="diff-fold">{to - shown} unchanged line{to - shown > 1 ? "s" : ""}</div>); shown = to; };
-    for (const l of patch.split("\n")) {
-      const h = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(l);
-      if (h) { shown = Math.max(shown, n - 1); started = true; n = +h[1] - (h[2] === "0" ? 0 : 1); fold(n); n++; continue; }  // "+N,0": the hunk sits after line N
-      if (!started) continue;  // the file headers
-      if (l[0] === "\\") continue;  // "\ No newline at end of file"
-      if (l[0] === "-") out.push(<Line key={out.length} n="" html={esc(l.slice(1))} kind="del" />);
-      else if (l !== "") out.push(<Line key={out.length} n={n++} html={esc(l.slice(1))} kind={l[0] === "+" ? "add" : undefined} />);
-    }
-    shown = Math.max(shown, n - 1);
-    fold(total);
-    return out;
-  }, [patch, total]);
-  return <div className="lines">{rows.slice(0, LINE_CAP)}{rows.length > LINE_CAP && <p className="muted lines-more">Showing the first {LINE_CAP} of {rows.length} rows of the diff. Open the file with the default app to see the rest.</p>}</div>;
+  const rows = useMemo(() => parsePatch(patch, total), [patch, total]);
+  return <div className="lines"><DiffRows rows={rows.slice(0, LINE_CAP)} />{rows.length > LINE_CAP && <p className="muted lines-more">Showing the first {LINE_CAP} of {rows.length} rows of the diff. Open the file with the default app to see the rest.</p>}</div>;
 }
 
 // the body of a file view, in the pane and in the dialog: html runs sandboxed (no access to this page or its API), md is rendered, an image is an image, anything else is numbered lines.

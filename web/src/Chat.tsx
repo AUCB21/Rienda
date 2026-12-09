@@ -5,6 +5,7 @@ import { Cause } from "./Cause";
 import { ago, base, dur, nearStop, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
+import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
 import { forcedReason, parseEnding } from "./verified";
 import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
 
@@ -62,17 +63,6 @@ function summary(tools: Tool[], running?: Tool, tail?: string) {
   const text = parts.join(", ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
-// a diff's body: from the first "@@" on, hunk headers dropped (so "--- x" body lines stay); with no hunk, the file headers go
-const diffBody = (text: string): string[] => {
-  const ls = text.split("\n"), h = ls.findIndex(l => l.startsWith("@@"));
-  return h < 0 ? ls.filter(l => !/^(\+\+\+ |--- )/.test(l)) : ls.slice(h).filter(l => !l.startsWith("@@"));
-};
-// a diff item's file: "deleted <path>" or the "+++ <path>" header
-export const diffPath = (it: Item) => it.text.startsWith("deleted ") ? it.text.slice(8) : (it.text.split("\n").find(l => l.startsWith("+++ ")) ?? "").slice(4);
-export const diffStat = (text: string): [number, number] => {
-  const ls = diffBody(text);
-  return [ls.filter(l => l[0] === "+").length, ls.filter(l => l[0] === "-").length];
-};
 // consecutive tool calls, diffs and approvals form one group; everything else is its own section
 const sections = (trace: Item[]) => {
   const out: Item[][] = [];
@@ -157,16 +147,15 @@ function Done({ text, label, deny, at }: { text: string; label: string; deny: bo
     <span className="decision-text mono">{rest.join(" ") || head}</span>{at && <span className="muted" title={at}>{at.slice(11, 16)}</span>}</div>;
 }
 
-// a diff as lines with new-side numbers (removed lines get none); link turns the header path into a link
+// a diff as numbered lines (new-side numbers; removed lines get none), gaps between hunks folded; link turns the header path into a link
 export function DiffView({ text, path, link }: { text: string; path: string; link?: (l: string) => ReactNode }) {
-  let n = 0;
+  const rows = useMemo(() => parsePatch(text), [text]);
   return <div className="code">
     <div className="hbar mono"><span title={path}>{link ? link("+++ " + path) : path}</span><CopyBtn text={text} label="Copy diff" /></div>
-    <div className="diff-body">{diffBody(text).map((l, j) => {
-      const num = l[0] === "-" ? "" : ++n;
-      return <div key={j} className={"diff-line" + (l[0] === "+" ? " add" : l[0] === "-" ? " del" : "")}>
-        <span className="diff-num">{num}</span><span className="diff-text">{l}</span></div>;
-    })}</div>
+    <div className="diff-body">{rows.map((r, j) => r.kind === "fold"
+      ? <div key={j} className="diff-fold">{r.count} unchanged line{r.count > 1 ? "s" : ""}</div>
+      : <div key={j} className={"diff-line" + (r.kind === "ctx" ? "" : " " + r.kind)}>
+        <span className="diff-num">{r.n}</span><span className="diff-text">{(r.kind === "add" ? "+" : r.kind === "del" ? "-" : r.n === "" ? "" : " ") + r.text}</span></div>)}</div>
   </div>;
 }
 
@@ -175,10 +164,10 @@ function Step({ it, link, live }: { it: Item; link: (l: string) => ReactNode; li
   const pre = useRef<HTMLPreElement>(null), up = useRef(false);  // up: the user scrolled the live draft away from its end
   useEffect(() => { if (pre.current && !up.current) pre.current.scrollTop = pre.current.scrollHeight; }, [it.draft]);
   const diff = it.type === "diff";
-  const gone = diff && it.text.startsWith("deleted ");  // delete_file emits "deleted <path>", no hunks
-  const path = diff ? diffPath(it) : "";
+  const gone = diff && isDelete(it.text);  // delete_file emits "deleted <path>", no hunks
+  const path = diff ? patchPath(it.text) : "";
   const [name, args] = diff ? [gone ? "deleted" : "diff", path] : split(it.text);
-  const [adds, dels] = diff ? diffStat(it.text) : [0, 0];
+  const [adds, dels] = diff ? patchStat(it.text) : [0, 0];
   return <div className={"step" + (o ? " is-open" : "") + (live ? " is-run" : "")}>
     <button className="ri" type="button" aria-expanded={o} title={diff ? path : it.text} onClick={() => setO(!o)}>
       {live ? <span className="spin" aria-hidden /> : (diff || it.out != null) && <Check className="step-ok" />}
@@ -204,7 +193,7 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
   const spin = running && !!last;
   const open = pending || (o ?? spin);  // open while its calls run, like a live thinking block, unless toggled
   const diffs = items.filter(i => i.type === "diff");
-  const [adds, dels] = diffs.map(i => diffStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
+  const [adds, dels] = diffs.map(i => patchStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
   const head = tools.length ? summary(tools, spin ? last : undefined) : `${diffs.length} file change${diffs.length === 1 ? "" : "s"}`;  // a group of only diffs (the end-of-turn file changes) has no tool calls to name
   return <div className={"tool-group" + (open ? " is-open" : "") + (pending ? " is-wait" : "") + (spin ? " is-run" : "")}>
     <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setO(!open)}>
@@ -229,7 +218,7 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
 function Steps({ secs, children }: { secs: Item[][]; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const tools = secs.flat().filter(isStep), thoughts = secs.filter(s => s[0].type === "reasoning").length;
-  const diffs = secs.flat().filter(i => i.type === "diff"), [adds, dels] = diffs.map(i => diffStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
+  const diffs = secs.flat().filter(i => i.type === "diff"), [adds, dels] = diffs.map(i => patchStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
   return <div className={"tool-group" + (open ? " is-open" : "")}>
     <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
       <Bolt className="ic-s" />
