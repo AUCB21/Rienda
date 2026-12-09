@@ -273,6 +273,7 @@ export default function App() {
     setPtab(url); setRailOff(false);
   });
   const onWrote = useStable(() => setWrote(w => w + 1));  // the file pane wrote a comment: the Files tab and the open tabs read again
+  useEffect(() => { setPtabs(NONE); setPtab(""); setRailOff(localStorage.getItem("rail") === "off"); }, [project]);  // another project: its files are not these tabs' (the tree, Diff and the + would act on the wrong project)
   const closeTab = useStable((url: string) => {
     const i = ptabs.findIndex(t => t.url === url), rest = ptabs.filter(t => t.url !== url);
     setPtabs(rest);
