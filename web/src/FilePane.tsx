@@ -1,6 +1,6 @@
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import { base, get, openOS, readText, revealOS, Status } from "./api";
-import { CopyBtn, More, OpenOut, X } from "./Dialog";
+import { CopyBtn, More, OpenOut, Sidebar, X } from "./Dialog";
 import { DiffNums, IconButton, items, Menu, Switch, useSlidingPill } from "./ui";
 import { FileBody, LINE_CAP, needsText } from "./FileView";
 
@@ -42,7 +42,7 @@ const diskPath = (url: string, roots: Status["roots"]) => {
 };
 
 // a file open in the right column. It reads its text again whenever rev changes (the chat's file list is refetched on a run's start, end and each write), so it follows what the agent edits
-export default memo(function FilePane({ name, url, rev, roots, project, chat }: PaneTab & { rev: unknown; roots: Status["roots"]; project: string | null; chat: string }) {
+export default memo(function FilePane({ name, url, rev, roots, project, chat, tree, onTree }: PaneTab & { rev: unknown; roots: Status["roots"]; project: string | null; chat: string; tree: boolean; onTree: Dispatch<SetStateAction<boolean>> }) {
   const [text, setText] = useState<string | null>();  // undefined: loading
   const [seen, setSeen] = useState({ rev, ver: 0 });
   if (seen.rev !== rev) setSeen({ rev, ver: seen.ver + 1 });
@@ -71,6 +71,7 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat }: 
   const go = (f: () => void) => () => { menu.current!.hidePopover(); f(); };
   return <section className="code fp" aria-label={name}>
     <div className="hbar">
+      <IconButton label="File tree" aria-expanded={tree} aria-controls="pane-tree" onClick={() => onTree(t => !t)}><Sidebar /></IconButton>
       <h2 className="path" title={name}><bdi><span className="path-dir">{dir}</span>{file}</bdi></h2>
       {project && needsText(name) && <label className="sw-l"><Switch checked={diff} onChange={on => { setDiff(on); setD(undefined); }} />Diff</label>}
       {text != null && <CopyBtn text={text} label="Copy file" />}

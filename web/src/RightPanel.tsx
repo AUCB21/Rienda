@@ -6,6 +6,7 @@ import { esc } from "./md";
 import { DiffView } from "./Chat";
 import RunTab from "./RunTab";
 import FilePane, { PaneTab, PaneTabs } from "./FilePane";
+import FileTree from "./FileTree";
 import Dialog, { Bolt, Chevron, File, Globe, Lock, OpenOut, Terminal, Trash, X } from "./Dialog";
 
 // llama.cpp tags lines with a level letter: " E " = error, " W " = warning
@@ -20,6 +21,8 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
   const g = s.gpu, local = s.mode === "local";  // the GPU card and the model terminal are llama-server's: Local only
   const launch = useLaunch(s, refresh), sx = { up: s.searxng === "up", busy: !!launch.pend?.startsWith("sx:") };
+  const [tree, setTree] = useState(() => localStorage.tree === "on");  // the pane's file tree
+  useEffect(() => { localStorage.tree = tree ? "on" : "off"; }, [tree]);
   const [zoom, setZoom] = useState(false), [size, setSize] = useState(""), [shown, setShown] = useState<string>();  // shown: the file whose changes are open
   const term = useRef<HTMLPreElement>(null), next = useRef(0);
   // model terminal: fetch only the bytes added to llama.log since last poll; follows the bottom unless you scrolled up
@@ -129,7 +132,10 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
       </section>
       </div>
       </div>
-      {cur && <FilePane key={cur.url} {...cur} rev={files} roots={s.roots} project={project} chat={chat} />}
+      {!!tabs.length && <div className="pane-body" hidden={!cur}>
+        {tree && <FileTree key={project ?? ""} project={project ?? ""} rev={files} current={fileTab} onFile={onFile} />}
+        {cur && <FilePane key={cur.url} {...cur} rev={files} roots={s.roots} project={project} chat={chat} tree={tree} onTree={setTree} />}
+      </div>}
 
       {zoom && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}>{close => <>
         <img src={shot} alt="Agent browser" onClick={close} onLoad={e => setSize(`${e.currentTarget.naturalWidth}×${e.currentTarget.naturalHeight}`)} />
