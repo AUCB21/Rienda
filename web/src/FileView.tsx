@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Md } from "./md";
 import { esc, hlLines } from "./highlight";
 import { Button, useStable } from "./ui";
@@ -51,7 +51,8 @@ export function CodeLines({ name, text, hits, cur, onComment }: { name: string; 
     return () => r.removeEventListener("keydown", key);
   }, [onComment, hot, shown]);
   useEffect(() => { if (hot != null) ref.current?.querySelector(".is-hot")?.scrollIntoView({ block: "nearest" }); }, [hot]);
-  return <div className="lines" ref={ref} onPointerMove={onComment && (e => { const n = (e.target as HTMLElement).closest<HTMLElement>(".diff-line")?.dataset.n; if (n && +n - 1 !== hot) setHot(+n - 1); })}>
+  const pick = onComment && ((e: PointerEvent<HTMLElement>) => { const n = (e.target as HTMLElement).closest<HTMLElement>(".diff-line")?.dataset.n; if (n && +n - 1 !== hot) setHot(+n - 1); });  // a pointer over a line, or a tap on it (touch has no hover)
+  return <div className="lines" ref={ref} onPointerMove={pick} onPointerDown={pick}>
     {html.map((h, i) => <Fragment key={i}>
       <Line n={i + 1} html={h} hit={i === cur ? "cur" : set.has(i) ? "hit" : undefined} hot={onComment && i === hot} onAdd={onComment && add} />
       {at === i && onComment && <CommentForm line={i + 1} onSubmit={c => onComment(i + 1, lines[i], c)} onDone={done} />}
@@ -85,7 +86,8 @@ export function DiffLines({ patch, total }: { patch: string; total: number }) {
 // text: undefined while it loads, null when there is none to show. ver: bumped when the file may have changed, so an html page reloads. hits/cur: a search in the numbered lines
 export function FileBody({ name, url, text, ver = 0, hits, cur, patch, onComment }: { name: string; url: string; text?: string | null; ver?: number; hits?: number[]; cur?: number; patch?: string; onComment?: (line: number, expect: string, comment: string) => Promise<unknown> }) {
   const lines = text != null && needsText(name) && (patch != null || !/\.md$/i.test(name));  // numbered lines: a scroller that holds text
-  return <div className="pvbody" aria-busy={text === undefined && needsText(name)} {...(lines && { role: "region", "aria-label": "File contents", tabIndex: 0 })}>
+  return <div className="pvbody" aria-busy={text === undefined && needsText(name)} {...(lines && { role: "region", "aria-label": "File contents", tabIndex: 0 })} {...(lines && onComment && !patch && { "aria-describedby": "cm-hint" })}>
+    {lines && onComment && !patch && <span id="cm-hint" hidden>Up and Down choose a line, Enter adds a comment to it.</span>}
     {/\.html?$/i.test(name) ? <iframe key={ver} sandbox="allow-scripts" src={url} title={name} />
       : IMG.test(name) ? <img src={url} alt={name} />
       : text === undefined ? null

@@ -281,13 +281,14 @@
   .ftab-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .ftab-x { flex:none; display:grid; place-items:center; padding:var(--s-1); border-radius:var(--r-sm); color:var(--t-3); transition:color var(--d-hover) var(--eo) }
   @media (hover: hover) { .ftab-x:hover { color:var(--t-hi) } }
-  .pane-body { flex:1; min-height:0; display:flex }
-  .tree { flex:none; width:clamp(9rem,34%,15rem); overflow:auto; padding:var(--s-2) 0; border-right:1px solid var(--line) }
+  .pane-body { flex:1; min-height:0; display:flex; gap:var(--s-1) }
+  .tree { flex:none; width:clamp(9rem,34%,15rem); overflow:auto; padding:var(--s-2) var(--s-1) var(--s-2) 0 }  /* no rule beside the card: the card's own edge is the divider, and a row's wash is a pill with air on both sides */
   .tree ul { margin:0; padding:0; list-style:none }
   .tree .ri { width:100%; padding-left:calc(var(--pad-row) + var(--s-3) * var(--lvl)) }
   .tree .file-n { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .tree-note { margin:0; padding:var(--s-1) var(--s-3) var(--s-1) calc(var(--pad-row) + var(--s-3) * var(--lvl)) }
-  .fp { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column }
+  .fp { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; container-type:inline-size }
+  @container (width < 20rem) { .fp .hbar .path { flex:none; width:0; overflow:hidden; margin-right:auto } }  /* the tree took the room: the head keeps its controls and the tab names the file (the path is still the head's label and tooltip) */
   .fp-more { anchor-name:--fp-more }
   .fp-find input { flex:1; min-width:0; height:var(--h-s); padding:0 var(--s-2) }
   .fp-count { flex:none; color:var(--t-3); font-variant-numeric:tabular-nums }
@@ -574,6 +575,7 @@
   @media (pointer: coarse) {
     :is(.ri, .btn, .picker, .tab, .label, .sw-l, input:not([type=checkbox], [type=radio]), select) { min-height:var(--h-row) }
     .iconbtn { width:var(--h-row); height:var(--h-row) }
+    .line-add { top:50%; bottom:auto; height:var(--h-row); width:var(--h-row); translate:0 -50% }  /* the one hot + is a 44 box centred on its line */
     .sw::before { content:''; position:absolute; left:50%; top:50%; translate:-50% -50%; width:var(--h-row); height:var(--h-row) }
     a:where(:not(.btn, .ri)) { position:relative }  /* a link inside text can't grow its line: its hit area is a 44 box laid over it (answers, Runs titles, Settings hints) */
     a:where(:not(.btn, .ri))::after { content:''; position:absolute; inset:calc((var(--ic) - var(--h-row)) / 2) calc(var(--s-1) * -1) }
@@ -588,7 +590,8 @@
   @media (hover:hover){.resizer:hover::after{background:var(--line-ui)}}
   .resizer.is-drag::after{background:var(--t-3);transition-delay:0s}
   .resizer:focus-visible::after{background:var(--ring)}  /* after hover and drag: the ring wins */
-  @media (pointer:coarse){.resizer{width:var(--h-row);margin-right:calc(var(--h-row) * -1)}}  /* hit area only, laid over the chat's edge (not the sidebar's buttons); the grip stays small */
+  @media (pointer:coarse){.resizer{width:var(--h-row);margin-right:calc(var(--h-row) * -1)}.resizer:not(.side + .resizer){width:var(--s-6)}}  /* hit area only, laid over the chat's edge (not the sidebar's buttons); the grip stays small */
+  @media (pointer:coarse){.resizer:not(.side + .resizer){margin:0 calc(var(--s-2) * -1) 0 calc(var(--s-4) * -1)}.resizer:not(.side + .resizer)::after{left:auto;right:0;margin:0}}  /* the rail's handle reaches 16px into the chat instead of 44 into the pane (it ate the taps on the file's line numbers and the +): a 24px target, WCAG 2.5.8's floor, grip on its right edge */
   @media (prefers-reduced-motion:reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important }
     *, *::before, *::after, ::backdrop { animation:none !important; transition:opacity var(--d-press) linear, color var(--d-press) linear, background-color var(--d-press) linear, border-color var(--d-press) linear !important }
