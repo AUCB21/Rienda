@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { base, get, openOS, readText, revealOS, Status } from "./api";
 import { CopyBtn, More, OpenOut, X } from "./Dialog";
-import { Button, DiffNums, IconButton, items, Menu, useSlidingPill } from "./ui";
+import { DiffNums, IconButton, items, Menu, Switch, useSlidingPill } from "./ui";
 import { FileBody, LINE_CAP, needsText } from "./FileView";
 
 export type PaneTab = { name: string; url: string };  // name: the path shown (relative to the project); url: where it is served
@@ -47,14 +47,15 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat }: 
   const [seen, setSeen] = useState({ rev, ver: 0 });
   if (seen.rev !== rev) setSeen({ rev, ver: seen.ver + 1 });
   const [find, setFind] = useState<string | null>(null), [at, setAt] = useState(0);  // find: the search text (null: the bar is closed); at: which match is in view
+  const disk = diskPath(url, roots);
   const [diff, setDiff] = useState(false), [d, setD] = useState<{ adds?: number; dels?: number; patch?: string } | string>();  // diff: showing the chat's changes to this file; d: undefined while loading, {} when there are none, a string when the request failed
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!diff || !project) return;
     let on = true;
-    get(`/api/diff?project=${encodeURIComponent(project)}&chat=${encodeURIComponent(chat)}&path=${encodeURIComponent(diskPath(url, roots))}`).then(r => on && setD(r), e => on && setD(String(e.message ?? e)));
+    get(`/api/diff?project=${encodeURIComponent(project)}&chat=${encodeURIComponent(chat)}&path=${encodeURIComponent(disk)}`).then(r => on && setD(r), e => on && setD(String(e.message ?? e)));
     return () => { on = false; };
-  }, [diff, project, chat, url, roots, rev]);
+  }, [diff, project, chat, disk, rev]);
   useEffect(() => {
     let on = true;  // a slower reply for a tab switched away from must not land here
     if (needsText(name)) readText(url).then(t => on && setText(t), () => on && setText(null));
@@ -71,7 +72,7 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat }: 
   return <section className="code fp" aria-label={name}>
     <div className="hbar">
       <h2 className="path" title={name}><bdi><span className="path-dir">{dir}</span>{file}</bdi></h2>
-      {project && needsText(name) && <Button size="s" aria-pressed={diff} onClick={() => { setDiff(!diff); setD(undefined); }}>Diff</Button>}
+      {project && needsText(name) && <label className="sw-l"><Switch checked={diff} onChange={on => { setDiff(on); setD(undefined); }} />Diff</label>}
       {text != null && <CopyBtn text={text} label="Copy file" />}
       <IconButton label="Open with the default app" onClick={() => openOS(url)}><OpenOut /></IconButton>
       <IconButton label="File actions" className="fp-more" popoverTarget="fp-menu" aria-haspopup="menu"><More /></IconButton>

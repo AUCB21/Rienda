@@ -527,7 +527,6 @@
   .pvbody pre.code { margin:0; white-space:pre-wrap }
   .pvbody:has(> .lines) { padding:0 }
   .lines { padding:var(--s-2) 0; font:var(--fs-xs)/var(--lh-read) var(--mono); color:var(--code-fg) }
-  .fp .btn[aria-pressed=true] { background:var(--accent-s) }
   .lines-more { margin:0; padding:var(--s-3) var(--s-4) }
   .pvbody img { display:block; margin:auto; max-width:100%; max-height:100% }
   .pvbody iframe { width:100%; height:100%; border:1px solid var(--line); border-radius:var(--r-md); background:#fff }
@@ -593,7 +592,7 @@
     :is(.btn, .iconbtn, button):active { scale:none !important }
     @supports (animation-timeline: scroll()) { .side-mid, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
   }
-  @media (prefers-contrast: more) { :is(:focus-visible, .box:has(textarea:focus), .attach:focus-within) { outline-width:3px } }
+  @media (prefers-contrast: more) { :is(:focus-visible, .box:has(textarea:focus), .attach:focus-within) { outline-width:3px } .box:has(textarea:focus) { outline-offset:-3px } }
   /* forced colors drop backgrounds and shadows: what they drew (the selected row, the sliding pill, the switch, the meter, the resizer line) gets an outline or a border in system colors */
   @media (forced-colors: active) {
     :focus-visible { outline-color:Highlight }
