@@ -48,7 +48,7 @@ def fail(e):
 
 
 START_RATIO = 1 / 3.5  # tokens per char before a model's first call has been measured
-RATIO = {}  # model id -> tokens per char, recalibrated from usage.prompt_tokens after every call
+RATIO = {}  # (provider, model id) -> tokens per char: LAN and OpenAI can share an id with different tokenizers; recalibrated from usage.prompt_tokens after every call
 
 
 def post(path, body, timeout=60):  # JSON POST to llama-server's root (not /v1), parsed reply: Local only
@@ -116,9 +116,9 @@ def window(provider, model_id):  # a Remote model's context window, fixed by its
 def known(c, ready):  # active() with no provider call: "context" is None when it isn't known yet. Local asks only its own server, and only when it is ready; LAN reads settings; Remote reads only what window() cached
     m = next((m for m in c["models"] if m["id"] == c["model"]), {})
     if c["mode"] == "local":
-        return active(c) if ready else {"format": "llama", "model": "", "context": None}
+        return active(c) if ready else {"provider": "local", "format": "llama", "model": "", "context": None}
     ctx = m.get("context") if c["mode"] == "lan" else WINDOWS.get((m.get("provider"), c["model"]))
-    return {"format": "openai", "model": c["model"], "context": ctx if isinstance(ctx, int) and ctx >= 1 else None}
+    return {"provider": "lan" if c["mode"] == "lan" else m.get("provider"), "format": "openai", "model": c["model"], "context": ctx if isinstance(ctx, int) and ctx >= 1 else None}
 
 
 def endpoint(provider):  # where and how to call a provider: format, URL, key ("none" for a keyless LAN server). A missing key or URL fails naming it
@@ -164,7 +164,7 @@ def size(msgs, tools):  # characters of a request: what the estimate counts and 
 
 
 def estimate(a, chars):
-    return math.ceil(chars * RATIO.get(a["model"], START_RATIO))
+    return math.ceil(chars * RATIO.get((a["provider"], a["model"]), START_RATIO))
 
 
 def count(a, msgs, tools, think):  # tokens of the next request: exact on Local, else estimated
@@ -203,7 +203,7 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped):
                 if u := getattr(ch, "usage", None):
                     d["usage"] = {"prompt": u.prompt_tokens, "completion": u.completion_tokens, "cached": getattr(getattr(u, "prompt_tokens_details", None), "cached_tokens", 0) or 0}
                     if u.prompt_tokens and chars:
-                        RATIO[a["model"]] = u.prompt_tokens / chars
+                        RATIO[a["provider"], a["model"]] = u.prompt_tokens / chars
                 if ch.choices:
                     x = ch.choices[0].delta
                     d["finish"] = ch.choices[0].finish_reason

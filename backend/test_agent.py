@@ -1477,7 +1477,7 @@ assert llm.extras("llama", True) == {"top_k": 20, "min_p": 0.0, "timings_per_tok
 assert llm.extras("llama", False)["chat_template_kwargs"] == {"enable_thinking": False} and llm.extras("openai", True) == llm.extras("anthropic", True) == {}
 # counting: Local exact (the fake server: 1 token per 4 chars), others chars x ratio, recalibrated by every call's usage.prompt_tokens, per model id
 m21 = [{"role": "user", "content": "a" * 100}]
-al, ao, ao2 = {"format": "llama", "model": "m"}, {"format": "openai", "model": "calib-1"}, {"format": "openai", "model": "calib-2"}
+al, ao, ao2 = {"provider": "local", "format": "llama", "model": "m"}, {"provider": "lan", "format": "openai", "model": "calib-1"}, {"provider": "lan", "format": "openai", "model": "calib-2"}
 llm.RATIO.clear()
 chars = llm.size(m21, [])
 assert llm.count(al, m21, [], False) == 25 and llm.text_tokens(al, "a" * 40) == 10
@@ -1493,9 +1493,13 @@ ds = asyncio.run(deltas(fk, ao, m21, [{"type": "function"}], False, 99, True))
 assert [d.get("content") for d in ds[:1]] == ["hi"] and ds[1]["finish"] == "stop" and ds[2] == {"usage": {"prompt": 120, "completion": 3, "cached": 100}}
 (kw,) = fk.kw  # the capped turn of an openai-format server: no tools, no tool_choice, usage asked for, no llama field, sampling only when set (Remote's are unset)
 assert kw == {"model": "calib-1", "messages": m21, "stream": True, "max_tokens": 99, "stream_options": {"include_usage": True}}, kw
-assert llm.RATIO == {"calib-1": 120 / llm.size(m21, None)} and llm.count(ao, m21, [], False) == math.ceil(chars * 120 / llm.size(m21, None)) and llm.count(ao2, m21, [], False) == math.ceil(chars / 3.5)  # calibrated on what was sent (no tools); another model keeps the start ratio
+assert llm.RATIO == {("lan", "calib-1"): 120 / llm.size(m21, None)} and llm.count(ao, m21, [], False) == math.ceil(chars * 120 / llm.size(m21, None)) and llm.count(ao2, m21, [], False) == math.ceil(chars / 3.5)  # calibrated on what was sent (no tools); another model keeps the start ratio
 asyncio.run(deltas(Fake21([chunk(finish="stop"), usage21(60, 1)]), ao, m21, [], False, 9, False))
-assert llm.RATIO["calib-1"] == 60 / chars  # recalibrated after every call
+assert llm.RATIO["lan", "calib-1"] == 60 / chars  # recalibrated after every call
+aoo = {"provider": "openai", "format": "openai", "model": "calib-1"}  # same id on another provider: its own ratio, still the start one
+assert llm.count(aoo, m21, [], False) == math.ceil(chars / 3.5) and llm.count(ao, m21, [], False) == math.ceil(chars * 60 / chars)
+try: llm.estimate({"format": "openai", "model": "calib-1"}, 5); raise SystemExit("a dict with no provider must fail")
+except KeyError: pass
 gem = lambda text: NS(choices=[NS(delta=NS(content=text, tool_calls=None, model_extra={"extra_content": {"google": {"thought": True}}}), finish_reason=None)])  # Gemini: thinking arrives as content flagged only by this extra field
 ds = asyncio.run(deltas(Fake21([gem("<thought>hm"), gem(" ok"), chunk(text="</thought>ans")]), ao, m21, [], False, 99, False))
 assert [(d["reasoning"], d["content"]) for d in ds[:2]] == [("hm", None), (" ok", None)] and ds[2]["content"] == "ans" and ds[2]["reasoning"] is None
@@ -1503,7 +1507,7 @@ try: asyncio.run(deltas(Fake21([gem("cut")]), ao, m21, [], False, 99, False)); r
 except llm.ProviderError as e: assert "ended the reply before finishing" in str(e)
 config.save_settings({"mode": "local"})
 fk = Fake21([chunk(text="x")])
-asyncio.run(deltas(fk, {"format": "llama", "model": "m"}, m21, [{"type": "function"}], True, 99, True))  # Local keeps tools with tool_choice none, and the llama fields
+asyncio.run(deltas(fk, {"provider": "local", "format": "llama", "model": "m"}, m21, [{"type": "function"}], True, 99, True))  # Local keeps tools with tool_choice none, and the llama fields
 assert fk.kw[0]["tools"] == [{"type": "function"}] and fk.kw[0]["tool_choice"] == "none" and fk.kw[0]["model"] == "local" and fk.kw[0]["extra_body"] == llm.extras("llama", True) and "stream_options" not in fk.kw[0] and (fk.kw[0]["temperature"], fk.kw[0]["top_p"]) == (0.5, 0.95)  # the thinking pair
 # settings: models and the selected model per mode, sampling a number or null
 config.SETTINGS = tmpd / "s21b.json"
@@ -1606,7 +1610,7 @@ b1, b2 = [e for e in ev if e["type"] == "budget"]
 s1, s2 = llm.size(r1["body"]["messages"], r1["body"]["tools"]), llm.size(r2["body"]["messages"], r1["body"]["tools"])
 assert b1["n"] == math.ceil(s1 / 3.5) and b1["n_ctx"] == 20000 and b1["exact"] is False and b2["exact"] is False  # the first call: the start ratio; an estimate outside Local
 assert b2["n"] == math.ceil(s2 * 1000 / s1)  # the second: recalibrated by the first call's usage.prompt_tokens
-assert llm.RATIO == {"fake": 2000 / llm.size(r2["body"]["messages"], None)}  # and again after the second, on what that one really sent (no tools)
+assert llm.RATIO == {("lan", "fake"): 2000 / llm.size(r2["body"]["messages"], None)}  # and again after the second, on what that one really sent (no tools)
 assert (st["model"], st["prompt_tokens"], st["completion_tokens"], st["cached_tokens"], st["prompt_tps"]) == ("fake", 3000, 15, 5, None) and st["gen_tps"] > 0 and not any(k in st for k in ("prompt_n", "timings"))
 # the chat continues in LAN mode (its history now has the opaque field), keyless: "Bearer none", never the environment's key
 config.ENV.pop("LAN_API_KEY")
@@ -2004,7 +2008,7 @@ def run_step(ds, fmt="openai", press=None):
     def number(): k[0] += 1; return k[0]
     dl = Deltas(ds, press)
     tm, used = dict.fromkeys(("prompt_n", "prompt_ms", "predicted_n", "predicted_ms"), 0), dict.fromkeys(("prompt_tokens", "completion_tokens", "cached_tokens"), 0)
-    st = asyncio.run(llm.step(dl, {"format": fmt, "context": 1000, "model": "m"}, 10, tm, used, evs.append, number, lambda: stopped[0]))
+    st = asyncio.run(llm.step(dl, {"provider": "lan", "format": fmt, "context": 1000, "model": "m"}, 10, tm, used, evs.append, number, lambda: stopped[0]))
     return st, evs, dl
 # (a) two parallel calls under one index (Gemini), one split over pieces: two calls, their own ids, names and arguments
 st, evs, _ = run_step([sdelta([dict(id="g1", name="web_search", args='{"query": ')]), sdelta([dict(args='"a"}')]), sdelta([dict(id="g2", name="web_search", args='{"query": "b"}')]), sdelta(finish="tool_calls")])

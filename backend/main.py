@@ -575,7 +575,7 @@ def api_memory(project: str = ""):  # the Run tab's Memory card: each fact with 
         except OSError:  # no model server up: an estimate still shows the cost
             exact = False
     if not exact:
-        n = [llm.estimate({"model": c["model"]}, len(t)) for t in texts]
+        n = [llm.estimate(llm.known(c, False), len(t)) for t in texts]  # Local stopped: the GGUF stem is unknown, so the start ratio
     return {"use": c["use_memory"], "exact": exact, "facts": [{"text": f, "tokens": k} for f, k in zip(facts, n)], "notes": [x["title"] for x in C.memory_notes()], "agent": n[len(facts)] if len(n) > len(facts) else None}
 
 
