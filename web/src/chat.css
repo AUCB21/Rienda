@@ -9,6 +9,7 @@
   .page-title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .sub { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   @media (max-width:40em) { .sub { white-space:normal } }  /* the "Web content in this chat" pill must not be cut off on the phone */
+  .sub .ic-s { vertical-align:middle }  /* the 16px icon sat on the baseline of 12px text and rode high; middle centres it on the x-height */
   .mode .ic-s { flex:none }
   .mode-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .msgs { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:var(--s-8) var(--pad) var(--s-6) }
