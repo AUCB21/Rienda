@@ -1,4 +1,10 @@
-import tempfile, types
+import socket, tempfile, types
+def _tripwire(real):  # a stub that stops applying after a refactor must fail loud, never reach the real model server (9931) or SearXNG (8888)
+    def guard(self, addr):
+        assert not (isinstance(addr, tuple) and addr[1] in (9931, 8888)), f"test reached real port {addr[1]}: a fake no longer applies"
+        return real(self, addr)
+    return guard
+socket.socket.connect, socket.socket.connect_ex = _tripwire(socket.socket.connect), _tripwire(socket.socket.connect_ex)
 from pathlib import Path
 from urllib.error import URLError
 import config, history, llm, loop, main, services, tools
