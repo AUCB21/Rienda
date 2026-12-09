@@ -2,21 +2,14 @@ import "./chat.css";
 import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
-import { ago, base, dur, nearStop, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import { ago, base, dur, nearStop, rootUrl, FileItem, Kind, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
-import { forcedReason, parseEnding } from "./verified";
+import { Block, blocks, isStep, split, turn } from "./thread.ts";
 import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
 
-// timeline item: thinking (collapsible), tool call, narration, approval card...; live items also use content/error/stopped
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
-// an absolute path under a served root -> [its name relative to the root, its URL]
-export const rootUrl = (p: string, roots: Status["roots"]): [string, string] | undefined => {
-  const r = Object.entries(roots).find(([, d]) => p.startsWith(d + "/"));
-  const name = r && p.slice(r[1].length + 1);
-  return r && [name!, `/${r[0]}/${name!.split("/").map(encodeURIComponent).join("/")}`];
-};
 const linkLine = (l: string, roots: Status["roots"], open: (name: string, url: string) => void): ReactNode => {
   const m = /^(wrote \d+ chars to |edited |\+\+\+ )(.+?)(: replaced .*)?$/.exec(l), f = m && rootUrl(m[2], roots);
   return f ? <>{m[1]}<a onClick={() => open(...f)}>{m[2]}</a>{m[3]}</> : l;
@@ -25,56 +18,6 @@ const linkLine = (l: string, roots: Status["roots"], open: (name: string, url: s
 const lines = (text: string, link: (l: string) => ReactNode) =>
   text.split("\n").map((l, i) => <span key={i}>{link(l)}{"\n"}</span>);
 
-type Tool = Item & { step?: number };  // a tool call with a step or an output is a real call; a bare one is a system notice ("compacting context…")
-const isStep = (it: Item): it is Tool => it.type === "tool" && ((it as Tool).step != null || it.out != null);
-const grouped = (it: Item) => ["diff", "confirm", "approval"].includes(it.type) || isStep(it);
-// "read_file {...}" -> ["read_file", "{...}"], args on one line
-const split = (text: string): [string, string] => {
-  const i = text.indexOf(" ");
-  return i < 0 ? [text, ""] : [text.slice(0, i), text.slice(i + 1).replace(/\s*\n\s*/g, " ")];
-};
-// the one-line summary of tool calls, like "Read 2 files, ran a command": each tool says [past verb, present verb, one, many (N = the count)]; phrases keep the order of the first call
-const SAY: Record<string, string[]> = {};
-for (const [names, row] of [
-  ["read_file outline", ["read", "reading", "a file", "N files"]],
-  ["list_dir", ["listed", "listing", "a folder", "N folders"]],
-  ["find_files search", ["searched", "searching", "the project once", "the project N times"]],
-  ["web_search", ["searched", "searching", "the web once", "the web N times"]],
-  ["fetch_page read_page browser_navigate", ["read", "reading", "a page", "N pages"]],
-  ["browser_snapshot browser_click browser_type browser_evaluate browser_console_messages", ["used", "using", "the browser once", "the browser N times"]],
-  ["run_command", ["ran", "running", "a command", "N commands"]],
-  ["command_output", ["checked", "checking", "a command's output", "command output N times"]],
-  ["stop_command", ["stopped", "stopping", "a command", "N commands"]],
-  ["write_file", ["wrote", "writing", "a file", "N files"]],
-  ["edit_file", ["edited", "editing", "a file", "N files"]],
-  ["delete_file", ["deleted", "deleting", "a file", "N files"]],
-  ["recall", ["searched", "searching", "memory", "memory N times"]],
-  ["remember", ["saved", "saving", "a memory", "N memories"]],
-] as [string, string[]][]) for (const n of names.split(" ")) SAY[n] = row;
-const OTHER = ["used", "using", "another tool", "N other tools"];  // MCP and anything unregistered
-const say = (row: string[], v: number, n: number) => `${row[v]} ${n === 1 ? row[2] : row[3].replace("N", String(n))}`;
-// finished calls in the past tense, the running one (if any) in the present: "Read 2 files, running a command"; tail: the fold's thoughts (a fold can hold thoughts only)
-function summary(tools: Tool[], running?: Tool, tail?: string) {
-  const rows = new Map<string[], number>();
-  for (const t of tools) if (t !== running) { const r = SAY[split(t.text)[0]] ?? OTHER; rows.set(r, (rows.get(r) ?? 0) + 1); }
-  const parts = [...rows].map(([r, n]) => say(r, 0, n));
-  if (running) parts.push(say(SAY[split(running.text)[0]] ?? OTHER, 1, 1));
-  if (tail) parts.push(tail);
-  const text = parts.join(", ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-// consecutive tool calls, diffs and approvals form one group; everything else is its own section
-const sections = (trace: Item[]) => {
-  const out: Item[][] = [];
-  for (const it of trace) {
-    const last = out[out.length - 1];
-    if (grouped(it) && last && grouped(last[0])) last.push(it);
-    else out.push([it]);
-  }
-  return out;
-};
-// old entries have a "reasoning" string instead of a trace
-export const trace = (p: Pair): Item[] => p.trace ?? (p.reasoning ? [{ type: "reasoning", text: p.reasoning }] : []);
 const CMDS: Record<string, string> = { "/compact": "Summarize older turns to free context", "/clear": "Delete this chat's turns and start a new one" };
 
 type Props = {
@@ -185,17 +128,11 @@ function Step({ it, link, live }: { it: Item; link: (l: string) => ReactNode; li
   </div>;
 }
 
-function Group({ items, running, link, choose }: { items: Item[]; running: boolean; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
+function Group({ b, running, link, choose }: { b: Extract<Block, { kind: "group" }>; running: boolean; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
   const [o, setO] = useState<boolean>();
-  const tools = items.filter(isStep);
-  const last = tools.find(t => t.out == null);  // calls are listed as the model writes them; the first without a result is the one running
-  const pending = items.some(i => i.type === "confirm" && !i.chosen);  // a waiting approval always shows its group open
-  const spin = running && !!last;
-  const open = pending || (o ?? spin);  // open while its calls run, like a live thinking block, unless toggled
-  const diffs = items.filter(i => i.type === "diff");
-  const [adds, dels] = diffs.map(i => patchStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
-  const head = tools.length ? summary(tools, spin ? last : undefined) : `${diffs.length} file change${diffs.length === 1 ? "" : "s"}`;  // a group of only diffs (the end-of-turn file changes) has no tool calls to name
-  return <div className={"tool-group" + (open ? " is-open" : "") + (pending ? " is-wait" : "") + (spin ? " is-run" : "")}>
+  const { items, step, pending, head, adds, dels } = b;  // pending: a waiting approval always shows its group open
+  const open = pending || (o ?? !!step);  // open while its calls run, like a live thinking block, unless toggled
+  return <div className={"tool-group" + (open ? " is-open" : "") + (pending ? " is-wait" : "") + (step ? " is-run" : "")}>
     <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setO(!open)}>
       <Bolt className="ic-s" />
       <span className="tool-group-count">{head}</span>
@@ -208,51 +145,33 @@ function Group({ items, running, link, choose }: { items: Item[]; running: boole
         : it.type === "confirm"
         ? <Ask key={j} it={it} choose={choose} />
         : it.type === "approval" ? <Done key={j} text={it.text} label={it.label!} deny={it.choice === "deny"} at={it.at} />
-        : <Step key={j} it={it} link={link} live={spin && it === last} />)}
+        : <Step key={j} it={it} link={link} live={it === step} />)}
     </div></div></div>
   </div>;
 }
 
 // one assistant turn's trace; running = this is the live run (spinners, caret), retry = offered after a failed or stopped run
 // a finished turn's thoughts, tool calls and file changes fold into one line that opens to the same list, however short
-function Steps({ secs, children }: { secs: Item[][]; children: ReactNode }) {
+function Steps({ b, children }: { b: Extract<Block, { kind: "fold" }>; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const tools = secs.flat().filter(isStep), thoughts = secs.filter(s => s[0].type === "reasoning").length;
-  const diffs = secs.flat().filter(i => i.type === "diff"), [adds, dels] = diffs.map(i => patchStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
   return <div className={"tool-group" + (open ? " is-open" : "")}>
     <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
       <Bolt className="ic-s" />
-      <span className="tool-group-count">{summary(tools, undefined, thoughts ? `thought ${thoughts === 1 ? "once" : thoughts + " times"}` : undefined) || `${diffs.length} file change${diffs.length === 1 ? "" : "s"}`}</span>
-      <DiffNums adds={adds} dels={dels} />
+      <span className="tool-group-count">{b.head}</span>
+      <DiffNums adds={b.adds} dels={b.dels} />
       <Chevron className="chev" />
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div className="reply">{children}</div></div></div>
   </div>;
 }
 
-// the sites a saved turn read: its successful fetch_page / browser_navigate calls, one link per hostname
-const readUrl = (t: Item) => t.type === "tool" && !/^(ERROR|skipped)|### Error/.test(t.out ?? "") ? /^(?:fetch_page|browser_navigate) .*?"url":\s*"(https?:[^"]+)"/s.exec(t.text)?.[1] : undefined;
-export const hostsOf = (items: Item[]) => {  // hostname -> the first page read there
-  const hosts = new Map<string, string>();
-  for (const t of items) {
-    const u = readUrl(t);
-    if (u) {
-      const h = new URL(u).hostname.replace(/^www\./, "");
-      if (!hosts.has(h)) hosts.set(h, u);
-    }
-  }
-  return hosts;
-};
-function Sources({ items }: { items: Item[] }) {
-  const hosts = hostsOf(items);
+function Sources({ hosts }: { hosts: Map<string, string> }) {
   return hosts.size ? <div className="sources" onClick={openLink}><span>Sources</span>{[...hosts].map(([h, u]) => <a key={h} className="mlink" href={u} target="_blank" rel="noopener">{h}</a>)}</div> : null;
 }
 
 // S4: a forced answer (cap, failures, Answer now) ends with Verified / Not verified lists: they become a two-column card, the rest stays prose. Continue (last turn, nothing running) sends the follow-up
-const verdict = (p: Pair) => { const why = forcedReason(p.trace), end = why ? parseEnding(p.answer) : null; return end ? { why, end } : null; };
-function Answer({ p, file, onContinue }: { p: Pair; file: (c: string) => string | undefined; onContinue?: () => void }) {
-  const v = verdict(p);
-  if (!v) return <div className="md"><Md text={p.answer} file={file} /></div>;
+function Answer({ answer, v, file, onContinue }: { answer: string; v: ReturnType<typeof turn>["verdict"]; file: (c: string) => string | undefined; onContinue?: () => void }) {
+  if (!v) return <div className="md"><Md text={answer} file={file} /></div>;
   const { why, end } = v;
   return <>
     {end.head && <div className="md"><Md text={end.head} file={file} /></div>}
@@ -269,43 +188,31 @@ function Answer({ p, file, onContinue }: { p: Pair; file: (c: string) => string 
   </>;
 }
 
-function Ai({ id, items, running, retry, fix, link, choose }: { id: string; items: Item[]; running: boolean; retry?: () => void; fix: string; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
-  const plain = (sec: Item[]) => ["reasoning", "nar", "tool"].includes(sec[0].type) || grouped(sec[0]) && !sec.some(i => i.type === "confirm" && !i.chosen);  // a waiting approval stays out: it must be seen
-  const runs: Item[][][] = [];  // consecutive plain sections share a run; anything else stands alone
-  for (const sec of sections(items)) {
-    const last = runs[runs.length - 1];
-    if (plain(sec) && last && plain(last[0])) last.push(sec); else runs.push([sec]);
-  }
-  return <>{runs.map((run, r) => {
-    const k = !plain(run[0]) ? 0 : running && r === runs.length - 1 ? run.length - 2 : run.length;  // live: the newest two steps stay in view
-    if (k < 1) return run.map((sec, j) => <Fragment key={r + "-" + j}>{one(sec, j)}</Fragment>);
-    return <Fragment key={r}>
-      <Steps secs={run.slice(0, k)}>{run.slice(0, k).map((sec, j) => <Fragment key={j}>{one(sec, j)}</Fragment>)}</Steps>
-      {run.slice(k).map((sec, j) => <Fragment key={"t" + j}>{one(sec, k + j)}</Fragment>)}
-    </Fragment>;
-  })}</>;
-  function one(sec: Item[], j: number) {
-    const it = sec[0];
-    if (it.type === "reasoning") return <Think key={j} id={id + "|" + items.filter(x => x.type === "reasoning").indexOf(it)} it={it} busy={running && !!it.open} />;
-    if (grouped(it)) return <Group key={j} items={sec} running={running} link={link} choose={choose} />;
-    if (it.type === "content") return <div key={j} className="md md-live"><Md text={it.text} />{running && <span className="caret" aria-hidden />}</div>;
-    if (it.type === "error") return <div key={j} className="err-line" role="alert"><Warn className="ic-s tone-bad" /><span><b className="tone-bad">{it.text}</b> This turn wasn't saved. {it.kind ? <Cause kind={it.kind} /> : fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
-    if (it.type === "stopped") return <div key={j} className="err-line"><span>Stopped. Retry asks the same question again.</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
-    if (it.type === "inject") return <div key={j} className="user-wrap"><div className="user-msg is-q">{it.text}</div></div>;
-    return <div key={j} className={"reply-note" + (it.type === "warn" ? " tone-warn" : "")}>{it.text}</div>;
-  }
+function Ai({ id, list, running, retry, fix, link, choose }: { id: string; list: Block[]; running: boolean; retry?: () => void; fix: string; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
+  const one = (b: Block): ReactNode => {
+    if (b.kind === "think") return <Think key={b.key} id={id + "|" + b.nth} it={b.it} busy={b.busy} />;
+    if (b.kind === "group") return <Group key={b.key} b={b} running={running} link={link} choose={choose} />;
+    if (b.kind === "fold") return <Steps key={b.key} b={b}>{b.blocks.map(one)}</Steps>;
+    const it = b.it;
+    if (it.type === "content") return <div key={b.key} className="md md-live"><Md text={it.text} />{running && <span className="caret" aria-hidden />}</div>;
+    if (it.type === "error") return <div key={b.key} className="err-line" role="alert"><Warn className="ic-s tone-bad" /><span><b className="tone-bad">{it.text}</b> This turn wasn't saved. {it.kind ? <Cause kind={it.kind} /> : fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
+    if (it.type === "stopped") return <div key={b.key} className="err-line"><span>Stopped. Retry asks the same question again.</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
+    if (it.type === "inject") return <div key={b.key} className="user-wrap"><div className="user-msg is-q">{it.text}</div></div>;
+    return <div key={b.key} className={"reply-note" + (it.type === "warn" ? " tone-warn" : "")}>{it.text}</div>;
+  };
+  return <>{list.map(one)}</>;
 }
 
 // a saved turn: memoized, so only a change of its own props (or of the run state, the file list, the link rules) renders it again
 const Turn = memo(function Turn({ p, n, chat, last, running, file, link, choose, onUndo, onSubmit }: { p: Pair; n: number; chat: string; last: boolean; running: boolean; file: (c: string) => string | undefined;
   link: (l: string) => ReactNode; choose: Props["choose"]; onUndo: Props["onUndo"]; onSubmit: Props["onSubmit"] }) {
-  const cps = running ? [] : trace(p).flatMap(it => { const m = /^checkpoint (refs\/agent\/\S+) in (.+?) \(undo:/.exec(it.text); return m ? [{ ref: m[1], project: m[2] }] : []; });  // a write's checkpoint line: one Undo per project, offered only while no run is active
+  const t = useMemo(() => turn(p), [p]), cps = running ? [] : t.checkpoints;  // one Undo per project, offered only while no run is active
   return <>
     <div className="user-wrap" data-turn={n}><div className="user-msg">{p.question}</div></div>
     <article className="reply">
-      <Ai id={chat + "|" + p.question} items={verdict(p) ? trace(p).filter(it => !(it.type === "warn" && forcedReason([it]))) : trace(p)} running={false} fix="" link={link} choose={choose} />
-      <Answer p={p} file={file} onContinue={last ? () => onSubmit("continue from Not verified") : undefined} />
-      <Sources items={trace(p)} />
+      <Ai id={chat + "|" + p.question} list={t.blocks} running={false} fix="" link={link} choose={choose} />
+      <Answer answer={p.answer} v={t.verdict} file={file} onContinue={last ? () => onSubmit("continue from Not verified") : undefined} />
+      <Sources hosts={t.sources} />
       <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}
         {(typeof p.stats?.seconds === "number" || p.created) && <span className="muted" title={p.created ? when(p.created) : undefined}>{[typeof p.stats?.seconds === "number" && `Worked for ${dur(p.stats.seconds)}`, p.created && ago(p.created)].filter(Boolean).join(" · ")}</span>}
         {cps.map(c => <Button key={c.ref} size="s" icon={Undo} arm="Restore files?" {...tip(cps.length > 1 ? `Restore ${c.project}'s files to this checkpoint` : "Restore the project's files to this checkpoint")} onClick={() => onUndo(c.project, c.ref)}>Undo changes</Button>)}</div>
@@ -477,7 +384,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
           {live && <Fragment>
             <div className="user-wrap"><div className="user-msg">{live.task}</div></div>
             <article className="reply">
-              <Ai id={live.chat + "|" + live.task} items={live.items} running={running} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
+              <Ai id={live.chat + "|" + live.task} list={blocks(live.items, running)} running={running} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
               {running && !live.items.length && <div className="think is-live" role="status"><span className="ri think-h"><Lightbulb className="ic-s think-ic" /><span className="think-l shine">{think ? "Thinking" : "Working"}</span></span></div>}  {/* sent, nothing streamed yet (the model is reading the prompt): the real block takes its place */}
             </article>
           </Fragment>}

@@ -34,6 +34,12 @@ export type Stats = { model: string; prompt_tps: number | null; gen_tps: number;
 export type Pair = { id?: number; question: string; answer: string; rating?: number; trace?: Item[]; reasoning?: string; stats?: Stats; created?: string | null };  // id: the turn, for /api/rate; created: ISO UTC, null on old rows
 export type SearchHit = { chat: string; snippet: string };  // /api/search
 export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segment
+// an absolute path under a served root -> [its name relative to the root, its URL]
+export const rootUrl = (p: string, roots: Status["roots"]): [string, string] | undefined => {
+  const r = Object.entries(roots).find(([, d]) => p.startsWith(d + "/"));
+  const name = r && p.slice(r[1].length + 1);
+  return r && [name!, `/${r[0]}/${name!.split("/").map(encodeURIComponent).join("/")}`];
+};
 export const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });  // "1 Dec, 15:42"
 export const dur = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;  // "42s", "6m 25s", "1h 4m"
 export const ago = (iso: string) => {  // "just now", "3 minutes ago": the largest whole unit
