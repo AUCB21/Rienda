@@ -1,59 +1,19 @@
 """One task: the model call loop, its tool dispatch and the working context."""
 
-import asyncio, base64, datetime, inspect, json, re, sys, tempfile, time
+import asyncio, datetime, json, re, sys, time
 from pathlib import Path
-from urllib.parse import urlparse
-from urllib.request import url2pathname
-from mcp import ClientSession, MCPError, StdioServerParameters
-from mcp.client.stdio import stdio_client
 import config as C
+import dispatch
 import history
 import llm
 from llm import post, tokens
-from config import RUN, WORKDIR, cfg, clip, local_path
-from tools import TOOLS, guard, shell
+from config import RUN, WORKDIR, cfg, local_path
+from dispatch import Outcome
+from tools import TOOLS, shell
 from config import is_web, tainted
 
-# The agent's browser must not open this app's own page or API: from there it could approve itself (POST /api/settings).
-# ponytail: a blocklist, and Playwright says it's no security boundary. 5199 = this UI's own dev server (web/vite.config.ts), so Vite's default 5173 stays free for the agent's projects;
-# TrustedHostMiddleware below refuses other names for 127.0.0.1. Upgrade: a token the page gets out of band.
-BLOCKED = ";".join(
-    f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (C.PORT, 5199)
-)
-# Each run spawns its own Playwright MCP over stdio; --isolated = in-memory profile, so runs never lock each other.
-MCP = StdioServerParameters(
-    command="npx",
-    args=[
-        "-y",
-        "@playwright/mcp@0.0.86",  # pinned: the version in the npx cache (2026-11-19); bump deliberately
-        "--headless",
-        "--isolated",
-        "--blocked-origins",
-        BLOCKED,
-        "--allow-unrestricted-file-access",  # file:// pages; file_outside() limits navigation to C.LOCAL
-        "--output-dir",
-        str(Path(tempfile.gettempdir()) / "agent-playwright"),
-    ],
-)  # screenshots stay out of the project
-# The model sees only these; the other Playwright tools cost context and don't help (it can't see screenshots;
-# update_live calls browser_take_screenshot through the session directly).
-BROWSER_TOOLS = {"browser_navigate", "browser_snapshot", "browser_click", "browser_type", "browser_evaluate", "browser_console_messages"}
 BROWSER_ACTIONS = {"browser_click", "browser_type", "browser_navigate"}  # change the page: after one that worked, looking again is no repeat
 BROWSER_LOOKS = {"browser_snapshot", "browser_console_messages", "browser_evaluate"}
-LIVE = {
-    "v": 0,
-    "url": "",
-    "img": b"",
-    "mime": "",
-}  # latest screenshot of the agent's browser, shown in the UI
-
-
-def file_outside(url):  # the browser reads file:// only where read_file can (C.LOCAL); returns the refusal, or None
-    # ponytail: checks browser_navigate only; a file:// page could still script its way to another file. Upgrade: a Playwright route filter
-    if not url.lower().startswith("file:"):
-        return None
-    p = Path(url2pathname(urlparse(url).path)).resolve()
-    return None if p.is_relative_to(C.LOCAL) and not guard.SECRET.fullmatch(p.name) else f"ERROR: file:// can only open non-secret files under {C.LOCAL.as_posix()}: {url}"
 
 
 TRACE_CHARS = 4000  # of each tool result, shown under its call in the page and kept in the chat's trace
@@ -94,7 +54,7 @@ def system_prompt(
 
 
 def signals(fails, fail_limit, calls, max_calls, seen):  # what ends a run early, for the Run tab; repeat names the tool only (its arguments may be file text), the guard refuses the 3rd
-    rep = max(((k[0], v) for k, v in seen.items() if k[0] != "command_output"), key=lambda x: x[1], default=None)
+    rep = max(((k[0], v) for k, v in seen.items() if not getattr(TOOLS.get(k[0]), "poll", False)), key=lambda x: x[1], default=None)
     return {"type": "signals", "fails": fails, "fail_limit": fail_limit, "calls": calls, "max_calls": max_calls, "repeat": rep and {"name": rep[0], "n": rep[1]}}
 
 
@@ -215,29 +175,15 @@ def first_msgs(project, past):  # what a run starts from, before its task: the s
     return [{"role": "system", "content": system_prompt(project)}] + replay(past)
 
 
-MCP_TOOLS = []  # the Playwright MCP server's tool schemas, all of them: every run fills it from its session, /api/budget once if no run has
-
-
-async def list_mcp(s):
-    MCP_TOOLS[:] = [{"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.input_schema}} for t in (await s.list_tools()).tools]
-
-
-async def mcp_cached():  # the list for a caller with no session of its own (/api/budget): one short stdio session if no run has filled it yet
-    if not MCP_TOOLS:
-        async with stdio_client(MCP) as (r, w), ClientSession(r, w) as s:
-            await s.initialize()
-            await list_mcp(s)
-
-
 def tool_list(lim):  # the schemas a model call carries: the browser tools it may see, then ours
-    tools = [t for t in MCP_TOOLS if lim["all_browser_tools"] or t["function"]["name"] in BROWSER_TOOLS]
+    tools = [t for t in dispatch.MCP_TOOLS if lim["all_browser_tools"] or t["function"]["name"] in dispatch.BROWSER_TOOLS]
     assert tools, "MCP server exposed no tools"
     return tools + [f.schema for n, f in TOOLS.items() if n != "remember" or cfg()["generate_memory"]]
 
 
 async def next_budget(chat, project, think, ready):  # the budget event the next run would start with, from this chat's saved turns and no provider call. ready: Local's server is up
     assert project is None or local_path(project).is_dir(), f"no such project folder: {project}"  # as run() checks: first_msgs reads its AGENT.md
-    await mcp_cached()
+    await dispatch.cached_schemas()
     c = cfg()
     a = llm.known(c, ready)
     msgs, tools = first_msgs(project, history.turns(chat)), tool_list(c)
@@ -356,13 +302,10 @@ async def run(
     # client per run: closed with the run
     async with (
         llm.client(a) as cl,
-        stdio_client(MCP) as (r, w),
-        ClientSession(r, w) as s,
+        dispatch.Browser(dispatch.LIVE, lim["page_chars"]) as browser,
     ):
-        await s.initialize()
         if chat and local:
             await asyncio.to_thread(slot, "restore", model, chat, log)
-        await list_mcp(s)
         msgs = first_msgs(project, past)
         msgs.append({"role": "user", "content": task})
         title = next((c["title"] for c in history.chats() if c["id"] == chat), task)  # grants record which chat made them
@@ -381,6 +324,7 @@ async def run(
             item["out"] = out if len(out) <= TRACE_CHARS else out[:TRACE_CHARS] + f"\n[{len(out) - TRACE_CHARS} more chars]"
             emit({"type": "result", "step": item["step"], "text": item["out"]})
 
+        dispatcher = dispatch.Dispatcher(note, browser)
         start, calls, seen, fails, forced, searches, searched = (
             len(msgs),
             0,
@@ -554,7 +498,6 @@ async def run(
                 item = shown[i]
                 name = c["function"]["name"]
                 RUN.get()["web"] |= is_web(name)
-                step_note = lambda e, s=item["step"]: note(e | {"step": s})  # events of this call, for the page to attach to it
                 item["text"] = f"{name} {c['function']['arguments'][:200]}"  # show() may have listed it with partial arguments
                 log(f"> [{item['step']}/{max_calls or '-'}] {item['text']}")
                 trace.append(item)
@@ -574,68 +517,32 @@ async def run(
                 key = name, raw  # the original string, so repeated broken calls still count as repeats
                 seen[key] = seen.get(key, 0) + 1  # loop guard: total count, however calls interleave
                 if control["answer_now"]:  # pressed during this step's calls: the rest don't run, but each still needs its tool message
-                    out = "skipped: answer requested"
+                    o = Outcome("skipped: answer requested")
                 elif bad:
-                    out = bad
+                    o = Outcome(bad, False)
                 elif name == "web_search" and (sb := lim["search_budget"]) and searched >= sb:  # engines rate-limit a run that keeps searching
-                    out = f"ERROR: search budget used up ({sb}): answer from what you have read"
+                    o = Outcome(f"ERROR: search budget used up ({sb}): answer from what you have read", False)
                 elif name == "web_search" and (su := lim["search_unread"]) and searches >= su:
-                    out = f"ERROR: you searched {su} times without reading a page. Open 2-3 of the results you already have with fetch_page before searching again."
+                    o = Outcome(f"ERROR: you searched {su} times without reading a page. Open 2-3 of the results you already have with fetch_page before searching again.", False)
                 elif (
-                    seen[key] >= 3 and name != "command_output"
+                    seen[key] >= 3 and not getattr(TOOLS.get(name), "poll", False)
                 ):  # not executed, but it still needs its tool message (polling a server is fine)
-                    out = f"ERROR: you already made this exact call {seen[key]} times with no file changed in between. Do something different (for a failed edit: read the file fresh and copy an exact UNIQUE snippet), or write your final answer now."
-                elif f := TOOLS.get(name):  # each tool bounds its own output (a clip here would cut read_file's paging hint)
-                    wants = inspect.signature(f).parameters  # tools that may ask the user get emit; read_page gets the browser
-                    kw = args | ({"emit": step_note} if "emit" in wants else {}) | ({"session": s} if "session" in wants else {})
-                    try:  # sync tools (a search over all of C:/Projects) run in a thread: the page and Stop keep working
-                        out = await (f(**kw) if inspect.iscoroutinefunction(f) else asyncio.to_thread(f, **kw))
-                    except (AssertionError, OSError, TypeError, ValueError) as e:
-                        out = f"ERROR: {e}"
-                elif name == "browser_navigate" and (bad := file_outside(args.get("url", ""))):
-                    out = bad
-                elif (
-                    name in cfg()["confirm_tools"]
-                    and await guard.approve(
-                        step_note,
-                        f"{name}\n{json.dumps(args, indent=1, ensure_ascii=False)}",
-                        {"once": "Allow", "deny": "Deny"},
-                    )
-                    == "deny"
-                ):
-                    out = guard.DENIED
+                    o = Outcome(f"ERROR: you already made this exact call {seen[key]} times with no file changed in between. Do something different (for a failed edit: read the file fresh and copy an exact UNIQUE snippet), or write your final answer now.", False)
                 else:
-                    try:  # a protocol error or request timeout is the model's to see; a dead process still raises
-                        res = await s.call_tool(name, args)
-                    except MCPError as e:
-                        out = f"ERROR: {e.message}"
-                    else:
-                        out = clip(
-                            "\n".join(
-                                x.text if x.type == "text" else f"[{x.type} omitted]"
-                                for x in res.content
-                            )
-                        )
-                        if name.startswith("browser_") and name not in (
-                            "browser_take_screenshot",
-                            "browser_close",
-                        ):
-                            await update_live(s, out)
-                        if name == "browser_navigate" and "### Error" not in out:  # navigate alone returns no content: the model would never read
-                            out += "\n### Page text\n" + await TOOLS["read_page"](s, size=lim["page_chars"])
-                if salvaged and out.startswith(("wrote", "appended")):
+                    o = await dispatcher.call(name, args, item["step"])
+                out = o.text
+                if salvaged and o.wrote:
                     tail = "\n".join(args["content"].splitlines()[-15:])
                     out = f'CUT OFF at the {answer_tokens}-token output limit, but saved: {out}. Its last lines are:\n{tail}\nDo not re-read the file: its last lines are above. Continue exactly after the last line: write_file(path="{args["path"]}", append=true, content=<the rest>), at most about 400 lines per call.'
-                failed = out.startswith("ERROR") or out == guard.DENIED or (name.startswith("browser_") and "### Error" in out)  # Playwright reports its errors as results
-                searches = 0 if (name in ("read_page", "fetch_page") or "### Page text" in out) and not out.startswith("ERROR") else searches + (name == "web_search")
-                searched += name == "web_search" and not out.startswith("ERROR")
-                if name in ("write_file", "edit_file", "delete_file") and out.startswith(("wrote", "appended", "edited", "deleted", "CUT OFF")):
+                searches = 0 if o.read else searches + (name == "web_search")
+                searched += name == "web_search" and o.ok
+                if o.wrote:
                     seen.clear()  # files changed: re-reading, re-running or re-opening the same thing is a fresh check, not a loop
                     wrote.append((local_path(args["path"]), item, len(msgs)))  # the tool message below lands at len(msgs); scored after the step's check
                 else:
-                    fails = fails + 1 if failed else max(fails - 1, 0)
+                    fails = fails + 1 if not o.ok else max(fails - 1, 0)
                     forced |= 0 < lim["fail_limit"] <= fails
-                if name in BROWSER_ACTIONS and not failed:
+                if name in BROWSER_ACTIONS and o.ok:
                     seen = {k: v for k, v in seen.items() if k[0] not in BROWSER_LOOKS}
                 result(item, out)  # the page puts it under the call with that step
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": out})
@@ -650,15 +557,3 @@ async def run(
             forced |= 0 < lim["fail_limit"] <= fails
             emit(signals(fails, lim["fail_limit"], calls, max_calls, seen))
 
-
-async def update_live(
-    s, out
-):  # screenshot for the UI only: never added to the model's messages
-    if m := re.search(r"- Page URL: (\S+)", out):
-        LIVE["url"] = m[1]
-    # ponytail: Playwright also saves each shot to .playwright-mcp/ (a `filename` makes it return no image at all)
-    res = await s.call_tool("browser_take_screenshot", {"type": "jpeg"})
-    if img := next(
-        (x for x in res.content if x.type == "image"), None
-    ):  # none after a blocked or failed navigation: keep the last shot
-        LIVE.update(v=LIVE["v"] + 1, img=base64.b64decode(img.data), mime=img.mime_type)

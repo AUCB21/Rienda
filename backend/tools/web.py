@@ -18,7 +18,7 @@ def searx(query):  # one SearXNG JSON query (also the Settings page's search tes
 
 
 @guard.tool(
-    "Search the web. Returns the top results as title, URL and snippet: open the good ones with fetch_page.", {"query": guard.STR}, ["query"]
+    "Search the web. Returns the top results as title, URL and snippet: open the good ones with fetch_page.", {"query": guard.STR}, ["query"], web=True
 )
 def web_search(query):
     assert query.strip(), "empty query"
@@ -48,6 +48,8 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
     "Read a web page without a browser: its main text, the passages most relevant to query. full=true for the whole text (start=N to page).",
     {"url": guard.STR, "query": guard.STR, "full": {"type": "boolean", "description": "default false"}, "start": {"type": "integer", "description": "default 0"}},
     ["url", "query"],
+    web=True,
+    reads=True,
 )
 def fetch_page(url, query, full=False, start=0):
     assert url.startswith(("http://", "https://")), f"not an http(s) URL: {url!r}"
@@ -93,7 +95,7 @@ def page_slice(
 
 
 
-@guard.tool("Return the visible text of the current page, from character offset start.", {"start": {"type": "integer", "description": "default 0"}})
+@guard.tool("Return the visible text of the current page, from character offset start.", {"start": {"type": "integer", "description": "default 0"}}, web=True, reads=True)
 async def read_page(session, start=0, size=None):  # browser_evaluate under a smaller name: page text is far smaller than the a11y snapshot; size is for the loop, not the model
     res = await session.call_tool("browser_evaluate", {"function": "() => document.body.innerText"})
     return page_slice(res.content[0].text, start, size)

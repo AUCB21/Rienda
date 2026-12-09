@@ -99,7 +99,7 @@ async def run_command(command, cwd=None, emit=None, background=False):
     return f"background id {sid}\n" + command_output(sid)
 
 
-@guard.tool("Latest output of a background command, and whether it still runs.", {"id": guard.STR}, ["id"])
+@guard.tool("Latest output of a background command, and whether it still runs.", {"id": guard.STR}, ["id"], poll=True)
 def command_output(id):
     assert id in SERVERS, f"no background command {id!r}; running: {list(SERVERS)}"
     s = SERVERS[id]

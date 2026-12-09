@@ -7,7 +7,7 @@ def _tripwire(real):  # a stub that stops applying after a refactor must fail lo
 socket.socket.connect, socket.socket.connect_ex = _tripwire(socket.socket.connect), _tripwire(socket.socket.connect_ex)
 from pathlib import Path
 from urllib.error import URLError
-import config, history, llm, loop, main, services, tools
+import config, dispatch, history, llm, loop, main, services, tools
 import tools.checkpoint, tools.guard, tools.read, tools.search, tools.shell, tools.web, tools.write
 
 config.OUT = Path(tempfile.mkdtemp()).resolve()
@@ -904,15 +904,15 @@ class Session:
     async def __aexit__(self, *a): pass
     async def initialize(self): pass
     async def list_tools(self): return NS(tools=[NS(name=n, description="", input_schema={}) for n in ("browser_navigate", "browser_take_screenshot")])
-saved = llm.urlopen, llm.AsyncOpenAI, loop.stdio_client, loop.ClientSession
-llm.AsyncOpenAI, loop.stdio_client, loop.ClientSession = Client, lambda p: contextlib.nullcontext((None, None)), Session
+saved = llm.urlopen, llm.AsyncOpenAI, dispatch.stdio_client, dispatch.ClientSession
+llm.AsyncOpenAI, dispatch.stdio_client, dispatch.ClientSession = Client, lambda p: contextlib.nullcontext((None, None)), Session
 ev = []
 answer, tr, _, _ = asyncio.run(loop.run("q", emit=ev.append, control=ctl, log=lambda s: None))
 assert caps == [config.defaults()["answer_tokens"]] * 2  # every reply is capped so a step can't run into the end of the context
 assert answer == "final" and choices == ["auto", "none"] and streams[0].closed  # stopped mid-step, closed so llama-server frees the slot
 assert "Not verified:" in lasts[-1]["content"] and not any(e["type"] == "warn" for e in ev + tr)  # every capped turn asks for the lists; an answer the user asked for is not flagged
 assert "browser_navigate" in offered[0] and "browser_take_screenshot" not in offered[0]  # only BROWSER_TOOLS reach the model
-assert len(loop.BROWSER_TOOLS) == 6 and not {"browser_resize", "browser_emulate_media"} & loop.BROWSER_TOOLS and "browser_resize" not in config.SYSTEM  # 3.1: the dropped tools are neither offered nor mentioned
+assert len(dispatch.BROWSER_TOOLS) == 6 and not {"browser_resize", "browser_emulate_media"} & dispatch.BROWSER_TOOLS and "browser_resize" not in config.SYSTEM  # 3.1: the dropped tools are neither offered nor mentioned
 assert [(e["type"], e.get("step"), e["text"]) for e in ev if e["type"] in ("tool", "result")][:2] == [("tool", 1, 'web_search {"query": "a"}'), ("result", 1, "skipped: answer requested")]
 assert not any(e["type"] == "tool" and e.get("step") == 2 for e in ev)  # the half-written 2nd call was dropped, never listed
 assert [e["exact"] for e in ev if e["type"] == "budget"] and all(e["exact"] is True for e in ev if e["type"] == "budget")  # Local counts exactly
@@ -929,7 +929,7 @@ ctl["answer_now"], streams[:], choices[:], ev[:] = False, [], [], []
 plan = [Stream([chunk([call(0, "a")]), chunk([call(1, "b")])]), Stream([chunk(text="final")])]
 real_ws = loop.TOOLS["web_search"]
 def fake_ws(query): return ctl.update(answer_now=True) or f"hits for {query}"
-fake_ws.schema = real_ws.schema
+fake_ws.__dict__.update(real_ws.__dict__)  # schema and kinds
 loop.TOOLS["web_search"] = fake_ws
 answer, *_ = asyncio.run(loop.run("q", emit=ev.append, control=ctl, log=lambda s: None))
 loop.TOOLS["web_search"] = real_ws
@@ -956,18 +956,56 @@ config.save_perms(perms0)
 for choice in ("deny", "once"):
     [a] = appr(decide("browser_run_code_unsafe", {"code": "1"}, choice))
     assert (a["choice"], a["label"], a["step"]) == (choice, {"deny": "Deny", "once": "Allow"}[choice], 1)
-def mcp_err(self, name, args): raise loop.MCPError(-32001, "timed out")
+def mcp_err(self, name, args): raise dispatch.MCPError(-32001, "timed out")
 Session.call_tool = mcp_err  # an MCP protocol error is the model's tool result, not the end of the run
 [r] = [e for e in decide("browser_run_code_unsafe", {"code": "1"}, "once") if e["type"] == "tool"]
 assert r["out"] == "ERROR: timed out"
 # file:// in the browser: only under C.LOCAL, like read_file; other URLs pass through
-assert loop.file_outside("http://localhost:8080/x") is None and loop.file_outside((config.LOCAL / "a/x.html").as_uri()) is None
-assert loop.file_outside("FILE:///C:/Users/x/.ssh/id_rsa").startswith("ERROR") and loop.file_outside(config.LOCAL.as_uri() + "/../win.ini").startswith("ERROR")
+assert dispatch.file_outside("http://localhost:8080/x") is None and dispatch.file_outside((config.LOCAL / "a/x.html").as_uri()) is None
+assert dispatch.file_outside("FILE:///C:/Users/x/.ssh/id_rsa").startswith("ERROR") and dispatch.file_outside(config.LOCAL.as_uri() + "/../win.ini").startswith("ERROR")
+# dispatch directly, with a fake session: a local tool in confirm_tools asks too; the Outcome says what happened; a refused file:// neither asks nor calls the session
+class FakeSession:
+    def __init__(self, text): self.calls, self.text = [], text
+    async def call_tool(self, name, args): self.calls.append(name); return NS(content=[NS(type="text", text=self.text)])
+def dcall(name, args, text="ran", choice="once"):  # -> (Outcome, the session's calls, the events of the call)
+    sess, got = FakeSession(text), []
+    def note(e):
+        got.append(e)
+        if e["type"] == "confirm": tools.guard.PENDING[e["id"]][0].set_result(choice)
+    return asyncio.run(dispatch.Dispatcher(note, dispatch.Browser({}, 8000, sess)).call(name, args, 1)), sess.calls, got
+probed = []
+@tools.guard.tool("probe")
+def probe(): probed.append(1); return "probed"
+config.save_settings({"confirm_tools": ["probe"]})
+o, _, got = dcall("probe", {}, choice="deny")
+assert o == dispatch.Outcome(tools.guard.DENIED, False) and not probed and [(e["type"], e["step"]) for e in got] == [("confirm", 1), ("approval", 1)], (o, got)
+o, _, got = dcall("probe", {})
+assert o == dispatch.Outcome("probed") and probed == [1] and got[-1]["choice"] == "once"
+config.save_settings({"confirm_tools": ["browser_navigate"]})
+secret = (config.LOCAL / "p/.env").as_uri()
+o, calls, got = dcall("browser_navigate", {"url": secret})
+assert o == dispatch.Outcome(dispatch.file_outside(secret), False) and o.text.startswith("ERROR: file://") and not calls and not got
+config.save_settings({"confirm_tools": sorted(config.CONFIRM)})
+del tools.TOOLS["probe"]
+o, *_ = dcall("write_file", {"path": "dsp.txt", "content": "x"})
+assert o.wrote and o.ok and not o.read and (config.OUT / "dsp.txt").read_text() == "x"
+o, *_ = dcall("write_file", {"path": "nope.txt", "content": "x", "append": True})
+assert o.text.startswith("ERROR") and not o.ok and not o.wrote
+o, calls, _ = dcall("browser_click", {}, text="### Error\nref not found")
+assert o.text == "### Error\nref not found" and not o.ok and calls == ["browser_click", "browser_take_screenshot"]
+real_fp = tools.TOOLS["fetch_page"]
+tools.TOOLS["fetch_page"] = lambda url, query: "fetched"
+tools.TOOLS["fetch_page"].__dict__.update(real_fp.__dict__)
+o, *_ = dcall("fetch_page", {"url": "http://x/p", "query": "q"})
+tools.TOOLS["fetch_page"] = real_fp
+assert o == dispatch.Outcome("fetched", read=True)
+o, *_ = dcall("browser_navigate", {"url": "http://localhost:8080/x"}, text="### Page")
+assert o == dispatch.Outcome("### Page\n### Page text\n### Page", read=True)
 # loop guard: a 3rd identical call is refused, but a successful file change resets the count (re-opening the page is a fresh check)
 Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(type="text", text="ran")]))
 real_wf = loop.TOOLS["write_file"]
 def fake_wf(path, content): return "wrote"
-fake_wf.schema = real_wf.schema
+fake_wf.__dict__.update(real_wf.__dict__)  # schema and kinds
 loop.TOOLS["write_file"] = fake_wf
 nav = lambda i: NS(index=i, id=f"c{i}", function=NS(name="browser_navigate", arguments='{"url": "http://localhost:8080/x.html"}'))
 wf = NS(index=2, id="c2", function=NS(name="write_file", arguments='{"path": "x.html", "content": "x"}'))
@@ -1058,7 +1096,7 @@ assert [i["text"] for i in trace if i["type"] == "tool"] == [r'write_file {"path
 # signals: one event per step with the failure score, the call count against the cap, and the worst repeat (the tool's name only)
 real_ws = loop.TOOLS["web_search"]
 def fake_ws3(query): return "ERROR: no" if query == "bad" else "hits"
-fake_ws3.schema = real_ws.schema
+fake_ws3.__dict__.update(real_ws.__dict__)  # schema and kinds
 loop.TOOLS["web_search"] = fake_ws3
 ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([call(0, "bad")])]), Stream([chunk([call(0, "bad")])]), Stream([chunk([call(0, "ok")])]), Stream([chunk(text="final")])]
 ev[:] = []
@@ -1070,11 +1108,11 @@ loop.TOOLS["web_search"] = real_ws
 # at most 3 searches without reading: the 4th is refused; a good read_page or fetch_page resets the count
 real_rp, real_fp = loop.TOOLS["read_page"], loop.TOOLS["fetch_page"]
 def fake_rp(session, start=0, size=None): return "page text"
-fake_rp.schema = real_rp.schema
+fake_rp.__dict__.update(real_rp.__dict__)  # schema and kinds
 def fake_fp(url, query): return "fetched"
-fake_fp.schema = real_fp.schema
+fake_fp.__dict__.update(real_fp.__dict__)  # schema and kinds
 def fake_ws2(query): return f"hits for {query}"
-fake_ws2.schema = real_ws.schema
+fake_ws2.__dict__.update(real_ws.__dict__)  # schema and kinds
 loop.TOOLS["web_search"], loop.TOOLS["read_page"], loop.TOOLS["fetch_page"] = fake_ws2, fake_rp, fake_fp
 rp = NS(index=3, id="c3", function=NS(name="read_page", arguments="{}"))
 fp = NS(index=9, id="c9", function=NS(name="fetch_page", arguments='{"url": "http://x/p", "query": "q"}'))
@@ -1120,7 +1158,7 @@ prior = [{"role": "assistant", "content": None, "tool_calls": [fcall("a", "fetch
 assert loop.read_urls(prior) == {"https://ok.test/a", "https://nav.test/c"}  # failed calls and search results are not reads; fragment and trailing slash don't matter
 assert {loop.norm(u) for u in loop.URL.findall("[a](https://x.test/a) (see https://x.test/b#s). `https://x.test/c/`, **https://x.test/d** http://localhost:5173/ http://127.0.0.1:8000")} == {f"https://x.test/{c}" for c in "abcd"}
 def fake_fp3(url, query): return "text"
-fake_fp3.schema = real_fp.schema
+fake_fp3.__dict__.update(real_fp.__dict__)  # schema and kinds
 loop.TOOLS["fetch_page"] = fake_fp3
 def ledger(*steps, past=()):
     ctl["answer_now"], streams[:], plan[:], lasts[:], ev[:] = False, [], list(steps), [], []
@@ -1190,7 +1228,7 @@ try:
     raise SystemExit("500 not raised")
 except OSError as e:
     assert "/apply-template: HTTP 500" in str(e) and "Failed to parse tool call arguments" in str(e), e
-llm.urlopen,llm.AsyncOpenAI, loop.stdio_client, loop.ClientSession = saved
+llm.urlopen,llm.AsyncOpenAI, dispatch.stdio_client, dispatch.ClientSession = saved
 # slot cache: restore only when the file exists; save prunes to slots_keep newest; a failing server is logged, not raised
 saved_slots, saved_open, calls, logs = config.SLOTS, llm.urlopen, [], []
 with tempfile.TemporaryDirectory() as d:
@@ -1260,8 +1298,8 @@ config.load_env()
 assert config.ENV == {"GEMINI_API_KEY": "secret-g", "OPENAI_API_KEY": "secret-o"} and dict(os.environ) == env_before and not {"secret-g", "secret-o"} & set(config.SHELL_ENV.values())
 refuses(lambda: tools.read.read_file(str(config.ENV_FILE)), "outside")  # outside LOCAL: read_file can't reach it
 for u in [config.ENV_FILE.as_uri(), (config.LOCAL / "p/.env").as_uri(), (config.LOCAL / "p/.env.local").as_uri(), (config.LOCAL / "client_secret.json").as_uri()]:
-    assert loop.file_outside(u).startswith("ERROR"), u  # the browser refuses it outside LOCAL and a secret-looking name inside
-assert loop.file_outside((config.LOCAL / "p/a.html").as_uri()) is None
+    assert dispatch.file_outside(u).startswith("ERROR"), u  # the browser refuses it outside LOCAL and a secret-looking name inside
+assert dispatch.file_outside((config.LOCAL / "p/a.html").as_uri()) is None
 s = main.api_settings()
 assert s["keys"] == {"GEMINI_API_KEY": True, "ANTHROPIC_API_KEY": False, "OPENAI_API_KEY": True, "LAN_URL": False, "LAN_API_KEY": False} and not any(v in json.dumps(s) for v in ("secret-g", "secret-o"))
 assert main.api_keys(name="GEMINI_API_KEY", value="new-g") == {"GEMINI_API_KEY": True}  # replaced where it was
@@ -1464,10 +1502,10 @@ srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeOpenAI)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 real_openai, ws_real = llm.AsyncOpenAI, loop.TOOLS["web_search"]
 def ws21(query): return f"hits for {query}"
-ws21.schema = ws_real.schema
+ws21.__dict__.update(ws_real.__dict__)  # schema and kinds
 loop.TOOLS["web_search"] = ws21
-saved_run = loop.stdio_client, loop.ClientSession
-loop.stdio_client, loop.ClientSession = lambda p: contextlib.nullcontext((None, None)), Session
+saved_run = dispatch.stdio_client, dispatch.ClientSession
+dispatch.stdio_client, dispatch.ClientSession = lambda p: contextlib.nullcontext((None, None)), Session
 config.SETTINGS = tmpd / "s22.json"
 config.save_settings({"mode": "local"})  # a chat saved in Local mode: a tool call with its id, then the answer
 llm.urlopen, llm.AsyncOpenAI = fake_llm, Client
@@ -1746,10 +1784,10 @@ seen.append(json.dumps([m, f, main.api_models()]))
 assert not any(KEY in x or "g-secret" in x for x in seen), "a key leaked"
 srv.shutdown()
 # GET /api/budget: the next run's budget with no provider call (LAN here: llm.urlopen and the client are stubbed to raise)
-loop.MCP_TOOLS.clear()  # no run has filled it: one (faked) stdio session does
+dispatch.MCP_TOOLS.clear()  # no run has filled it: one (faked) stdio session does
 config.save_settings({"mode": "lan", "model": "fake", "models": [{"id": "fake", "context": 20000}], "answer_tokens": 256})
 b0 = asyncio.run(main.api_budget(chat="nb", project=None, think=False))
-assert loop.MCP_TOOLS and set(b0) == {"n", "limit", "n_ctx", "exact", "parts"} and b0["n_ctx"] == 20000 and b0["limit"] == 20000 - 256 and b0["exact"] is False  # the budget event's shape; LAN reads the configured context
+assert dispatch.MCP_TOOLS and set(b0) == {"n", "limit", "n_ctx", "exact", "parts"} and b0["n_ctx"] == 20000 and b0["limit"] == 20000 - 256 and b0["exact"] is False  # the budget event's shape; LAN reads the configured context
 assert b0["parts"]["Task"] == b0["parts"]["Tool results"] == b0["parts"]["Agent"] == 0 and sum(b0["parts"].values()) == b0["n"]
 history.add_to_history("nb", "a question " * 50, "an answer " * 50, [], {})
 b1 = asyncio.run(main.api_budget(chat="nb", project=None, think=False))
@@ -1764,7 +1802,7 @@ llm.WINDOWS["gemini", "gemini-x"] = 1000
 assert asyncio.run(main.api_budget(chat="nb", project=None, think=False))["n_ctx"] == 1000  # a cached one is used
 llm.window = real_window
 loop.TOOLS["web_search"] = ws_real
-loop.stdio_client, loop.ClientSession = saved_run
+dispatch.stdio_client, dispatch.ClientSession = saved_run
 llm.urlopen = fake_llm
 config.ENV.clear(); config.ENV.update(env_saved); config.SETTINGS = settings_saved
 # the start guard (fakes: no process starts or dies)

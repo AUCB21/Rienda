@@ -112,7 +112,7 @@ LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remo
     "result_chars": (24_000, 0),  # per tool result, cut with a visible marker (~60 s of prompt processing each)
     "past_result_chars": (2000, 0),  # what a finished turn keeps of each tool result in history
     "page_chars": (8000, 0),  # page text browser_navigate returns: ~2K tokens, so 3-4 pages fit the Q8 context
-    "all_browser_tools": (False, True),  # False: only loop.BROWSER_TOOLS reach the model
+    "all_browser_tools": (False, True),  # False: only dispatch.BROWSER_TOOLS reach the model
     "verified_ending": (True, False),  # forced answers end with "Verified:" / "Not verified:" lists
 }
 
@@ -368,7 +368,8 @@ def local_path(path):  # relative paths resolve against the run's workspace; abs
 
 
 def is_web(name):
-    return name.startswith("browser_") or name in ("read_page", "web_search", "fetch_page")
+    from tools import TOOLS  # not at the top: the tools import this module
+    return name.startswith("browser_") or getattr(TOOLS.get(name), "web", False)
 
 
 def tainted(past):

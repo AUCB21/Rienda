@@ -16,8 +16,9 @@ WS_PATH = "relative to your current workspace (the selected project, or out/); u
 STR = {"type": "string"}
 
 
-def tool(description, properties=None, required=(), name=None):  # registers a model tool; the run passes emit/session if the function names them
+def tool(description, properties=None, required=(), name=None, web=False, reads=False, writes=False, poll=False):  # registers a model tool; the run passes emit/session if the function names them. Kinds: web taints the chat, reads = a page read (resets the unread-search count), writes changes a file, poll may repeat the same call
     def reg(f):
+        f.web, f.reads, f.writes, f.poll = web, reads, writes, poll
         params = {"type": "object", "properties": properties or {}} | ({"required": list(required)} if required else {})
         f.schema = {"type": "function", "function": {"name": name or f.__name__, "description": description, "parameters": params}}
         TOOLS[f.schema["function"]["name"]] = f

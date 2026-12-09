@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import config as C
-import history, lifetime, llm, loop, services
+import dispatch, history, lifetime, llm, loop, services
 from openai import APIConnectionError
 from config import cfg, load_perms, local_path, memory_facts, project_of, save_memory, save_perms, save_settings
 from history import add_to_history, compact_chat, delete_chat, select_chat, turns
@@ -58,8 +58,8 @@ def status():
         "chat": history.CHAT,
         "active": [{"chat": c, "task": r["task"]} for c, r in RUNS.items() if not r["done"]],
         "gpu": dict(services.GPU),
-        "shot": loop.LIVE["v"],
-        "url": loop.LIVE["url"],
+        "shot": dispatch.LIVE["v"],
+        "url": dispatch.LIVE["url"],
         "roots": {"out": C.OUT.as_posix(), "local": C.LOCAL.as_posix()},
         "chats": history.chats(),
         "servers": [
@@ -237,10 +237,10 @@ def api_search(q: str):
 
 @app.get("/api/shot")
 def api_shot():
-    assert loop.LIVE["img"], (
+    assert dispatch.LIVE["img"], (
         "no screenshot yet"
     )  # ponytail: surfaces as 500; the UI only requests it after status reports shot > 0
-    return Response(loop.LIVE["img"], media_type=loop.LIVE["mime"])
+    return Response(dispatch.LIVE["img"], media_type=dispatch.LIVE["mime"])
 
 
 @app.get("/api/log")

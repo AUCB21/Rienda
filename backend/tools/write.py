@@ -102,6 +102,7 @@ def add_comment(path, line, expect, comment, before=None):  # the UI's "+" on a 
     "Delete a single file in your workspace (not a directory). Deleting in a project asks first and is undoable via the checkpoint.",
     {"path": {"type": "string", "description": guard.WS_PATH}},
     ["path"],
+    writes=True,
 )
 async def delete_file(path, emit):  # same guards as write_any; a project delete is checkpointed (undoable)
     g = await guard_local(path, emit, "delete_file")
@@ -124,6 +125,7 @@ async def delete_file(path, emit):  # same guards as write_any; a project delete
     },
     ["path", "content"],
     name="write_file",
+    writes=True,
 )
 async def write_any(
     path, content, emit, append=False
@@ -169,6 +171,7 @@ async def write_any(
     "Replace one exact piece of text in an existing file in your workspace. Fails unless old occurs exactly once.",
     {"path": {"type": "string", "description": "relative to your workspace (e.g. main.py), or absolute C:/Projects/..."}, "old": guard.STR, "new": guard.STR},
     ["path", "old", "new"],
+    writes=True,
 )
 async def edit_file(path, old, new, emit):  # all guards and approvals are write_any's
     assert old, "old must not be empty"
