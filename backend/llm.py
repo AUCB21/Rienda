@@ -1,7 +1,8 @@
 """The model call: the providers table, the active model, one streaming and one plain call over the llama and openai formats, token counts."""
 
-import json, math
+import json, math, re, time
 from pathlib import Path
+from typing import Callable, NamedTuple
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -232,3 +233,129 @@ async def complete(cl, a, msgs, usage=None, **kw):  # one plain reply (summaries
     except APIStatusError as e:
         raise fail(e) from None
     return text
+
+
+DRAFT_KEYS = {"write_file": "content", "edit_file": "new"}  # the argument shown live while the model writes it
+
+
+def partial_str(args, key):  # a string value from still-streaming JSON arguments, up to its last complete char; None until the value starts
+    if not (m := re.search(rf'"{key}"\s*:\s*"', args)):
+        return None
+    body = re.match(r'(?:[^"\\]|\\u[0-9a-fA-F]{4}|\\["\\/bfnrt])*', args[m.end():])[0]  # stops at the closing quote or a partial escape (\ or \u12)
+    return json.loads(f'"{body}"', strict=False)  # strict=False: raw newlines a model may emit
+
+
+def add(items, kind, text):  # consecutive deltas of one kind within a model call merge into one item
+    if items and items[-1]["type"] == kind:
+        items[-1]["text"] += text
+    else:
+        items.append({"type": kind, "text": text})
+
+
+def is_json(raw):  # arguments that already parse as JSON
+    try:
+        json.loads(raw)
+        return True
+    except json.JSONDecodeError:
+        return False
+
+
+class Step(NamedTuple):  # one finished model step. cut: Answer now stopped it (msg is None, tm and used untouched)
+    content: str
+    items: list  # reasoning/content, merged, for the trace
+    parts: dict  # call number -> the call as sent
+    shown: dict  # call number -> its trace item (those listed so far)
+    finish: str | None  # "length" = stopped by the answer_tokens cap
+    cut: bool
+    msg: dict | None  # the assistant message
+    show: Callable  # show(done): list the calls of these numbers (the ones not yet shown) now
+
+
+async def step(deltas, a, n, tm, used, emit, number, stop):
+    """Turns one stream's deltas into a finished step, emitting its live events (reasoning, content, tool, draft, progress).
+    n: prompt tokens. tm, used: the run's totals, added to when the step ends. number() -> the next call's step number. stop() -> True: cut now."""
+    local, n_ctx = a["format"] == "llama", a["context"]
+    t_call, last_tg, usage = time.monotonic(), None, None  # last_tg: llama-server's timings of its last chunk; usage: what other providers report
+    content = reasoning = ""
+    items, parts = [], {}  # parts: our own call number -> call being assembled from deltas
+    cur = {}  # the provider's index -> the number of its latest call (Gemini sends parallel calls under one index)
+    last_prog = last_draft = 0.0  # throttle the live progress events to ~4/s; the live write_file/edit_file text has its own
+    shown = {}  # tool call index -> its trace item, listed on the page once the model has finished writing it (a write_file/edit_file at its first draft)
+
+    def show(done, text=None):  # done: indexes of calls to list now (complete, or drafting: then text is the header)
+        for i in done:
+            if i not in shown:
+                f = parts[i]["function"]
+                emit(shown.setdefault(i, {"type": "tool", "step": number(), "text": text or f"{f['name']} {f['arguments'][:200]}"}))
+
+    finish, cut = None, False
+    async for d in deltas:
+        if stop():  # pressed mid-step: stop generating at once
+            cut = True
+            break
+        now = time.monotonic()
+        last_tg = d.get("timings")
+        usage = d.get("usage") or usage
+        if pp := d.get("progress"):  # still reading the prompt
+            if now - last_prog > 0.25:
+                last_prog = now
+                emit({"type": "progress", "phase": "prompt", "ctx": pp["total"], "frac": pp["processed"] / pp["total"], "n_ctx": n_ctx})
+        if "tools" not in d:  # a chunk without choices: progress, usage
+            continue
+        finish = d["finish"] or finish
+        if text := d["reasoning"]:
+            reasoning += text
+            add(items, "reasoning", text)
+            emit({"type": "reasoning", "text": text})
+        if d["content"]:
+            content += d["content"]
+            add(items, "content", d["content"])
+            emit({"type": "content", "text": d["content"]})
+        for t in d["tools"]:
+            k = cur.get(t["index"])
+            if k is None or (t["name"] and (g := parts[k]["function"])["name"] and is_json(g["arguments"])):  # a new index, or a named piece after a finished call (a repeated name on every piece of one call has unfinished arguments or none yet)
+                show(list(parts))  # a new call starts: the earlier ones are complete
+                k = cur[t["index"]] = len(parts)
+                parts[k] = {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+            f = parts[k]
+            f["id"] += t["id"]
+            f["function"]["name"] += t["name"]
+            f["function"]["arguments"] += t["args"]
+            f |= t["extra"]  # the provider's opaque fields (Gemini's extra_content: a thought signature) ride on the call: saved, replayed unchanged
+        if parts and now - last_draft > 0.25:  # live text of the call being written (the newest)
+            i = max(parts)
+            f = parts[i]["function"]
+            if (key := DRAFT_KEYS.get(f["name"])) and (text := partial_str(f["arguments"], key)) is not None:
+                last_draft = now
+                show([i], f"{f['name']} {partial_str(f['arguments'], 'path') or ''}")  # listed early: gets its step number now; header "write_file x.html" (the arguments are still partial)
+                emit({"type": "draft", "step": shown[i]["step"], "text": text})
+        if (tg := last_tg) and now - last_prog > 0.25:  # generating: live context use and speed
+            last_prog = now
+            emit({"type": "progress", "phase": "gen", "n_ctx": n_ctx,
+                  "ctx": tg["cache_n"] + tg["prompt_n"] + tg["predicted_n"],
+                  "gen": tm["predicted_n"] + tg["predicted_n"],  # tokens generated so far this run (cumulative)
+                  "tps": round(1000 * tg["predicted_n"] / (tg["predicted_ms"] or 1), 1)})
+        elif not local and now - last_prog > 0.25:  # no timings: the estimate of what has been written so far
+            last_prog = now
+            g = estimate(a, len(content) + len(reasoning) + sum(len(p["function"]["arguments"]) for p in parts.values()))
+            emit({"type": "progress", "phase": "gen", "n_ctx": n_ctx, "ctx": n + g, "gen": tm["predicted_n"] + g, "tps": round(g / (now - t_call or 1), 1)})
+    if cut:  # drop the half-written step (closing frees llama-server's slot)
+        await deltas.aclose()
+        return Step(content, items, parts, shown, finish, True, None, show)
+    if last_tg is not None:
+        for k in tm:
+            tm[k] += last_tg[k]  # llama-server's last chunk
+    if usage:  # the provider's count; tok/s from the wall time of the call (it includes reading the prompt)
+        used["prompt_tokens"] += usage["prompt"]
+        used["completion_tokens"] += usage["completion"]
+        used["cached_tokens"] += usage["cached"]
+        tm["predicted_n"] += usage["completion"]
+        tm["predicted_ms"] += 1000 * (time.monotonic() - t_call)
+    tool_calls = list(parts.values())
+    msg = {
+        "role": "assistant",
+        "content": content or None,
+        **({"tool_calls": tool_calls} if tool_calls else {}),
+        **({"reasoning_content": reasoning} if reasoning and local else {}),
+    }  # llama's template keeps reasoning; other servers may reject the field
+    return Step(content, items, parts, shown, finish, False, msg, show)

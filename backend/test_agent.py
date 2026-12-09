@@ -96,7 +96,7 @@ except AssertionError:
     pass
 items = []
 for k, t in [("reasoning", "a"), ("reasoning", "b"), ("content", "c"), ("reasoning", "d")]:
-    loop.add(items, k, t)
+    llm.add(items, k, t)
 assert items == [{"type": "reasoning", "text": "ab"}, {"type": "content", "text": "c"}, {"type": "reasoning", "text": "d"}]
 sh = [config.OUT / "a.sh", config.OUT / "b.sh", config.OUT / "c.sh"]  # -m matched by file name; quotes, backslashes and -hf handled
 for f, text in zip(sh, ['llama-server -m "C:/m/Qwen-Q6.gguf" -c 1\n', "llama-server -hf org/x:Q4\n", "llama-server --port 1 -m C:\\m\\other.gguf\n"]):
@@ -1076,7 +1076,7 @@ assert r.startswith("ERROR") and "SECTION: name" in r and (config.OUT / "app/cut
 # salvage reads the append flag only before content: a cut-off continuation keeps appending; the text "append": true inside content is not the flag
 assert loop.salvage('{"path": "a", "append": true, "content": "x\\ny')["append"] and not loop.salvage('{"path": "a", "content": "\\"append\\": true\\nz')["append"]
 # partial_str: the string value so far, up to its last complete char; None until the value starts
-ps = loop.partial_str
+ps = llm.partial_str
 assert ps('{"path": "a", "content": "x\\ny", "z": 1}', "content") == "x\ny" and ps(r'{"content": "ab\ncd', "content") == "ab\ncd"
 assert ps('{"content": "ab\\', "content") == "ab" and ps(r'{"content": "ab\u12', "content") == "ab" and ps(r'{"content": "a\u00e9\"b', "content") == 'a\u00e9"b'
 assert ps(r'{"content": "a\\u12', "content") == "a\\u12" and ps('{"content": "a\nb', "content") == "a\nb"  # escaped backslash, then plain u12; raw newline
@@ -1832,4 +1832,40 @@ for k, v in sv_saved.items():
     elif k == "run": services.subprocess.run = v
     elif k == "LOG": config.LOG = v
     else: setattr(services, k, v)
+# llm.step on its own: normalized deltas in, a finished step and its live events out
+def sdelta(tools=(), **k): return {"finish": None, "reasoning": None, "content": None, "tools": [{"index": 0, "id": "", "name": "", "args": "", "extra": {}} | t for t in tools]} | k
+class Deltas:  # what llm.stream yields, as an async generator that records its close
+    def __init__(self, ds, press=None): self.ds, self.press, self.closed, self.g = ds, press, False, self.gen()
+    async def gen(self):
+        try:
+            for i, d in enumerate(self.ds):
+                if i == self.press: stopped[0] = True
+                yield d
+        finally: self.closed = True
+    def __aiter__(self): return self.g
+    async def aclose(self): await self.g.aclose()
+stopped = [False]
+def run_step(ds, fmt="openai", press=None):
+    stopped[0], evs, k = False, [], [0]
+    def number(): k[0] += 1; return k[0]
+    dl = Deltas(ds, press)
+    tm, used = dict.fromkeys(("prompt_n", "prompt_ms", "predicted_n", "predicted_ms"), 0), dict.fromkeys(("prompt_tokens", "completion_tokens", "cached_tokens"), 0)
+    st = asyncio.run(llm.step(dl, {"format": fmt, "context": 1000, "model": "m"}, 10, tm, used, evs.append, number, lambda: stopped[0]))
+    return st, evs, dl
+# (a) two parallel calls under one index (Gemini), one split over pieces: two calls, their own ids, names and arguments
+st, evs, _ = run_step([sdelta([dict(id="g1", name="web_search", args='{"query": ')]), sdelta([dict(args='"a"}')]), sdelta([dict(id="g2", name="web_search", args='{"query": "b"}')]), sdelta(finish="tool_calls")])
+assert [(c["id"], c["function"]["name"], c["function"]["arguments"]) for c in st.msg["tool_calls"]] == [("g1", "web_search", '{"query": "a"}'), ("g2", "web_search", '{"query": "b"}')] and st.finish == "tool_calls" and not st.cut
+assert [e["step"] for e in evs if e["type"] == "tool"] == [1]  # g2 is not listed until run() calls st.show
+st.show(list(st.parts)); assert [e["step"] for e in evs if e["type"] == "tool"] == [1, 2] and list(st.shown) == [0, 1]
+# (b) a write_file streamed in pieces: draft events with its step, one tool event
+st, evs, _ = run_step([sdelta([dict(id="w", name="write_file", args='{"path": "x.html", "content": "<ht')]), sdelta([dict(args='ml>"}')]), sdelta(finish="tool_calls")])
+st.show(list(st.parts))
+assert [(e["step"], e["text"]) for e in evs if e["type"] == "tool"] == [(1, "write_file x.html")] and [e for e in evs if e["type"] == "draft"] == [{"type": "draft", "step": 1, "text": "<ht"}]
+# (c) stop() going true mid-stream: cut, the stream closed, the calls already listed kept, no message
+st, evs, dl = run_step([sdelta([dict(id="a", name="web_search", args="{}")]), sdelta([dict(index=1, id="b", name="web_search", args="{}")]), sdelta([dict(index=1)])], press=2)
+assert st.cut and st.msg is None and dl.closed and [e["step"] for e in evs if e["type"] == "tool"] == [1] and list(st.shown) == [0]
+# (d) reasoning_content rides on the message only in Local
+for fmt, kept in [("llama", True), ("openai", False)]:
+    st, evs, _ = run_step([sdelta(reasoning="hm"), sdelta(content="hi", finish="stop")], fmt)
+    assert st.msg == {"role": "assistant", "content": "hi"} | ({"reasoning_content": "hm"} if kept else {}) and st.items == [{"type": "reasoning", "text": "hm"}, {"type": "content", "text": "hi"}]
 print("ok")
