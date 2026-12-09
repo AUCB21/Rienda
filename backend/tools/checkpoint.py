@@ -20,7 +20,7 @@ def git(
         C.rienda_dir(project)
     if not (Path(project) / ".git").exists():
         d = snap_repo(project)
-        if not d.exists() and (old := C.CHECKPOINTS / Path(project).name).exists():  # the old global location: moved once, undo history kept
+        if not d.exists() and (old := C.HOME / "checkpoints" / Path(project).name).exists():  # the old global location: moved once, undo history kept
             C.rienda_dir(project)
             shutil.move(old, d)
         if not d.exists():
@@ -144,7 +144,7 @@ def listing(project):  # the project's checkpoints, newest first: {ref, at (loca
 
 
 def has_repo(project):  # its own .git or a snapshot repo already exists: asking git() then creates nothing
-    return (Path(project) / ".git").exists() or snap_repo(project).exists() or (C.CHECKPOINTS / Path(project).name).exists()  # the old repo counts: git() moves it
+    return (Path(project) / ".git").exists() or snap_repo(project).exists() or (C.HOME / "checkpoints" / Path(project).name).exists()  # the old repo counts: git() moves it
 
 
 def chat_base(project, chat):  # the oldest checkpoint this chat made = the project as it was before the chat's first change (the JSON trailer names the chat); None when it made none, or its oldest was pruned (KEEP)

@@ -1,4 +1,4 @@
-"""Paths, knobs and settings shared by every module. Tests repoint these (config.OUT = ...): other modules read them as C.NAME."""
+"""Paths, knobs and settings shared by every module. Tests repoint these (config.LOCAL = ...): other modules read them as C.NAME."""
 
 import contextvars, json, os, re, shutil, sys, tempfile
 from datetime import datetime
@@ -12,9 +12,6 @@ HOME = (
     Path(__file__).resolve().parent.parent
 )  # the project root (this file is in backend/): write_file never writes backend/ or state (permissions, settings, history)
 ETC = Path(os.environ.get("RIENDA_ETC") or HOME / "etc")  # runtime data: db, logs, settings, permissions (gitignored, created on first use)
-OUT = (
-    HOME / "out"
-)  # data files live in the project root, whatever folder it is started from
 TMP = Path(tempfile.gettempdir()).resolve() / ("Rienda" if not os.environ.get("RIENDA_ETC") else f"Rienda-{PORT}")  # a dev instance gets its own: its chat ids and sweep must never reach the app's; a no-project run works in TMP/<chat id>, removed with the chat (main.forget) or at startup if orphaned
 BASH = r"C:\Program Files\Git\usr\bin\bash.exe"  # Git Bash; a plain "bash" resolves to WSL on Windows
 SEARX_FLAG = ETC / "searxng.started"  # written when Rienda starts SearXNG: lifetime's waiter stops the container only if it is there
@@ -85,7 +82,6 @@ SYSTEM = """You are an agent on the user's Windows PC. Do the work with your too
 - Before you say something works or is done, verify it with a tool (re-read the file, run the test, evaluate the page). Report success only if the result shows it; if you could not verify, say so plainly.
 - Cite source URLs for facts from the web.
 - Final answer: what you did and what the checks showed. No status tables, no restating the plan."""
-CHECKPOINTS = HOME / "checkpoints"  # snapshots of projects with no git repo of their own
 SEARX = "http://127.0.0.1:8888"  # the local SearXNG (docker-compose.yml)
 EMBED_URL = "http://127.0.0.1:9932"  # CPU-only llama-server for recall's vector search (services.embed)
 # EmbeddingGemma-2 Q8_0 (310 MB, ggml-org/embeddinggemma-2-GGUF): 768 dims, 8192-token window, multilingual (Spanish
@@ -238,7 +234,7 @@ load_env()
 def move_memory():
     """Startup, once: memory lived in out/ before v1.6.20. Never overwrites: both files present is a conflict for the user to resolve."""
     for new in (MEMORY, MEMORY_NOTES):
-        old = OUT / new.name
+        old = HOME / "out" / new.name
         assert not (old.exists() and new.exists()), f"{old} and {new} both exist: keep one, delete the other"
         if old.exists():
             shutil.move(old, new)
@@ -352,9 +348,7 @@ def grant(
     save_json(PERMS, p)
 
 
-def project_of(path):  # C:/Projects/<name>/... -> "C:/Projects/<name>"; TMP/<chat>/... -> TMP/<chat>; out/ is its own project, not Rienda's repo it sits in (else checkpoints and trust would cover the source tree)
-    if OUT != LOCAL and path.is_relative_to(OUT):  # OUT == LOCAL only in tests, where each folder of it is a project
-        return OUT.as_posix()
+def project_of(path):  # C:/Projects/<name>/... -> "C:/Projects/<name>"; TMP/<chat>/... -> TMP/<chat>
     root = TMP if path.is_relative_to(TMP) else LOCAL
     assert path.is_relative_to(root), f"outside {LOCAL} and {TMP}: {path.as_posix()}"
     rel = path.relative_to(root)

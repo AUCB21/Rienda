@@ -662,16 +662,25 @@ def api_quit():  # run.sh calls this when the app window closes: uvicorn's Ctrl+
 app.mount(
     "/", StaticFiles(directory=WEB, html=True), name="web"
 )  # last: every route above wins over it
+
+
+def drop_old_out(home):  # v1.6.27: out/ is gone; only after memory moved out of it, or the move would lose it
+    out = home / "out"
+    assert not (out / "memory.md").exists() and not (out / "memory_notes.md").exists(), f"{out} still holds memory: resolve the conflict first"
+    if out.exists():
+        shutil.rmtree(out)
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["undo"]:  # backend/main.py undo <project> [ref]
         sys.exit(undo(*sys.argv[2:4]))
     C.ETC.mkdir(exist_ok=True)
     lifetime.bind()  # first: everything started from here on dies with this process
-    C.OUT.mkdir(exist_ok=True)
     C.TMP.mkdir(parents=True, exist_ok=True)
     sweep_chat_dirs()
     if not os.environ.get("RIENDA_ETC"):  # a dev instance's etc/ is a copy: out/ belongs to the main app, never moved from here
         C.move_memory()
+        drop_old_out(C.HOME)
     for note in C.migrate_settings():
         life(f"settings.json: {note}")
     shutil.rmtree(
