@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState, type Dispatch, type Keyboar
 import { base, get, openOS, post, readText, revealOS, Status } from "./api";
 import { CopyBtn, More, OpenOut, Sidebar, X } from "./Dialog";
 import { DiffNums, IconButton, items, Menu, Switch, useSlidingPill } from "./ui";
-import { FileBody, LINE_CAP, needsText } from "./FileView";
+import { FileBody, LINE_CAP, isMd, needsText } from "./FileView";
 
 export type PaneTab = { name: string; url: string };  // name: the path shown (relative to the project); url: where it is served
 
@@ -62,7 +62,7 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
     return () => { on = false; };
   }, [name, url, rev]);
   const dir = name.slice(0, name.lastIndexOf("/") + 1), file = name.slice(dir.length);
-  const canFind = text != null && needsText(name) && !diff && !/\.md$/i.test(name);  // only the numbered lines are searched (a rendered page is the browser's Ctrl+F)
+  const canFind = text != null && needsText(name) && !diff && !isMd(name);  // only the numbered lines are searched (a rendered page is the browser's Ctrl+F)
   const hits = useMemo(() => {
     const q = (canFind && find || "").toLowerCase();
     return q ? text!.split(/\r?\n/).slice(0, LINE_CAP).flatMap((l, i) => l.toLowerCase().includes(q) ? [i] : []) : [];
@@ -98,6 +98,6 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
       {d === undefined ? <span className="muted">Loading changes</span> : typeof d === "string" ? <span className="diff-del">{d}</span>
         : d.patch ? <><span className="muted">Changes since this chat started</span><DiffNums adds={d.adds} dels={d.dels} /></> : <span className="muted">This chat has not changed this file</span>}
     </div>}
-    <FileBody name={name} url={url} text={text} ver={seen.ver} onComment={canComment && !diff && !/\.md$/i.test(name) ? (line, expect, comment) => post("/api/comment", { project: project ?? "", path: disk, line, expect, comment, chat }).then(onWrote) : undefined} patch={diff && typeof d === "object" && d.patch ? d.patch : undefined} hits={find != null && canFind ? hits : undefined} cur={hits.length ? hits[cur] : undefined} />
+    <FileBody name={name} url={url} text={text} ver={seen.ver} onComment={canComment && !diff && !isMd(name) ? (line, expect, comment) => post("/api/comment", { project: project ?? "", path: disk, line, expect, comment, chat }).then(onWrote) : undefined} patch={diff && typeof d === "object" && d.patch ? d.patch : undefined} hits={find != null && canFind ? hits : undefined} cur={hits.length ? hits[cur] : undefined} />
   </section>;
 });

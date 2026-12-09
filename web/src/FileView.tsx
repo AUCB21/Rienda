@@ -6,6 +6,7 @@ import { parsePatch, type Row } from "./patch.ts";
 
 export const IMG = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i;  // shown as <img>: their text is never read
 export const needsText = (name: string) => !IMG.test(name) && !/\.html?$/i.test(name);  // html runs in an iframe from its url
+export const isMd = (name: string) => /\.md$/i.test(name);
 export const LINE_CAP = 5000;  // lines drawn; the rest is one click away in the default app
 
 // one numbered line of code (kind add/del: a diff line; hit: a search match, cur the one in view; hot: the line the "+" is on, onAdd its click); html is hlLines() output, so every piece of the file went through esc(). memo: a hover moves `hot` and only two of thousands of rows draw again
@@ -76,7 +77,7 @@ export function DiffLines({ patch, total }: { patch: string; total: number }) {
 // the body of a file view, in the pane and in the dialog: html runs sandboxed (no access to this page or its API), md is rendered, an image is an image, anything else is numbered lines.
 // text: undefined while it loads, null when there is none to show. ver: bumped when the file may have changed, so an html page reloads. hits/cur: a search in the numbered lines
 export function FileBody({ name, url, text, ver = 0, hits, cur, patch, onComment }: { name: string; url: string; text?: string | null; ver?: number; hits?: number[]; cur?: number; patch?: string; onComment?: (line: number, expect: string, comment: string) => Promise<unknown> }) {
-  const lines = text != null && needsText(name) && (patch != null || !/\.md$/i.test(name));  // numbered lines: a scroller that holds text
+  const lines = text != null && needsText(name) && (patch != null || !isMd(name));  // numbered lines: a scroller that holds text
   return <div className="pvbody" aria-busy={text === undefined && needsText(name)} {...(lines && { role: "region", "aria-label": "File contents", tabIndex: 0 })} {...(lines && onComment && !patch && { "aria-describedby": "cm-hint" })}>
     {lines && onComment && !patch && <span id="cm-hint" hidden>Up and Down choose a line, Enter adds a comment to it.</span>}
     {/\.html?$/i.test(name) ? <iframe key={ver} sandbox="allow-scripts" src={url} title={name} />
@@ -84,7 +85,7 @@ export function FileBody({ name, url, text, ver = 0, hits, cur, patch, onComment
       : text === undefined ? null
       : patch != null ? <DiffLines patch={patch} total={text ? text.split(/\r?\n/).length - +text.endsWith("\n") : 0} />
       : text == null ? <p className="muted">No preview for this file (binary or over 2 MB).</p>
-      : /\.md$/i.test(name) ? <div className="md"><Md text={text} /></div>
+      : isMd(name) ? <div className="md"><Md text={text} /></div>
       : <CodeLines name={name} text={text} hits={hits} cur={cur} onComment={onComment} />}
   </div>;
 }

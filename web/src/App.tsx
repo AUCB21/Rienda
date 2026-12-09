@@ -1,6 +1,6 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { get, readText, FileItem, post, Item, ModelList, Pair, Status } from "./api";
+import { get, FileItem, post, Item, ModelList, Pair, Status } from "./api";
 import { createRunSession } from "./runSession";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
@@ -9,7 +9,6 @@ import Settings from "./settings/Settings";
 import Project from "./Project";
 import { chatHash, chatRoute, closePage, onPage, openSettings, projectRoute, settingsRoute, useHash } from "./route";
 import Preview from "./Preview";
-import { needsText } from "./FileView";
 import { PaneTab } from "./FilePane";
 import Palette from "./Palette";
 import { Tip, useStable, vt } from "./ui";
@@ -50,7 +49,7 @@ export default function App() {
   const hash = useHash(), route = settingsRoute(hash), proj = projectRoute(hash), away = onPage(hash);  // #settings/<page> or #project/<name>: the page replaces the chat column
   const [tick, setTick] = useState(0);  // bumped when Settings saves: the model list and the LAN host are read again
   const [ml, setMl] = useState<ModelList>();  // the active mode's models outside Local (/api/models is a network call in LAN, so not on the 2 s poll)
-  const [preview, setPreview] = useState<{ name: string; url: string; text: string | null } | null>(null);
+  const [preview, setPreview] = useState<{ name: string; url: string } | null>(null);
   const [collapsed, setCollapsed] = useState<boolean>(() => NARROW.matches || pref());
   const [rail, setRail] = useState(false);  // activity drawer (narrow windows)
   const [railOff, setRailOff] = useState(() => localStorage.getItem("rail") === "off");  // the wide-screen rail choice, remembered
@@ -268,7 +267,7 @@ export default function App() {
   // text only for small non-binary files (content-type is unreliable: .ts maps to video/mp2t); images and html render from the url
   // the one way to a file view (Files tab, Run tab, chat links, Ctrl+K): a wide window opens (or shows) a tab in the right column, which un-collapses without touching the remembered rail choice; a narrow one has no room for it and keeps the dialog
   const openFile = useStable(async (name: string, url: string) => {
-    if (narrow) return setPreview({ name, url, text: needsText(name) ? await readText(url).catch(() => null) : null });
+    if (narrow) return setPreview({ name, url });
     setPtabs(t => t.some(x => x.url === url) ? t : [...t, { name, url }]);
     setPtab(url); setRailOff(false);
   });
@@ -355,7 +354,7 @@ export default function App() {
       <Tip />
       <div className="scrim" hidden={!open} onClick={close} />{/* stays mounted so it can fade out */}
       {palette && <Palette s={s} files={files} refresh={refresh} onChat={pick(openChat)} onFile={openFile} onClose={run => { setPalette(false); run && setTimeout(run); }} />}
-      {preview && <Preview {...preview} onClose={() => setPreview(null)} />}
+      {preview && <Preview key={preview.url} {...preview} rev={files} onClose={() => setPreview(null)} />}
     </div>
   );
 }
