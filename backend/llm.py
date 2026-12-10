@@ -363,7 +363,7 @@ async def step(deltas, a, n, tm, used, emit, number, stop):
     if last_tg is not None:
         for k in tm:
             tm[k] += last_tg[k]  # llama-server's last chunk
-    if usage:  # the provider's count; tok/s from the wall time of the call (it includes reading the prompt)
+    elif usage:  # the provider's count; tok/s from the wall time of the call (it includes reading the prompt and any queue). Local sends both: its timings win
         used["prompt_tokens"] += usage["prompt"]
         used["completion_tokens"] += usage["completion"]
         used["cached_tokens"] += usage["cached"]

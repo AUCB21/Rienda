@@ -2228,4 +2228,9 @@ assert st.cut and st.msg is None and dl.closed and [e["step"] for e in evs if e[
 for fmt, kept in [("llama", True), ("openai", False)]:
     st, evs, _ = run_step([sdelta(reasoning="hm"), sdelta(content="hi", finish="stop")], fmt)
     assert st.msg == {"role": "assistant", "content": "hi"} | ({"reasoning_content": "hm"} if kept else {}) and st.items == [{"type": "reasoning", "text": "hm"}, {"type": "content", "text": "hi"}]
+# (e) Strata's last chunk carries timings and usage: tok/s from the engine's timings only (usage's wall time holds the queue)
+tg = {"cache_n": 0, "prompt_n": 5, "prompt_ms": 50, "predicted_n": 30, "predicted_ms": 1000}
+tm, used = dict.fromkeys(list(tg)[1:], 0), dict.fromkeys(("prompt_tokens", "completion_tokens", "cached_tokens"), 0)
+asyncio.run(llm.step(Deltas([sdelta(content="hi", finish="stop", timings=tg, usage={"prompt": 5, "completion": 30, "cached": 0})]), {"provider": "local", "format": "llama", "context": 1000, "model": "m"}, 10, tm, used, lambda e: None, lambda: 1, lambda: False))
+assert tm == {k: tg[k] for k in tm}, tm
 print("ok")
