@@ -224,7 +224,7 @@ async def reaping():  # the subagents of a run end with it (answer, error or Sto
 
 @guard.tool(
     "Run a subagent in the background with its own fresh context; returns at once and its report arrives later as a message. Without files it only reads and researches (web_search, fetch_page, files); with files it may edit only those, so give subagents disjoint files. It sees only `task`, so make it self-contained.",
-    {"task": guard.STR, "files": {"type": "array", "items": guard.STR, "description": "files it may edit; omit to only research"}},
+    {"task": guard.STR, "files": {"type": "array", "items": guard.STR, "description": "only files it must CHANGE; omit for reading and research"}},
     ["task"],
 )
 async def delegate(task, emit, files=()):
@@ -243,7 +243,7 @@ async def delegate(task, emit, files=()):
         del s["subs"][n]
 
     s["subs"][n] = asyncio.create_task(go())
-    return f"started subagent {n}; its report will arrive as a message"
+    return f"started subagent {n}. Do your own part now; when you answer, its report is awaited and shown to you first: never call tools just to wait."
 
 
 def slot(action, model, chat, log):  # llama-server's prompt cache <-> C.SLOTS, so a restart doesn't re-read the chat; a miss only costs speed
