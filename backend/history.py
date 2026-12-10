@@ -98,7 +98,7 @@ def db():
 
 
 def _cutoff():  # ISO UTC, same format as created: rows below it are stale
-    return (datetime.now(timezone.utc) - timedelta(days=C._cfg_ro()["cache_days"])).isoformat(timespec="seconds")
+    return (datetime.now(timezone.utc) - timedelta(days=C.cfg()["cache_days"])).isoformat(timespec="seconds")
 
 
 def cached(chat, tool, key):  # the stored result, or None when missing or stale

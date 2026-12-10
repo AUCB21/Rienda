@@ -68,7 +68,7 @@ def status():
     searx = searxng_health()
     h = f_health.result()
     scripts = list(map(str, services.MODEL_SCRIPTS()))
-    c = C._cfg_ro()
+    c = C.cfg()
     mode = c["mode"]
     if mode == "local" and h == "ready":
         with urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5) as r:
@@ -82,7 +82,7 @@ def status():
         if h == "ready"
         else None
     )
-    perms = C._read_json_ro(C.PERMS)[1]
+    perms = C.read_json(C.PERMS)
     runs_mod = sys.modules.get("runs")
     shell_mod = sys.modules.get("tools.shell")
     return {
@@ -402,7 +402,7 @@ def api_status():
 @app.get("/api/budget")
 async def api_budget(chat: str, project: str | None = None, think: bool = False):  # what the next run starts with, same shape as a run's budget event; never a provider call
     return await _mod("loop").next_budget(chat, project or None, think,  # the UI sends "" for no project
-        C._cfg_ro()["mode"] == "local" and await asyncio.to_thread(health) == "ready")
+        C.cfg()["mode"] == "local" and await asyncio.to_thread(health) == "ready")
 
 
 @app.post("/api/rate")
@@ -537,7 +537,7 @@ def api_runs():  # the #runs page: every run, newest first, with its outcome
 
 @app.get("/api/sources")
 def api_sources():  # Settings > Search > Sources: the pages the agent read, across chats; days: how long the cache keeps them
-    return {"days": C._cfg_ro()["cache_days"], "pages": history.sources()}
+    return {"days": C.cfg()["cache_days"], "pages": history.sources()}
 
 
 @app.get("/api/checkpoints")
@@ -562,7 +562,7 @@ def api_comment(project: str = Body(embed=True), path: str = Body(embed=True), l
     p = Path(path).resolve()
     root = workspace(project, chat)
     assert p.is_relative_to(root), f"not a file of the workspace: {path!r}"
-    assert not project or project in C._read_json_ro(C.PERMS)[1], f"{project} is not writable yet: let a chat write there first"
+    assert not project or project in C.read_json(C.PERMS), f"{project} is not writable yet: let a chat write there first"
 
     def snapshot():  # after add_comment's checks, so a refused comment takes none (it would use a KEEP slot and could become the chat's baseline)
         C.RUN.set({"web": False, "checkpointed": set(), "chat": chat, "title": "Comment on " + p.name})
@@ -751,7 +751,7 @@ def api_settings():  # everything the Settings view edits
 
 @app.get("/api/models")
 def api_models():  # the active mode's models, for the picker: {"mode", "model": the selected id or null, "models": [...]}. Local: {"id": launch script}. LAN: the server's ids, {"id", "context"} (null until set in Settings). Remote: the saved list, {"id", "provider", "context" (the cached window or null), "key_missing"}
-    c = C._cfg_ro()
+    c = C.cfg()
     if c["mode"] == "local":
         models = [{"id": str(s)} for s in services.MODEL_SCRIPTS()]
     elif c["mode"] == "lan":
@@ -797,7 +797,7 @@ def api_test(what: str = Body(embed=True)):  # Settings' Test buttons: a one-lin
         ms = round((time.monotonic() - t) * 1000)
         down = ", ".join(n for n, _ in data.get("unresponsive_engines", []))
         return {"text": f"{len(data['results'])} results in {ms} ms" + (f"; failing: {down}" if down else "")}
-    local = C._cfg_ro()["mode"] == "local"
+    local = C.cfg()["mode"] == "local"
     assert not local or health() == "ready", "Model server isn't running: start a model first"
     assert not _mod("runs").busy(), "busy with a run: try again when it finishes"
     if not local:
@@ -810,7 +810,7 @@ def api_test(what: str = Body(embed=True)):  # Settings' Test buttons: a one-lin
 
 @app.get("/api/memory")
 def api_memory(project: str = ""):  # the Run tab's Memory card: each fact with what it costs every prompt (exact on Local while its server is up, else an estimate), the notes (free until recalled) and the project's AGENT.md (read-only)
-    c, facts = C._cfg_ro(), memory_facts()
+    c, facts = C.cfg(), memory_facts()
     texts = [f"- {f}\n" for f in facts]
     if project:
         root = Path(project).resolve()
