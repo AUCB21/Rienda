@@ -402,6 +402,8 @@ def forget(chat):  # its turns, its saved prompt cache (loop.slot) and its last 
     delete_chat(chat)
     if runs_mod := sys.modules.get("runs"):
         runs_mod.SHOTS.pop(chat, None)
+    if loop_mod := sys.modules.get("loop"):  # chat ids are reused: a new chat must not continue a deleted one's messages
+        loop_mod.HOT.pop(chat, None)
     for f in C.SLOTS.glob(f"*__{chat}.bin"): f.unlink()
     shutil.rmtree(C.chat_dir(chat), ignore_errors=True)  # a no-project chat's files (a project's .rienda/out stays)
 
