@@ -119,22 +119,27 @@ def listing(project):  # the project's checkpoints, newest first: {ref, at (loca
     if not has_repo(project):
         return []
     out = []
-    refs = _refs(project, desc=True)
-    for i, (ref, subject) in enumerate(refs):
+    refs = [l.split(" ", 2) for l in git(project, "for-each-ref", "--sort=-refname", "--format=%(objectname) %(refname) %(contents:subject)", "refs/agent").splitlines()]
+    stats = {oid: [] for oid, _, _ in refs}
+    if refs:
         tmp = Path(tempfile.mkdtemp())
-        try:
-            d = ["-c", "core.quotepath=off", "diff", "--no-renames", "--numstat"]
-            if i:
-                stat = git(project, *d, ref, refs[i - 1][0]).splitlines()
-            else:  # the working tree: a copy of the index git already has, so only changed files are hashed
-                idx = Path(project) / ".git/index" if (Path(project) / ".git").exists() else snap_repo(project) / "index"
-                if idx.is_file():
-                    shutil.copyfile(idx, tmp / "index")
-                git(project, "add", "-A", index=tmp / "index")
-                stat = git(project, *d, "--cached", ref, index=tmp / "index").splitlines()
+        try:  # the newest: until the working tree, through a copy of the index git already has, so only changed files are hashed
+            idx = Path(project) / ".git/index" if (Path(project) / ".git").exists() else snap_repo(project) / "index"
+            if idx.is_file():
+                shutil.copyfile(idx, tmp / "index")
+            git(project, "add", "-A", index=tmp / "index")
+            stats[refs[0][0]] = git(project, "-c", "core.quotepath=off", "diff", "--no-renames", "--numstat", "--cached", refs[0][0], index=tmp / "index").splitlines()
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-        rows = [l.split("\t", 2) for l in stat]
+    older = {refs[i - 1][0]: refs[i][0] for i in range(1, len(refs))}  # each older one: until the next, all pairs in one diff-tree ("<newer> <older>" diffs older to newer; it prints the newer id, then its numstat, nothing for no change)
+    if older:
+        for l in git(project, "-c", "core.quotepath=off", "diff-tree", "--stdin", "--no-renames", "--numstat", "-r", input="".join(f"{a} {b}\n" for a, b in older.items())).splitlines():
+            if "\t" in l:
+                stats[cur].append(l)
+            else:
+                cur = older[l]
+    for oid, ref, subject in refs:
+        rows = [l.split("\t", 2) for l in stats[oid]]
         ts = ref.removeprefix("refs/agent/")
         meta = json.loads(subject.removeprefix("agent checkpoint").strip() or "{}")
         out.append({"ref": ref, "at": f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}T{ts[9:11]}:{ts[11:13]}:{ts[13:]}", "chat": meta.get("chat"), "title": meta.get("title", ""),
