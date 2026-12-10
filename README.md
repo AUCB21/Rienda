@@ -22,7 +22,7 @@ Rienda reads, edits and runs code in your projects, searches the web and drives 
 
 ## Features
 
-- **Three model modes.** Local runs `llama-server` on your PC. LAN uses any OpenAI-compatible server on your network. Remote calls Gemini.
+- **Three model modes.** Local runs a model server on your PC (`llama-server`, or Strata). LAN uses any OpenAI-compatible server on your network. Remote calls Gemini.
 - **Approvals.** Project writes, shell commands and reads of secret files need your approval.
 - **Undo.** Every run that edits a project is checkpointed first and can be reverted.
 - **Web search.** A local SearXNG instance in Docker, with no API key, plus a headless browser.
@@ -37,8 +37,8 @@ Rienda reads, edits and runs code in your projects, searches the web and drives 
 | CPU | AMD Ryzen 5 5600 |
 | RAM | 32 GB |
 | OS | Windows 10 Pro 22H2 |
-| Model | Qwen3.5-4B: Q6_K at 64K context, or Q8_0 at 24K |
-| Speed | About 50 tokens/s (Q6_K), 38 tokens/s (Q8_0) |
+| Model | Qwen3.5-4B: Q6_K at 64K context, or Q8_0 at 24K. Qwen4-35B-A3B on [Strata](https://github.com/Niko1221/Strata) |
+| Speed | About 50 tokens/s (Q6_K), 38 tokens/s (Q8_0). Qwen4-35B-A3B on Strata: about 35 tokens/s decoding |
 
 Any NVIDIA GPU with 6 GB of VRAM or more should work. Without a GPU, use LAN or Remote mode.
 
@@ -71,16 +71,13 @@ The first start installs dependencies and builds the UI, which takes a few minut
 
 **3. Choose a model** in **Settings → Model**, as described in [Model setup](#model-setup).
 
-> [!IMPORTANT]
-> File tools reach only `C:\Projects` and the temporary folder of a chat with no project. Keep Rienda and your projects in `C:\Projects`.
-
 ## How it works
 
 ```mermaid
 flowchart LR
     subgraph PC["Your PC"]
         UI["Rienda window"] <--> BE["Backend<br>127.0.0.1:8000"]
-        BE --> P[("C:\Projects")]
+        BE --> P[("Your projects")]
         BE --> SX["SearXNG<br>:8888"]
         BE --> BR["Headless browser"]
         BE --> EM["Embedder<br>CPU, :9932"]
@@ -126,13 +123,15 @@ llama/
 
 See [Model launchers](#model-launchers) to use another model or tune the context size.
 
+A launcher may also start [Strata](https://github.com/Niko1221/Strata) instead of `llama-server`, listening on port 9931. Rienda counts its tokens exactly; Strata keeps no saved prompt cache.
+
 ### LAN
 
 Enter the server URL in **Settings → Providers**, in the form `http://192.168.1.20:8080/v1`. llama-server, Ollama, vLLM and LM Studio all work. Add a key only if the server requires one. Then pick the model and set its context window in **Settings → Model**.
 
 ### Remote
 
-Create a key in [Google AI Studio](https://aistudio.google.com/) and paste it in **Settings → Providers**.
+Create a key in [Google AI Studio](https://aistudio.google.com/) and paste it in **Settings → Providers**. Only Gemini is implemented; Anthropic and OpenAI models fail with an error.
 
 > [!NOTE]
 > On Gemini's free tier, Google may use prompts and responses to improve its products, and human reviewers may read them.
@@ -162,11 +161,10 @@ $s.Save()
 
 ### Workspaces
 
-Each chat works either in a project or with no project. Select the project from the folder button in the message box, or create one with **New project** in the sidebar.
+Each chat works either in a project or with no project. Select the project from the folder button in the message box, or add a folder with **Add project** in the sidebar. Any folder can be a project.
 
 | | Project | No project |
 |---|---|---|
-| Location | `C:\Projects\<name>` | `%TEMP%\Rienda\<chat id>` |
 | Edits | In place, after approval | Without approval |
 | Undo | Yes | No |
 | Lifetime | Permanent | Deleted with the chat |
