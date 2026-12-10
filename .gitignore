@@ -18,6 +18,8 @@ __pycache__/
 .edge-profile/
 # llama.cpp binaries, GGUF models, prompt-cache slots and launch scripts: local only, never published
 llama/
+# Strata engine, its model data and state (Qwen4-35B): local only
+strata/
 # secrets and tool state: never published
 .env
 .env.*
