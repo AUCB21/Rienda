@@ -157,6 +157,11 @@ def check_command(project):  # the check: line of the project's AGENT.md (read f
     return m[1] if notes.exists() and (m := CHECK.search(notes.read_text("utf-8"))) else None
 
 
+def green(project):  # the project's check passed when it last ran, and AGENT.md still names that command
+    r = C.read_json(C.CHECKS).get(Path(project).resolve().as_posix())
+    return bool(r and r["ok"] and r["cmd"] == check_command(project))
+
+
 async def check(project, files, emit):  # runs the project's check once, after a step that changed `files`; its result for the model, None without a check line
     if not (cmd := check_command(project)):
         return None

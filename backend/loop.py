@@ -309,7 +309,7 @@ async def run(
             await asyncio.to_thread(slot, "restore", model, chat, log)
         msgs = first_msgs(project, past)
         msgs.append({"role": "user", "content": task})
-        ref = Referee(lim, n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None, msgs)  # None = no cap on tool calls
+        ref = Referee(lim, n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None, msgs, bool(project) and shell.green(project))  # None = no cap on tool calls
         title = next((c["title"] for c in history.chats() if c["id"] == chat), task)  # grants record which chat made them
         if not sub:  # a subagent shares its parent's (undo snapshots, web taint)
             RUN.set({"web": tainted(past), "checkpointed": set(), "chat": chat, "title": title[:80], "subs": subs, "control": control, "think": think, "project": project, "live": live})

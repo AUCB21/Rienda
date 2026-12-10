@@ -669,10 +669,11 @@ assert asyncio.run(tools.shell.check(ck, [ckf], None)) is None and chk("# notes\
 assert chk("check: echo hi\n") == "CHECK echo hi: denied" and len(asked) == 1  # untrusted project: asks like run_command
 config.save_perms(config.load_perms() | {ck: {"allow": [], "trust": True}})
 assert chk("# x\r\ncheck: true\r\n") == "CHECK true: exit 0"
+assert tools.shell.green(ck) and (notes.write_text("check: other", "utf-8"), not tools.shell.green(ck))[1]  # green: it passed last time and AGENT.md still names that command
 r = chk("check: echo other.txt:1 warn; echo f.py:2 error; exit 1\n")
 assert r == "CHECK echo other.txt:1 warn; echo f.py:2 error; exit 1: exit code 1\nf.py:2 error\nother.txt:1 warn", r
 cr = config.read_json(config.CHECKS)[ck]  # the project page's last check result: the command, whether it passed, the exit line and when; only while AGENT.md still names that command
-assert (cr["cmd"], cr["ok"], cr["head"]) == ("echo other.txt:1 warn; echo f.py:2 error; exit 1", False, "exit code 1") and cr["at"]
+assert (cr["cmd"], cr["ok"], cr["head"]) == ("echo other.txt:1 warn; echo f.py:2 error; exit 1", False, "exit code 1") and cr["at"] and not tools.shell.green(ck)
 assert main.api_checkpoints(ck) == {"checkpoints": [], "check": {"cmd": cr["cmd"], "last": cr}} and not (base / "ck/.rienda").exists()  # asking creates no snapshot repo
 notes.write_text("check: another command", "utf-8"); assert main.api_checkpoints(ck)["check"] == {"cmd": "another command", "last": None}
 notes.write_text("no check line", "utf-8"); assert main.api_checkpoints(ck)["check"] == {"cmd": None, "last": None}
@@ -1227,9 +1228,10 @@ loop.TOOLS["write_file"] = real_wf
 CK = "wrote\nCHECK echo run >> n.txt; echo f.py:1 err; exit 1: exit code 1\nf.py:1 err"
 assert [m["content"] for m in hist if m["role"] == "tool"] == ["wrote", CK, "wrote", "wrote"] and (base / "ck/n.txt").read_text() == "run\n"
 assert [e["text"] for e in ev if e["type"] == "result" and e["step"] == 2] == ["wrote", CK] and [i["out"] for i in trace if i["type"] == "tool"] == ["wrote", CK, "wrote", "wrote"]  # a .rienda/out write after g.py does not take the check note
-# a failing check makes its step's writes no progress (+1 per step, not -1 per edit): 6 steps of one good edit and a failing check force the answer, a passing check does not
-for check_cmd, forced in [("exit 1", True), ("exit 0", False)]:
+# a failing check makes its step's writes no progress (+1 per step, not -1 per edit): on a project whose check passed before the run, 6 steps of one good edit and a failing check force the answer; a passing check does not, nor a project already red before the run
+for check_cmd, was_ok, forced in [("exit 1", True, True), ("exit 0", True, False), ("exit 1", False, False)]:
     notes.write_text(f"check: {check_cmd}\n")
+    config.save_json(config.CHECKS, {ck: {"cmd": check_cmd, "ok": was_ok, "head": "", "at": ""}})
     loop.TOOLS["write_file"] = fake_wf
     trace = script(*[Stream([chunk([wr(0, "f.py")])]) for _ in range(6)], Stream([chunk(text="final")]), project=ck)
     loop.TOOLS["write_file"] = real_wf
@@ -1386,10 +1388,14 @@ assert R.refuse("web_search", "9", None, False).text == "ERROR: search budget us
 R = ref(); R.refuse("read_file", "{}", None, False); R.refuse("read_file", "{}", None, False)
 R.scored("write_file", O("ok", wrote=True))
 assert R.seen == {} and R.fails == 0  # a write clears seen and is not scored until the check
-R.checked("npm test: exit 1", 1)
-assert R.fails == 1  # a failing check after writes: +1 once
+for _ in range(8): R.checked("npm test: exit 1", 1)
+assert R.fails == 0 and not R.forced  # red before the run and never green since: no score, or edit steps on a red project would force the answer
+R.checked("npm test: exit 0", 1); R.checked("npm test: exit 1", 1)
+assert R.fails == 1 and R.green  # green since: a failing check after writes is a regression, +1 once
 R.checked("npm test: exit 0", 1); R.checked(None, 1)
 assert R.fails == 0
+R = referee.Referee(ref().lim, 8, [], True); R.checked("npm test: exit 1", 1)
+assert R.fails == 1  # green before the run: the first failure already counts
 R = ref(); R.refuse("browser_snapshot", "{}", None, False); R.refuse("read_file", "{}", None, False)
 R.scored("browser_click", O("### Error", False))
 assert len(R.seen) == 2  # a failed action keeps looks

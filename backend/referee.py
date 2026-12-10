@@ -19,8 +19,8 @@ def read_urls(msgs):  # URLs of fetch_page and browser_navigate calls that succe
 
 
 class Referee:
-    def __init__(self, lim, max_calls, msgs):  # max_calls None = no cap; msgs: what the run starts from, for the source ledger
-        self.lim, self.max_calls = lim, max_calls
+    def __init__(self, lim, max_calls, msgs, green=False):  # max_calls None = no cap; msgs: what the run starts from, for the source ledger; green: the project's check passed before this run
+        self.lim, self.max_calls, self.green = lim, max_calls, green
         self.calls = self.fails = self.searches = self.searched = 0  # searches: web_search calls since the last read; searched: web_searches that ran this run
         self.seen = {}  # (name, raw arguments) -> times made, however calls interleave
         self.forced = self.capped = self.asked = False
@@ -68,7 +68,12 @@ class Referee:
 
     def checked(self, result, writes):  # after a step's check: its output (falsy if none ran) and the step's write count
         # writes are scored only now: a step whose check fails made no progress however many edits it had (+1 once), and undoing their -1s afterwards would break on the floor at 0
-        self.fails = self.fails + 1 if result and not result.endswith(": exit 0") else max(self.fails - writes, 0)
+        # a failing check scores only once the project was green (before the run or since): a project that was already red would otherwise force the answer after fail_limit edit steps, however well they went
+        if result and not result.endswith(": exit 0"):
+            self.fails += self.green
+        else:
+            self.green |= bool(result)
+            self.fails = max(self.fails - writes, 0)
         self.forced |= 0 < self.lim["fail_limit"] <= self.fails
 
     def learned(self, msgs):  # after a step: its assistant message and results extend the source ledger
