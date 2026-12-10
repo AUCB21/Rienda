@@ -104,7 +104,7 @@ stay there (`out/` is gone since v1.6.27; chat files live in `%TEMP%\Rienda\<cha
 | `runs.py` | The live runs: one handle per chat (replay buffer, subscribers, steering, task), the one busy rule, `stop`, each chat's last browser shot |
 | `config.py` | Paths (`C.NAME`), knobs, settings keyed by mode, `.env` keys (`ENV`, never `os.environ`), permissions, web taint, memory facts/notes |
 | `llm.py` | The model call: `PROVIDERS`, `active()` (provider, model, context, resolved once per run), `window()` (a Remote model's context window read from its provider, cached per process), `verbatim()` (the provider's error message, Gemini's list-shaped body unwrapped), `client()`, `stream()` (normalized deltas), `complete()`, token counts (Local exact: llama-server by `/apply-template` + `/tokenize`, Strata by `/v1/messages/count_tokens` through `anthropic()`; others estimated and calibrated from usage), `get_models()` |
-| `loop.py` | `run()`, system prompt, context budget (`budget` events), compaction, prompt-cache slots (llama-server only), the `delegate` tool (subagents) |
+| `loop.py` | `run()`, system prompt, context budget (`budget` events), compaction, prompt-cache slots (llama-server only, skipped on Strata), the hot follow-up continuation (`HOT`), the `delegate` tool (subagents) |
 | `dispatch.py` | The agent's tools at run time: `Browser` (the Playwright MCP session, its schemas `MCP_TOOLS`, `cached_schemas()`, a call's result and screenshot) and `Dispatcher` (approval, the loop guard, local tools, an `Outcome` per call) |
 | `referee.py` | The forced answers and the source ledger: `Referee.force` (cap, failure score, Answer now), `read_urls()` |
 | `history.py` | SQLite chat store, FTS5 search, vector search, hybrid recall, cache, rating, chat meta, the runs ledger |
@@ -163,6 +163,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 - Over the limit: the oldest tool results are elided first (never the newest), each counted exactly. Still over: the
   older middle of the turn is summarized by the model (the last 6 messages stay). Still over: the run fails loudly.
   Manual: `/api/compact` (reports before/after tokens, exact in Local).
+- Follow-up turns: a chat's own run continues from the exact message list of its previous run (reasoning and uncut tool results included, `loop.HOT`) when the saved turn count, the project and the model are unchanged and that run's last prompt (`budget.n`) was at most 3/4 of `n_ctx − answer_tokens`; otherwise the compacted replay of the saved turns (`first_msgs`) as before. Kept in memory for the newest `slots_keep` chats only (a restart starts cold). A forced answer (tool-call cap, failure score, Answer now) leaves no entry. Deleting or clearing a chat drops it. Saved history and compaction are unchanged. Subagents never use it.
 - Each model call emits `budget` `{n, limit, n_ctx, exact, parts}` (`parts`: n split by each part's share of characters).
   The last one is saved in the turn's stats. The Run tab draws it as the context bar: amber at ≥70% of the limit,
   red at ≥90%, because auto-compact (and often a failing run) is near. The Context card always shows: before a run it
@@ -212,6 +213,10 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 - **Web taint**: a chat that used a web tool (or recalled a web turn, or ran `curl`/`wget`/`iwr`/`Invoke-WebRequest` through `run_command`) is tainted; trust no longer skips command prompts.
 - Write sandbox (`write.py`): inside a registered project, the chat's temp folder (`%TEMP%\Rienda\<chat id>`) or `<project>/.rienda/out`. The agent may edit this repo's `web/` but never, when Rienda's own repo is the project: `backend/`, `.venv`, `checkpoints/`, `llama/`, `run.sh`, `etc/permissions.json`, `etc/projects.json`, settings, DB or memory. In every project it may not change `<project>/.rienda/` except its `out/`, or a name with `:` or a trailing dot or space.
 - Browser: `browser_navigate` to `file://` is refused unless the file is non-secret and inside a project or the chat's folder. The agent's browser blocks the app's own origins (`127.0.0.1` and `localhost` on the app port and 5199).
+
+Tool arguments: before a local tool runs, the model's arguments are validated against that tool's JSON schema (`dispatch.Dispatcher.local`, `jsonschema`): required keys present, no unknown keys, JSON types right. A mismatch returns `ERROR: <message>` to the model and the tool does not run. Inside a tool, only `AssertionError`, `OSError` and `ValueError` become an `ERROR: <message>` result; any other exception (a `TypeError` included) is not turned into a result and fails the run loudly.
+
+`edit_file` counts overlapping matches: `old` = "aa" in "aaa" occurs 2 times and is refused ("old occurs 2 times in <path>, it must occur exactly once…").
 
 ### Subagents (`delegate`, v1.6.30)
 
@@ -335,8 +340,9 @@ Data flow:
 - `runSession.ts`'s `ask()` posts `/api/run` (or `/api/attach` on 409 / resume) and reads SSE by hand; `fold()` applies each event. One live run is rendered at a time;
   the chat on screen owns the composer only when `live.chat === chat` (`here`). The poll prefers the on-screen chat's run.
 - Keyed by chat: `streaming`, `queue`, `drafts`. Sending while another chat runs queues; Enter during your own run steers. The composer's main button is an icon (↵) whose tip and name say which: Send (Enter), Send to the running task (Enter) once text is typed during your own run (its click = Enter), Queue (Enter), Stop (Esc) with nothing typed, or "Start a model to send the prompt" (greyed) with no model ready.
-- localStorage: `sidebar`, `sideW`, `railW`, `paneW`, `tree`, `railTab`, `theme`, `lastModel` (the last started launcher), `remoteNoticeOk` (the data-use note was confirmed), `project:<chat>` (pending project of an unsaved chat), `folded` groups.
-- The Files tab refetches `/api/files` on chat switch, after each write in a run, after an Undo and when a page (Restore) is closed; a stale reply for another chat is dropped. An open file tab is read again with it.
+- localStorage: `sidebar`, `sideW`, `railW`, `paneW`, `tree`, `railTab`, `theme`, `lastModel` (the last started launcher), `remoteNoticeOk` (the data-use note was confirmed), `folded` groups.
+- The Files tab refetches `/api/files` on chat switch, once per burst of writes (a run's, or a file-pane comment's), 1 s after the last, after an Undo and when a page (Restore) is closed; a stale reply for another chat is dropped. An open file tab is read again with it.
+- A project picked for a chat not yet answered is kept in memory only (lost on reload; the server stores it with the first answer). A failed `/api/files` keeps the current list and shows `files failed: <error>` in the footer. A failed sidebar search shows `search failed: <error>` in the footer (not "no hits"). A failed rating reverts the thumb and shows `rating failed: <error>`. A failed `/api/budget` read shows an alert line in the Run tab, "Could not read the context size: <error>".
 - Live answers render as markdown while streaming; every run of thoughts, tool calls, file changes and notices folds into one line, however short (newest 2 stay visible while it runs; a waiting approval, a warning, an error and the answer stay out of it, so a normal turn is one fold plus the answer). A tool group's head (and a fold's) is a one-line summary of its calls in the order they first appear, like "Read 2 files, listed a folder, ran a command" (a fold adds ", thought 3 times" and the +N −M of its file changes; a running call is in the present tense, "Read 2 files, running a command"; unregistered tools are "used another tool"; a group of only diffs says "N file changes"). The phrase table is `SAY` in `Chat.tsx`.
 - A forced answer (tool-call cap, failure score, Answer now; its trace holds the reason) whose text ends in Verified / Not verified lists renders them as a two-column card (`.verdict`: a check on Verified, a dash on Not verified, never red; the text before and after the lists stays prose) with the reason (the trace's amber "answered after…" line is dropped then, the footer says it) and, on the last turn, a **Continue** that sends "continue from Not verified" through the normal submit path. Remote turns have no lists, so no card.
 - A saved answer whose trace holds checkpoint `nar` lines gets an **Undo changes** button per line (one per project touched) in its footer, next to Copy answer and Rate (a two-click `Button arm`; hidden while a run is active). It posts `/api/undo`; the result shows in the footer message. The note itself stays plain text.
@@ -419,7 +425,7 @@ composer's project chip; the sidebar groups chats by it. An unsaved new chat kee
 Image defaults (brave, duckduckgo, google cse, wikipedia, wikidata) plus bing and yahoo. Tested 2026-11-17: google,
 qwant, privacywall (access denied), seznam (timeout), gmx, yep (errors) and mwmbl (empty) don't work from here; yandex is
 excluded on purpose. Bursts of agent searches get brave / google cse suspended and duckduckgo to CAPTCHA; an empty
-`web_search` then names the failing engines (`unresponsive_engines`) and tells the model to stop searching.
+`web_search` then names the failing engines (`unresponsive_engines`) and tells the model to stop searching. A SearXNG answer without a `results` key fails loud ("SearXNG answered without results: <first 200 chars>" as an `ERROR`).
 
 ### Memory (split)
 
@@ -447,7 +453,7 @@ excluded on purpose. Bursts of agent searches get brave / google cse suspended a
 A second llama-server at `127.0.0.1:9932`, CPU only (`-ngl 0 --device none`, `CUDA_VISIBLE_DEVICES=-1`, 0 MB VRAM).
 Model: `embeddinggemma-2-Q8_0.gguf` (310 MB, `ggml-org/embeddinggemma-2-GGUF`), 768 dims, 8192-token window, multilingual.
 Prefixes (`services.PREFIX`): `task: search result | query: ` / `title: none | text: `.
-`services.embed()` starts it on first use and restarts it if gone. `stop_model` kills all llama-servers (embedder too; it restarts in ~1 s).
+`services.embed()` starts it on first use and restarts it if gone. The start wait polls `/health` for up to 60 s: a 503 (loading) and a refused, reset or timed-out connection are retried; any other error (bad URL, TLS) raises at once; an exit of the process raises. `stop_model` kills all llama-servers (embedder too; it restarts in ~1 s).
 Changing the model means re-measuring `MAX_DISTANCE` and deleting `turns_vec` rows so the backfill re-embeds.
 
 ## Model servers (llama.cpp launchers, chosen 2026-11-17 for Qwen3.5-4B)
@@ -496,7 +502,7 @@ aria), 4 rounds (2 at temp 0.7, 2 at 0.4). Results (13 checks, ✗ = didn't comp
 - 4B Uncensored Q6: 8 / 7 / 6 / 10, always compiles, fastest → agent default.
 9B models wrote better code but don't hold 30 t/s past ~32K context on 6 GB.
 
-Prompt cache (llama-server only; Strata has no slot save): after the first turn of a chat, each turn re-reads only the new ~1K tokens (LCP match in `etc/llama.log`).
+Prompt cache (llama-server only; Strata skips slot save and restore: no request is made): after the first turn of a chat, each turn re-reads only the new ~1K tokens (LCP match in `etc/llama.log`).
 Across server restarts it lives on disk: both scripts pass `--slot-save-path` pointing at `llama/slots` (`config.SLOTS`), and
 `loop.slot` restores `<model>__<chat>.bin` before a run and saves it after (newest `slots_keep` = 5 files kept, ~22 MiB
 per 1K tokens; deleting or clearing a chat deletes its file). Measured: a 31K-token prompt re-read 180 s → restore 0.5 s.
@@ -562,6 +568,5 @@ Open items:
 - `/api/status` takes ~2 s while the model is stopped (a closed local port costs the whole probe timeout on Windows);
   a lower timeout risks reading a busy model as stopped.
 - `/api/steer`, `/api/compact` and `/api/cancel` answer 200 `{ok: false, error}` (cancel: `{cancelled: false}`) where the rule above makes other routes 400 `{error}`; an auditor decides which is intended.
-- The code still attempts a slot save and restore on Strata (HTTP 501, logged `slot save failed`, harmless); the intent is llama-server only. A fix is pending.
 - Importing trafilatura prints a harmless urllib3 "SOCKS support" DependencyWarning at startup.
 - Watch whether brave / google cse / duckduckgo recover in SearXNG; test others with `/search?q=...&format=json&engines=<name>`.
