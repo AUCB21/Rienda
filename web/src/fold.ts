@@ -7,30 +7,18 @@ export type Fold = { chat: string; task: string; items: Item[]; budget?: Budget;
 
 export const init = (chat: string, task: string): Fold => ({ chat, task, items: [], st: "", th: -1, text: -1, got: false });
 
-export const edit = (items: Item[], i: number, f: Partial<Item> | ((it: Item) => Partial<Item>)): Item[] => {
-  const out = items.slice(), it = items[i];
-  out[i] = { ...it, ...(typeof f === "function" ? f(it) : f) };
-  return out;
-};
-
-const findTool = (items: Item[], step: number): number => {
-  for (let i = items.length - 1; i >= 0; i--) if (items[i].type === "tool" && items[i].step === step) return i;
-  return -1;
-};
-const findConfirm = (items: Item[], id: string): number => {
-  for (let i = items.length - 1; i >= 0; i--) if (items[i].type === "confirm" && items[i].id === id) return i;
-  return -1;
-};
+export const edit = (items: Item[], i: number, f: Partial<Item> | ((it: Item) => Partial<Item>)): Item[] =>
+  items.map((it, j) => j === i ? { ...it, ...(typeof f === "function" ? f(it) : f) } : it);
 
 export function fold(s: Fold, e: Ev): Fold {
   let { items, th, text, st, budget, signals, out } = s;
-  const push = (it: Item) => { const n = items.slice(); n.push(it); items = n; return n.length - 1; };
-  const call = (ev: Extract<Ev, { step: number }>) => {  // the tool item a result or draft belongs to: its call is listed first
-    const i = findTool(items, ev.step);
-    if (i < 0) throw new Error(`${ev.type} for missing step ${ev.step}`);
+  const push = (it: Item) => { items = [...items, it]; return items.length - 1; };
+  const call = (e: Extract<Ev, { step: number }>) => {  // the tool item a result or draft belongs to: its call is listed first
+    const i = items.findIndex(it => it.type === "tool" && it.step === e.step);
+    if (i < 0) throw new Error(`${e.type} for missing step ${e.step}`);
     return i;
   };
-  if (th >= 0 && e.type !== "reasoning" && e.type !== "progress" && e.type !== "stats" && e.type !== "meta") { items = edit(items, th, { open: false }); th = -1; }  // background metric events must not split one thinking stream into many blocks
+  if (!["reasoning", "progress", "stats", "meta"].includes(e.type) && th >= 0) { items = edit(items, th, { open: false }); th = -1; }  // background metric events must not split one thinking stream into many blocks
   switch (e.type) {
     case "step": text = -1; break;
     case "meta": case "progress": break;  // the run header and token progress feed nothing in the UI: the thread shows the work itself
@@ -38,7 +26,7 @@ export function fold(s: Fold, e: Ev): Fold {
     case "content": if (text < 0) text = push({ type: "content", text: "" }); items = edit(items, text, it => ({ text: it.text + e.text })); break;
     case "tool": if (text >= 0) items = edit(items, text, { type: "nar" }); text = -1; push(e); break;
     case "confirm": push({ type: "confirm", id: e.id, text: e.text, options: e.options }); break;
-    case "approval": { const i = findConfirm(items, e.id); if (i >= 0) items = edit(items, i, { chosen: e.label }); break; }  // also replayed after a reload: the card shows answered
+    case "approval": { const i = items.findIndex(it => it.type === "confirm" && it.id === e.id); if (i >= 0) items = edit(items, i, { chosen: e.label }); break; }  // also replayed after a reload: the card shows answered
     case "result": items = edit(items, call(e), { out: e.text }); break;  // under its call
     case "draft": items = edit(items, call(e), { draft: e.text }); break;
     case "nar": case "diff": case "inject": case "warn": push(e); break;  // checkpoint line, what a write changed, a message sent mid-run, a warning about the answer

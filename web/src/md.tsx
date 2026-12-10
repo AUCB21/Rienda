@@ -1,71 +1,32 @@
 import { memo, type MouseEvent } from "react";
-import { post } from "./api";
+import { openOS } from "./api";
 import { Check, Copy } from "./Dialog";
 import { esc, hl } from "./highlight";
 
-export { esc };
-
 // minimal markdown: fenced code, headings, bold, italics, code, links, list bullets, tables, quotes, hr (input is escaped first)
-const RE_HEADING = /^(#{1,6}) (.*)$/gm;
-const RE_BOLD = /\*\*(.+?)\*\*/g;
-const RE_CODE = /`([^`]+)`/g;
-const RE_WEB_LINK = /\[([^\]\n]{1,200})\]\((https?:[^)\s[]+)\)/g;
-const RE_FILE_LINK = /(<code>[^\n]*?<\/code>)|\[([^\]\n]{1,200})\]\(([^)\s[<]+)\)/g;
-const RE_BARE_URL = /(^|[\s(])(https?:\/\/[^\s<)]+)/g;
-const RE_BULLET = /^(\s*)[-*] /gm;
-const RE_ITALIC_START = /(?:^|[\s(>])[*_]/;
-const RE_ITALIC = /(<code>[^\n]*?<\/code>|<a [^>]*>)|(^|[\s(>])([*_])(?=\S)(?!\3)((?:[^\n<]|<(?!a |code>)){1,200}?)(?<!\3)\3(?!\w)/g;
-const RE_HEAD_NL = /\n*(<h\d[^>]*>.*?<\/h\d>)\n*/g;
-const RE_HEAD_END = /<\/h\d>$/;
-const RE_HEAD_START = /^<h\d/;
-const RE_FENCE = /^```([^\n]*)\n([\s\S]*?)\n?^```[ \t]*\n?/gm;
-const RE_TABLE_ROW = /^\s*\|/;
-const RE_QUOTE = /^>( |$)/;
-const RE_HR = /^(---|\*\*\*)$/;
-const RE_HEAD_LVL = /<h(\d)/g;
-const RE_HEAD_SHIFT = /<(\/?)h(\d)/g;
-const RE_CODE_SPAN = /<code>([^<\n]+)<\/code>/g;
-const RE_DATA_F = /<a class="mlink" data-f="([^"]*)">(.*?)<\/a>/g;
-
-const inlineNoBr = (s: string) => {
-  let r = s;
-  if (r.includes("# ")) r = r.replace(RE_HEADING, (_m, h, t) => `<h${Math.min(h.length + 1, 6)} class="md-heading">${t}</h${Math.min(h.length + 1, 6)}>`);  // # -> h2 under the page's h1 (md() lifts the top level to h2); sizes in chat.css .md-heading
-  if (r.includes("**")) r = r.replace(RE_BOLD, "<b>$1</b>");
-  if (r.includes("`")) r = r.replace(RE_CODE, "<code>$1</code>");
-  if (r.includes("](")) {
-    r = r.replace(RE_WEB_LINK, '<a class="mlink" href="$2" target="_blank">$1</a>')
-      .replace(RE_FILE_LINK, (m, code, t, f) => code ? m : `<a class="mlink" data-f="${f}">${t}</a>`);  // [text](file): linkFiles below opens it like an inline-code file, or keeps just the text
-  }
-  if (r.includes("://")) r = r.replace(RE_BARE_URL, '$1<a class="mlink" href="$2" target="_blank">$2</a>');
-  if (r.includes("- ") || r.includes("* ")) r = r.replace(RE_BULLET, "$1• ");
+const inlineNoBr = (s: string) => s
+  .replace(/^(#{1,6}) (.*)$/gm, (_m, h, t) => `<h${Math.min(h.length + 1, 6)} class="md-heading">${t}</h${Math.min(h.length + 1, 6)}>`)  // # -> h2 under the page's h1 (md() lifts the top level to h2); sizes in chat.css .md-heading
+  .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+  .replace(/`([^`]+)`/g, "<code>$1</code>")
+  .replace(/\[([^\]\n]{1,200})\]\((https?:[^)\s[]+)\)/g, '<a class="mlink" href="$2" target="_blank">$1</a>')
+  .replace(/(<code>[^\n]*?<\/code>)|\[([^\]\n]{1,200})\]\(([^)\s[<]+)\)/g, (m, code, t, f) => code ? m : `<a class="mlink" data-f="${f}">${t}</a>`)  // [text](file): linkFiles below opens it like an inline-code file, or keeps just the text
+  .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="mlink" href="$2" target="_blank">$2</a>')
+  .replace(/^(\s*)[-*] /gm, "$1• ")
   // italics: skip code spans and <a> tags whole; body may not cross either; opener must follow a boundary, cannot repeat its delimiter (__init__ stays literal)
-  if ((r.includes("*") || r.includes("_")) && RE_ITALIC_START.test(r)) r = r.replace(RE_ITALIC, (_m, skip, pre, _d, body) => skip ?? `${pre}<em>${body}</em>`);
-  return r;
-};
-const inline = (s: string) => {
-  let r = inlineNoBr(s);
-  if (r.includes("<h")) r = r.replace(RE_HEAD_NL, "$1");  // headings carry their own margins: blank lines around them add no <br>
-  return r.includes("\n") ? r.replace(/\n/g, "<br>") : r;
-};
-const hasUnclosedTick = (s: string) => s.includes("`") && s.replace(RE_CODE, "").includes("`");
+  .replace(/(<code>[^\n]*?<\/code>|<a [^>]*>)|(^|[\s(>])([*_])(?=\S)(?!\3)((?:[^\n<]|<(?!a |code>)){1,200}?)(?<!\3)\3(?!\w)/g, (_m, skip, pre, _d, body) => skip ?? `${pre}<em>${body}</em>`);
+const inline = (s: string) => inlineNoBr(s).replace(/\n*(<h\d[^>]*>.*?<\/h\d>)\n*/g, "$1").replace(/\n/g, "<br>");  // headings carry their own margins: blank lines around them add no <br>
+// paragraphs of an open tail: the completed ones (a blank line after, no unclosed backtick) are kept by content, so a streaming answer re-renders only its last paragraph
 const inlineBody = (body: string, cacheCompleted: boolean): string => {
-  if (!cacheCompleted || !body.includes("\n\n")) return inline(esc(body));
+  if (!cacheCompleted) return inline(esc(body));
   const raw = body.split("\n\n");
   const chunks: string[] = [];
   for (let i = 0; i < raw.length; i++) {
     let cur = raw[i];
-    while (i + 1 < raw.length && hasUnclosedTick(cur)) cur += "\n\n" + raw[++i];
+    while (i + 1 < raw.length && cur.replace(/`([^`]+)`/g, "").includes("`")) cur += "\n\n" + raw[++i];
     chunks.push(cur);
   }
-  let out = "", prev = "";
-  for (let i = 0; i < chunks.length; i++) {
-    const c = chunks[i];
-    const h = i + 1 < chunks.length ? keep("p" + c, () => inline(esc(c))) : inline(esc(c));
-    if (i > 0) out += (RE_HEAD_END.test(prev) || RE_HEAD_START.test(h)) ? h : "<br><br>" + h;
-    else out = h;
-    prev = h;
-  }
-  return out;
+  return chunks.map((c, i) => i + 1 < chunks.length ? keep("p" + c, () => inline(esc(c))) : inline(esc(c)))
+    .reduce((a, h) => /<\/h\d>$/.test(a) || /^<h\d/.test(h) ? a + h : a + "<br><br>" + h);
 };
 const SEP = /^\|(\s*:?-+:?\s*\|)+$/;
 // split on unescaped pipes outside backtick code spans; \| becomes a literal |
@@ -98,10 +59,10 @@ const text = (t: string, open = false) => {
   };
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    if (RE_TABLE_ROW.test(l) && SEP.test((lines[i + 1] ?? "").trim())) {
+    if (/^\s*\|/.test(l) && SEP.test((lines[i + 1] ?? "").trim())) {
       flush(open);
       let j = i + 2;
-      for (; j < lines.length && RE_TABLE_ROW.test(lines[j]); j++);
+      for (; j < lines.length && /^\s*\|/.test(lines[j]); j++);
       const build = () => {
         const rows: string[][] = [];
         for (let k = i + 2; k < j; k++) rows.push(cells(lines[k]));
@@ -109,10 +70,10 @@ const text = (t: string, open = false) => {
       };
       out += open && j < lines.length ? keep("tb" + lines.slice(i, j).join("\n"), build) : build();
       i = j - 1;
-    } else if (RE_QUOTE.test(l)) {
+    } else if (/^>( |$)/.test(l)) {
       flush(open);
       let j = i;
-      for (; j < lines.length && RE_QUOTE.test(lines[j]); j++);
+      for (; j < lines.length && /^>( |$)/.test(lines[j]); j++);
       const build = () => {
         const q: string[] = [];
         for (let k = i; k < j; k++) q.push(lines[k].slice(2));
@@ -120,7 +81,7 @@ const text = (t: string, open = false) => {
       };
       out += open && j < lines.length ? keep("q" + lines.slice(i, j).join("\n"), build) : build();
       i = j - 1;
-    } else if (RE_HR.test(l.trim())) {
+    } else if (/^(---|\*\*\*)$/.test(l.trim())) {
       flush(open);
       out += "<hr>";
     } else run.push(l);
@@ -143,28 +104,14 @@ const keep = (k: string, f: () => string) => {
   return h;
 };
 const md = (s: string) => {
+  const parts = s.split(/^```([^\n]*)\n([\s\S]*?)\n?^```[ \t]*\n?/gm);
   let out = "";
-  if (!s.includes("```")) {
-    out = text(s, true);
-  } else {
-    const parts = s.split(RE_FENCE);
-    for (let i = 0; i < parts.length; i += 3) {
-      const open = i + 1 >= parts.length;
-      out += open ? text(parts[i], true) : keep("t" + parts[i], () => text(parts[i], false)) + keep("c" + parts[i + 1] + "\n" + parts[i + 2], () => codeBlock(parts[i + 1].trim(), parts[i + 2]));
-    }
+  for (let i = 0; i < parts.length; i += 3) {
+    const open = i + 1 >= parts.length;
+    out += open ? text(parts[i], true) : keep("t" + parts[i], () => text(parts[i], false)) + keep("c" + parts[i + 1] + "\n" + parts[i + 2], () => codeBlock(parts[i + 1].trim(), parts[i + 2]));
   }
-  if (out.includes("<h")) {
-    let min = 9;
-    RE_HEAD_LVL.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = RE_HEAD_LVL.exec(out)) !== null) {
-      const lv = m[1].charCodeAt(0) - 48;
-      if (lv < min) min = lv;
-    }
-    const d = min - 2;  // the text's top heading becomes h2 under the page's h1: an answer starting at ## skips no level (code is escaped, so these are all headings)
-    if (d > 0) out = out.replace(RE_HEAD_SHIFT, (_m, c, n) => `<${c}h${+n - d}`);
-  }
-  return out;
+  const d = Math.min(...[...out.matchAll(/<h(\d)/g)].map(m => +m[1])) - 2;  // the text's top heading becomes h2 under the page's h1: an answer starting at ## skips no level (code is escaped, so these are all headings)
+  return d > 0 ? out.replace(/<(\/?)h(\d)/g, (_m, c, n) => `<${c}h${n - d}`) : out;
 };
 
 const copyCode = (e: MouseEvent<HTMLElement>) => {
@@ -178,24 +125,16 @@ const copyCode = (e: MouseEvent<HTMLElement>) => {
 
 // file: maps an inline-code span (escaped text) to the URL of a file the agent can serve, if it is one; it opens in a new tab
 const noFile = () => undefined;
-const linkFiles = (html: string, file: (c: string) => string | undefined) => {
-  if (file === noFile) return html.includes('data-f="') ? html.replace(RE_DATA_F, "$2") : html;
-  let out = html;
-  if (out.includes("<code>")) {
-    out = out.replace(RE_CODE_SPAN, (m, c) => { const u = file(c); return u ? `<a class="mlink" href="${u}" target="_blank" rel="noopener" data-open>${m}</a>` : m; });
-  }
-  if (out.includes('data-f="')) {
-    out = out.replace(RE_DATA_F, (_m, f, t) => { const u = file(f); return u ? `<a class="mlink" href="${u}" target="_blank" rel="noopener" data-open>${t}</a>` : t; });
-  }
-  return out;
-};
+const linkFiles = (html: string, file: (c: string) => string | undefined) => html
+  .replace(/<code>([^<\n]+)<\/code>/g, (m, c) => { const u = file(c); return u ? `<a class="mlink" href="${u}" target="_blank" rel="noopener" data-open>${m}</a>` : m; })
+  .replace(/<a class="mlink" data-f="([^"]*)">(.*?)<\/a>/g, (_m, f, t) => { const u = file(f); return u ? `<a class="mlink" href="${u}" target="_blank" rel="noopener" data-open>${t}</a>` : t; });
 // file links open with the OS default app, web links in the default browser; a refusal shows in the footer
 export const openLink = (e: MouseEvent<HTMLElement>) => {
   const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-open], a.mlink[href^='http']");
   if (!a) return copyCode(e);
   e.preventDefault();
   const href = a.getAttribute("href")!;
-  post("/api/open", { url: href }).catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })));
+  openOS(href);
 };
 export const Md = memo(({ text, file = noFile }: { text: string; file?: (c: string) => string | undefined }) =>  // memo: saved answers don't re-parse on every stream event or keystroke
   <div onClick={openLink} dangerouslySetInnerHTML={{ __html: linkFiles(md(text), file) }} />);
