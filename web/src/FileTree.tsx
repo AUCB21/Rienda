@@ -11,7 +11,7 @@ export default memo(function FileTree({ project, rev, current, onFile }: { proje
   const [lists, setLists] = useState<Record<string, Entry[] | string>>({});  // a folder's entries, or why they could not be read
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const load = (dir: string) => get(`/api/tree?project=${encodeURIComponent(project)}&dir=${encodeURIComponent(dir)}`).then(
+  const load = (dir: string) => get("/api/tree", { project, dir }).then(
     (r: Entry[]) => mounted.current && setLists(l => ({ ...l, [dir]: r })), (e: Error) => mounted.current && setLists(l => ({ ...l, [dir]: String(e.message ?? e) })));
   useEffect(() => { open.forEach(load); }, [project, rev]);  // eslint-disable-line react-hooks/exhaustive-deps -- a folder opened later loads itself in toggle
   const toggle = (dir: string) => {

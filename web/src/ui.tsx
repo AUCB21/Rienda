@@ -57,7 +57,7 @@ export function SwapText({ text }: { text: string }) {
 }
 
 // a number that counts to its target (expo-out, 800ms) when the target changes after mount; the first render and reduced motion show it at once. One rAF per instance
-export function useCount(target: number) {
+function useCount(target: number) {
   const [n, setN] = useState(target), cur = useRef(target);
   useEffect(() => {
     if (cur.current === target) return;

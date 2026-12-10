@@ -1,5 +1,5 @@
 import { ComponentType, KeyboardEvent, useMemo, useRef, useState } from "react";
-import { base, FileItem, searxState, Status, useLaunch } from "./api";
+import { base, FileItem, searxState, Status, toast, useLaunch } from "./api";
 import Dialog, { Gear, Play, Plus, Search, Stop } from "./Dialog";
 import { openPage, projectHash, settingsTo } from "./route";
 import { INDEX } from "./settings/Find";
@@ -23,7 +23,7 @@ export default function Palette({ s, files, refresh, onChat, onFile, onClose }: 
   const actRef = useRef({ launch, sx, onChat }); actRef.current = { launch, sx, onChat };
   const scope = PREFIX[q[0]], term = (scope ? q.slice(1) : q).trim().toLowerCase();
   // a chosen action runs after this dialog is gone, so a failure goes to the footer: no row is left to show it
-  const fail = (what: string) => (m: string) => { if (m) dispatchEvent(new CustomEvent("msg", { detail: what + " failed: " + m })); };
+  const fail = (what: string) => (m: string) => { if (m) toast(what + " failed: " + m); };
   const local = s.mode === "local", model = s.models.includes(localStorage.lastModel) ? localStorage.lastModel : s.models[0];
   const actions = useMemo<Row[]>(() => [
     { group: "Actions", label: "New chat", icon: Plus, run: () => actRef.current.onChat(null) },

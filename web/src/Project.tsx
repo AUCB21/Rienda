@@ -13,7 +13,7 @@ type Check = { cmd: string | null; last: { ok: boolean; head: string; at: string
 export default function Project({ path, s, refresh, onNewIn, onSide, sideOpen }: { path: string; s: Status; refresh: () => Promise<unknown>; onNewIn: (path: string) => void; onSide: () => void; sideOpen: boolean }) {
   const info = s.projects.find(p => p.path === path), running = !!s.active?.length;
   const [cps, setCps] = useState<Checkpoint[]>(), [check, setCheck] = useState<Check>(), [grant, setGrant] = useState<Grant>(), [err, setErr] = useState(""), [note, setNote] = useState("");
-  const load = () => Promise.all([get("/api/checkpoints?project=" + encodeURIComponent(path)), get("/api/settings")]).then(([c, d]) => {
+  const load = () => Promise.all([get("/api/checkpoints", { project: path }), get("/api/settings")]).then(([c, d]) => {
     setCps(c.checkpoints); setCheck(c.check); setGrant(d.permissions[path]);
   }, (e: Error) => setErr(e.message));
   useEffect(() => { if (info) load(); }, [path, !!info, running]);  // a run that ends may have made a checkpoint or run the check

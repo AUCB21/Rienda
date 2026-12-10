@@ -1,6 +1,6 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { get, FileItem, post, Item, ModelList, Pair, Queued, Status } from "./api";
+import { get, FileItem, post, toast, Item, ModelList, Pair, Queued, Status } from "./api";
 import { createRunSession } from "./runSession";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
@@ -81,11 +81,11 @@ export default function App() {
   const app = useRef<HTMLDivElement>(null), glow = useRef<HTMLDivElement>(null), glowRaf = useRef(0), pt = useRef({ x: 0, y: 0 });
   const drag = useRef<{ x: number; w: number; rem: number; last: number | null } | null>(null);
   const sideResRef = useRef<HTMLButtonElement>(null), rightResRef = useRef<HTMLButtonElement>(null);
-  const [projRev, bump] = useReducer(x => x + 1, 0);
+  const [projRev, bump] = useReducer(x => x + 1, 0), pend = useRef(new Map<string, string>());  // pend: the project of an unsaved chat until its first answer (the server stores it then)
   // latest values for the async run loop, which outlives the render that started it
   // a chat's project: the server's once the chat is saved, else the pending one set before its first answer, else its live run's (started on another device)
   const chats = s?.chats, active = s?.active;
-  const projectOf = useCallback((id: string) => chats?.find(c => c.id === id)?.project ?? localStorage.getItem("project:" + id) ?? active?.find(a => a.chat === id)?.project ?? null, [chats, active, projRev]);
+  const projectOf = useCallback((id: string) => chats?.find(c => c.id === id)?.project ?? pend.current.get(id) ?? active?.find(a => a.chat === id)?.project ?? null, [chats, active, projRev]);
   const [files, setFiles] = useState<FileItem[]>([]), [wrote, setWrote] = useState(0);  // the chat's workspace: its project folder, or out/; wrote: bumped by each write a run reports, so the list refetches mid-run
   const project = projectOf(chat);
   const L = useRef({ chat, think, projectOf });  // latest values for the run session, which outlives the render that started a run
@@ -97,13 +97,13 @@ export default function App() {
     every: () => () => {},
     chat: () => L.current.chat, think: () => L.current.think, projectOf: id => L.current.projectOf(id),
     onDone: (c, p) => { if (c === L.current.chat) flushSync(() => setPairs(ps => [...ps, p])); },  // flushSync: the pair commits before the session's live: null (sync priority)
-    onWrote: () => setWrote(w => w + 1), refresh: () => refresh(), clear: id => clearChat(id),
+    onWrote: () => onWrote(), refresh: () => refresh(), clear: id => clearChat(id),
   }));
   const { live, running, queue, slot } = useSyncExternalStore(session.subscribe, session.get);
   const setQueue = session.setQueue;
   useEffect(() => {
     let live = true;  // a slower reply for the chat switched away from must not overwrite this one's list
-    get("/api/files?project=" + encodeURIComponent(project ?? "")).then(f => live && setFiles(f), () => live && setFiles([]));
+    get("/api/files", { project: project ?? "" }).then(f => live && setFiles(f), (e: Error) => live && toast("files failed: " + e.message));
     return () => { live = false; };
   }, [chat, project, running, wrote, away]);  // away: a page (Restore on the project page) can have changed the files
 
@@ -134,7 +134,7 @@ export default function App() {
   async function openChat(id: string | null, project: string | null = null) {
     disarm();
     const r = await post("/api/chat", { id });
-    if (id === null && !session.streaming(r.chat)) project ? localStorage.setItem("project:" + r.chat, project) : localStorage.removeItem("project:" + r.chat);
+    if (id === null && !session.streaming(r.chat)) project ? pend.current.set(r.chat, project) : pend.current.delete(r.chat);
     setChat(r.chat); setPairs(r.pairs);  // a chat switch is instant: no transition
     session.drop();
     refresh();
@@ -142,7 +142,7 @@ export default function App() {
   }
   useEffect(() => {
     const want = chatRoute(location.hash)?.id;  // a reload on #chat/<id> reopens that chat when it is saved
-    refresh().then(r => { const id = r.chats.some(c => c.id === want) ? want! : r.chats.some(c => c.id === r.chat) ? r.chat : null; return openChat(id, localStorage.getItem("project:" + (id ?? r.chat))); });
+    refresh().then(r => { const id = r.chats.some(c => c.id === want) ? want! : r.chats.some(c => c.id === r.chat) ? r.chat : null; return openChat(id); });
     let flying = false;  // skip a tick while the previous poll is still in flight
     const down = "can't reach the agent server: check that it is running";  // a failed poll says so (cleared by the next good one) instead of leaving stale state looking live
     const poll = () => { if (!flying && !document.hidden) { flying = true; refresh().then(() => session.unnote(down), () => session.note(down)).finally(() => flying = false); } };
@@ -163,18 +163,6 @@ export default function App() {
     return () => removeEventListener("popstate", f);
   }, []);
 
-  // projects used to live in localStorage only: a saved chat without one on the server takes its local one (the key goes once saved);
-  // keys of chats that are neither saved, open nor running are dropped
-  useEffect(() => {
-    if (!chats || !chat) return;
-    for (const k of Object.keys(localStorage).filter(k => k.startsWith("project:"))) {
-      const id = k.slice("project:".length), c = chats.find(c => c.id === id);
-      if (c?.project) localStorage.removeItem(k);
-      else if (c && !session.streaming(id)) post("/api/chat/meta", { id, project: localStorage.getItem(k) }).then(() => { localStorage.removeItem(k); return refresh(); });
-      else if (id !== chat && !session.streaming(id)) localStorage.removeItem(k);  // a running unsaved chat keeps its project
-    }
-  }, [chats, chat]);
-
   // outside Local: the mode's models (reloaded when the mode, the selected model or the server's health changes, and after Settings saves)
   const mode = s?.mode;
   useEffect(() => {
@@ -187,7 +175,7 @@ export default function App() {
 
   const setProject = (id: string, path: string | null) => {  // saved chats store it on the server; an unsaved one keeps it locally until its first answer
     if (s?.chats.some(c => c.id === id)) return post("/api/chat/meta", { id, project: path ?? "" }).then(refresh);
-    path ? localStorage.setItem("project:" + id, path) : localStorage.removeItem("project:" + id);
+    path ? pend.current.set(id, path) : pend.current.delete(id);
     bump();
   };
   const newChatIn = (path: string | null) => openChat(null, path);  // the new chat's project is pending until its first answer
@@ -305,7 +293,7 @@ export default function App() {
     setQueue(session.get().queue.filter(q => q.chat !== id));  // first: the run's "stopped" arrives before this returns, and the session's ask then starts the next queued question
     await post("/api/chat/delete", { id });
     setDrafts(({ [id]: _, ...d }) => d);
-    localStorage.removeItem("project:" + id);
+    pend.current.delete(id);
     return id === chat ? openChat(null) : refresh();
   };
   const clear = async (id = chat): Promise<void> => {  // the backend deletes the chat's turns (refused while it runs); on screen, a fresh chat takes its place, in the same project. id: a queued /clear may be for a chat no longer open
@@ -314,7 +302,7 @@ export default function App() {
     if (err) return session.note("clear failed: " + err);
     setQueue(session.get().queue.filter(q => q.chat !== id));  // setQueue takes an array, not an updater; read now: a question queued during the await stays
     setDrafts(({ [id]: _, ...d }) => d);
-    localStorage.removeItem("project:" + id);
+    pend.current.delete(id);
     id === L.current.chat ? openChat(null, p) : refresh();
   };
   const clearChat = useStable(clear);  // for the run session, which is built once
@@ -326,7 +314,8 @@ export default function App() {
     setPtabs(t => t.some(x => x.url === url) ? t : [...t, { name, url }]);
     setPtab(url); setRailOff(false);
   });
-  const onWrote = useStable(() => setWrote(w => w + 1));  // the file pane wrote a comment: the Files tab and the open tabs read again
+  const wroteT = useRef(0);
+  const onWrote = useStable(() => { clearTimeout(wroteT.current); wroteT.current = window.setTimeout(() => setWrote(w => w + 1), 1000); });  // a run's writes and the file pane's comments: the Files tab, the tree and the open tabs read again once, 1 s after the last
   useEffect(() => { setPtabs(NONE); setPtab(""); setRailOff(localStorage.getItem("rail") === "off"); }, [project]);  // another project: its files are not these tabs' (the tree, Diff and the + would act on the wrong project)
   const closeTab = useStable((url: string) => {
     const i = ptabs.findIndex(t => t.url === url), rest = ptabs.filter(t => t.url !== url);

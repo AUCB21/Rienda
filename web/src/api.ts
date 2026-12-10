@@ -1,9 +1,15 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { createLaunch, view } from "./launch.ts";
 
 // a non-2xx answer rejects (a refused assert: {"error"}, 400), so an error body never reaches code that expects data
 const json = async (r: Response) => r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? `HTTP ${r.status}`));
-export const get = (url: string) => fetch(url).then(json);
+export const get = (url: string, params?: Record<string, string>) => fetch(params ? url + "?" + new URLSearchParams(params) : url).then(json);
+export function useGet<T>(url: string): [T | undefined, string] {  // [data, error]: one fetch per url
+  const [d, setD] = useState<T>(), [err, setErr] = useState("");
+  useEffect(() => { get(url).then(setD, (e: Error) => setErr(e.message)); }, [url]);
+  return [d, err];
+}
+export const toast = (msg: string) => dispatchEvent(new CustomEvent("msg", { detail: msg }));  // a line in the footer (App listens)
 export const post = (url: string, body = {}) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(json);
 
@@ -30,7 +36,7 @@ export type Ev =
   | { type: "done"; turn: number; answer: string; trace: Item[]; chat: string; stats: Stats };
 // the prompt of one step against the auto-compact limit (n_ctx - answer tokens); parts: tokens by source, summing to n
 export type Budget = { n: number; limit: number; n_ctx: number; exact?: boolean; parts: Record<string, number> };  // exact: counted by llama-server; false: an estimate; old saved turns have none (exact)
-export type Stats = { model: string; prompt_tps: number | null; gen_tps: number; seconds: number; budget?: Budget };  // the turn's last budget is saved with it
+type Stats = { model: string; prompt_tps: number | null; gen_tps: number; seconds: number; budget?: Budget };  // the turn's last budget is saved with it
 export type Pair = { id?: number; question: string; answer: string; rating?: number; trace?: Item[]; reasoning?: string; stats?: Stats; created?: string | null };  // id: the turn, for /api/rate; created: ISO UTC, null on old rows
 export type SearchHit = { chat: string; snippet: string };  // /api/search
 export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segment
@@ -61,7 +67,7 @@ export type Queued = { chat: string; text: string };
 export type Mode = "local" | "lan" | "remote";
 export const PROVIDER = { gemini: { name: "Gemini", key: "GEMINI_API_KEY", live: true }, anthropic: { name: "Anthropic", key: "ANTHROPIC_API_KEY", live: false }, openai: { name: "OpenAI", key: "OPENAI_API_KEY", live: false } } as const;  // Remote's providers; live: has an adapter yet
 // /api/models: Local lists the scripts in status; LAN {id, context|null} from the server; Remote {id, provider, context, key_missing}. error: the server refused (URL not set, unreachable...)
-export type ModelEntry = { id: string; context?: number | null; provider?: keyof typeof PROVIDER; key_missing?: boolean };
+type ModelEntry = { id: string; context?: number | null; provider?: keyof typeof PROVIDER; key_missing?: boolean };
 export type ModelList = { mode: Mode; model: string | null; models: ModelEntry[]; error?: string };
 export type Status = {
   models: string[]; running: string | null; health: string; mode: Mode; n_ctx: number | null; model: string | null; provider: keyof typeof PROVIDER | "lan" | null; searxng: string; chat: string; shots: Record<string, { v: number; url: string }>;
@@ -74,11 +80,11 @@ export type Status = {
 };
 export const spillMsg = (s: Status) => `${(s.gpu.model_ram! / 1024).toFixed(1)} GB of the model is in system RAM: generation slows down. Lower the context size or use a smaller quant.`;
 // the folder dialog; the chosen folder joins the projects (null: cancelled or refused, the footer says why)
-export const addProject = (refresh: () => unknown) => post("/api/project/add").then(async r => { await refresh(); return r.path as string | null; }, (e: Error) => { dispatchEvent(new CustomEvent("msg", { detail: "add project failed: " + e.message })); return null; });
+export const addProject = (refresh: () => unknown) => post("/api/project/add").then(async r => { await refresh(); return r.path as string | null; }, (e: Error) => { toast("add project failed: " + e.message); return null; });
 // open a served file or web link with the OS default app; a refusal shows in the footer
-export const openOS = (url: string) => post("/api/open", { url }).catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })));
+export const openOS = (url: string) => post("/api/open", { url }).catch((e: Error) => toast("open failed: " + e.message));
 // the same file or folder shown in Explorer (selected) instead of opened
-export const revealOS = (url: string) => post("/api/open", { url, reveal: true }).catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })));
+export const revealOS = (url: string) => post("/api/open", { url, reveal: true }).catch((e: Error) => toast("open failed: " + e.message));
 // a served file's text; null when it is over 2 MB, binary (a NUL in its first 8 KB) or refused. no-cache: a file the agent just changed is read again, not taken from the browser's copy
 const UTF8 = new TextDecoder();
 export async function readText(url: string): Promise<string | null> {

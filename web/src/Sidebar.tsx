@@ -1,6 +1,6 @@
 import { IconButton, IconSwap, RenameInput, SwapText, leave, tip, useStable, vt } from "./ui";
 import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { addProject, base, get, post, Queued, SearchHit, Status } from "./api";
+import { addProject, base, get, post, toast, Queued, SearchHit, Status } from "./api";
 import { Check, Chevron, Folder, Logo, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
@@ -169,7 +169,7 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
   useEffect(() => {
     if (!q.trim()) return setHits([]);
     let dead = false;
-    const t = setTimeout(() => get("/api/search?q=" + encodeURIComponent(q)).then(h => { if (!dead) setHits(h); }, () => { if (!dead) setHits([]); }), 250);
+    const t = setTimeout(() => get("/api/search", { q }).then(h => { if (!dead) setHits(h); }, (e: Error) => { if (!dead) toast("search failed: " + e.message); }), 250);
     return () => { dead = true; clearTimeout(t); };
   }, [q]);
   const savedSet = useMemo(() => new Set(s.chats.map(c => c.id)), [s.chats]);

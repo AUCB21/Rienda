@@ -3,7 +3,7 @@ import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
-import { addProject, ago, base, dur, localUrl, nearStop, rootUrl, tidy, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import { addProject, ago, base, dur, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
@@ -32,7 +32,7 @@ type Props = {
 // 👍/👎 on a saved answer: clicking the chosen one again clears it; recall ranks rated turns up or down
 function Rate({ turn, rating }: { turn: number; rating?: number }) {
   const [r, setR] = useState(rating ?? 0);
-  const set = (v: number) => { const n = r === v ? 0 : v; setR(n); post("/api/rate", { turn, rating: n }).catch(() => setR(r)); };
+  const set = (v: number) => { const n = r === v ? 0 : v; setR(n); post("/api/rate", { turn, rating: n }).catch((e: Error) => { setR(r); toast("rating failed: " + e.message); }); };
   return <>{([[1, "Good answer", ThumbUp], [-1, "Bad answer", ThumbDown]] as const).map(([v, label, Ic]) =>
     <button key={v} className={"iconbtn" + (r === v ? " is-on" : "")} type="button" aria-label={label} {...tip(label)} aria-pressed={r === v}
       onClick={() => set(v)}><Ic className="ic" /></button>)}</>;
@@ -260,7 +260,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
   useEffect(() => { if (running) { pickRef.current!.hidePopover(); modelRef.current?.hidePopover(); menuRef.current?.hidePopover(); } }, [running]);  // a run starts: Clear is gone and the pickers close
   const pickModelId = async (id: string) => {
     modelRef.current!.hidePopover();
-    try { await pickModel(id); } catch (e) { dispatchEvent(new CustomEvent("msg", { detail: "model switch failed: " + (e as Error).message })); }
+    try { await pickModel(id); } catch (e) { toast("model switch failed: " + (e as Error).message); }
     onSaved();
   };
   // stable between renders (only a changed file list makes a new one) so the memoized Md of saved answers skips SSE and keystroke renders

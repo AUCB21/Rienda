@@ -24,7 +24,7 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
   useEffect(() => {
     if (!diff || !project) return;
     let on = true;
-    get(`/api/diff?project=${encodeURIComponent(project)}&chat=${encodeURIComponent(chat)}&path=${encodeURIComponent(disk)}`).then(r => on && setD(r), e => on && setD(String(e.message ?? e)));
+    get("/api/diff", { project, chat, path: disk }).then(r => on && setD(r), e => on && setD(String(e.message ?? e)));
     return () => { on = false; };
   }, [diff, project, chat, disk, rev]);
   useEffect(() => {

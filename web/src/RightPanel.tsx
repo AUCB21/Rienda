@@ -2,7 +2,7 @@ import { Button, DiffNums, IconButton, Tabs, useSlidingPill } from "./ui";
 import { lazy, memo, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status, searxState, useLaunch } from "./api";
 import { LaunchBtn } from "./settings/ui";
-import { esc } from "./md";
+import { esc } from "./highlight";
 import { DiffView } from "./Chat";
 import RunTab from "./RunTab";
 import type { PaneTab } from "./FilePane";
@@ -64,7 +64,7 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
       if (dead || flying || document.hidden || idle || tab !== "Machine") return;  // nobody can see it; the next visible tick (or reopening the drawer or the tab) catches up
       flying = true;
       try {
-        const r = await get(`/api/log?from=${next.current}`), t = term.current;
+        const r = await get("/api/log", { from: String(next.current) }), t = term.current;
         if (dead || !t) return;  // unmounted or mode left Local while the request was in flight
         const atBottom = t.scrollTop + t.clientHeight >= t.scrollHeight - 5;
         if (r.reset) t.innerHTML = "";

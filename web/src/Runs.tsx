@@ -1,5 +1,5 @@
-import { ComponentType, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { dur, get, Kind, Status, when } from "./api";
+import { ComponentType, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { dur, useGet, Kind, Status, when } from "./api";
 import { Cause } from "./Cause";
 import { Check, Stop, Warn, X } from "./Dialog";
 import { chatHash } from "./route";
@@ -24,8 +24,7 @@ function Clamp({ text, className }: { text: string; className?: string }) {
 // Settings > Runs: every run newest first with how it ended (R-D26). Runs saved before outcomes were recorded show "—". A row opens its turn (#chat/<id>/t/<n>); ≈ marks a token count that was estimated.
 // No export: the harness writes no output files
 export default function Runs({ s, onTurn }: { s: Status; onTurn: (chat: string, turn: number | null) => void }) {
-  const [runs, setRuns] = useState<Run[]>(), [err, setErr] = useState(""), [f, setF] = useState<(typeof FILTERS)[number][0]>("all");
-  useEffect(() => { get("/api/runs").then(setRuns, (e: Error) => setErr(e.message)); }, []);
+  const [runs, err] = useGet<Run[]>("/api/runs"), [f, setF] = useState<(typeof FILTERS)[number][0]>("all");
   const chatIds = useMemo(() => new Set(s.chats.map(c => c.id)), [s.chats]);
   const shown = useMemo(() => {
     const out: (Run & { n: number })[] = [];

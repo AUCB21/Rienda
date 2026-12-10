@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { get, openOS } from "../api";
+import { useMemo } from "react";
+import { openOS, useGet } from "../api";
 import { OpenOut } from "../Dialog";
 import { IconButton } from "../ui";
 import { Row, Sec } from "./ui";
@@ -11,8 +11,7 @@ const n = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
 
 // S11 (R-D24): the pages the agent has read before, from fetch_page's cache across chats, grouped by site: addresses and dates only, never the text. Open shows one in the default browser (/api/open)
 export default function Sources() {
-  const [d, setD] = useState<{ days: number; pages: Page[] }>(), [err, setErr] = useState("");
-  useEffect(() => { get("/api/sources").then(setD, (e: Error) => setErr(e.message)); }, []);
+  const [d, err] = useGet<{ days: number; pages: Page[] }>("/api/sources");
   const sites = useMemo(() => {
     const map = new Map<string, ParsedPage[]>();
     for (const p of d?.pages ?? []) {

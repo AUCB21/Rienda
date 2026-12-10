@@ -13,7 +13,7 @@ export type Agent = {
   tokens_per_call: number; fail_limit: number; search_budget: number; search_unread: number; result_chars: number; past_result_chars: number; page_chars: number; subagents: number;
   all_browser_tools: boolean; verified_ending: boolean;
 };
-export type Meta = { at: string; chat?: string; title?: string };
+type Meta = { at: string; chat?: string; title?: string };
 export type Grant = { allow: string[]; trust?: boolean; meta?: Record<string, Meta> };  // "*" = machine-wide prefixes
 export type Data = { memory: string[]; permissions: Record<string, Grant>; agent: Agent; defaults: Agent; keys: Record<string, boolean>; lan_url: string; paths: Record<string, string> };
 // what every page gets: the loaded settings and the helpers that save them (Settings.tsx)

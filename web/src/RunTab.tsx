@@ -41,11 +41,11 @@ export default memo(function RunTab({ s, chat, think, pairs, live, project, onFi
     }
     return { hosts, files };
   }, [saved, liveItems]);
-  const [next, setNext] = useState<Next>(), [facts, setFacts] = useState(0);  // facts: bumped when the Memory card adds or removes one
+  const [next, setNext] = useState<Next>(), [bErr, setBErr] = useState(""), [facts, setFacts] = useState(0);  // facts: bumped when the Memory card adds or removes one
   const onMemChange = useCallback(() => setFacts(n => n + 1), []);
   useEffect(() => {  // refetched when the chat, its project, Think, the mode or model, the saved turns (a run ended, /compact, /clear) or a fact changes
     let stale = false;
-    get(`/api/budget?chat=${encodeURIComponent(chat)}&project=${encodeURIComponent(project ?? "")}&think=${think}`).then(b => stale || setNext(b), () => stale || setNext(undefined));
+    get("/api/budget", { chat, project: project ?? "", think: String(think) }).then(b => stale || (setNext(b), setBErr("")), (e: Error) => stale || (setNext(undefined), setBErr(e.message)));
     return () => { stale = true; };
   }, [chat, project, think, s.mode, s.model, s.health === "ready", pairs.length, facts]);
   const lastSavedBudget = useMemo(() => {
@@ -64,6 +64,7 @@ export default memo(function RunTab({ s, chat, think, pairs, live, project, onFi
       {g.max_calls != null && <div className="kv"><span>Tool calls</span><b>{g.calls} / {g.max_calls}</b></div>}
       {g.repeat && g.repeat.n >= 2 && <div className="kv"><span>Repeat guard</span><b>{g.repeat.name} · {g.repeat.n} of 3</b></div>}
     </section>}
+    {bErr && <p className="tone-bad" role="alert">Could not read the context size: {bErr}</p>}
     {b && <section className={"panel ctx" + level}>
       <div className="hbar"><Bolt />Context{b.limit != null && <span className="push-end">{est}{Math.round(100 * frac)}%</span>}</div>
       {b.limit != null && <div className="meter" role="meter" aria-label="Context used before auto-compact" aria-valuemin={0} aria-valuemax={b.limit} aria-valuenow={b.n}>
