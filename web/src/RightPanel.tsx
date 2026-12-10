@@ -99,9 +99,9 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
         <div className="hbar"><Bolt />Servers</div>
         <div className="files">
           {s.servers.map(v => (
-            <div key={v.id} className={"model" + (v.running ? " is-running" : "")} title={`${v.cwd} · ${v.running ? "running" : "exited"}`}>
+            <div key={v.id} className={"model" + (v.running ? " is-running" : "")} title={`${v.cwd.startsWith(s.roots.out + "/") ? "No project" : v.cwd} · ${v.running ? "running" : "exited"}`}>
               <span className="dot" aria-hidden="true" />
-              <span className="model-name">{v.command}<span className="muted" style={{ display: "block" }}>{base(v.cwd)} · {v.running ? "running" : "exited"}</span></span>
+              <span className="model-name">{v.command}<span className="muted" style={{ display: "block" }}>{v.cwd.startsWith(s.roots.out + "/") ? "No project" : base(v.cwd)} · {v.running ? "running" : "exited"}</span></span>
               <Button size="s" variant="danger" onClick={async () => { await post("/api/server/stop", { id: v.id }); refresh(); }}>Stop</Button>
             </div>
           ))}

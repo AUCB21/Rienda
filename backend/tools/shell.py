@@ -37,7 +37,7 @@ async def command_ok(
         )
         choice = await guard.approve(
             emit,
-            f"{tool} in {d.as_posix()}\n{command}"
+            f"{tool}{'' if scratch else ' in ' + d.as_posix()}\n{command}"  # a no-project chat's folder is no place to name: the page already says No project
             + ("\ntrust is paused: this chat has web content" if trust else ""),
             {
                 "once": "Allow once",

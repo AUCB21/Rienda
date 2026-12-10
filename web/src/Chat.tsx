@@ -3,7 +3,7 @@ import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
-import { ago, base, dur, nearStop, rootUrl, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import { ago, base, dur, nearStop, rootUrl, tidy, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
@@ -11,9 +11,9 @@ import { Block, blocks, label, turn } from "./thread.ts";
 import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
 
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
-const linkLine = (l: string, roots: Status["roots"], open: (name: string, url: string) => void): ReactNode => {
+const linkLine = (l: string, roots: Status["roots"], open: (name: string, url: string) => void, scratch: string): ReactNode => {
   const m = /^(wrote \d+ chars to |edited |\+\+\+ )(.+?)(: replaced .*)?$/.exec(l), f = m && rootUrl(m[2], roots);
-  return f ? <>{m[1]}<a onClick={() => open(...f)}>{m[2]}</a>{m[3]}</> : l;
+  return f ? <>{m[1]}<a onClick={() => open(...f)}>{tidy(m[2], scratch)}</a>{m[3]}</> : l;
 };
 // render multi-line tool output / diff text, linkifying any file-path line
 const lines = (text: string, link: (l: string) => ReactNode) =>
@@ -104,7 +104,7 @@ export function DiffView({ text, path, link }: { text: string; path: string; lin
 }
 
 // one tool call as a row: what it did, its diff, and the thought that led to it (both inside, when opened)
-function Call({ b, link }: { b: Extract<Block, { kind: "call" }>; link: (l: string) => ReactNode }) {
+function Call({ b, link, scratch }: { b: Extract<Block, { kind: "call" }>; link: (l: string) => ReactNode; scratch: string }) {
   const { it, diff, thought, live } = b;
   const [o, setO] = useState(false);
   const pre = useRef<HTMLPreElement>(null), up = useRef(false);  // up: the user scrolled the live draft away from its end
@@ -116,7 +116,7 @@ function Call({ b, link }: { b: Extract<Block, { kind: "call" }>; link: (l: stri
   return <div className={"step" + (o ? " is-open" : "")}>
     <button className="ri" type="button" aria-expanded={o} title={it.type === "diff" ? path : it.text} onClick={() => setO(!o)}>
       {live ? <span className="spin" aria-hidden /> : (diff || it.out != null) && <Check className="step-ok" />}
-      <span className={"call-sig" + (live ? " shine" : "")}>{verb && verb + " "}<span className={"call-o" + (mono ? " mono" : "")}>{obj}</span>{range && <span className="call-r"> {range}</span>}</span>
+      <span className={"call-sig" + (live ? " shine" : "")}>{verb && verb + " "}<span className={"call-o" + (mono ? " mono" : "")}>{tidy(obj, scratch)}</span>{range && <span className="call-r"> {range}</span>}</span>
       <DiffNums adds={adds} dels={dels} />
       <Chevron className="chev" />
     </button>
@@ -169,10 +169,10 @@ function Answer({ answer, v, file, onContinue }: { answer: string; v: ReturnType
   </>;
 }
 
-function Ai({ id, list, running, retry, fix, link, choose }: { id: string; list: Block[]; running: boolean; retry?: () => void; fix: string; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
+function Ai({ id, list, running, retry, fix, link, scratch, choose }: { id: string; list: Block[]; running: boolean; retry?: () => void; fix: string; link: (l: string) => ReactNode; scratch: string; choose: (it: Item, v: string) => void }) {
   const one = (b: Block): ReactNode => {
     if (b.kind === "think") return <Think key={b.key} id={id + "|" + b.nth} it={b.it} busy={b.busy} />;
-    if (b.kind === "call") return <Call key={b.key} b={b} link={link} />;
+    if (b.kind === "call") return <Call key={b.key} b={b} link={link} scratch={scratch} />;
     if (b.kind === "fold") return <Steps key={b.key} b={b}>{b.blocks.map(one)}</Steps>;
     const it = b.it;
     if (it.type === "confirm") return <Ask key={b.key} it={it} choose={choose} />;
@@ -187,13 +187,13 @@ function Ai({ id, list, running, retry, fix, link, choose }: { id: string; list:
 }
 
 // a saved turn: memoized, so only a change of its own props (or of the run state, the file list, the link rules) renders it again
-const Turn = memo(function Turn({ p, n, chat, last, running, file, link, choose, onUndo, onSubmit }: { p: Pair; n: number; chat: string; last: boolean; running: boolean; file: (c: string) => string | undefined;
+const Turn = memo(function Turn({ p, n, chat, last, running, file, link, scratch, choose, onUndo, onSubmit }: { p: Pair; n: number; chat: string; last: boolean; running: boolean; file: (c: string) => string | undefined; scratch: string;
   link: (l: string) => ReactNode; choose: Props["choose"]; onUndo: Props["onUndo"]; onSubmit: Props["onSubmit"] }) {
   const t = useMemo(() => turn(p), [p]), cps = running ? [] : t.checkpoints;  // one Undo per project, offered only while no run is active
   return <>
     <div className="user-wrap" data-turn={n}><div className="user-msg">{p.question}</div></div>
     <article className="reply">
-      <Ai id={chat + "|" + p.question} list={t.blocks} running={false} fix="" link={link} choose={choose} />
+      <Ai id={chat + "|" + p.question} list={t.blocks} running={false} fix="" link={link} scratch={scratch} choose={choose} />
       <Answer answer={p.answer} v={t.verdict} file={file} onContinue={last ? () => onSubmit("continue from Not verified") : undefined} />
       <Sources hosts={t.sources} />
       <div className="reply-actions"><CopyBtn text={p.answer} label="Copy answer" />{p.id != null && <Rate turn={p.id} rating={p.rating} />}
@@ -205,11 +205,11 @@ const Turn = memo(function Turn({ p, n, chat, last, running, file, link, choose,
 
 export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local", note = slot?.kind === "working" ? null : slot;  // the ticker is not a note: the run on screen shows its own state
-  const link = useCallback((l: string) => linkLine(l, s.roots, onFile), [s.roots, onFile]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
+  const scratch = s.roots.out + "/" + chat + "/";  // a no-project chat's own folder: paths inside it show relative
+  const link = useCallback((l: string) => linkLine(l, s.roots, onFile, scratch), [s.roots, onFile, scratch]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
-  const dir = project ?? s.roots.out + "/" + chat;  // where the agent works: the project, else this chat's temp folder
   const missing = !!project && !s.projects.some(p => p.path === project), gone = "This folder no longer exists. Pick another project from this menu.";  // status lists only the folders that exist
   const pickRef = useRef<HTMLDivElement>(null), chipRef = useRef<HTMLButtonElement>(null);
   const launch = useLaunch(s, refresh);
@@ -362,12 +362,12 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
               : <>{modeLabel}. Model {s.health}.</>}</p>
           </div>}
 
-          {pairs.map((p, i) => <Turn key={p.id ?? i} p={p} n={i + 1} chat={chat} last={i === pairs.length - 1 && !running && !elsewhere} running={running} file={fileUrl} link={link} choose={choose} onUndo={onUndo} onSubmit={onSubmit} />)}
+          {pairs.map((p, i) => <Turn key={p.id ?? i} p={p} n={i + 1} chat={chat} last={i === pairs.length - 1 && !running && !elsewhere} running={running} file={fileUrl} link={link} scratch={scratch} choose={choose} onUndo={onUndo} onSubmit={onSubmit} />)}
 
           {live && <Fragment>
             <div className="user-wrap"><div className="user-msg">{live.task}</div></div>
             <article className="reply">
-              <Ai id={live.chat + "|" + live.task} list={blocks(live.items, running)} running={running} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
+              <Ai id={live.chat + "|" + live.task} list={blocks(live.items, running)} running={running} scratch={scratch} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
               {running && !live.items.length && <div className="think is-live" role="status"><span className="ri think-h"><Lightbulb className="ic-s think-ic" /><span className="think-l shine">{think ? "Thinking" : "Working"}</span></span></div>}  {/* sent, nothing streamed yet (the model is reading the prompt): the real block takes its place */}
             </article>
           </Fragment>}
@@ -414,9 +414,9 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
               <input className="sr" type="file" multiple aria-label="Attach files"
                 onChange={e => { const files = [...e.target.files!]; e.target.value = ""; upload(files); }} />
             </label>
-            <button ref={chipRef} className="proj-chip picker picker-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={missing ? gone : dir}
-              aria-label={`Working folder: ${dir}${missing ? " (missing)" : ""}. Change project`} popoverTarget="folder-menu"><Folder className="ic-s" />
-              <span className={"proj-chip-name" + (missing ? " tone-warn" : "")}>{base(dir)}{missing && " (missing)"}</span><Chevron className="chev" /></button>
+            <button ref={chipRef} className="proj-chip picker picker-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={missing ? gone : project ?? undefined}
+              aria-label={`Working folder: ${project ?? "No project"}${missing ? " (missing)" : ""}. Change project`} popoverTarget="folder-menu"><Folder className="ic-s" />
+              <span className={"proj-chip-name" + (missing ? " tone-warn" : "")}>{project ? base(project) : "No project"}{missing && " (missing)"}</span><Chevron className="chev" /></button>
             <Menu ref={pickRef} id="folder-menu" anchor="--proj" minWidth="14rem" label="Project"
               onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
               <button type="button" role="menuitem" className="ri" onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>

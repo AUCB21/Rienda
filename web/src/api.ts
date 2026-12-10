@@ -35,6 +35,8 @@ export type Pair = { id?: number; question: string; answer: string; rating?: num
 export type SearchHit = { chat: string; snippet: string };  // /api/search
 export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segment
 // an absolute path under a served root -> [its name relative to the root, its URL]
+// a path shown without the no-project chat folder it is in ("index.html", not "C:/…/Temp/Rienda/31/index.html")
+export const tidy = (p: string, scratch: string) => p.startsWith(scratch) ? p.slice(scratch.length) : p;
 export const rootUrl = (p: string, roots: Status["roots"]): [string, string] | undefined => {
   const r = Object.entries(roots).find(([, d]) => p.startsWith(d + "/"));
   const name = r && p.slice(r[1].length + 1);

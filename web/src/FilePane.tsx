@@ -61,7 +61,8 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
     if (needsText(name)) readText(url).then(t => on && setText(t), () => on && setText(null));
     return () => { on = false; };
   }, [name, url, rev]);
-  const dir = name.slice(0, name.lastIndexOf("/") + 1), file = name.slice(dir.length);
+  const shown = url.startsWith(`/out/${chat}/`) ? name.slice(chat.length + 1) : name;  // a no-project chat's file: no chat folder in front
+  const dir = shown.slice(0, shown.lastIndexOf("/") + 1), file = shown.slice(dir.length);
   const canFind = text != null && needsText(name) && !diff && !isMd(name);  // only the numbered lines are searched (a rendered page is the browser's Ctrl+F)
   const hits = useMemo(() => {
     const q = (canFind && find || "").toLowerCase();
@@ -72,7 +73,7 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
   return <section className="code fp" aria-label={name}>
     <div className="hbar">
       <IconButton label="File tree" aria-expanded={tree} aria-controls="pane-tree" onClick={() => onTree(t => !t)}><Sidebar /></IconButton>
-      <h2 className="path" title={name}><bdi><span className="path-dir">{dir}</span>{file}</bdi></h2>
+      <h2 className="path" title={shown}><bdi><span className="path-dir">{dir}</span>{file}</bdi></h2>
       {project && needsText(name) && <label className="sw-l"><Switch checked={diff} onChange={on => { setDiff(on); setD(undefined); }} />Diff</label>}
       {text != null && <CopyBtn text={text} label="Copy file" />}
       <IconButton label="Open with the default app" onClick={() => openOS(url)}><OpenOut /></IconButton>
