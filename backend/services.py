@@ -1,9 +1,9 @@
 """External processes: the local SearXNG container, the llama-server model and the embedding server."""
 
-import ctypes, json, os, re, secrets, shutil, socket, subprocess, threading, time
+import csv, ctypes, json, os, re, secrets, shutil, socket, subprocess, threading, time
 from ctypes import wintypes
 from pathlib import Path
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 import config as C
@@ -29,7 +29,9 @@ def embed_up():  # waits until it answers; an exit (bad model path, port taken) 
             try:
                 with urlopen(C.EMBED_URL + "/health", timeout=2) as r:
                     return r
-            except OSError:  # 503 while it loads
+            except URLError as e:  # what a starting server answers: 503 while it loads, a refused/reset connection; anything else (bad URL, TLS, timeout) raises
+                assert getattr(e, "code", 0) == 503 or isinstance(e.reason, (ConnectionError, TimeoutError)), e
+            except (ConnectionError, TimeoutError):  # a refused connect on Windows takes ~2 s, past the 2 s timeout
                 pass
         time.sleep(0.05)
     raise AssertionError("embedding server not ready after 60 s")
@@ -163,7 +165,7 @@ def listening(url):  # Windows takes ~2 s to fail a connect to a closed local po
 
 
 def health():  # Local: state of whatever llama-server listens on C.LLM_URL. LAN: GET {LAN_URL}/models. Remote: no network, ready when the model's provider key is set
-    c = C._cfg_ro()
+    c = C.cfg()
     mode = c["mode"]
     if mode == "remote":
         import llm
@@ -197,48 +199,12 @@ def health():  # Local: state of whatever llama-server listens on C.LLM_URL. LAN
 START_TIMEOUT = 180  # s: a start that never answers stops blocking the next one after this
 STARTING = [0.0]  # monotonic time of the last start_model, 0 once the server answered or stop_model ran
 
-_K32 = None
 _MODEL_EXES = frozenset(("llama-server.exe", "strata.exe"))
 
 
-class _PROCESSENTRY32W(ctypes.Structure):
-    _fields_ = [
-        ("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
-        ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_void_p),
-        ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
-        ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", wintypes.LONG),
-        ("dwFlags", wintypes.DWORD), ("szExeFile", wintypes.WCHAR * 260),
-    ]
-
-
-def llama_pids():  # every llama-server.exe (the embedder included) and strata.exe via Win32 snapshot (no tasklist subprocesses)
-    global _K32
-    if _K32 is None:
-        k = ctypes.WinDLL("kernel32", use_last_error=True)
-        k.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
-        k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
-        k.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
-        k.Process32FirstW.restype = wintypes.BOOL
-        k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
-        k.Process32NextW.restype = wintypes.BOOL
-        k.CloseHandle.argtypes = [wintypes.HANDLE]
-        _K32 = k
-    snap = _K32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
-    if snap == wintypes.HANDLE(-1).value:
-        raise OSError(ctypes.get_last_error(), "CreateToolhelp32Snapshot failed")
-    try:
-        pe = _PROCESSENTRY32W()
-        pe.dwSize = ctypes.sizeof(pe)
-        pids = set()
-        if _K32.Process32FirstW(snap, ctypes.byref(pe)):
-            while True:
-                if pe.szExeFile.lower() in _MODEL_EXES:
-                    pids.add(pe.th32ProcessID)
-                if not _K32.Process32NextW(snap, ctypes.byref(pe)):
-                    break
-        return pids
-    finally:
-        _K32.CloseHandle(snap)
+def llama_pids():  # every llama-server.exe (the embedder included) and strata.exe
+    out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW).stdout
+    return {int(r[1]) for r in csv.reader(out.splitlines()) if len(r) > 1 and r[0].lower() in _MODEL_EXES}
 
 
 def model_pids():  # the chat model's servers: llama-server minus the embedder (Windows lets two bind the same port, so a double click makes copies)
@@ -275,20 +241,11 @@ def stop_model():  # ponytail: kills every llama-server (the embedder too: embed
 
 _M_ARG_RE = re.compile(r"-m\s+(\S+)")
 _M_FLAG_RE = re.compile(r"-m\s")
-_SCRIPT_CACHE = {}  # str(path) -> (stat_sig, tuple[str] model names, bool has_m)
 
 
-def _script_info(script):
-    key, sig = str(script), C._stat_sig(script)
-    hit = _SCRIPT_CACHE.get(key)
-    if sig is not None and hit is not None and hit[0] == sig and time.time_ns() - sig[1] > C._RACY_NS:
-        return hit[1], hit[2]
+def _script_info(script):  # (model file names after -m, has any -m)
     text = Path(script).read_text("utf-8")
-    names = tuple(Path(p.strip("\"'")).name for p in _M_ARG_RE.findall(text))
-    has_m = bool(_M_FLAG_RE.search(text))
-    if sig is not None:
-        _SCRIPT_CACHE[key] = (sig, names, has_m)
-    return names, has_m
+    return tuple(Path(p.strip("\"'")).name for p in _M_ARG_RE.findall(text)), bool(_M_FLAG_RE.search(text))
 
 
 def script_for(
