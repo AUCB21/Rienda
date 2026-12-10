@@ -1,17 +1,14 @@
 """The model call: the providers table, the active model, one streaming and one plain call over the llama and openai formats, token counts."""
 
-import collections, http.client, json, math, re, sys, threading, time
+import json, math, re, sys, time
 from json.decoder import scanstring as _scanstring
 from pathlib import Path
 from typing import Callable, NamedTuple
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 import config as C
 
-_STDLIB_URLOPEN = urlopen
-_HTTP_POOL = {}  # (scheme, host, port, timeout) -> deque of idle HTTPConnection/HTTPSConnection
-_HTTP_LOCK = threading.Lock()
 _OPENAI_ATTRS = frozenset(("AsyncOpenAI", "APIConnectionError", "APIStatusError"))
 
 
@@ -58,7 +55,7 @@ KINDS = {429: "quota", 503: "overloaded", 529: "overloaded", 401: "key", 403: "k
 def kind(e):  # "" = nothing to add: the page shows the provider's message alone
     if isinstance(e, ProviderError):
         return KINDS.get(e.status, "")
-    return "network" if isinstance(e, TimeoutError) or _openai_exc(e, "APIConnectionError") or (isinstance(e, URLError) and not isinstance(e, HTTPError)) else ""
+    return "network" if isinstance(e, TimeoutError) or is_connection_error(e) or (isinstance(e, URLError) and not isinstance(e, HTTPError)) else ""
 
 
 def message(body, text):  # the provider's message: a JSON body's error.message, else the response text (the SDK's e.message adds "Error code: N - "). Gemini's body is a list: [{"error": {...}}]
@@ -79,55 +76,8 @@ START_RATIO = 1 / 3.5  # tokens per char before a model's first call has been me
 RATIO = {}  # (provider, model id) -> tokens per char: LAN and OpenAI can share an id with different tokenizers; recalibrated from usage.prompt_tokens after every call
 
 
-def _post_keepalive(base, path, payload, timeout):
-    u = urlsplit(base)
-    key = (u.scheme, u.hostname, u.port, timeout)
-    full_path = u.path.rstrip("/") + path
-    with _HTTP_LOCK:
-        pool = _HTTP_POOL.get(key)
-        conn = pool.pop() if pool else None
-    reused = conn is not None
-    while True:
-        if conn is None:
-            cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
-            conn = cls(u.hostname, u.port, timeout=timeout)
-        try:
-            conn.request("POST", full_path, payload, {"Content-Type": "application/json"})
-            resp = conn.getresponse()
-            raw = resp.read()
-        except (http.client.RemoteDisconnected, http.client.BadStatusLine, ConnectionError) as e:
-            conn.close()
-            if reused:  # retry once only on a stale pooled keep-alive socket; never double-POST on a fresh connection
-                conn, reused = None, False
-                continue
-            raise URLError(e) from None
-        except (http.client.HTTPException, OSError) as e:
-            conn.close()
-            raise URLError(e) from None
-        break
-    if resp.will_close:
-        conn.close()
-    else:
-        with _HTTP_LOCK:
-            pool = _HTTP_POOL.setdefault(key, collections.deque(maxlen=4))
-            if len(pool) == pool.maxlen:
-                pool.popleft().close()
-            pool.append(conn)
-    if resp.status >= 400:
-        raise OSError(f"llama-server {path}: HTTP {resp.status}: {raw.decode(errors='replace')[:500]}")
-    return json.loads(raw)
-
-
 def post(path, body, timeout=60):  # JSON POST to llama-server's root (not /v1), parsed reply: Local only
-    base = C.LLM_URL.removesuffix("/v1")
-    if urlopen is _STDLIB_URLOPEN:
-        return _post_keepalive(base, path, json.dumps(body, separators=(",", ":")).encode(), timeout)
-    req = Request(
-        base + path,
-        json.dumps(body).encode(),
-        {"Content-Type": "application/json"},
-        method="POST",
-    )
+    req = Request(C.LLM_URL.removesuffix("/v1") + path, json.dumps(body).encode(), {"Content-Type": "application/json"}, method="POST")
     try:
         return json.load(urlopen(req, timeout=timeout))
     except HTTPError as e:  # keep the server's reason; OSError so slot() still treats it as a miss
