@@ -354,7 +354,7 @@ async def run(
             assert n <= limit, f"prompt is {n} tokens, over the {limit}-token limit (n_ctx {n_ctx}) even after eliding old tool results and compacting"
             emit(budget := {"type": "budget", "n": n, "limit": limit, "n_ctx": n_ctx, "exact": a["format"] == "llama", "parts": budget_parts(msgs, start, step_tools, n)})  # n/limit: how close to auto-compact; the last one is saved with the turn's stats
             emit({"type": "step"})
-            deltas = llm.stream(cl, a, msgs, step_tools, think, answer_tokens, ref.capped)  # sampling per mode, overrides the launch script's --temp (lower than Qwen3's recommended for coding: deterministic code, reliable tool-call JSON)
+            deltas = llm.stream(cl, a, msgs, step_tools, think, answer_tokens, ref.capped)  # sampling per mode: LAN and Remote send Settings' values; Local sends none (the launcher's server decides)
             st = await llm.step(deltas, a, n, tm, used, emit, ref.number, lambda: control["answer_now"] and not ref.capped)
             if st.cut:  # the next step answers
                 for item in st.shown.values():  # calls already listed on the page never ran
