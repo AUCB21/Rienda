@@ -1455,7 +1455,7 @@ for pc, tail in [(100, "\n[showing chars 0-100 of 8005; call read_page with star
     assert r == "### Page\n### Page text\n" + "w" * (pc or 8005) + tail, (pc, r[-90:])
 config.save_settings({"page_chars": 8000}); loop.TRACE_CHARS = 4000
 dloc, drem = config.defaults(), config.defaults("remote")  # Local and LAN keep today's limits; Remote has every one off
-assert [dloc[k] for k in config.LIMITS] == [512, 6, 8, 3, 24_000, 2000, 8000, False, True, 0] and config.defaults("lan") == dloc
+assert [dloc[k] for k in config.LIMITS] == [512, 6, 8, 3, 24_000, 2000, 8000, False, True, 0] and config.defaults("lan") == dloc | dict(zip(config.SAMPLING, (0.4, 0.5, 0.8, 0.95)))  # LAN keeps sampling; Local sends none
 assert [drem[k] for k in config.LIMITS] == [0, 0, 0, 0, 0, 0, 0, True, False, 0] and set(config.LIMITS) <= config.MODE_KEYS
 # a failing llama-server surfaces its reason, and is not reported as unreachable
 def err500(req, timeout=0): raise urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(b'{"error": "Failed to parse tool call arguments"}'))
@@ -1658,7 +1658,7 @@ assert cnt[0] == {"model": "local", "system": "sys", "thinking": {"type": "enabl
     {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "res"}]}]}, cnt[0]
 assert cnt[1] == {"model": "local", "messages": [{"role": "user", "content": "hello"}]}, cnt[1]
 llm.urlopen = lu0
-assert llm.extras("llama", True) == {"top_k": 20, "min_p": 0.0, "timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
+assert llm.extras("llama", True) == {"timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
 assert llm.extras("llama", False)["chat_template_kwargs"] == {"enable_thinking": False} and llm.extras("openai", True) == llm.extras("anthropic", True) == {}
 # counting: Local exact (the fake server: 1 token per 4 chars), others chars x ratio, recalibrated by every call's usage.prompt_tokens, per model id
 m21 = [{"role": "user", "content": "a" * 100}]
@@ -1693,7 +1693,12 @@ except llm.ProviderError as e: assert "ended the reply before finishing" in str(
 config.save_settings({"mode": "local"})
 fk = Fake21([chunk(text="x")])
 asyncio.run(deltas(fk, {"provider": "local", "format": "llama", "model": "m"}, m21, [{"type": "function"}], True, 99, True))  # Local keeps tools with tool_choice none, and the llama fields
-assert fk.kw[0]["tools"] == [{"type": "function"}] and fk.kw[0]["tool_choice"] == "none" and fk.kw[0]["model"] == "local" and fk.kw[0]["extra_body"] == llm.extras("llama", True) and "stream_options" not in fk.kw[0] and (fk.kw[0]["temperature"], fk.kw[0]["top_p"]) == (0.5, 0.95)  # the thinking pair
+assert fk.kw[0]["tools"] == [{"type": "function"}] and fk.kw[0]["tool_choice"] == "none" and fk.kw[0]["model"] == "local" and fk.kw[0]["extra_body"] == llm.extras("llama", True) and "stream_options" not in fk.kw[0] and not {"temperature", "top_p"} & set(fk.kw[0])  # Local sends no sampling: the server's own
+config.save_settings({"mode": "lan", "temperature_think": 0.5, "top_p_think": 0.95})
+fk = Fake21([chunk(text="x")])
+asyncio.run(deltas(fk, {"provider": "lan", "format": "llama", "model": "m"}, m21, [{"type": "function"}], True, 99, True))  # LAN llama-server keeps its sampling and top_k / min_p
+assert (fk.kw[0]["temperature"], fk.kw[0]["top_p"]) == (0.5, 0.95) and fk.kw[0]["extra_body"] == llm.extras("llama", True) | {"top_k": 20, "min_p": 0.0}, fk.kw[0]
+config.save_settings({"mode": "local"})
 # settings: models and the selected model per mode, sampling a number or null
 config.SETTINGS = tmpd / "s21b.json"
 config.save_settings({"mode": "remote"})

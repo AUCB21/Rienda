@@ -97,7 +97,7 @@ EMBED_CHARS = 6000  # input cut, well inside the window even for dense text (800
 
 
 MODES = ("local", "lan", "remote")  # one at a time: settings.json = shared keys + "mode" + one dict of MODE_KEYS per mode
-SAMPLING = ("temperature", "temperature_think", "top_p", "top_p_think")  # a number, or None = not sent (the provider's default); Remote's default
+SAMPLING = ("temperature", "temperature_think", "top_p", "top_p_think")  # a number, or None = not sent (the provider's default); Remote's default. Local never sends them (llm.stream)
 REMOTE_PROVIDERS = ("gemini", "anthropic", "openai")  # llm.PROVIDERS minus lan and local: what a Remote model entry may name
 GEMINI = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen")  # Remote's default list; input window 1,048,576 on all three (aistudio.google.com/docs/models, 2026-11-27)
 MODE_KEYS = {"model", "models", "temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens", "tokens_per_call", "fail_limit", "search_budget", "search_unread",
@@ -125,7 +125,7 @@ def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all
         "generate_memory": True,
         "system_prompt": SYSTEM,
         "cmd_timeout": CMD_TIMEOUT,
-        "temperature": 0.4,  # sampling per mode, overrides the launch script's --temp; lower than Qwen3's recommended for coding (deterministic code, reliable tool-call JSON)
+        "temperature": 0.4,  # LAN's sampling (Local: the launcher's server decides, Remote: unset); lower than Qwen3's recommended for coding (deterministic code, reliable tool-call JSON)
         "temperature_think": 0.5,
         "top_p": 0.8,
         "top_p_think": 0.95,
@@ -136,7 +136,7 @@ def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all
         "confirm_tools": sorted(CONFIRM),
         "model": GEMINI[0] if mode == "remote" else "",  # the selected id and the mode's list; Local uses neither (the model is whatever the launcher runs). LAN entries: {"id", "context"}; Remote: {"id", "provider"} (the provider fixes the context)
         "models": [{"id": m, "provider": "gemini"} for m in GEMINI] if mode == "remote" else [],
-    } | {k: v[mode == "remote"] for k, v in LIMITS.items()} | {k: None for k in SAMPLING if mode == "remote"}
+    } | {k: v[mode == "remote"] for k, v in LIMITS.items()} | {k: None for k in SAMPLING if mode != "lan"}
 
 
 def cfg():  # read per use: changes saved in the page apply to the next question or command. Defaults | the file's shared keys | the active mode's saved keys

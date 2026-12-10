@@ -169,8 +169,6 @@ def models_request(url, key):  # GET {url}/models, the key as a Bearer token whe
 
 def extras(fmt, think):  # request fields only llama-server knows
     return {
-        "top_k": 20,
-        "min_p": 0.0,
         "timings_per_token": True,  # live timings in every chunk, not only the last
         "return_progress": True,  # a prompt_progress object while it is still reading the prompt
         "chat_template_kwargs": {"enable_thinking": think},
@@ -201,13 +199,14 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped):
     """One reply as normalized deltas, one dict per chunk holding only the keys present:
     progress {total, processed} (Local, reading the prompt), timings (llama's), usage {prompt, completion, cached},
     finish, reasoning, content, tools [{index, id, name, args, extra}] (extra: the call's non-standard fields, kept as they came)."""
-    c, llama = C.cfg(), a["format"] == "llama"
+    c, llama, local = C.cfg(), a["format"] == "llama", a["provider"] == "local"
     kw = {"model": model_id(a), "messages": msgs, "stream": True, "max_tokens": max_tokens}
     if llama:  # a capped turn keeps the tools: they sit in the template's system block, dropping them re-reads the whole context
-        kw |= {"tools": tools, "tool_choice": "none" if capped else "auto", "extra_body": extras(a["format"], think)}
+        kw |= {"tools": tools, "tool_choice": "none" if capped else "auto", "extra_body": extras(a["format"], think) | ({} if local else {"top_k": 20, "min_p": 0.0})}
     else:  # tool_choice isn't universal (Ollama): a capped turn is just sent without tools
         kw |= {"stream_options": {"include_usage": True}} | ({} if capped else {"tools": tools})
-    kw |= {k: v for k in ("temperature", "top_p") if (v := c[k + "_think" * think]) is not None}  # sent only when set
+    if not local:  # Local sends no sampling: the launcher's server picks it (Strata: the model card's, per Think)
+        kw |= {k: v for k in ("temperature", "top_p") if (v := c[k + "_think" * think]) is not None}  # sent only when set
     chars, done = size(msgs, kw.get("tools")), False  # chars: of what is really sent. done: a chunk carried a finish_reason
     try:
         s = await cl.chat.completions.create(**kw)

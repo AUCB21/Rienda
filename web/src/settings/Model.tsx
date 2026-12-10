@@ -163,8 +163,8 @@ export default function Model({ p }: { p: P }) {
     </Sec>}
     {a.mode === "lan" && <Lan p={p} />}
     {a.mode === "remote" && <Remote p={p} />}
-    <Sec name="Sampling and answer length">
-      <div className="grid2">{SAMPLING.map(sp => <Num key={sp[0]} p={p} spec={sp} nullable />)}<Num p={p} spec={ANSWER} /></div>
+    <Sec name={a.mode === "local" ? "Answer length" : "Sampling and answer length"}>
+      <div className="grid2">{a.mode !== "local" && SAMPLING.map(sp => <Num key={sp[0]} p={p} spec={sp} nullable />)}<Num p={p} spec={ANSWER} /></div>
     </Sec>
     <Sec name="Test">{a.mode === "local" && !s.running ? <p className="muted">Start a model above to test it.</p> : <TestRow what="model" done={p.reload} title="Test connection" desc={a.mode === "local" ? "Send a tiny message to the running model and measure its speed." : `Send a tiny message to ${a.model || "the selected model"} and measure its speed.`} />}</Sec>
   </>;
