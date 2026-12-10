@@ -1,11 +1,9 @@
-import re
+import difflib
 from pathlib import Path
 import config as C
 from config import clip, grant, load_perms, local_path, memory_facts, project_of
 from . import guard
 from .checkpoint import checkpoint_once
-
-_HUNK_RE = re.compile(r"^@@ -(\d+)(,\d+)? \+(\d+)(,\d+)? @@")
 
 
 @guard.tool("Save a fact or note to your memory, kept across all chats. Short facts go into the system prompt; longer notes (multi-line or >200 chars) are searchable via recall.", {"fact": guard.STR}, ["fact"])
@@ -109,27 +107,8 @@ def add_comment(path, line, expect, comment, before=None):  # the UI's "+" on a 
     return text
 
 
-def _unified_diff(old, content, label):  # trim shared prefix/suffix (keeping n=2 context) so large-file edits avoid O(N) SequenceMatcher work
-    import difflib
-    a, b = old.splitlines(), content.splitlines()
-    na, nb = len(a), len(b)
-    lo = 0
-    lim = min(na, nb)
-    while lo < lim and a[lo] == b[lo]:
-        lo += 1
-    hi_a, hi_b = na, nb
-    while hi_a > lo and hi_b > lo and a[hi_a - 1] == b[hi_b - 1]:
-        hi_a -= 1
-        hi_b -= 1
-    ctx_lo = max(0, lo - 2)
-    ctx_a = min(na, hi_a + 2)
-    ctx_b = min(nb, hi_b + 2)
-    diff = list(difflib.unified_diff(a[ctx_lo:ctx_a], b[ctx_lo:ctx_b], "before", label, n=2, lineterm=""))
-    if ctx_lo and diff:
-        for i, line in enumerate(diff):
-            if line.startswith("@@ ") and (m := _HUNK_RE.match(line)):
-                diff[i] = f"@@ -{int(m[1]) + ctx_lo}{m[2] or ''} +{int(m[3]) + ctx_lo}{m[4] or ''} @@" + line[m.end() :]
-    return "\n".join(diff)
+def _unified_diff(old, content, label):
+    return "\n".join(difflib.unified_diff(old.splitlines(), content.splitlines(), "before", label, n=2, lineterm=""))
 
 
 @guard.tool(
@@ -210,8 +189,8 @@ async def edit_file(path, old, new, emit):  # all guards and approvals are write
     text = raw.replace("\r\n", "\n") if crlf else raw
     idx = text.find(old)
     assert idx != -1, f"old not found in {path} (0 occurrences): read the file again and copy the text exactly"
-    if text.find(old, idx + len(old)) != -1:
-        n = text.count(old)
+    if text.find(old, idx + 1) != -1:  # overlapping matches count too ("aa" in "aaa")
+        n = sum(text.startswith(old, i) for i in range(len(text)))
         raise AssertionError(f"old occurs {n} times in {path}, it must occur exactly once: add surrounding lines to make it unique")
     new_lf = new.replace("\r\n", "\n") if "\r\n" in new else new
     text = text[:idx] + new_lf + text[idx + len(old) :]
