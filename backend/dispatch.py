@@ -120,14 +120,16 @@ class Browser:
 
 
 class Dispatcher:
-    """One run's tool calls. note: where a call's events go (the trace and the page)."""
+    """One run's tool calls. note: where a call's events go (the trace and the page). files: a worker subagent's allowed paths; None = no limit."""
 
-    def __init__(self, note, browser):
-        self.note, self.browser = note, browser
+    def __init__(self, note, browser, files=None):
+        self.note, self.browser, self.files = note, browser, files
 
     async def call(self, name, args, step):  # step: the call's number, put on its events so the page attaches them to it
         emit = lambda e: self.note(e | {"step": step})
         f = TOOLS.get(name)  # not a local tool: the browser's
+        if not f and self.browser.s is None:  # a subagent has no browser
+            return Outcome(f"ERROR: no such tool: {name}", False)
         if not f and (text := self.browser.refuse(name, args)):
             return Outcome(text, False)
         if name in C.cfg()["confirm_tools"] and await guard.approve(emit, f"{name}\n{json.dumps(args, indent=1, ensure_ascii=False)}", {"once": "Allow", "deny": "Deny"}) == "deny":
@@ -145,6 +147,7 @@ class Dispatcher:
         wants = inspect.signature(f).parameters  # tools that may ask the user get emit; read_page gets the browser's session
         kw = args | ({"emit": emit} if "emit" in wants else {}) | ({"session": self.browser.s} if "session" in wants else {})
         try:  # sync tools (a search over all of C:/Projects) run in a thread: the page and Stop keep working
+            assert self.files is None or not getattr(f, "writes", False) or C.local_path(args.get("path", "")) in self.files, f"you may only change these files: {', '.join(p.as_posix() for p in self.files)}"
             return await (f(**kw) if inspect.iscoroutinefunction(f) else asyncio.to_thread(f, **kw))
         except (AssertionError, OSError, TypeError, ValueError) as e:
             return f"ERROR: {e}"

@@ -1,6 +1,6 @@
 """One task: the model call loop, its tool dispatch and the working context."""
 
-import asyncio, datetime, json, re, sys, time
+import asyncio, contextlib, datetime, json, re, sys, time
 from pathlib import Path
 import config as C
 import dispatch
@@ -9,7 +9,7 @@ import llm
 from llm import post, tokens
 from config import RUN, WORKDIR, cfg, local_path
 from referee import Referee
-from tools import TOOLS, shell
+from tools import TOOLS, guard, shell
 from config import is_web, tainted
 
 TRACE_CHARS = 4000  # of each tool result, shown under its call in the page and kept in the chat's trace
@@ -148,10 +148,21 @@ def first_msgs(project, past):  # what a run starts from, before its task: the s
     return [{"role": "system", "content": system_prompt(project)}] + replay(past)
 
 
-def tool_list(lim):  # the schemas a model call carries: the browser tools it may see, then ours
-    tools = [t for t in dispatch.MCP_TOOLS if lim["all_browser_tools"] or t["function"]["name"] in dispatch.BROWSER_TOOLS]
-    assert tools, "MCP server exposed no tools"
-    return tools + [f.schema for n, f in TOOLS.items() if n != "remember" or cfg()["generate_memory"]]
+NO_RUN = {"run_command", "stop_command", "command_output"}  # a research subagent only reads
+
+
+def offered(n, f, lim, sub, worker):  # does this local tool reach the model? A subagent has no browser session, never nests, never remembers; a research one never writes or runs
+    if n == "delegate":
+        return not sub and lim["subagents"] > 0
+    if n == "remember":
+        return not sub and lim["generate_memory"]
+    return not sub or (n != "read_page" and (worker or not (f.writes or n in NO_RUN)))
+
+
+def tool_list(lim, sub=None, worker=False):  # the schemas a model call carries: the browser tools it may see (a subagent: none), then ours
+    tools = [] if sub else [t for t in dispatch.MCP_TOOLS if lim["all_browser_tools"] or t["function"]["name"] in dispatch.BROWSER_TOOLS]
+    assert sub or tools, "MCP server exposed no tools"
+    return tools + [f.schema for n, f in TOOLS.items() if offered(n, f, lim, sub, worker)]
 
 
 async def next_budget(chat, project, think, ready):  # the budget event the next run would start with, from this chat's saved turns and no provider call. ready: Local's server is up
@@ -200,6 +211,41 @@ async def compact_context(cl, a, msgs, emit, lo):  # summarize msgs[lo:hi] (this
     return msgs
 
 
+@contextlib.asynccontextmanager
+async def reaping():  # the subagents of a run end with it (answer, error or Stop)
+    subs = {}  # id -> its task
+    try:
+        yield subs
+    finally:
+        for t in subs.values():
+            t.cancel()
+        await asyncio.gather(*subs.values(), return_exceptions=True)
+
+
+@guard.tool(
+    "Run a subagent in the background with its own fresh context; returns at once and its report arrives later as a message. Without files it only reads and researches (web_search, fetch_page, files); with files it may edit only those, so give subagents disjoint files. It sees only `task`, so make it self-contained.",
+    {"task": guard.STR, "files": {"type": "array", "items": guard.STR, "description": "files it may edit; omit to only research"}},
+    ["task"],
+)
+async def delegate(task, emit, files=()):
+    s = RUN.get()
+    assert len(s["subs"]) < cfg()["subagents"], f"{cfg()['subagents']} subagents are already running: wait for a report"
+    paths = [local_path(f) for f in files]
+    n = min(set(range(1, 4)) - s["subs"].keys())
+    forward = lambda e: e["type"] in ("confirm", "approval") and emit(e)  # only the user's decisions reach the page: an approval nobody sees would hang the subagent
+
+    async def go():
+        try:
+            msg = f"[subagent {n} report]\n{(await run(task, s['think'], project=s['project'], chat=s['chat'], sub=n, files=paths or None, emit=forward, live=s['live']))[0][:8000]}"
+        except Exception as e:  # not Stop's cancel: that ends the whole run
+            msg = f"[subagent {n} failed: {e}]"
+        s["control"]["inject"].append(msg)
+        del s["subs"][n]
+
+    s["subs"][n] = asyncio.create_task(go())
+    return f"started subagent {n}; its report will arrive as a message"
+
+
 def slot(action, model, chat, log):  # llama-server's prompt cache <-> C.SLOTS, so a restart doesn't re-read the chat; a miss only costs speed
     name = f"{model}__{chat}.bin"
     if action == "restore" and not (C.SLOTS / name).exists():
@@ -223,6 +269,8 @@ async def run(
     chat=None,  # this chat's id: recall skips its own turns
     live=None,  # the dict this run's browser puts its latest screenshot in (the chat's, see runs.live)
     control=None,  # {"inject": [user messages to add mid-run], "answer_now": stop tool-calling and answer}; see /api/steer
+    sub=None,  # None = the chat's own run; a subagent's id (1..3): no browser, shares the parent's RUN
+    files=None,  # a worker subagent's files; None = research only
 ):
     control = control if control is not None else {"inject": [], "answer_now": False}
     live = live if live is not None else dispatch.new_live()
@@ -254,15 +302,17 @@ async def run(
     # client per run: closed with the run
     async with (
         llm.client(a) as cl,
-        dispatch.Browser(live, lim["page_chars"]) as browser,
+        (contextlib.nullcontext(dispatch.Browser(live, 0)) if sub else dispatch.Browser(live, lim["page_chars"])) as browser,
+        reaping() as subs,
     ):
-        if chat and local:
+        if chat and local and not sub:
             await asyncio.to_thread(slot, "restore", model, chat, log)
         msgs = first_msgs(project, past)
         msgs.append({"role": "user", "content": task})
         ref = Referee(lim, n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None, msgs)  # None = no cap on tool calls
         title = next((c["title"] for c in history.chats() if c["id"] == chat), task)  # grants record which chat made them
-        RUN.set({"web": tainted(past), "checkpointed": set(), "chat": chat, "title": title[:80]})
+        if not sub:  # a subagent shares its parent's (undo snapshots, web taint)
+            RUN.set({"web": tainted(past), "checkpointed": set(), "chat": chat, "title": title[:80], "subs": subs, "control": control, "think": think, "project": project, "live": live})
         if not project:
             C.chat_dir(chat).mkdir(parents=True, exist_ok=True)
         WORKDIR.set(Path(project).resolve() if project else C.chat_dir(chat))
@@ -279,7 +329,7 @@ async def run(
             item["out"] = out if len(out) <= TRACE_CHARS else out[:TRACE_CHARS] + f"\n[{len(out) - TRACE_CHARS} more chars]"
             emit({"type": "result", "step": item["step"], "text": item["out"]})
 
-        dispatcher = dispatch.Dispatcher(note, browser)
+        dispatcher = dispatch.Dispatcher(note, browser, files)
         start = len(msgs)  # where this turn's own messages begin
         while True:
             while control["inject"]:  # messages the user sent mid-run via /api/steer
@@ -292,7 +342,7 @@ async def run(
                 emit(e := {"type": "tool", "text": f"{why}, asking for a final answer"})
                 trace.append(e)
                 msgs.append({"role": "user", "content": ask})
-            step_tools = tool_list(lim)
+            step_tools = tool_list(lim, sub, bool(files))
             limit = n_ctx - answer_tokens
             n = await asyncio.to_thread(llm.count, a, msgs, step_tools, think)
             if n > limit:
@@ -314,6 +364,11 @@ async def run(
             content, items, parts, shown, finish = st.content, st.items, st.parts, st.shown, st.finish
             emit({"type": "stats", **stats()})
             msgs.append(st.msg)
+            if not parts and (subs or control["inject"]):  # a report is due, or came in during this step: read it before answering
+                if subs:
+                    note({"type": "tool", "text": f"waiting for {len(subs)} subagents"})
+                    await asyncio.wait(subs.values())
+                continue
             if not parts:
                 trace += [i for i in items if i["type"] != "content"]  # the answer itself is returned, not traced
                 unread, retry = ref.answer(content, msgs[-1])
@@ -325,7 +380,7 @@ async def run(
                     note({"type": "warn", "text": f"unverified source: {unread}"})
                 if ref.late:
                     note({"type": "warn", "text": f"answered after {ref.why}: claims may be unverified"})
-                if chat and local:
+                if chat and local and not sub:
                     await asyncio.to_thread(slot, "save", model, chat, log)
                 return (
                     content,

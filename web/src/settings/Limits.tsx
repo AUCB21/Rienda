@@ -14,6 +14,7 @@ const LIMITS: Spec[] = [
   ["result_chars", star("Tool result size (chars)"), "Longer tool results are cut with a marker. The model reads roughly 400 characters a second. 0 turns it off.", 0, undefined, 1000],
   ["past_result_chars", star("Old tool result size (chars)"), "What a finished turn keeps of each tool result. 0 keeps them whole.", 0, undefined, 500],
   ["page_chars", star("Page text size (chars)"), "Page text the browser gives the model per visit. 0 turns it off.", 0, undefined, 1000],
+  ["subagents", "Subagents", "Up to 3 at once. 0 turns it off.", 0, 3, 1],
 ];
 
 export default function Limits({ p }: { p: P }) {

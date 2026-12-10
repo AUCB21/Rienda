@@ -10,7 +10,7 @@ export type Agent = {
   mode: Mode; instructions: string; use_memory: boolean; generate_memory: boolean; system_prompt: string; confirm_tools: string[]; model: string; models: Entry[];
   temperature: number | null; temperature_think: number | null; top_p: number | null; top_p_think: number | null;
   answer_tokens: number; search_results: number; cmd_timeout: number; cache_days: number; slots_keep: number;
-  tokens_per_call: number; fail_limit: number; search_budget: number; search_unread: number; result_chars: number; past_result_chars: number; page_chars: number;
+  tokens_per_call: number; fail_limit: number; search_budget: number; search_unread: number; result_chars: number; past_result_chars: number; page_chars: number; subagents: number;
   all_browser_tools: boolean; verified_ending: boolean;
 };
 export type Meta = { at: string; chat?: string; title?: string };

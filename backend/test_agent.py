@@ -743,7 +743,7 @@ for n in ("a", "b"):
         pass
 assert not list((base / "broken").glob("*.txt"))
 assert config.is_web("web_search") and tools.TOOLS["web_search"].schema["function"]["parameters"]["required"] == ["query"]
-assert sorted(tools.TOOLS) == sorted(["list_dir", "outline", "read_file", "find_files", "search", "run_command", "command_output", "stop_command", "web_search", "fetch_page", "read_page", "remember", "recall", "delete_file", "write_file", "edit_file"]), list(tools.TOOLS)
+assert sorted(tools.TOOLS) == sorted(["list_dir", "outline", "read_file", "find_files", "search", "run_command", "command_output", "stop_command", "web_search", "fetch_page", "read_page", "remember", "recall", "delete_file", "write_file", "edit_file", "delegate"]), list(tools.TOOLS)
 t = lambda r: {"role": r, "content": "x"}
 tc = {"role": "assistant", "content": None, "tool_calls": [{"id": "1", "type": "function", "function": {"name": "f", "arguments": "{}"}}]}
 assert loop.compaction_span([t("system"), t("user"), t("assistant")], 2, 6) is None  # short convo: nothing to compact
@@ -1180,6 +1180,39 @@ try:
 except AssertionError as e:
     assert "not a chat id" in str(e), e
 config.chat_dir = shim_chat_dir
+# subagents: delegate starts one (no browser/write/delegate tools); the orchestrator's answer waits for its report, which arrives as a user message
+config.save_settings({"subagents": 1})
+gate, seen = asyncio.Event(), []
+class Gated(Stream):  # the subagent's reply waits until the orchestrator is waiting for it
+    async def _gen(self):
+        await gate.wait()
+        async for c in super()._gen(): yield c
+scripts = {0: [Stream([chunk([NS(index=0, id="d0", function=NS(name="delegate", arguments='{"task": "find X"}'))])]), Stream([chunk(text="soon")]), Stream([chunk(text="final")])], 1: [Gated([chunk(text="found X")])]}
+async def create_sub(**kw):
+    names = {t["function"]["name"] for t in kw["tools"]}; who = "delegate" in names  # only the orchestrator may delegate
+    seen.append((not who, names, dict(kw["messages"][-1]))); return scripts[not who].pop(0)
+class SubClient(Client):
+    def __init__(self, **kw): self.chat = NS(completions=NS(create=create_sub))
+llm.AsyncOpenAI = SubClient
+sev = []
+def sem(e): sev.append(e); e["type"] == "tool" and e["text"].startswith("waiting for") and gate.set()
+ctl["answer_now"], ctl["inject"] = False, []
+assert asyncio.run(asyncio.wait_for(loop.run("q", emit=sem, control=ctl, log=lambda s: None), 15))[0] == "final"
+(o1, o2, o3), [sub1] = [x for x in seen if not x[0]], [x for x in seen if x[0]]
+assert sub1[2] == {"role": "user", "content": "find X"} and {"web_search", "read_file"} <= sub1[1]
+assert not {n for n in sub1[1] if n.startswith("browser_")} | ({"write_file", "edit_file", "delete_file", "run_command", "read_page", "remember", "delegate"} & sub1[1])
+assert o3[2] == {"role": "user", "content": "[subagent 1 report]\nfound X"} and any(e.get("text") == "waiting for 1 subagents" for e in sev)
+llm.AsyncOpenAI = Client
+assert {"write_file", "run_command"} <= {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1, True)} and not {"write_file", "delegate", "read_page"} & {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1)}
+(base / "w.txt").write_text("a")
+wd = dispatch.Dispatcher(lambda e: None, dispatch.Browser({}, 0), [base / "w.txt"])  # a worker: its own files only
+o = asyncio.run(wd.call("write_file", {"path": "other.txt", "content": "x"}, 1))
+assert o.text.startswith("ERROR") and not o.ok and not (base / "other.txt").exists()
+asks = []
+wd.note = asks.append  # its own file passes the check and reaches the usual approval prompt (nobody answers: timeout)
+try: asyncio.run(asyncio.wait_for(wd.call("write_file", {"path": "w.txt", "content": "b"}, 1), 2)); raise SystemExit("no approval asked")
+except TimeoutError: assert asks and asks[0]["type"] == "confirm", asks
+config.save_settings({"subagents": 0})
 SNAP, CLICK = ("browser_snapshot", "{}"), ("browser_click", "{}")
 assert refusals(SNAP, CLICK, SNAP, CLICK, SNAP) == [False] * 5  # a page change makes looking again fresh
 assert refusals(SNAP, SNAP, SNAP) == [False, False, True] and refusals(CLICK, CLICK, CLICK) == [False, False, True]  # nothing in between: still a loop
@@ -1422,8 +1455,8 @@ for pc, tail in [(100, "\n[showing chars 0-100 of 8005; call read_page with star
     assert r == "### Page\n### Page text\n" + "w" * (pc or 8005) + tail, (pc, r[-90:])
 config.save_settings({"page_chars": 8000}); loop.TRACE_CHARS = 4000
 dloc, drem = config.defaults(), config.defaults("remote")  # Local and LAN keep today's limits; Remote has every one off
-assert [dloc[k] for k in config.LIMITS] == [512, 6, 8, 3, 24_000, 2000, 8000, False, True] and config.defaults("lan") == dloc
-assert [drem[k] for k in config.LIMITS] == [0, 0, 0, 0, 0, 0, 0, True, False] and set(config.LIMITS) <= config.MODE_KEYS
+assert [dloc[k] for k in config.LIMITS] == [512, 6, 8, 3, 24_000, 2000, 8000, False, True, 0] and config.defaults("lan") == dloc
+assert [drem[k] for k in config.LIMITS] == [0, 0, 0, 0, 0, 0, 0, True, False, 0] and set(config.LIMITS) <= config.MODE_KEYS
 # a failing llama-server surfaces its reason, and is not reported as unreachable
 def err500(req, timeout=0): raise urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(b'{"error": "Failed to parse tool call arguments"}'))
 llm.urlopen = err500
@@ -2150,7 +2183,10 @@ assert len(spawned) == 1
 services.STARTING[0] -= services.START_TIMEOUT + 1; pids.discard(202)
 services.start_model("fake.sh"); assert len(spawned) == 2  # a start that never answered stops blocking after the timeout
 services.subprocess.run = lambda cmd, **kw: (killed.append(cmd), types.SimpleNamespace(stdout="", stderr=""))[1]
+services.PROC = types.SimpleNamespace(pid=4242, poll=lambda: None)
 services.stop_model(); assert services.STARTING[0] == 0.0
+assert killed == [["taskkill", "/F", "/T", *k] for k in (["/PID", "4242"], ["/IM", "llama-server.exe"], ["/IM", "strata.exe"])], killed  # the script's tree, then both servers by name; never python.exe
+services.PROC = None
 for k, v in sv_saved.items():
     if k == "Popen": services.subprocess.Popen = v
     elif k == "run": services.subprocess.run = v
@@ -2183,10 +2219,7 @@ assert [e["step"] for e in evs if e["type"] == "tool"] == [1]  # g2 is not liste
 st.show(list(st.parts)); assert [e["step"] for e in evs if e["type"] == "tool"] == [1, 2] and list(st.shown) == [0, 1]
 # (b) a write_file streamed in pieces: draft events with its step, one tool event
 st, evs, _ = run_step([sdelta([dict(id="w", name="write_file", args='{"path": "x.html", "content": "<ht')]), sdelta([dict(args='ml>"}')]), sdelta(finish="tool_calls")])
-services.PROC = types.SimpleNamespace(pid=4242, poll=lambda: None)
 st.show(list(st.parts))
-assert killed == [["taskkill", "/F", "/T", *k] for k in (["/PID", "4242"], ["/IM", "llama-server.exe"], ["/IM", "strata.exe"])], killed  # the script's tree, then both servers by name; never python.exe
-services.PROC = None
 assert [(e["step"], e["text"]) for e in evs if e["type"] == "tool"] == [(1, "write_file x.html")] and [e for e in evs if e["type"] == "draft"] == [{"type": "draft", "step": 1, "text": "<ht"}]
 # (c) stop() going true mid-stream: cut, the stream closed, the calls already listed kept, no message
 st, evs, dl = run_step([sdelta([dict(id="a", name="web_search", args="{}")]), sdelta([dict(index=1, id="b", name="web_search", args="{}")]), sdelta([dict(index=1)])], press=2)
