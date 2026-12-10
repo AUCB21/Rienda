@@ -1,6 +1,7 @@
 """Runs every tool call the model makes, local or browser, and says what came of it (an Outcome), so the loop never re-reads result text."""
 
-import asyncio, base64, inspect, json, os, re, shutil, sys, tempfile, weakref
+import asyncio, base64, inspect, json, os, re, shutil, sys, tempfile
+import jsonschema  # mcp's own dependency
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import NamedTuple
@@ -26,7 +27,6 @@ _MCP_FLAGS = [
     str(Path(tempfile.gettempdir()) / "agent-playwright"),  # screenshots stay out of the project
 ]
 _PAGE_URL = re.compile(r"- Page URL: (\S+)")
-_SIG_CACHE = weakref.WeakKeyDictionary()
 
 
 def _playwright_cmd():  # invoke cached @playwright/mcp cli.js directly with node (~4x faster than npx -y); npx seeds the cache on a fresh install
@@ -181,18 +181,6 @@ class Browser:
             self.live.update(v=self.live["v"] + 1, img=base64.b64decode(img.data), mime=img.mime_type)
 
 
-def _tool_meta(f):
-    meta = _SIG_CACHE.get(f)
-    if meta is None:
-        wants = inspect.signature(f).parameters
-        meta = ("emit" in wants, "session" in wants, inspect.iscoroutinefunction(f))
-        try:
-            _SIG_CACHE[f] = meta
-        except TypeError:
-            pass
-    return meta
-
-
 class Dispatcher:
     """One run's tool calls. note: where a call's events go (the trace and the page). files: a worker subagent's allowed paths; None = no limit."""
 
@@ -222,17 +210,20 @@ class Dispatcher:
         )
 
     async def local(self, f, args, emit):  # each tool bounds its own output (a clip here would cut read_file's paging hint)
-        wants_emit, wants_session, is_async = _tool_meta(f)  # tools that may ask the user get emit; read_page gets the browser's session
-        if wants_emit or wants_session:
+        sig = inspect.signature(f)
+        kw = args
+        if "emit" in sig.parameters or "session" in sig.parameters:  # tools that may ask the user get emit; read_page gets the browser's session
             kw = dict(args)
-            if wants_emit:
+            if "emit" in sig.parameters:
                 kw["emit"] = emit
-            if wants_session:
+            if "session" in sig.parameters:
                 kw["session"] = await self.browser.ensure()
-        else:
-            kw = args
+        try:  # the model's arguments: required keys, no unknown ones, JSON types; an error raised inside the tool past this is ours and propagates
+            jsonschema.validate(args, f.schema["function"]["parameters"] | {"additionalProperties": False})
+        except jsonschema.ValidationError as e:
+            return f"ERROR: {e.message}"
         try:  # sync tools (a search over a big project) run in a thread: the page and Stop keep working
             assert self._files_set is None or not getattr(f, "writes", False) or C.local_path(args.get("path", "")) in self._files_set, f"you may only change these files: {', '.join(p.as_posix() for p in self.files)}"
-            return await (f(**kw) if is_async else asyncio.to_thread(f, **kw))
-        except (AssertionError, OSError, TypeError, ValueError) as e:
+            return await (f(**kw) if inspect.iscoroutinefunction(f) else asyncio.to_thread(f, **kw))
+        except (AssertionError, OSError, ValueError) as e:
             return f"ERROR: {e}"
