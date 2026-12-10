@@ -95,7 +95,7 @@
   .md-heading { margin:var(--s-6) 0 var(--pad-row); color:var(--t-hi); font-size:var(--fs-md); font-weight:var(--fw-b); line-height:var(--lh-row) }
   h2.md-heading { font-size:var(--fs-title) }
   .md-heading:first-child { margin-top:0 }  /* 20 / 16 over a 14px body: h1 and h2 are 20, h3+ are 16 and told from prose by size and weight */
-  .md code { font:var(--fs-xs) var(--mono); color:var(--t); background:var(--fill); padding:.1em .4em; border-radius:var(--r-sm) }
+  .md code { font:var(--fs-xs) var(--mono); color:var(--t); background:var(--chip); padding:.1em .4em; border-radius:var(--r-sm) }
   .md em { color:var(--t-hi); font-style:italic }
   .md hr { border:0; border-top:1px solid var(--line); margin:var(--s-5) 0 }
   .md .md-quote { margin:var(--s-3) 0; padding:var(--s-3) var(--s-4); color:var(--t-2) }

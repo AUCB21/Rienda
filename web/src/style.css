@@ -16,16 +16,16 @@
   @font-face { font-family:"IBM Plex Mono"; font-weight:400; font-display:swap; src:url("/fonts/plex-mono-400-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
   @font-face { font-family:"IBM Plex Mono"; font-weight:500; font-display:swap; src:url("/fonts/plex-mono-500-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
   @font-face { font-family:"IBM Plex Mono"; font-weight:600; font-display:swap; src:url("/fonts/plex-mono-600-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
-  /* Rienda palette: two neutrals carry 90% (ink #0B0B0C, paper #F4F6F8), the Arctic blue #4DB6D6 is the 10% accent; sand and rose are data series only, never status. --accent is a fill, --accent-t is accent as text (the focus ring too), --hover and --press are the accent washes; status is green/amber/red (--ok is also the live LED); links are underlined */
-  :root { color-scheme:dark; --bg:#0B0B0C; --panel:#18181B; --surface:#141416; --raised:#222226; --sunken:#070708;
+  /* Rienda palette: two neutrals carry 90% (ink #0B0B0C, paper #F4F6F8; the dark page sits a step deeper, #050507, so white text and code chips stand out), the Arctic blue #4DB6D6 is the 10% accent; sand and rose are data series only, never status. --accent is a fill, --accent-t is accent as text (the focus ring too), --hover and --press are the accent washes; status is green/amber/red (--ok is also the live LED); links are underlined */
+  :root { color-scheme:dark; --bg:#050507; --panel:#131315; --surface:#0E0E10; --raised:#1D1D20; --sunken:#020203;
           --fill:rgba(236,238,242,.06); --fill-2:rgba(236,238,242,.10); --fill-3:rgba(236,238,242,.18); --hover:rgba(77,182,214,.10); --press:rgba(77,182,214,.16);
           --line:rgba(236,238,242,.10); --line2:rgba(236,238,242,.07); --line3:rgba(236,238,242,.045); --line-ui:#626269; --edge:rgba(236,238,242,.12); --edge-hi:rgba(236,238,242,.22);
-          --ink:#DCDCE0; --t-hi:#ECECEF; --t-2:#B4B4BB; --t-3:#8B8B93;
+          --ink:#E6E6E9; --t-hi:#FFFFFF; --t-2:#B4B4BB; --t-3:#8B8B93;
           --link:#4DB6D6; --link-hi:#A9E4F7;
           --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#4DB6D6; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.16); --ring:var(--accent); --bubble:var(--bg); --stage:var(--surface);
           --ok:#66BD62; --warn:#D9A441; --bad:#E06666; --sand:#D5BE4D; --rose:#D54D7B;
           --ok-t:#8ED3A6; --warn-t:#EAC27A; --bad-t:#F29C9C; --ok-s:rgba(102,189,98,.14); --bad-s:rgba(224,102,102,.15);
-          --code-bg:#1E1E1E; --code-fg:#D4D4D4; --code-kw:#569CD6; --code-ctl:#C586C0; --code-str:#CE9178; --code-num:#B5CEA8; --code-com:#6A9955; --code-type:#4EC9B0; --code-fn:#DCDCAA; --code-var:#9CDCFE;  /* code blocks read as code, not UI: VS Code Dark+ / Light+ */
+          --chip:#202023; --code-bg:#1E1E1E; --code-fg:#D4D4D4; --code-kw:#569CD6; --code-ctl:#C586C0; --code-str:#CE9178; --code-num:#B5CEA8; --code-com:#6A9955; --code-type:#4EC9B0; --code-fn:#DCDCAA; --code-var:#9CDCFE;  /* code blocks read as code, not UI: VS Code Dark+ / Light+ */
           --scrim:rgba(0,0,0,.62); --shadow:rgba(0,0,0,.5);
           --eo:cubic-bezier(.22,1,.36,1);
           --fs-xs:.75rem; --fs-sm:.875rem; --fs-md:1rem; --fs-title:1.25rem; --read:var(--fs-sm);  /* type by role: 12 meta and data, 14 body, controls and messages (--read), 16 dialog titles, brand and legends, 20 chat, Settings and answer titles. Only these four */
@@ -50,7 +50,7 @@
   @keyframes swt-out { to { opacity:0 } }
   /* light: the same tokens on the pale end of the ramp; --panel sits below --bg on purpose (sidebars under the canvas); fills and the -t text colors darken instead of lighten so they read on white */
   :root[data-theme="light"] { color-scheme:light;
-          --bg:#F4F6F8; --panel:#E8EBEF; --surface:#FBFCFD; --raised:#FBFCFD; --sunken:#E8EBEF;
+          --bg:#F4F6F8; --panel:#E8EBEF; --surface:#FFFFFF; --raised:#FFFFFF; --sunken:#E8EBEF;
           --fill:rgba(11,11,12,.05); --fill-2:rgba(11,11,12,.08); --fill-3:rgba(11,11,12,.16); --hover:rgba(30,126,160,.08); --press:rgba(30,126,160,.14);
           --line:rgba(11,11,12,.11); --line2:rgba(11,11,12,.075); --line3:rgba(11,11,12,.05); --line-ui:#80868F; --edge:rgba(11,11,12,.12); --edge-hi:rgba(11,11,12,.24);
           --ink:#1C1D20; --t-hi:#0B0B0C; --t-2:#3D3F45; --t-3:#5F636B;
@@ -58,7 +58,7 @@
           --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#156A89; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.14); --ring:var(--accent-2); --bubble:var(--bg); --stage:var(--raised);
           --ok:#2E8A57; --warn:#B07410; --bad:#C83E3E; --sand:#A08A1F; --rose:#A01F4A;
           --ok-t:#1F6B41; --warn-t:#85560B; --bad-t:#A12F2F; --ok-s:rgba(46,138,87,.12); --bad-s:rgba(200,62,62,.10);
-          --code-bg:#FFFFFF; --code-fg:#000000; --code-kw:#0000FF; --code-ctl:#AF00DB; --code-str:#A31515; --code-num:#098658; --code-com:#008000; --code-type:#267F99; --code-fn:#795E26; --code-var:#001080;
+          --chip:#ECEEF1; --code-bg:#FFFFFF; --code-fg:#000000; --code-kw:#0000FF; --code-ctl:#AF00DB; --code-str:#A31515; --code-num:#098658; --code-com:#008000; --code-type:#267F99; --code-fn:#795E26; --code-var:#001080;
           --scrim:rgba(11,11,12,.32); --shadow:rgba(16,18,22,.10); }
   /* prefers-contrast: more (S9): hairlines become the control line, the faint text is the second text, fills double up; the focus ring grows in the state layer */
   @media (prefers-contrast: more) {
