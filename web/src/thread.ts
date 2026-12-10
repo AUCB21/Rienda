@@ -3,8 +3,7 @@ import type { Item, Pair } from "./api.ts";
 import { isDelete, patchPath, patchStat } from "./patch.ts";
 
 // a tool call with a step or an output is a real call; a bare one is a system notice ("compacting context…")
-export const isStep = (it: Item) => it.type === "tool" && (it.step != null || it.out != null);
-const grouped = (it: Item) => ["diff", "confirm", "approval"].includes(it.type) || isStep(it);
+const isStep = (it: Item) => it.type === "tool" && (it.step != null || it.out != null);
 const waiting = (it: Item) => it.type === "confirm" && !it.chosen;
 // "read_file {...}" -> ["read_file", "{...}"], args on one line
 export const split = (text: string): [string, string] => {
@@ -31,16 +30,47 @@ for (const [names, row] of [
   ["remember", ["saved", "saving", "a memory", "N memories"]],
 ] as [string, string[]][]) for (const n of names.split(" ")) SAY[n] = row;
 const OTHER = ["used", "using", "another tool", "N other tools"];  // MCP and anything unregistered
-const say = (row: string[], v: number, n: number) => `${row[v]} ${n === 1 ? row[2] : row[3].replace("N", String(n))}`;
-// finished calls in the past tense, the running one (if any) in the present: "Read 2 files, running a command"; tail: the fold's thoughts (a fold can hold thoughts only)
-export function summary(tools: Item[], running?: Item, tail?: string) {
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const say = (row: string[], n: number) => `${row[0]} ${n === 1 ? row[2] : row[3].replace("N", String(n))}`;
+// the fold's head: the calls in the past tense, "Read 2 files, ran a command"
+export function summary(tools: Item[]) {
   const rows = new Map<string[], number>();
-  for (const t of tools) if (t !== running) { const r = SAY[split(t.text)[0]] ?? OTHER; rows.set(r, (rows.get(r) ?? 0) + 1); }
-  const parts = [...rows].map(([r, n]) => say(r, 0, n));
-  if (running) parts.push(say(SAY[split(running.text)[0]] ?? OTHER, 1, 1));
-  if (tail) parts.push(tail);
-  const text = parts.join(", ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  for (const t of tools) { const r = SAY[split(t.text)[0]] ?? OTHER; rows.set(r, (rows.get(r) ?? 0) + 1); }
+  return cap([...rows].map(([r, n]) => say(r, n)).join(", "));
+}
+
+// one call's row: a verb (the running call's in the present), its object (mono = data: path, command, url), a muted range
+export type Label = { verb: string; obj: string; mono: boolean; range?: string };
+export function label(it: Item, live = false): Label {
+  const [name, args] = split(it.text), row = SAY[name] ?? OTHER, V = row[live ? 1 : 0];
+  const q = (verb: string, obj: string, mono = false, range?: string): Label => ({ verb: cap(verb), obj, mono, range });
+  if (it.type === "diff") return q(isDelete(it.text) ? "deleted" : "edited", patchPath(it.text), true);  // a change no call in this turn made
+  let a: Record<string, unknown> = {};
+  try { a = JSON.parse(args || "{}"); } catch { /* the page keeps ~200 chars of a call, so a long write's JSON is cut: its string fields still read by pattern below */ }
+  try {  // anything else unexpected falls back to the raw signature
+    const g = (k: string): string => {
+      const m = typeof a[k] === "string" ? null : new RegExp(`"${k}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(args), v = m ? JSON.parse(m[1]) : a[k];
+      if (typeof v !== "string") throw new Error(k);
+      return v;
+    };
+    switch (name) {
+      case "web_search": return q(V, `"${g("query")}"`);
+      case "search": return q(V + " the project for", `"${g("pattern")}"`);
+      case "find_files": return q(V + " the project for", g("glob"), true);
+      case "recall": return q(V + " memory for", `"${g("query")}"`);
+      case "fetch_page": case "browser_navigate": return q(V, g("url").replace(/^[a-z]+:\/\/(www\.)?/i, ""), true);
+      case "read_page": return q(V, "the page");
+      case "read_file": return q(V, g("path"), true, a.start ? `#L${a.start}` : a.lines ? `#L${a.lines}` : undefined);
+      case "outline": return q(V, g("path"), true, "outline");
+      case "list_dir": case "write_file": case "edit_file": case "delete_file": return q(V, g("path"), true);
+      case "run_command": return q(a.background ? (live ? "starting" : "started") : V, g("command"), true);
+      case "command_output": return q(V + " output of", g("id"), true);
+      case "stop_command": return q(V, g("id"), true);
+      case "remember": return q(V, "a memory");
+      case "delegate": return q(live ? "delegating" : "delegated", `"${g("task")}"`);
+      default: if (name.startsWith("browser_")) return q(V + " the browser:", name.slice(8)); throw new Error(name);
+    }
+  } catch { return { verb: "", obj: `${name}(${args})`, mono: true }; }
 }
 
 const stat = (diffs: Item[]) => diffs.map(i => patchStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
@@ -49,50 +79,45 @@ const changes = (n: number) => `${n} file change${n === 1 ? "" : "s"}`;
 // what Chat draws, in order; key is unique among its siblings
 export type Block =
   | { kind: "think"; key: string; it: Item; nth: number; busy: boolean }  // nth: its place among the turn's thoughts
-  | { kind: "group"; key: string; items: Item[]; head: string; pending: boolean; step?: Item; adds: number; dels: number }  // step: the call running now
+  | { kind: "call"; key: string; it: Item; diff?: Item; thought?: Item; live: boolean }  // a tool call (or a change no call made: it is the diff), its diff and the thought that led to it; live: the call running now
   | { kind: "fold"; key: string; head: string; adds: number; dels: number; blocks: Block[] }
-  | { kind: "item"; key: string; it: Item };  // answer text, error, stop, injected message, note
+  | { kind: "item"; key: string; it: Item };  // answer text, error, stop, injected message, note, approval
 
-// consecutive tool calls, diffs and approvals form one group; everything else is its own section
-const sections = (items: Item[]) => {
-  const out: Item[][] = [];
-  for (const it of items) {
-    const last = out[out.length - 1];
-    if (grouped(it) && last && grouped(last[0])) last.push(it);
-    else out.push([it]);
-  }
-  return out;
-};
-// plain sections fold; a waiting approval stays out: it must be seen
-const plain = (sec: Item[]) => ["reasoning", "nar", "tool"].includes(sec[0].type) || grouped(sec[0]) && !sec.some(waiting);
+// plain blocks fold; a waiting approval stays out: it must be seen
+const plain = (b: Block) => b.kind !== "item" || ["nar", "tool", "approval"].includes(b.it.type) || b.it.type === "confirm" && !waiting(b.it);
 
-// items: a saved turn's (see turnItems) or the live run's; running: the live run, whose newest two plain sections stay out of the fold
+// items: a saved turn's (see turnItems) or the live run's; running: the live run, whose newest two plain blocks stay out of the fold
 export function blocks(items: Item[], running: boolean): Block[] {
   const thoughts = items.filter(i => i.type === "reasoning");
-  const one = (sec: Item[], key: string): Block => {
-    const it = sec[0];
-    if (it.type === "reasoning") return { kind: "think", key, it, nth: thoughts.indexOf(it), busy: running && !!it.open };
-    if (!grouped(it)) return { kind: "item", key, it };
-    const tools = sec.filter(isStep), diffs = sec.filter(i => i.type === "diff");
-    const step = running ? tools.find(t => t.out == null) : undefined;  // calls are listed as the model writes them; the first without a result is the one running
-    const [adds, dels] = stat(diffs);
-    return { kind: "group", key, items: sec, step, pending: sec.some(waiting), adds, dels,
-      head: tools.length ? summary(tools, step) : changes(diffs.length) };  // a group of only diffs (the end-of-turn file changes) has no tool calls to name
-  };
-  const runs: Item[][][] = [];  // consecutive plain sections share a run; anything else stands alone
-  for (const sec of sections(items)) {
-    const last = runs[runs.length - 1];
-    if (plain(sec) && last && plain(last[0])) last.push(sec); else runs.push([sec]);
-  }
-  return runs.flatMap((run, r) => {
-    const k = !plain(run[0]) ? 0 : running && r === runs.length - 1 ? run.length - 2 : run.length;
-    if (k < 1) return run.map((sec, j) => one(sec, `${r}-${j}`));
-    const fold = run.slice(0, k), flat = fold.flat(), n = fold.filter(s => s[0].type === "reasoning").length;
-    const diffs = flat.filter(i => i.type === "diff"), [adds, dels] = stat(diffs);
-    return [{ kind: "fold" as const, key: String(r), adds, dels, blocks: fold.map((sec, j) => one(sec, String(j))),
-      head: summary(flat.filter(isStep), undefined, n ? `thought ${n === 1 ? "once" : n + " times"}` : undefined) || changes(diffs.length) },
-    ...run.slice(k).map((sec, j) => one(sec, `${r}-t${j}`))];
+  const hidden = (i: number) => isStep(items[i]) && !!items[i + 1] && waiting(items[i + 1]);  // the waiting card shows this call already
+  const drawn = (i: number) => i < items.length && isStep(items[i]) && !hidden(i);
+  const diffOf = new Map<Item, Item>(items.filter(isStep).flatMap(t => { const d = items.find(x => x.type === "diff" && t.step != null && x.step === t.step); return d ? [[t, d]] : []; }));
+  const merged = new Set(diffOf.values());
+  const live = running ? items.find(t => isStep(t) && t.out == null) : undefined;  // calls are listed as the model writes them; the first without a result is the one running
+  const units: Block[] = [];
+  items.forEach((it, i) => {
+    const key = String(i);
+    if (it.type === "reasoning") { if (!drawn(i + 1)) units.push({ kind: "think", key, it, nth: thoughts.indexOf(it), busy: running && !!it.open }); }  // a thought before a call goes inside it
+    else if (isStep(it)) { if (!hidden(i)) units.push({ kind: "call", key, it, diff: diffOf.get(it), thought: items[i - 1]?.type === "reasoning" ? items[i - 1] : undefined, live: it === live }); }
+    else if (it.type === "diff") { if (!merged.has(it)) units.push({ kind: "call", key, it, diff: it, live: false }); }
+    else units.push({ kind: "item", key, it });
   });
+  const out: Block[] = [];
+  for (let s = 0; s < units.length;) {
+    let e = s;
+    while (e < units.length && plain(units[e])) e++;  // units[s..e] is one run of plain blocks; anything else stands alone
+    if (e === s) { out.push(units[s++]); continue; }
+    const k = running && e === units.length ? e - s - 2 : e - s, fold = units.slice(s, s + k);
+    if (k < 1) out.push(...units.slice(s, e));
+    else {
+      const tools = fold.flatMap(b => b.kind === "call" && isStep(b.it) ? [b.it] : []), diffs = fold.flatMap(b => b.kind === "call" && b.diff ? [b.diff] : []);
+      const n = fold.filter(b => b.kind === "think").length, [adds, dels] = stat(diffs);
+      out.push({ kind: "fold", key: "f" + fold[0].key, adds, dels, blocks: fold,
+        head: summary(tools) || (diffs.length ? changes(diffs.length) : `Thought ${n === 1 ? "once" : n + " times"}`) }, ...units.slice(s + k, e));
+    }
+    s = e;
+  }
+  return out;
 }
 
 // a saved turn's items. Old entries have a "reasoning" string instead of a trace; the backend saves narration (text before a tool call) as "content", which a live run calls "nar"

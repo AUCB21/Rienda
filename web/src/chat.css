@@ -53,10 +53,10 @@
   .diff-add, .diff-del { flex:none; font:var(--fw-m) var(--fs-sm) var(--mono); font-variant-numeric:tabular-nums }
   .diff-add { color:var(--ok-t) }
   .diff-del { color:var(--bad-t) }
-  .steps { margin:.125rem 0 var(--s-1) var(--s-4); padding-left:var(--s-2); border-left:1px solid var(--line); display:flex; flex-direction:column; gap:.125rem }  /* the guide rule: 16 in, rows 8 from it */
-  .call-sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }
-  .call-name { color:var(--t-2) }
-  .call-punct, .call-args { color:var(--t-3) }
+  .call-sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }  /* the verb in the row's --t-2, the object in --t, a range in --t-3 */
+  .call-o { color:var(--t) }
+  .call-r { color:var(--t-3) }
+  .step-b .think-b { margin-left:0 }  /* the step body already indents */
   /* approval card: neutral, the shield is the only warn color */
   .ask-g > .acc { transition:grid-template-rows var(--rel), opacity var(--d-open) var(--eo) }
   .ask-g:not(.is-open) > .acc { opacity:0 }
@@ -161,7 +161,7 @@
   .decision-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--t-2) }
   .is-deny .decision-text { text-decoration:line-through }
   .md-live>div { display:contents }  /* streamed answer: markdown renders live; the caret follows the last line */
-  .tool-group>.acc .reply { padding:var(--s-1) 0 var(--s-1) var(--s-4) }  /* folded step ladder: its list sits indented under the header */
+  .tool-group>.acc .reply { gap:.125rem; padding:var(--s-1) 0 var(--s-1) var(--s-4) }  /* folded step ladder: its rows sit tight, indented under the header */
   .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }  /* the call and its folder, next to "Allow this?" */
 }
 @layer surfaces {

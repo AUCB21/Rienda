@@ -7,7 +7,7 @@ import { ago, base, dur, nearStop, rootUrl, FileItem, ModelList, openOS, pickMod
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
-import { Block, blocks, isStep, split, turn } from "./thread.ts";
+import { Block, blocks, label, turn } from "./thread.ts";
 import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
 
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -103,50 +103,30 @@ export function DiffView({ text, path, link }: { text: string; path: string; lin
   </div>;
 }
 
-function Step({ it, link, live }: { it: Item; link: (l: string) => ReactNode; live?: boolean }) {
+// one tool call as a row: what it did, its diff, and the thought that led to it (both inside, when opened)
+function Call({ b, link }: { b: Extract<Block, { kind: "call" }>; link: (l: string) => ReactNode }) {
+  const { it, diff, thought, live } = b;
   const [o, setO] = useState(false);
   const pre = useRef<HTMLPreElement>(null), up = useRef(false);  // up: the user scrolled the live draft away from its end
   useEffect(() => { if (pre.current && !up.current) pre.current.scrollTop = pre.current.scrollHeight; }, [it.draft]);
-  const diff = it.type === "diff";
-  const gone = diff && isDelete(it.text);  // delete_file emits "deleted <path>", no hunks
-  const path = diff ? patchPath(it.text) : "";
-  const [name, args] = diff ? [gone ? "deleted" : "diff", path] : split(it.text);
-  const [adds, dels] = diff ? patchStat(it.text) : [0, 0];
-  return <div className={"step" + (o ? " is-open" : "") + (live ? " is-run" : "")}>
-    <button className="ri" type="button" aria-expanded={o} title={diff ? path : it.text} onClick={() => setO(!o)}>
+  const { verb, obj, mono, range } = label(it, live);
+  const gone = !!diff && isDelete(diff.text);  // delete_file emits "deleted <path>", no hunks
+  const path = diff ? patchPath(diff.text) : "";
+  const [adds, dels] = diff ? patchStat(diff.text) : [0, 0];
+  return <div className={"step" + (o ? " is-open" : "")}>
+    <button className="ri" type="button" aria-expanded={o} title={it.type === "diff" ? path : it.text} onClick={() => setO(!o)}>
       {live ? <span className="spin" aria-hidden /> : (diff || it.out != null) && <Check className="step-ok" />}
-      <span className={"call-sig" + (live ? " shine" : "")}><span className="call-name">{name}</span><span className="call-punct">(</span><span className="call-args">{args}</span><span className="call-punct">)</span></span>
+      <span className={"call-sig" + (live ? " shine" : "")}>{verb && verb + " "}<span className={"call-o" + (mono ? " mono" : "")}>{obj}</span>{range && <span className="call-r"> {range}</span>}</span>
       <DiffNums adds={adds} dels={dels} />
       <Chevron className="chev" />
     </button>
     {it.draft != null && it.out == null && <div className="step-b"><pre ref={pre} className="code io" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.draft}</pre></div>}
     <div className="acc"><div className="acc-in" inert={!o}><div className="step-b">
-      {gone ? <pre className="code io">{it.text}</pre> : diff ? <DiffView text={it.text} path={path} link={link} /> : it.out != null && <>
+      {thought && <div className="panel think-b">{thought.text}</div>}
+      {gone ? <pre className="code io">{diff.text}</pre> : diff ? <DiffView text={diff.text} path={path} link={link} /> : it.out != null && <>
         <div className="io-label">Result</div>
         <pre className="code io">{lines(it.out, link)}</pre>
       </>}
-    </div></div></div>
-  </div>;
-}
-
-function Group({ b, running, link, choose }: { b: Extract<Block, { kind: "group" }>; running: boolean; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
-  const [o, setO] = useState<boolean>();
-  const { items, step, pending, head, adds, dels } = b;  // pending: a waiting approval always shows its group open
-  const open = pending || (o ?? !!step);  // open while its calls run, like a live thinking block, unless toggled
-  return <div className={"tool-group" + (open ? " is-open" : "") + (pending ? " is-wait" : "") + (step ? " is-run" : "")}>
-    <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setO(!open)}>
-      <Bolt className="ic-s" />
-      <span className="tool-group-count">{head}</span>
-      {pending && <span className="pill tone-warn"><span className="dot" aria-hidden /><span>needs approval</span></span>}
-      <DiffNums adds={adds} dels={dels} />
-      <Chevron className="chev" />
-    </button>
-    <div className="acc"><div className="acc-in" inert={!open}><div className="steps">
-      {items.map((it, j) => isStep(it) && items[j + 1]?.type === "confirm" && !items[j + 1].chosen ? null  // the waiting card shows this call already
-        : it.type === "confirm"
-        ? <Ask key={j} it={it} choose={choose} />
-        : it.type === "approval" ? <Done key={j} text={it.text} label={it.label!} deny={it.choice === "deny"} at={it.at} />
-        : <Step key={j} it={it} link={link} live={it === step} />)}
     </div></div></div>
   </div>;
 }
@@ -192,9 +172,11 @@ function Answer({ answer, v, file, onContinue }: { answer: string; v: ReturnType
 function Ai({ id, list, running, retry, fix, link, choose }: { id: string; list: Block[]; running: boolean; retry?: () => void; fix: string; link: (l: string) => ReactNode; choose: (it: Item, v: string) => void }) {
   const one = (b: Block): ReactNode => {
     if (b.kind === "think") return <Think key={b.key} id={id + "|" + b.nth} it={b.it} busy={b.busy} />;
-    if (b.kind === "group") return <Group key={b.key} b={b} running={running} link={link} choose={choose} />;
+    if (b.kind === "call") return <Call key={b.key} b={b} link={link} />;
     if (b.kind === "fold") return <Steps key={b.key} b={b}>{b.blocks.map(one)}</Steps>;
     const it = b.it;
+    if (it.type === "confirm") return <Ask key={b.key} it={it} choose={choose} />;
+    if (it.type === "approval") return <Done key={b.key} text={it.text} label={it.label!} deny={it.choice === "deny"} at={it.at} />;
     if (it.type === "content") return <div key={b.key} className="md md-live"><Md text={it.text} />{running && <span className="caret" aria-hidden />}</div>;
     if (it.type === "error") return <div key={b.key} className="err-line" role="alert"><Warn className="ic-s tone-bad" /><span><b className="tone-bad">{it.text}</b> This turn wasn't saved. {it.kind ? <Cause kind={it.kind} /> : fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
     if (it.type === "stopped") return <div key={b.key} className="err-line"><span>Stopped. Retry asks the same question again.</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;

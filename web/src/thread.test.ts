@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Item, Pair } from "./api.ts";
-import { blocks, checkpoints, hostsOf, parseEnding, summary, touched, turn, turnItems, type Block } from "./thread.ts";
+import { blocks, checkpoints, hostsOf, label, parseEnding, summary, touched, turn, turnItems, type Block } from "./thread.ts";
 
 const diff = "--- before\n+++ C:/x/a.py\n@@ -1,1 +1,2 @@\n a\n+b";
 const cp = "checkpoint refs/agent/abc in C:/x (undo: git ...)";
@@ -14,7 +14,8 @@ const mk = (nar: string): Item[] => [
 const pair = (trace: Item[], answer = "done"): Pair => ({ question: "q", answer, trace });
 // a block tree without the item payloads: its shape
 const shape = (bs: Block[]): unknown[] => bs.map(b => b.kind === "fold" ? { k: b.kind, key: b.key, head: b.head, in: shape(b.blocks) }
-  : b.kind === "group" ? { k: b.kind, key: b.key, head: b.head, n: b.items.length } : { k: b.kind, key: b.key, t: b.kind === "item" ? b.it.type : "" });
+  : { k: b.kind, key: b.key, t: b.kind === "item" ? b.it.type : "" });
+const L = (text: string, live = false) => label({ type: "tool", text, step: 1 }, live);
 
 test("a saved turn and its live run give the same blocks", () => {
   const saved = blocks(turnItems(pair(mk("content"))), false), live = blocks(mk("nar"), false);
@@ -22,11 +23,11 @@ test("a saved turn and its live run give the same blocks", () => {
   assert.equal(saved[0].kind, "fold");
 });
 
-test("summary: past, present and thoughts", () => {
+test("summary: past tense, and thoughts only when the fold has no calls", () => {
   const t = [call("read_file", 1, "a"), call("read_file", 2, "b"), call("run_command", 3, "c")];
   assert.equal(summary(t), "Read 2 files, ran a command");
-  const run = call("run_command", 4);
-  assert.equal(summary([...t.slice(0, 2), run], run), "Read 2 files, running a command");
+  const [f] = blocks([{ type: "reasoning", text: "x" }, ...t], false);
+  assert.equal(f.kind === "fold" && f.head, "Read 2 files, ran a command");
   const th: Item[] = [1, 2, 3, 4].map(() => ({ type: "reasoning", text: "x" }));
   const [fold] = blocks(th, false);
   assert.equal(fold.kind === "fold" && fold.head, "Thought 4 times");
@@ -47,23 +48,66 @@ test("live: the newest two plain sections stay out of the fold", () => {
   assert.equal(live.length, 3);  // the fold of the older sections (8 in all), then the newest two
 });
 
-test("live: the running step is the first call without a result", () => {
-  const [g] = blocks([call("read_file", 1, "ok"), call("run_command", 2)], true);
-  assert.ok(g.kind === "group" && g.step?.step === 2 && g.head === "Read a file, running a command");
-  assert.equal((blocks([call("run_command", 2)], false)[0] as { step?: Item }).step, undefined);
+test("live: the running call is the first one without a result", () => {
+  const bs = blocks([call("read_file", 1, "ok"), call("run_command", 2)], true);
+  assert.deepEqual(bs.map(b => b.kind === "call" && b.live), [false, true]);
+  assert.ok(blocks([call("run_command", 2)], false).every(b => b.kind === "fold"));
 });
 
-test("a pending approval is not folded", () => {
+test("a thought attaches to the next call; a final one stays its own block", () => {
+  const th: Item = { type: "reasoning", text: "why" }, fin: Item = { type: "reasoning", text: "done" };
+  const [f] = blocks([th, call("read_file", 1, "ok"), fin], false);
+  assert.ok(f.kind === "fold" && f.blocks.length === 2);
+  const [c, t] = f.blocks;
+  assert.ok(c.kind === "call" && c.thought === th && t.kind === "think" && t.it === fin);
+  const [g] = blocks([th, { type: "nar", text: "n" }], false);  // narration, not a call, follows
+  assert.ok(g.kind === "fold" && g.blocks[0].kind === "think");
+});
+
+test("live: a streaming thought stays its own block until a call follows", () => {
+  const th: Item = { type: "reasoning", text: "why", open: true };
+  const [a] = blocks([th], true);
+  assert.ok(a.kind === "think" && a.busy);
+  const bs = blocks([{ ...th, open: false }, call("read_file", 1)], true);
+  assert.deepEqual(bs.map(b => b.kind), ["call"]);
+  assert.ok(bs[0].kind === "call" && bs[0].thought && bs[0].live);
+});
+
+test("a diff merges into the call with its step; an unmatched one is its own row", () => {
+  const edit = call("edit_file", 7, "edited a.py"), d = { type: "diff", text: diff, step: 7 }, lone = { type: "diff", text: diff };
+  const [f] = blocks([edit, d, lone], false);
+  assert.ok(f.kind === "fold" && f.blocks.length === 2 && f.adds === 2);
+  const [row, own] = f.blocks;
+  assert.ok(row.kind === "call" && row.it === edit && row.diff === d);
+  assert.ok(own.kind === "call" && own.it === lone && own.diff === lone);
+  assert.deepEqual(label(lone), { verb: "Edited", obj: "C:/x/a.py", mono: true, range: undefined });
+  assert.equal(label({ type: "diff", text: "deleted C:/x/a.py" }).verb, "Deleted");
+});
+
+test("labels", () => {
+  assert.deepEqual(L(`web_search {"query": "css grid"}`), { verb: "Searched", obj: '"css grid"', mono: false, range: undefined });
+  assert.equal(L(`web_search {"query": "css grid"}`, true).verb, "Searching");
+  assert.deepEqual(L(`fetch_page {"url": "https://www.w3schools.com/css/x.asp"}`), { verb: "Read", obj: "w3schools.com/css/x.asp", mono: true, range: undefined });
+  assert.deepEqual(L(`read_file {"path": "m.html", "start": 100}`), { verb: "Read", obj: "m.html", mono: true, range: "#L100" });
+  assert.deepEqual(L(`run_command {"command": "npm run build"}`), { verb: "Ran", obj: "npm run build", mono: true, range: undefined });
+  assert.equal(L(`run_command {"command": "x", "background": true}`).verb, "Started");
+  assert.deepEqual(L(`edit_file {"path": "m.html"}`), { verb: "Edited", obj: "m.html", mono: true, range: undefined });
+  assert.deepEqual(L(`mcp_thing {"a": 1}`), { verb: "", obj: `mcp_thing({"a": 1})`, mono: true });
+  assert.deepEqual(L(`read_file {"path": `), { verb: "", obj: `read_file({"path": )`, mono: true });  // invalid JSON
+  assert.deepEqual(L(`edit_file {"path":"a \\"b\\".html","old":"x\\n  .cont`), { verb: "Edited", obj: 'a "b".html', mono: true, range: undefined });  // a saved call is cut at ~200 chars
+});
+
+test("a waiting approval is not folded and hides its call", () => {
   const ask: Item = { type: "confirm", text: "run_command", id: "1", options: { once: "Allow once" } };
   const old: Item[] = [{ type: "reasoning", text: "x" }, { type: "nar", text: "n" }, { type: "reasoning", text: "y" }];
   const bs = blocks([...old, call("run_command", 1), ask], true);  // the call comes first: the card shows it
-  const g = bs.find(b => b.kind === "group");
-  assert.ok(g && g.kind === "group" && g.pending);
-  assert.ok(bs.every(b => b.kind !== "fold" || b.blocks.every(x => x.kind !== "group")));
-  const [d] = blocks([{ type: "diff", text: diff }, ask], false);  // a section that leads with a non-call stays out on its own
-  assert.ok(d.kind === "group" && d.pending);
+  assert.ok(bs.some(b => b.kind === "item" && b.it === ask));
+  assert.ok(bs.every(b => b.kind !== "fold" || b.blocks.every(x => x.kind !== "call" && !(x.kind === "item" && x.it === ask))));
+  assert.ok(JSON.stringify(shape(bs)).indexOf('"k":"call"') < 0);
+  const [d, w] = blocks([{ type: "diff", text: diff }, ask], false);
+  assert.ok(d.kind === "fold" && w.kind === "item" && w.it === ask);
   const [done] = blocks([call("run_command", 1), { ...ask, chosen: "Allow once" }], false);
-  assert.equal(done.kind, "fold");
+  assert.ok(done.kind === "fold" && done.blocks.length === 2);
 });
 
 test("verdict: forced reason plus a Verified answer, forced warn dropped", () => {
