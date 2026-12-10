@@ -7,7 +7,7 @@ if __name__ == "__main__" and sys.argv[1:2] == ["undo"]:  # CLI fast path: skip 
     from tools.checkpoint import undo
     sys.exit(undo(*sys.argv[2:4]))
 
-import asyncio, ctypes, json, os, shutil, signal, subprocess, tempfile, threading, time, webbrowser
+import asyncio, ctypes, itertools, json, os, shutil, signal, subprocess, tempfile, threading, time, webbrowser
 from ctypes import wintypes
 from importlib import import_module
 from pathlib import Path
@@ -261,37 +261,9 @@ def _url_prefix(d: Path):  # URL prefix for files directly under folder d
     return "/local/" + quote(d.as_posix().replace(":", "", 1)) + "/"
 
 
-def _scan_files(root_dir, limit, ign, prune, secret_re, base_rel=""):  # scandir pre-order walk: reuses Windows WIN32_FIND_DATA stat (no extra stat syscalls)
-    out, count = [], 0
-    stack = [(root_dir, base_rel)]
-    while stack and count < limit:
-        d, pre = stack.pop()
-        dirs, files = [], []
-        try:
-            with os.scandir(d) as it:
-                for e in it:
-                    name = e.name
-                    if e.is_dir(follow_symlinks=False):
-                        if name not in prune and (not ign or pre + name + "/" not in ign):
-                            dirs.append((name, e.path))
-                    elif not (e.is_symlink() and e.is_dir()):
-                        if not ign or pre + name not in ign:
-                            files.append((name, e))
-        except OSError:
-            continue
-        files.sort(key=lambda x: x[0])
-        for name, e in files:
-            if count >= limit:
-                break
-            count += 1
-            if not secret_re.fullmatch(name):
-                st = e.stat() if e.is_symlink() else e.stat(follow_symlinks=False)
-                out.append((st.st_mtime, pre + name, e.path.replace("\\", "/")))
-        if dirs and count < limit:
-            dirs.sort(key=lambda x: x[0], reverse=True)
-            for name, path in dirs:
-                stack.append((path, pre + name + "/"))
-    return out
+def _scan_files(root_dir, limit, ign, prune, secret_re, base_rel=""):  # first `limit` files in walk order: [(mtime, relative path, full path)]
+    walk_files = import_module("tools.search").walk_files
+    return [(os.stat(full).st_mtime, base_rel + rel, full.replace("\\", "/")) for rel, full in itertools.islice(walk_files(root_dir, ign, prune), limit) if not secret_re.fullmatch(rel.rpartition("/")[2])]
 
 
 @app.get("/api/files")

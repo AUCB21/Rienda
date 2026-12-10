@@ -2,7 +2,7 @@ import hashlib, os, re, threading
 
 from config import clip, local_path, text_slice
 from . import guard
-from .search import _pool, _walk_entries
+from .search import _walk_entries
 
 MAX_READ_BYTES = 20_000_000  # read_file loads the whole file to slice it by characters
 LANG = {".py": "python", ".ts": "typescript", ".tsx": "tsx", ".js": "javascript", ".jsx": "javascript"}
@@ -99,13 +99,12 @@ def outline(path):
         return clip(outline_file(p) or "no symbols")
     assert p.is_dir(), f"not a folder: {path!r}"
     items = []
-    for rel, e in _walk_entries(p, "*"):
-        dot = e.name.rfind(".")
-        if dot > 0 and (lang := LANG.get(e.name[dot:])):
-            items.append((rel, e.path, lang))
+    for rel, full in _walk_entries(p, "*"):
+        if lang := LANG.get(os.path.splitext(full)[1]):
+            items.append((rel, full, lang))
     if not items:
         return "no symbols"
-    blocks = _pool().map(_outline_path, items) if len(items) > 4 else map(_outline_path, items)
+    blocks = map(_outline_path, items)
     return clip("\n".join(f"{name}\n{out}" for name, out in blocks if out) or "no symbols")
 
 
