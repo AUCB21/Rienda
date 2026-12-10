@@ -2,6 +2,8 @@
 
 What the product is, how it works, and how to work on it ("Working on it", at the end).
 
+**Details vs contract (owner, 2026-12-10).** Exact error and refusal texts, marker strings (`[N more chars]`, `[TRUNCATED…]`), internal character caps and timeouts quoted here are **details**: a test checks that the error, cap or timeout exists and behaves, not its wording or number. These stay exact: request and response shapes of every route and event (the UI depends on them), Settings defaults and ranges, `recall` 5 hits and 100 search hits, the referee's numbers (search budget 8, unread-search limit 3, the 3rd identical call refused, forced answer at failure score 6), and the "String contracts" list under "Limits and implicit contracts".
+
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
@@ -150,7 +152,7 @@ Shared paths/knobs: `import config as C`, tests repoint them (`config.OUT = ...`
 
 Event types: `meta`, `step`, `progress`, `reasoning`, `content`, `tool`, `result`, `stats`, `signals`, `confirm`, `approval`,
 `inject`, `diff`, `draft`, `budget` (context use per model call), `nar` (checkpoint note), `warn` (unverified sources), `done`, `error`, `stopped`. `progress`, `stats`, `signals` and `draft` are coalesced in the replay buffer (only the latest is replayed).
-`done` is `{type, turn (the turn id, for /api/rate), answer, trace, chat, stats}`; `error` is `{type, error, kind}`. A trace keeps each tool result cut to 4000 chars (`loop.TRACE_CHARS`) with a `[N more chars]` marker. `meta.steps` is null when `tokens_per_call` is 0.
+`done` is `{type, turn (the turn id, for /api/rate), answer, trace, chat, stats}`; `error` is `{type, error, kind}`. A trace keeps each tool result cut to 4000 chars (`loop.TRACE_CHARS`, detail) with a `[N more chars]` marker. `meta.steps` is null when `tokens_per_call` is 0.
 The list is a checked contract: `config.EVENTS` (`runs.emit` asserts each type) and `web/src/api.ts` `Ev` (App's `handle`
 is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a missing step throws naming it).
 
@@ -191,7 +193,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
     and "Not verified:" lists; when the cap or the failure score (not answer-now) ended the run, a `warn` "answered
     after …: claims may be unverified" goes to the page and the trace.
 - Saved turns keep tool results cut to 2000 chars (`past_result_chars`), args to 500 (`[N chars omitted]`). One result is capped at 24,000 chars (`result_chars`, `[TRUNCATED: showing 24000 of N chars]`).
-- Refusal texts (fixed strings): a 3rd identical call "ERROR: you already made this exact call N times with no file changed in between…"; the 4th search over the budget "ERROR: search budget used up (8): answer from what you have read"; the unread-search guard "ERROR: you searched 3 times without reading a page…". Only successful `web_search`es count against the budget; any read page (`fetch_page`, or `browser_*` text with "### Page text") resets the unread count. `command_output` is exempt from the repeat guard (polling).
+- Refusal texts (details, the rules are not): a 3rd identical call "ERROR: you already made this exact call N times with no file changed in between…"; the 4th search over the budget "ERROR: search budget used up (8): answer from what you have read"; the unread-search guard "ERROR: you searched 3 times without reading a page…". Only successful `web_search`es count against the budget; any read page (`fetch_page`, or `browser_*` text with "### Page text") resets the unread count. `command_output` is exempt from the repeat guard (polling).
 - A tool call whose arguments are not valid JSON, or cut off at the `answer_tokens` limit, runs nothing and returns an `ERROR` naming the cause. A `write_file` cut off at the limit keeps its whole lines (written, then the model is told to continue with `append=true`).
 
 ## Tools and permissions
@@ -220,7 +222,7 @@ Tool arguments: before a local tool runs, the model's arguments are validated ag
 
 ### Subagents (`delegate`, v1.6.30)
 
-`delegate(task, files?)` runs a background helper with a fresh context and returns at once ("started subagent N…"); its report arrives later as the user message `[subagent N report]` (cut to 8000 chars) or `[subagent N failed: <error>]`. Setting `subagents` = how many may run at once (0-3, default 0 in every mode); beyond it the call fails "N subagents are already running: wait for a report". A subagent has no browser, no `read_page`, no `remember`, no `delegate`. Without `files` it is research-only: no write tools and no `run_command`/`command_output`/`stop_command`. With `files` (files to change) the write tools (`write_file`, `edit_file`, `delete_file`) are limited to exactly those paths ("you may only change these files: …"); `run_command` stays available with its normal approvals (owner ruling), so `files` does not limit what a command writes. Only `confirm` and `approval` events of a subagent reach the page. When the parent has no tool calls left to make and subagents run, it emits a `tool` "waiting for N subagents", waits for them and reads their reports before answering. Subagents end with the run (answer, error or Stop).
+`delegate(task, files?)` runs a background helper with a fresh context and returns at once ("started subagent N…"); its report arrives later as the user message `[subagent N report]` (cut to 8000 chars, detail) or `[subagent N failed: <error>]`. Setting `subagents` = how many may run at once (0-3, default 0 in every mode); beyond it the call fails "N subagents are already running: wait for a report". A subagent has no browser, no `read_page`, no `remember`, no `delegate`. Without `files` it is research-only: no write tools and no `run_command`/`command_output`/`stop_command`. With `files` (files to change) the write tools (`write_file`, `edit_file`, `delete_file`) are limited to exactly those paths ("you may only change these files: …"); `run_command` stays available with its normal approvals (owner ruling), so `files` does not limit what a command writes. Only `confirm` and `approval` events of a subagent reach the page. When the parent has no tool calls left to make and subagents run, it emits a `tool` "waiting for N subagents", waits for them and reads their reports before answering. Subagents end with the run (answer, error or Stop).
 
 ## API endpoints
 
@@ -274,7 +276,7 @@ Tool arguments: before a local tool runs, the model's arguments are validated ag
 | POST | `/api/quit` | Graceful shutdown (SIGINT; ending the process ends everything it started, see "Process lifetime") |
 | POST | `/api/open` | `{url, reveal?}`: open a servable file (`/out/…` or `/local/…`) with its default app, a folder under `%TEMP%\Rienda` or in a registered project in Explorer (scripts and executables, the `RUNS_ON_OPEN` extensions, are only revealed in Explorer; `reveal: true` does that for any file), or an http(s) link in the default browser. Returns `{ok}`; 400 "not a file link" / "not a servable file or folder" |
 
-A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post()` rejects with that message. Only `127.0.0.1` and `localhost` Host headers are accepted (others are refused by the TrustedHost middleware), a non-GET request with an `Origin` other than `http://127.0.0.1` or `http://localhost` on the app port or 5199 is refused with 403 `{error: "cross-origin <method> refused from <origin>"}` (requests with no Origin, like curl, pass), and files served from `/out` and `/local` carry a sandbox Content-Security-Policy (`sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads`), so an agent-made page can't call `/api`.
+A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post()` rejects with that message. Three routes answer a refusal with 200 instead, on purpose (owner, 2026-12-10): `/api/steer` and `/api/compact` `{ok: false, error}`, `/api/cancel` `{cancelled: false}`. Only `127.0.0.1` and `localhost` Host headers are accepted (others are refused by the TrustedHost middleware), a non-GET request with an `Origin` other than `http://127.0.0.1` or `http://localhost` on the app port or 5199 is refused with 403 `{error: "cross-origin <method> refused from <origin>"}` (requests with no Origin, like curl, pass), and files served from `/out` and `/local` carry a sandbox Content-Security-Policy (`sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads`), so an agent-made page can't call `/api`.
 
 ## Settings
 
@@ -528,7 +530,7 @@ forever after quit, and the next launch then started a second backend.
 
 ## Limits and implicit contracts
 
-- Timeouts: `run_command` 120 s, then its whole Job Object is killed (every descendant, orphans included, v1.6.37) and the output is read for at most 5 s more; the result is `TIMED OUT after N s, killed`. Dev-server warmup 6 s, search 15 s (stops with a note after 15 s), SearXNG 15 s, `fetch_page` 15 s (at most 5,000,000 bytes read; under 300 characters of text is "no readable text (JS-rendered or blocked): use browser_navigate"), embed request 300 s, embedder start 60 s, slot save/restore 60 s, `window()` and `/props` 5 s, health probes 2 s. The `run_command` timeout is the `cmd_timeout` setting (default 120).
+- Timeouts (details, except the `cmd_timeout` setting): `run_command` 120 s, then its whole Job Object is killed (every descendant, orphans included, v1.6.37) and the output is read for at most 5 s more; the result is `TIMED OUT after N s, killed`. Dev-server warmup 6 s, search 15 s (stops with a note after 15 s), SearXNG 15 s, `fetch_page` 15 s (at most 5,000,000 bytes read; under 300 characters of text is "no readable text (JS-rendered or blocked): use browser_navigate"), embed request 300 s, embedder start 60 s, slot save/restore 60 s, `window()` and `/props` 5 s, health probes 2 s. The `run_command` timeout is the `cmd_timeout` setting (default 120).
 - Sizes: `read_file` 20 MB (larger: "too big for read_file: use run_command"), search skips files over 1 MB, 100 search hits ("[more than 100 matches…]"), 500 `find_files` results, `recall` 5 hits (never from the current chat; "Nothing found in past chats for: q"), `fetch_page` passages: ~600-char chunks, a page of up to 4 chunks whole, else the top 4 by BM25 (OR of the query terms) in page order plus "[N more chunks: call fetch_page with full=true for the whole text]".
 - String contracts that break silently if renamed (event type names are now checked, see "Event types"): approval options
   `once/always/everywhere/trust/deny` (`/api/confirm` validates), chat id `_memory` for notes, tool results starting
@@ -553,6 +555,7 @@ Every process Rienda starts stops when Rienda ends, by any route (clean exit, Ct
 ## Planned (not built)
 
 - **Auto-recall**: inject top matches into the prompt automatically. Parked: `recall` covers it for now.
+- **Delete all chats (N)** (accepted 2026-12-10): a project group's sidebar menu, and the "No project" group's, gets "Delete all chats (N)" in danger style with the count. A small dialog confirms (the delete can't be undone); a running chat is skipped and the result says so; the sidebar then refreshes. Server: one route that deletes the given ids, each through `forget()` (turns, prompt-cache slots, screenshot, temp folder, hot entry).
 - Skipped on purpose: Postgres, settings/permissions in the DB.
 
 ## Working on it
@@ -567,6 +570,5 @@ Every process Rienda starts stops when Rienda ends, by any route (clean exit, Ct
 Open items:
 - `/api/status` takes ~2 s while the model is stopped (a closed local port costs the whole probe timeout on Windows);
   a lower timeout risks reading a busy model as stopped.
-- `/api/steer`, `/api/compact` and `/api/cancel` answer 200 `{ok: false, error}` (cancel: `{cancelled: false}`) where the rule above makes other routes 400 `{error}`; an auditor decides which is intended.
 - Importing trafilatura prints a harmless urllib3 "SOCKS support" DependencyWarning at startup.
 - Watch whether brave / google cse / duckduckgo recover in SearXNG; test others with `/search?q=...&format=json&engines=<name>`.
