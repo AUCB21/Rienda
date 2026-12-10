@@ -17,7 +17,7 @@ PAST_ARG_CHARS = 500  # a finished turn keeps string arguments cut to this (tool
 # Context knobs. Prompt size is counted exactly by llama-server (/apply-template + /tokenize); the prompt may use n_ctx - cfg()['answer_tokens'].
 # Over that: old tool results are elided first, then the older middle of the chat is summarized.
 KEEP_TAIL = 6  # recent messages kept verbatim by compaction
-HOT = {}  # chat id -> (turns saved after its last run, project, that run's final msgs as sent, its last prompt tokens): the next turn continues from them, an exact prefix of what the server cached. Newest slots_keep chats only: older ones are out of its cache
+HOT = {}  # chat id -> (turns saved after its last run, project, model, that run's final msgs as sent, its last prompt tokens): the next turn continues from them, an exact prefix of what the server cached. Newest slots_keep chats only: older ones are out of its cache
 
 
 def system_prompt(
@@ -368,7 +368,7 @@ async def run(
             await asyncio.to_thread(slot, "restore", model, chat, log)
         hot = HOT.get(chat) if chat is not None and not sub else None
         # ponytail: full earlier turns only while under 3/4 of the limit; past that, trimming would soon break the cached prefix anyway, so the compacted replay costs nothing extra
-        msgs = copy.deepcopy(hot[2]) if hot and hot[:2] == (len(past), project) and hot[3] <= (n_ctx - answer_tokens) * 3 // 4 else first_msgs(project, past, lim)  # deep copy: run mutates messages in place (trim_history), a failed run must leave HOT intact
+        msgs = copy.deepcopy(hot[3]) if hot and hot[:3] == (len(past), project, model) and hot[4] <= (n_ctx - answer_tokens) * 3 // 4 else first_msgs(project, past, lim)  # deep copy: run mutates messages in place (trim_history), a failed run must leave HOT intact
         msgs.append({"role": "user", "content": task})
         ref = Referee(lim, n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None, msgs, bool(project) and shell.green(project))  # None = no cap on tool calls
         if not sub:  # a subagent shares its parent's (undo snapshots, web taint)
@@ -465,7 +465,7 @@ async def run(
                 if chat is not None and not sub:
                     HOT.pop(chat, None)  # re-inserted last = newest
                     if not ref.why:  # a forced answer leaves its "you cannot call tools" message in msgs: the cold replay drops it
-                        HOT[chat] = (len(past) + 1, project, msgs, budget["n"])
+                        HOT[chat] = (len(past) + 1, project, model, msgs, budget["n"])  # model: a switched provider never saw these messages
                         while len(HOT) > lim["slots_keep"]:
                             del HOT[next(iter(HOT))]
                 if chat and slots and not sub:
