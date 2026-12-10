@@ -2183,7 +2183,10 @@ assert [e["step"] for e in evs if e["type"] == "tool"] == [1]  # g2 is not liste
 st.show(list(st.parts)); assert [e["step"] for e in evs if e["type"] == "tool"] == [1, 2] and list(st.shown) == [0, 1]
 # (b) a write_file streamed in pieces: draft events with its step, one tool event
 st, evs, _ = run_step([sdelta([dict(id="w", name="write_file", args='{"path": "x.html", "content": "<ht')]), sdelta([dict(args='ml>"}')]), sdelta(finish="tool_calls")])
+services.PROC = types.SimpleNamespace(pid=4242, poll=lambda: None)
 st.show(list(st.parts))
+assert killed == [["taskkill", "/F", "/T", *k] for k in (["/PID", "4242"], ["/IM", "llama-server.exe"], ["/IM", "strata.exe"])], killed  # the script's tree, then both servers by name; never python.exe
+services.PROC = None
 assert [(e["step"], e["text"]) for e in evs if e["type"] == "tool"] == [(1, "write_file x.html")] and [e for e in evs if e["type"] == "draft"] == [{"type": "draft", "step": 1, "text": "<ht"}]
 # (c) stop() going true mid-stream: cut, the stream closed, the calls already listed kept, no message
 st, evs, dl = run_step([sdelta([dict(id="a", name="web_search", args="{}")]), sdelta([dict(index=1, id="b", name="web_search", args="{}")]), sdelta([dict(index=1)])], press=2)

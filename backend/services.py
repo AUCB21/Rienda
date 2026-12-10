@@ -49,6 +49,7 @@ def embed(texts, kind):  # kind: "search_query" (what recall looks for) or "sear
 MODEL_SCRIPTS = lambda: sorted(
     C.LLAMA.glob("*.sh")
 )  # model launchers listed in the UI (re-scanned on each refresh)
+PROC = None  # the Popen of that script: stop_model kills its tree
 CURRENT = None  # script started from the UI, if any (tells which row is loading: /props answers 503 then)
 
 
@@ -128,8 +129,8 @@ START_TIMEOUT = 180  # s: a start that never answers stops blocking the next one
 STARTING = [0.0]  # monotonic time of the last start_model, 0 once the server answered or stop_model ran
 
 
-def llama_pids():  # every llama-server.exe, the embedder included
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq llama-server.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW).stdout
+def llama_pids():  # every llama-server.exe (the embedder included) and strata.exe
+    out = "".join(subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {n}.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW).stdout for n in ("llama-server", "strata"))
     return {int(row[1]) for row in csv.reader(out.splitlines()) if len(row) > 1}  # "INFO: No tasks" has one column
 
 
@@ -142,12 +143,12 @@ def start_model(script):
     assert health() == "stopped", "a model server is already running: stop it first"
     assert not (STARTING[0] and time.monotonic() - STARTING[0] < START_TIMEOUT), "a model is still starting: wait for it, or stop it first"
     assert not model_pids(), "a model server process is already running: stop it first"
-    global CURRENT
+    global CURRENT, PROC
     CURRENT = script  # cwd = script folder: some scripts use relative paths without cd "$(dirname "$0")"
     STARTING[0] = time.monotonic()
     # hidden; dies with Rienda (lifetime's job); output goes to C.LOG (shown in the UI's terminal panel)
     with C.LOG.open("wb") as f:
-        subprocess.Popen(
+        PROC = subprocess.Popen(
             [C.BASH, script],
             cwd=Path(script).parent,
             stdout=f,
@@ -156,16 +157,13 @@ def start_model(script):
         )
 
 
-def stop_model():  # ponytail: kills every llama-server, the embedder too (embed() restarts it in ~1 s on next use)
+def stop_model():  # ponytail: kills every llama-server (the embedder too: embed() restarts it in ~1 s on next use) and strata.exe, after the started script's whole tree (Strata's python front end is named python.exe, as Rienda is)
     global CURRENT
     CURRENT = None
     STARTING[0] = 0.0
-    r = subprocess.run(
-        ["taskkill", "/F", "/T", "/IM", "llama-server.exe"],
-        capture_output=True,
-        text=True,
-    )
-    return (r.stdout + r.stderr).strip()
+    kills = [["/PID", str(PROC.pid)]] if PROC and PROC.poll() is None else []
+    rs = [subprocess.run(["taskkill", "/F", "/T", *k], capture_output=True, text=True) for k in kills + [["/IM", "llama-server.exe"], ["/IM", "strata.exe"]]]
+    return "\n".join((r.stdout + r.stderr).strip() for r in rs)
 
 
 def script_for(
