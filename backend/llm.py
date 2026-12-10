@@ -64,11 +64,29 @@ def post(path, body, timeout=60):  # JSON POST to llama-server's root (not /v1),
         raise OSError(f"llama-server {path}: HTTP {e.code}: {e.read().decode(errors='replace')[:500]}") from None
 
 
-def tokens(text):  # exact token count, special tokens parsed (Local)
+def tokens(text, strata=False):  # exact token count, special tokens parsed (Local)
+    if strata:  # Strata has no /tokenize: its prompt counter, given the text as one user message
+        return post("/v1/messages/count_tokens", {"model": "local", "messages": [{"role": "user", "content": text}]})["input_tokens"]
     return len(post("/tokenize", {"content": text})["tokens"])
 
 
-def prompt_tokens(msgs, tools, think):  # exactly what the next model call sends: messages + tool schemas, rendered by the chat template (Local)
+def anthropic(msgs, tools, think):  # OpenAI-style messages -> Anthropic's body, which Strata renders with its own template
+    system, out = [], []
+    for m in msgs:
+        r, c = m["role"], m["content"]
+        if r == "system":
+            system.append(c)
+        elif r == "tool":
+            out.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": m["tool_call_id"], "content": c}]})
+        else:  # ponytail: reasoning_content is not sent, so a replayed thought is uncounted; upgrade: thinking blocks
+            calls = [{"type": "tool_use", "id": t["id"], "name": t["function"]["name"], "input": json.loads(t["function"]["arguments"])} for t in m.get("tool_calls", [])]
+            out.append({"role": r, "content": ([{"type": "text", "text": c}] if c else []) + calls if calls else c})
+    return {"model": "local", "system": "\n\n".join(system), "messages": out, "tools": [{"name": f["name"], "description": f["description"], "input_schema": f["parameters"]} for f in (t["function"] for t in tools)]} | ({"thinking": {"type": "enabled", "budget_tokens": 1024}} if think else {})
+
+
+def prompt_tokens(msgs, tools, think, strata=False):  # exactly what the next model call sends: messages + tool schemas, rendered by the chat template (Local)
+    if strata:
+        return post("/v1/messages/count_tokens", anthropic(msgs, tools, think))["input_tokens"]
     return tokens(
         post("/apply-template", {"messages": msgs, "tools": tools, "chat_template_kwargs": {"enable_thinking": think}})["prompt"]
     )
@@ -78,7 +96,7 @@ def active(c=None):  # the mode's model, resolved once per run: provider, format
     c = c or C.cfg()
     if c["mode"] == "local":  # whatever launcher runs, however it was started
         props = json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5))
-        return {"provider": "local", "format": "llama", "url": C.LLM_URL, "key": "none", "model": Path(props["model_path"]).stem, "context": props["default_generation_settings"]["n_ctx"]}
+        return {"provider": "local", "format": "llama", "url": C.LLM_URL, "key": "none", "model": Path(props["model_path"]).stem, "context": props["default_generation_settings"]["n_ctx"], "strata": props.get("build_info", "").startswith("Strata")}
     assert c["model"], "no model selected: choose one in Settings › Model"
     m = next((m for m in c["models"] if m["id"] == c["model"]), None)
     assert m, f"model {c['model']!r} is not in the models list: add it in Settings › Model"
@@ -168,11 +186,11 @@ def estimate(a, chars):
 
 
 def count(a, msgs, tools, think):  # tokens of the next request: exact on Local, else estimated
-    return prompt_tokens(msgs, tools, think) if a["format"] == "llama" else estimate(a, size(msgs, tools))
+    return prompt_tokens(msgs, tools, think, a["strata"]) if a["format"] == "llama" else estimate(a, size(msgs, tools))
 
 
 def text_tokens(a, text):
-    return tokens(text) if a["format"] == "llama" else estimate(a, len(text))
+    return tokens(text, a["strata"]) if a["format"] == "llama" else estimate(a, len(text))
 
 
 def model_id(a):  # the name sent: llama-server serves whatever it loaded

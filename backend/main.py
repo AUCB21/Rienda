@@ -595,7 +595,8 @@ def api_memory(project: str = ""):  # the Run tab's Memory card: each fact with 
     exact = c["mode"] == "local"
     if exact:
         try:
-            n = [llm.tokens(t) for t in texts]
+            strata = llm.active(c)["strata"]
+            n = [llm.tokens(t, strata) for t in texts]
         except OSError:  # no model server up: an estimate still shows the cost
             exact = False
     if not exact:

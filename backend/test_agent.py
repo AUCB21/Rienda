@@ -313,7 +313,7 @@ assert m == {"use": True, "exact": True, "facts": [{"text": "likes green", "toke
 assert main.api_memory()["agent"] is None
 np = base / "memnone"; np.mkdir(exist_ok=True); assert main.api_memory(np.as_posix())["agent"] is None  # a project without AGENT.md is a card without that line, not a 500
 real_tokens = llm.tokens
-def no_server(t): raise OSError("down")
+def no_server(t, strata=False): raise OSError("down")
 llm.tokens = no_server
 m = main.api_memory()
 llm.tokens = real_tokens
@@ -1607,12 +1607,29 @@ refuses(llm.active, "no context-window source for openai yet")
 assert (llm.endpoint("openai")["url"], llm.endpoint("openai")["key"]) == ("https://api.openai.com/v1", "o1")
 llm.urlopen = lu
 config.save_settings({"mode": "local"})
-assert llm.active() == {"provider": "local", "format": "llama", "url": config.LLM_URL, "key": "none", "model": "m", "context": 65536}  # /props: the model path's stem and n_ctx
+assert llm.active() == {"provider": "local", "format": "llama", "url": config.LLM_URL, "key": "none", "model": "m", "context": 65536, "strata": False}  # /props: the model path's stem and n_ctx
+lu0 = llm.urlopen  # Strata: no /tokenize, counts through /v1/messages/count_tokens (Anthropic format)
+cnt = []
+def strata_llm(req, **kw):
+    u = getattr(req, "full_url", req)
+    if u.endswith("/props"): return io.BytesIO(json.dumps({"model_path": "m.gguf", "default_generation_settings": {"n_ctx": 65536}, "build_info": "Strata 0.1.77"}).encode())
+    assert u.endswith("/v1/messages/count_tokens"), u
+    cnt.append(json.loads(req.data)); return io.BytesIO(b'{"input_tokens": 42}')
+llm.urlopen = strata_llm
+sa = llm.active()
+tcall = {"role": "assistant", "content": None, "tool_calls": [{"id": "t1", "type": "function", "function": {"name": "f", "arguments": '{"x": 1}'}}]}
+sm = [{"role": "system", "content": "sys"}, {"role": "user", "content": "q"}, tcall, {"role": "tool", "tool_call_id": "t1", "content": "res"}]
+assert sa["strata"] and llm.count(sa, sm, [{"type": "function", "function": {"name": "f", "description": "d", "parameters": {"type": "object"}}}], True) == 42 and llm.text_tokens(sa, "hello") == 42
+assert cnt[0] == {"model": "local", "system": "sys", "thinking": {"type": "enabled", "budget_tokens": 1024}, "tools": [{"name": "f", "description": "d", "input_schema": {"type": "object"}}], "messages": [
+    {"role": "user", "content": "q"}, {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "f", "input": {"x": 1}}]},
+    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "res"}]}]}, cnt[0]
+assert cnt[1] == {"model": "local", "messages": [{"role": "user", "content": "hello"}]}, cnt[1]
+llm.urlopen = lu0
 assert llm.extras("llama", True) == {"top_k": 20, "min_p": 0.0, "timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
 assert llm.extras("llama", False)["chat_template_kwargs"] == {"enable_thinking": False} and llm.extras("openai", True) == llm.extras("anthropic", True) == {}
 # counting: Local exact (the fake server: 1 token per 4 chars), others chars x ratio, recalibrated by every call's usage.prompt_tokens, per model id
 m21 = [{"role": "user", "content": "a" * 100}]
-al, ao, ao2 = {"provider": "local", "format": "llama", "model": "m"}, {"provider": "lan", "format": "openai", "model": "calib-1"}, {"provider": "lan", "format": "openai", "model": "calib-2"}
+al, ao, ao2 = {"provider": "local", "format": "llama", "model": "m", "strata": False}, {"provider": "lan", "format": "openai", "model": "calib-1"}, {"provider": "lan", "format": "openai", "model": "calib-2"}
 llm.RATIO.clear()
 chars = llm.size(m21, [])
 assert llm.count(al, m21, [], False) == 25 and llm.text_tokens(al, "a" * 40) == 10
