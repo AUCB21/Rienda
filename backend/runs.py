@@ -2,9 +2,10 @@
 
 import asyncio, json
 import config as C
-import dispatch
 
-TERMINAL = ("done", "error", "stopped")
+TERMINAL = frozenset(("done", "error", "stopped"))
+_LATEST = frozenset(("progress", "stats", "signals", "draft"))
+_MERGE = frozenset(("reasoning", "content"))
 RUNS = {}  # chat id -> its Run, while it runs
 SHOTS = {}  # chat id -> the live dict its runs' browser fills (dispatch.Browser); outlives the run, so the card keeps the last shot
 
@@ -12,10 +13,32 @@ SHOTS = {}  # chat id -> the live dict its runs' browser fills (dispatch.Browser
 class Run:
     def __init__(self, task, project=None):
         self.task, self.project = task, project  # project: for a page that watches a run it didn't start (another device): an unsaved chat keeps its project only in the starting browser
-        self.events, self.subs = [], set()  # events: replay buffer for a page that attaches late; subs: live queues
+        self._log, self._latest_idx, self._dead, self.subs = [], {}, 0, set()  # _log + tombstoned _latest_idx: chronological O(1) replay buffer; subs: live queues
+        self._pending_kind, self._pending_chunks = None, []
         self.control = {"inject": [], "answer_now": False}  # see steer()
         self.t = None  # the asyncio.Task (a strong ref: the run must finish and save even if the page disconnects)
         self.ended = asyncio.Event()  # set when the run's terminal handling is over, whatever the outcome
+
+    def _flush(self):
+        if self._pending_kind is not None:
+            self._log.append({"type": self._pending_kind, "text": "".join(self._pending_chunks)})
+            self._pending_kind = None
+            self._pending_chunks.clear()
+
+    def _compact(self):
+        idx_to_type = {i: t for t, i in self._latest_idx.items()}
+        new_log, new_idx = [], {}
+        for i, e in enumerate(self._log):
+            if e is not None:
+                if (t := idx_to_type.get(i)) is not None:
+                    new_idx[t] = len(new_log)
+                new_log.append(e)
+        self._log, self._latest_idx, self._dead = new_log, new_idx, 0
+
+    @property
+    def events(self):
+        self._flush()
+        return [e for e in self._log if e is not None] if self._dead else list(self._log)
 
 
 def busy(chat=None):  # chat None: any run
@@ -23,7 +46,7 @@ def busy(chat=None):  # chat None: any run
 
 
 def live(chat):
-    return SHOTS.setdefault(chat, dispatch.new_live())
+    return SHOTS.setdefault(chat, {"v": 0, "url": "", "img": b"", "mime": ""})
 
 
 def shots():  # for status(): only chats that browsed
@@ -35,11 +58,29 @@ def active():
 
 
 def emit(chat, e):
-    assert e["type"] in C.EVENTS, f"unknown event {e['type']}"
+    t = e["type"]
+    assert t in C.EVENTS, f"unknown event {t}"
     r = RUNS[chat]
-    if e["type"] in ("progress", "stats", "signals", "draft"):  # high-frequency: buffer only the latest of each
-        r.events = [x for x in r.events if x["type"] != e["type"]]
-    r.events.append(e)
+    if t in _LATEST:  # high-frequency: tombstone prior slot and append at chronological position (amortized O(1))
+        if t != "progress":  # progress is a no-op in fold.ts and must not split coalesced text streams
+            r._flush()
+        if (old := r._latest_idx.get(t)) is not None:
+            r._log[old] = None
+            r._dead += 1
+        r._latest_idx[t] = len(r._log)
+        r._log.append(e)
+        if r._dead >= 64 and r._dead * 2 >= len(r._log):
+            r._compact()
+    elif t in _MERGE and len(e) == 2 and "text" in e:
+        if r._pending_kind == t:
+            r._pending_chunks.append(e["text"])
+        else:
+            r._flush()
+            r._pending_kind = t
+            r._pending_chunks.append(e["text"])
+    else:
+        r._flush()
+        r._log.append(e)
     for q in r.subs:
         q.put_nowait(e)
 
@@ -53,14 +94,17 @@ def finish(chat, e):  # subscribers hold their queue, so they still drain e afte
 def stream(chat, replay):  # plain def: subscribe now, not when Starlette first iterates (a fast failure would be lost)
     q = asyncio.Queue()
     r = RUNS[chat]
-    for e in r.events if replay else ():
-        q.put_nowait(e)
+    if replay:
+        for e in r.events:
+            q.put_nowait(e)
     r.subs.add(q)
 
     async def gen():
+        dumps = json.dumps
         try:
             while True:
-                yield f"data: {json.dumps(e := await q.get())}\n\n"
+                e = await q.get()
+                yield f"data: {dumps(e)}\n\n"
                 if e["type"] in TERMINAL:
                     return
         finally:

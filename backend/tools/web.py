@@ -1,12 +1,42 @@
-import json, re, sqlite3
-import trafilatura
+import json, threading
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import config as C
 from config import text_slice
-from history import cached, cache_put
 from . import guard
+
+_FTS_TLS = threading.local()
+
+
+def _fts_rank(doc, query):  # thread-local reusable in-memory FTS5 index; re-uses index when querying the same doc again
+    head, text = doc.split("\n\n", 1)
+    if getattr(_FTS_TLS, "doc", None) == doc:
+        cs = _FTS_TLS.cs
+    else:
+        cs = [""]  # paragraphs packed into ~600-char chunks; a longer paragraph is its own chunk
+        for p in text.split("\n\n"):
+            if cs[-1] and len(cs[-1]) + len(p) > 600:
+                cs.append(p)
+            else:
+                cs[-1] = f"{cs[-1]}\n\n{p}".strip()
+        _FTS_TLS.doc, _FTS_TLS.cs = doc, cs
+        if len(cs) > 4:
+            db = getattr(_FTS_TLS, "db", None)
+            if db is None:
+                import sqlite3
+                db = _FTS_TLS.db = sqlite3.connect(":memory:")
+                db.execute("CREATE VIRTUAL TABLE c USING fts5(t, tokenize='porter')")
+            else:
+                db.execute("DELETE FROM c")
+            db.executemany("INSERT INTO c(rowid, t) VALUES (?, ?)", enumerate(cs))
+    if len(cs) <= 4:
+        return f"{head}\n\n" + "\n\n".join(cs)
+    terms = " OR ".join('"' + t.replace('"', '""') + '"' for t in query.split())
+    ids = [r[0] for r in _FTS_TLS.db.execute("SELECT rowid FROM c WHERE c MATCH ? ORDER BY bm25(c) LIMIT 4", (terms,))]
+    ids += [i for i in range(len(cs)) if i not in ids][: 4 - len(ids)]  # fewer than 4 matches: the earliest chunks fill up
+    more = len(cs) - len(ids)
+    return f"{head}\n\n" + "\n\n".join(cs[i] for i in sorted(ids)) + (f"\n[{more} more chunks: call fetch_page with full=true for the whole text]" if more else "")
 
 
 def searx(query):  # one SearXNG JSON query (also the Settings page's search test)
@@ -24,6 +54,7 @@ def web_search(query):
     assert query.strip(), "empty query"
     chat = C.RUN.get()["chat"]
     if chat is not None:
+        from history import cached
         if (hit := cached(chat, "web_search", query)) is not None:
             return hit
     data = searx(query)
@@ -37,6 +68,7 @@ def web_search(query):
     )
     out = "\n".join(f"{i}. {t}\n   {u}\n   {s}" for i, (t, u, s) in enumerate(hits, 1))
     if chat is not None:
+        from history import cache_put
         cache_put(chat, "web_search", query, out)
     return out
 
@@ -55,12 +87,17 @@ def fetch_page(url, query, full=False, start=0):
     assert url.startswith(("http://", "https://")), f"not an http(s) URL: {url!r}"
     assert query.strip(), "empty query"
     chat = C.RUN.get()["chat"]
-    doc = cached(chat, "fetch_page", url) if chat is not None else None
+    if chat is not None:
+        from history import cached, cache_put
+        doc = cached(chat, "fetch_page", url)
+    else:
+        doc = None
     if doc is None:
         try:
             html = urlopen(Request(url, headers={"User-Agent": UA}), timeout=15).read(5_000_000)
         except OSError as e:  # URLError, HTTPError and timeouts
             raise AssertionError(f"cannot fetch {url} ({e})")
+        import trafilatura
         text = trafilatura.extract(html, output_format="markdown")
         assert text and len(text) >= 300, "no readable text (JS-rendered or blocked): use browser_navigate"
         doc = f"{url}\n\n{text}"  # the markdown starts with the page's own heading: no separate title
@@ -68,30 +105,18 @@ def fetch_page(url, query, full=False, start=0):
             cache_put(chat, "fetch_page", url, doc)
     if full:
         return text_slice(doc, start, "fetch_page")
-    head, text = doc.split("\n\n", 1)
-    cs = [""]  # paragraphs packed into ~600-char chunks; a longer paragraph is its own chunk
-    for p in text.split("\n\n"):
-        if cs[-1] and len(cs[-1]) + len(p) > 600:
-            cs.append(p)
-        else:
-            cs[-1] = f"{cs[-1]}\n\n{p}".strip()
-    db = sqlite3.connect(":memory:")
-    db.execute("CREATE VIRTUAL TABLE c USING fts5(t, tokenize='porter')")
-    db.executemany("INSERT INTO c(rowid, t) VALUES (?, ?)", enumerate(cs))
-    terms = " OR ".join('"' + t.replace('"', '""') + '"' for t in query.split())
-    ids = [r[0] for r in db.execute("SELECT rowid FROM c WHERE c MATCH ? ORDER BY bm25(c) LIMIT 4", (terms,))]
-    ids += [i for i in range(len(cs)) if i not in ids][: 4 - len(ids)]  # fewer than 4 matches: the earliest chunks fill up
-    more = len(cs) - len(ids)
-    return f"{head}\n\n" + "\n\n".join(cs[i] for i in sorted(ids)) + (f"\n[{more} more chunks: call fetch_page with full=true for the whole text]" if more else "")
+    return _fts_rank(doc, query)
 
 
 def page_slice(
     raw, start, size=None
 ):  # raw = browser_evaluate output: '### Result\n"<json string>"\n### Ran Playwright code...'
-    m = re.match(r"### Result\n(.*?)\n###", raw, re.S)
-    if not m:  # a tool error (e.g. no page open): pass it to the model as is
+    if not raw.startswith("### Result\n"):
         return raw
-    return text_slice(json.loads(m.group(1)), start, "read_page", size)
+    end = raw.find("\n###", 11)
+    if end == -1:  # a tool error (e.g. no page open): pass it to the model as is
+        return raw
+    return text_slice(json.loads(raw[11:end]), start, "read_page", size)
 
 
 

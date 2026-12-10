@@ -1,44 +1,80 @@
 r"""Local LLM agent: web UI + API. Browses via Playwright MCP, works in the folders you add as projects, starts/stops model servers.
 usage: ./run.sh, or .venv\Scripts\python backend\main.py   ->   http://127.0.0.1:8000"""
 
-import asyncio, ctypes, itertools, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, webbrowser
+import sys
+
+if __name__ == "__main__" and sys.argv[1:2] == ["undo"]:  # CLI fast path: skip web/LLM/MCP imports for `main.py undo`
+    from tools.checkpoint import undo
+    sys.exit(undo(*sys.argv[2:4]))
+
+import asyncio, ctypes, json, os, shutil, signal, subprocess, tempfile, threading, time, webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import urlopen
-import uvicorn
 from fastapi import Body, FastAPI, Query
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import config as C
-import history, lifetime, llm, loop, runs, services
-from openai import APIConnectionError
+import history, lifetime, services
 from config import cfg, load_perms, local_path, memory_facts, project_of, save_memory, save_perms, save_settings
-from history import add_to_history, compact_chat, delete_chat, select_chat, turns
-from loop import run
+from history import compact_chat, delete_chat, select_chat, turns
 from services import health, script_for, searxng_health, searxng_stop, searxng_up, start_model, stop_model
-from tools import guard, shell
-from tools.checkpoint import changes, chat_base, checkpoint, ignored, listing, undo
-from tools.search import PRUNE, walk
-from tools.web import searx
-from tools.shell import stop_command
-from tools.write import add_comment, remember
 
 WEB = (
     C.HOME / "web" / "dist"
 )  # the built UI (cd web; npm run build); npm run dev serves it with hot reload instead
 
+# Lazy loaders: defer heavy modules (openai, mcp, trafilatura, tree-sitter) off cold server startup
+_MODS = {}
+
+
+def _mod(name):
+    m = _MODS.get(name)
+    if m is None:
+        m = __import__(name, fromlist=["*"])
+        _MODS[name] = m
+    return m
+
+
+def _is_api_conn_err(e):  # checks openai.APIConnectionError without eagerly importing openai
+    oa = sys.modules.get("openai")
+    return oa is not None and isinstance(e, oa.APIConnectionError)
+
+
+def __getattr__(name):  # keeps `main.run` patchable by tests without importing loop at startup
+    if name == "run":
+        r = _mod("loop").run
+        globals()["run"] = r
+        return r
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+_PROBE_POOL = None
+
+
+def _probe_pool():
+    global _PROBE_POOL
+    if _PROBE_POOL is None:
+        _PROBE_POOL = ThreadPoolExecutor(max_workers=1)
+    return _PROBE_POOL
+
 
 def status():
-    with ThreadPoolExecutor() as ex:  # a closed port costs its whole timeout: probe both at once
-        h, searx = ex.map(lambda probe: probe(), (health, searxng_health))
+    f_health = _probe_pool().submit(health)  # probe both in parallel without spawning/destroying a pool each poll
+    searx = searxng_health()
+    h = f_health.result()
     scripts = list(map(str, services.MODEL_SCRIPTS()))
-    c = cfg()
+    c = C._cfg_ro()
     mode = c["mode"]
-    props = json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5)) if mode == "local" and h == "ready" else None
+    if mode == "local" and h == "ready":
+        with urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5) as r:
+            props = json.load(r)
+    else:
+        props = None
     running = None if mode != "local" else (
         services.CURRENT
         if h == "loading"
@@ -46,7 +82,9 @@ def status():
         if h == "ready"
         else None
     )
-    perms = load_perms()
+    perms = C._read_json_ro(C.PERMS)[1]
+    runs_mod = sys.modules.get("runs")
+    shell_mod = sys.modules.get("tools.shell")
     return {
         "models": scripts,
         "running": running,
@@ -57,9 +95,9 @@ def status():
         "provider": None if mode == "local" else "lan" if mode == "lan" else next((m["provider"] for m in c["models"] if m["id"] == c["model"]), None),
         "searxng": searx,
         "chat": history.CHAT,
-        "active": runs.active(),
+        "active": runs_mod.active() if runs_mod else [],
         "gpu": dict(services.GPU),
-        "shots": runs.shots(),
+        "shots": runs_mod.shots() if runs_mod else {},
         "roots": {"out": C.TMP.as_posix()},
         "chats": history.chats(),
         "servers": [
@@ -69,7 +107,7 @@ def status():
                 "cwd": v["cwd"],
                 "running": v["proc"].poll() is None,
             }
-            for k, v in shell.SERVERS.items()
+            for k, v in (shell_mod.SERVERS.items() if shell_mod else ())
         ],
         "projects": [
             {
@@ -78,7 +116,7 @@ def status():
                 "trusted": bool(perms.get(d, {}).get("trust")),
             }
             for d in C.projects()
-            if Path(d).is_dir()
+            if os.path.isdir(d)
         ],
     }
 
@@ -98,9 +136,10 @@ async def refused(request, e):  # a route's assert reaches the page as {"error"}
 
 
 OWN = {f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (C.PORT, 5199)}  # the app and vite's dev server (web/vite.config.ts)
+_OWN_BYTES = frozenset(o.encode("latin-1") for o in OWN)
+_CSP_HEADER = (b"content-security-policy", b"sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads")
 
 
-@app.middleware("http")
 async def same_origin(request, call_next):  # CSRF: any page in the browser can POST here (no-cors); a body-less one stops the model or quits the app
     o = request.headers.get("origin")
     if request.method != "GET" and o is not None and o not in OWN:  # a sandboxed page sends "null"; curl and run.sh send none
@@ -108,7 +147,6 @@ async def same_origin(request, call_next):  # CSRF: any page in the browser can 
     return await call_next(request)
 
 
-@app.middleware("http")
 async def sandbox_files(request, call_next):  # agent-made pages open in a tab: an opaque origin, so their scripts can't call /api
     r = await call_next(request)
     if request.url.path.startswith(("/out/", "/local/")):
@@ -116,12 +154,40 @@ async def sandbox_files(request, call_next):  # agent-made pages open in a tab: 
     return r
 
 
+class _SecurityMiddleware:  # pure ASGI: combines same_origin + sandbox_files without BaseHTTPMiddleware's per-request task groups
+    def __init__(self, asgi_app):
+        self.app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        if scope["method"] != "GET":
+            for k, v in scope["headers"]:
+                if k == b"origin":
+                    if v not in _OWN_BYTES:
+                        resp = JSONResponse({"error": f"cross-origin {scope['method']} refused from {v.decode('latin-1')}"}, status_code=403)
+                        return await resp(scope, receive, send)
+                    break
+        if scope["path"].startswith(("/out/", "/local/")):
+            async def send_csp(msg):
+                if msg["type"] == "http.response.start":
+                    headers = list(msg.get("headers", ()))
+                    headers.append(_CSP_HEADER)
+                    msg = {**msg, "headers": headers}
+                await send(msg)
+            return await self.app(scope, receive, send_csp)
+        return await self.app(scope, receive, send)
+
+
+app.add_middleware(_SecurityMiddleware)
+
+
 def servable(p):
-    return p.is_file() and C.in_project(p) and not guard.SECRET.fullmatch(p.name)
+    return p.is_file() and C.in_project(p) and not _mod("tools.guard").SECRET.fullmatch(p.name)
 
 
 def unurl(rel):  # "C/Users/x/f.txt" (a /local/ URL after the prefix) -> C:/Users/x/f.txt
-    assert re.match(r"[A-Za-z]/", rel), f"not a file link: {rel}"
+    assert len(rel) >= 2 and rel[1] == "/" and rel[0].isascii() and rel[0].isalpha(), f"not a file link: {rel}"
     return Path(f"{rel[0]}:{rel[1:]}").resolve()
 
 
@@ -141,17 +207,27 @@ RUNS_ON_OPEN = {".py", ".pyw", ".pyz", ".bat", ".cmd", ".ps1", ".psm1", ".ps1xml
                 ".application", ".appref-ms", ".diagcab", ".settingcontent-ms", ".library-ms", ".docm", ".xlsm", ".pptm", ".rb", ".pl", ".ahk"}
 
 
-U = ctypes.WinDLL("user32", use_last_error=True)
-U.GetForegroundWindow.restype = wintypes.HWND
-for f in (U.SetForegroundWindow, U.BringWindowToTop, U.IsWindowVisible):
-    f.argtypes = [wintypes.HWND]
-U.GetWindowThreadProcessId.argtypes, U.GetClassNameW.argtypes = [wintypes.HWND, ctypes.c_void_p], [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
-ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+_U32 = None
+_ENUM = None
+
+
+def _user32():  # lazy: only loaded when /api/open or /api/project/add runs
+    global _U32, _ENUM
+    if _U32 is None:
+        u = ctypes.WinDLL("user32", use_last_error=True)
+        u.GetForegroundWindow.restype = wintypes.HWND
+        for f in (u.SetForegroundWindow, u.BringWindowToTop, u.IsWindowVisible):
+            f.argtypes = [wintypes.HWND]
+        u.GetWindowThreadProcessId.argtypes, u.GetClassNameW.argtypes = [wintypes.HWND, ctypes.c_void_p], [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        _ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        _U32 = u
+    return _U32
 
 
 def windows(cls, pid=None):  # the visible windows of a class now (of one process, if pid)
+    u = _user32()
     out, b, owner = set(), ctypes.create_unicode_buffer(16), wintypes.DWORD()
-    U.EnumWindows(ENUM(lambda h, _: (U.IsWindowVisible(h) and U.GetClassNameW(h, b, 16) and b.value == cls and (pid is None or (U.GetWindowThreadProcessId(h, ctypes.byref(owner)), owner.value)[1] == pid) and out.add(h)) or True), 0)
+    u.EnumWindows(_ENUM(lambda h, _: (u.IsWindowVisible(h) and u.GetClassNameW(h, b, 16) and b.value == cls and (pid is None or (u.GetWindowThreadProcessId(h, ctypes.byref(owner)), owner.value)[1] == pid) and out.add(h)) or True), 0)
     return out
 
 
@@ -160,14 +236,15 @@ def explorers():  # Explorer's folder windows open now
 
 
 def to_front(find):  # the new window find() returns, brought to the front: Windows keeps a background process's new window behind the app the user just clicked, so this thread borrows that app's input queue to hand it the focus
+    u = _user32()
     for _ in range(50):  # ponytail: gives up after 5 s (Explorer reused a window, or none opened)
         if new := find():
-            U.IsGUIThread(True)  # AttachThreadInput needs a message queue on this thread
-            fg, me = U.GetWindowThreadProcessId(U.GetForegroundWindow(), None), ctypes.windll.kernel32.GetCurrentThreadId()
-            U.AttachThreadInput(me, fg, True)
-            U.SetForegroundWindow(h := new.pop())
-            U.BringWindowToTop(h)
-            U.AttachThreadInput(me, fg, False)
+            u.IsGUIThread(True)  # AttachThreadInput needs a message queue on this thread
+            fg, me = u.GetWindowThreadProcessId(u.GetForegroundWindow(), None), ctypes.windll.kernel32.GetCurrentThreadId()
+            u.AttachThreadInput(me, fg, True)
+            u.SetForegroundWindow(h := new.pop())
+            u.BringWindowToTop(h)
+            u.AttachThreadInput(me, fg, False)
             return
         time.sleep(0.1)
 
@@ -205,24 +282,68 @@ def workspace(project, chat):  # a chat's workspace folder: the project (a regis
     return root
 
 
+def _url_prefix(d: Path):  # URL prefix for files directly under folder d
+    if d.is_relative_to(C.TMP):
+        rel = d.relative_to(C.TMP).as_posix()
+        return "/out/" + ("" if rel == "." else quote(rel) + "/")
+    return "/local/" + quote(d.as_posix().replace(":", "", 1)) + "/"
+
+
+def _scan_files(root_dir, limit, ign, prune, secret_re, base_rel=""):  # scandir pre-order walk: reuses Windows WIN32_FIND_DATA stat (no extra stat syscalls)
+    out, count = [], 0
+    stack = [(root_dir, base_rel)]
+    while stack and count < limit:
+        d, pre = stack.pop()
+        dirs, files = [], []
+        try:
+            with os.scandir(d) as it:
+                for e in it:
+                    name = e.name
+                    if e.is_dir(follow_symlinks=False):
+                        if name not in prune and (not ign or pre + name + "/" not in ign):
+                            dirs.append((name, e.path))
+                    elif not (e.is_symlink() and e.is_dir()):
+                        if not ign or pre + name not in ign:
+                            files.append((name, e))
+        except OSError:
+            continue
+        files.sort(key=lambda x: x[0])
+        for name, e in files:
+            if count >= limit:
+                break
+            count += 1
+            if not secret_re.fullmatch(name):
+                st = e.stat() if e.is_symlink() else e.stat(follow_symlinks=False)
+                out.append((st.st_mtime, pre + name, e.path.replace("\\", "/")))
+        if dirs and count < limit:
+            dirs.sort(key=lambda x: x[0], reverse=True)
+            for name, path in dirs:
+                stack.append((path, pre + name + "/"))
+    return out
+
+
 @app.get("/api/files")
 def api_files(project: str = ""):  # the chat's workspace: its project folder, or its temp folder
     root = workspace(project, history.CHAT)
+    root_posix = root.as_posix()
+    cp, guard_mod, prune = _mod("tools.checkpoint"), _mod("tools.guard"), _mod("tools.search").PRUNE
     # ponytail: first 5000 files in walk order, newest 300 of those; an index if a project outgrows it
-    fs = [p for _, p in itertools.islice(walk(root.as_posix(), "*", ignored(root.as_posix())), 5000) if not guard.SECRET.fullmatch(p.name)]  # gitignored files are not the project's
-    if (o := root / ".rienda/out").is_dir():  # what the agent produced: PRUNE and .gitignore hide .rienda (its checkpoints stay hidden), but not its out/
-        fs += [p for _, p in itertools.islice(walk(o.as_posix(), "*"), 1000) if not guard.SECRET.fullmatch(p.name)]
-    fs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    fs = _scan_files(str(root), 5000, cp.ignored(root_posix), prune, guard_mod.SECRET)  # gitignored files are not the project's
+    o = root / ".rienda/out"
+    if o.is_dir():  # what the agent produced: PRUNE and .gitignore hide .rienda (its checkpoints stay hidden), but not its out/
+        fs += _scan_files(str(o), 1000, frozenset(), prune, guard_mod.SECRET, ".rienda/out/")
+    fs.sort(key=lambda x: x[0], reverse=True)
+    prefix = _url_prefix(root)
     items = [
         {
-            "name": p.relative_to(root).as_posix(),
-            "path": p.as_posix(),
-            "url": file_url(p),
+            "name": rel,
+            "path": full,
+            "url": prefix + quote(rel),
         }
-        for p in fs[:300]
+        for _, rel, full in fs[:300]
     ]
     if project:  # the panel's top 10: +N -M and the patch against the newest checkpoint, as Undo would revert
-        ch = changes(root.as_posix(), [f["name"] for f in items[:10] if not f["name"].startswith(".rienda/")])  # git add refuses ignored files
+        ch = cp.changes(root_posix, [f["name"] for f in items[:10] if not f["name"].startswith(".rienda/")])  # git add refuses ignored files
         for f in items[:10]:
             if f["name"] in ch:
                 f["adds"], f["dels"], f["diff"] = ch[f["name"]]
@@ -234,17 +355,20 @@ def api_tree(project: str = "", dir: str = ""):  # one folder of the workspace (
     root = workspace(project, history.CHAT)
     d = (root / dir).resolve()
     assert d.is_dir() and d.is_relative_to(root), f"not a folder of the workspace: {dir!r}"
+    cp, guard_mod, prune = _mod("tools.checkpoint"), _mod("tools.guard"), _mod("tools.search").PRUNE
     pre, ro = "" if d == root else d.relative_to(root).as_posix() + "/", ".rienda/out/"
     inout = pre.startswith(ro)  # .rienda/out is the one part of .rienda that is listed
-    ign = frozenset() if inout else ignored(root.as_posix())
-    assert not any(x in PRUNE for x in pre.removeprefix(ro).split("/")) and not any(pre.startswith(i) for i in ign if i.endswith("/")), f"hidden folder: {dir!r}"  # asking for node_modules directly must not list what the tree hides
+    ign = frozenset() if inout else cp.ignored(root.as_posix())
+    assert not any(x in prune for x in pre.removeprefix(ro).split("/")) and not any(pre.startswith(i) for i in ign if i.endswith("/")), f"hidden folder: {dir!r}"  # asking for node_modules directly must not list what the tree hides
     out = [{"name": ".rienda/out", "dir": True}] * (d == root and (root / ".rienda/out").is_dir())
+    url_pre, secret_re = _url_prefix(d), guard_mod.SECRET
     with os.scandir(d) as it:
         for e in it:
-            rel, isdir = pre + e.name, e.is_dir()
-            if (isdir and (e.name in PRUNE or rel + "/" in ign)) or (not isdir and (rel in ign or guard.SECRET.fullmatch(e.name))):
+            name = e.name
+            rel, isdir = pre + name, e.is_dir()
+            if (isdir and (name in prune or rel + "/" in ign)) or (not isdir and (rel in ign or secret_re.fullmatch(name))):
                 continue
-            out.append({"name": rel, "dir": isdir} | ({} if isdir else {"url": file_url(Path(e.path))}))
+            out.append({"name": rel, "dir": isdir} if isdir else {"name": rel, "dir": False, "url": url_pre + quote(name)})
     out.sort(key=lambda x: (not x["dir"], x["name"].lower()))
     return out[:500] + [{"name": pre + "...", "dir": False, "more": len(out) - 500}] * (len(out) > 500)  # ponytail: first 500 entries of a folder, then one note entry; paging if one ever has more
 
@@ -254,26 +378,31 @@ def api_diff(project: str, chat: str, path: str):  # one file against the chat's
     root = Path(project).resolve()
     assert C.in_project(root) and root.is_dir(), f"not one of your projects: {project!r}"
     p = Path(path).resolve()
-    assert p.is_file() and p.is_relative_to(root) and not guard.SECRET.fullmatch(p.name), f"not a file of the project: {path!r}"
-    rel, ign = p.relative_to(root).as_posix(), ignored(root.as_posix())
+    guard_mod, cp = _mod("tools.guard"), _mod("tools.checkpoint")
+    assert p.is_file() and p.is_relative_to(root) and not guard_mod.SECRET.fullmatch(p.name), f"not a file of the project: {path!r}"
+    rel, ign = p.relative_to(root).as_posix(), cp.ignored(root.as_posix())
     if rel.startswith(".rienda/out/"):  # outputs, outside checkpoints: no diff
         return {}
     assert not any(rel == i or (i.endswith("/") and rel.startswith(i)) for i in ign), f"git ignores {rel}"  # the same files /api/files leaves out; git add refuses them
-    base = chat_base(root.as_posix(), chat)
-    ch = changes(root.as_posix(), [rel], base) if base else {}
+    base = cp.chat_base(root.as_posix(), chat)
+    ch = cp.changes(root.as_posix(), [rel], base) if base else {}
     return dict(zip(("adds", "dels", "patch"), ch[rel])) if rel in ch else {}
 
 
 @app.get("/api/status")
 def api_status():
-    services.SEEN[0] = time.monotonic()  # wakes the GPU sampler
+    now = time.monotonic()
+    stale = now - services.SEEN[0] >= 10
+    services.SEEN[0] = now  # wakes the GPU sampler
+    if stale:
+        services._GPU_WAKE.set()
     return status()
 
 
 @app.get("/api/budget")
 async def api_budget(chat: str, project: str | None = None, think: bool = False):  # what the next run starts with, same shape as a run's budget event; never a provider call
-    return await loop.next_budget(chat, project or None, think,  # the UI sends "" for no project
-        cfg()["mode"] == "local" and await asyncio.to_thread(health) == "ready")
+    return await _mod("loop").next_budget(chat, project or None, think,  # the UI sends "" for no project
+        C._cfg_ro()["mode"] == "local" and await asyncio.to_thread(health) == "ready")
 
 
 @app.post("/api/rate")
@@ -289,7 +418,7 @@ def api_search(q: str):
 
 @app.get("/api/shot")
 def api_shot(chat: str):
-    d = runs.SHOTS.get(chat)
+    d = _mod("runs").SHOTS.get(chat)
     assert d and d["img"], "no screenshot yet"  # the UI only requests it after status reports a shot for the chat
     return Response(d["img"], media_type=d["mime"])
 
@@ -298,11 +427,24 @@ def api_shot(chat: str):
 def api_log(
     start: int = Query(alias="from"),
 ):  # bytes of C.LOG after offset; offset past the end = log was restarted
-    data = C.LOG.read_bytes() if C.LOG.exists() else b""
-    start = 0 if start > len(data) else start
+    try:
+        size = os.stat(C.LOG).st_size
+    except FileNotFoundError:
+        return {"text": "", "next": 0, "reset": True}
+    if start == size:
+        return {"text": "", "next": size, "reset": start == 0}
+    try:
+        with open(C.LOG, "rb") as f:
+            size = os.fstat(f.fileno()).st_size
+            start = 0 if start > size else start
+            if start:
+                f.seek(start)
+            chunk = f.read()
+    except FileNotFoundError:
+        return {"text": "", "next": 0, "reset": True}
     return {
-        "text": data[start:].decode("utf-8", "replace"),
-        "next": len(data),
+        "text": chunk.decode("utf-8", "replace"),
+        "next": start + len(chunk),
         "reset": start == 0,
     }
 
@@ -314,21 +456,30 @@ def api_chat(id: str | None = Body(embed=True)):
 
 def forget(chat):  # its turns, its saved prompt cache (loop.slot) and its last shot
     delete_chat(chat)
-    runs.SHOTS.pop(chat, None)
+    if runs_mod := sys.modules.get("runs"):
+        runs_mod.SHOTS.pop(chat, None)
     for f in C.SLOTS.glob(f"*__{chat}.bin"): f.unlink()
     shutil.rmtree(C.chat_dir(chat), ignore_errors=True)  # a no-project chat's files (a project's .rienda/out stays)
 
 
 def sweep_chat_dirs():  # startup: folders of chats that no longer exist (the app died before forget, or the DB was edited)
-    for d in C.TMP.iterdir():
-        if not history._exists(d.name):  # not chats(): a chat whose turns are all compacted is unlisted but alive
-            shutil.rmtree(d, ignore_errors=True)
+    try:
+        entries = list(os.scandir(C.TMP))
+    except FileNotFoundError:
+        return
+    if not entries:
+        return
+    alive = history.existing_chats()
+    for e in entries:
+        if e.name not in alive:  # not chats(): a chat whose turns are all compacted is unlisted but alive
+            shutil.rmtree(e.path, ignore_errors=True)
 
 
 @app.post("/api/chat/delete")
 async def api_chat_delete(id: str = Body(embed=True)):  # a running chat is stopped first: a live run would save a turn or a ledger row and bring the chat back
     assert history._exists(id), f"unknown chat {id!r}"
-    while runs.busy(id): await runs.stop(id)  # stop wakes a tick after the run ends: an api_run in that tick starts a new one
+    runs_mod = _mod("runs")
+    while runs_mod.busy(id): await runs_mod.stop(id)  # stop wakes a tick after the run ends: an api_run in that tick starts a new one
     forget(id)  # no await since the last busy check
     return {"ok": True}
 
@@ -336,7 +487,7 @@ async def api_chat_delete(id: str = Body(embed=True)):  # a running chat is stop
 @app.post("/api/chat/meta")
 def api_chat_meta(id: str = Body(), pinned: bool | None = Body(None), title: str | None = Body(None), unread: bool | None = Body(None),
                   archived: bool | None = Body(None), project: str | None = Body(None)):  # the sidebar's per-chat menu and the composer's project chip; only the fields sent change
-    assert project is None or not runs.busy(id), "chat is running; stop it first"  # the run's workdir is fixed; pin, rename, unread and archive are fine meanwhile
+    assert project is None or not _mod("runs").busy(id), "chat is running; stop it first"  # the run's workdir is fixed; pin, rename, unread and archive are fine meanwhile
     history.set_meta(id, **{k: v for k, v in dict(pinned=pinned, title=title, unread=unread, archived=archived, project=project).items() if v is not None})
     return {"ok": True}
 
@@ -372,7 +523,7 @@ def api_chat_fork(id: str = Body(embed=True)):  # allowed during a run: it copie
 
 @app.post("/api/clear")
 def api_clear(chat: str = Body(embed=True)):
-    assert not runs.busy(chat), "chat is running; stop it first"
+    assert not _mod("runs").busy(chat), "chat is running; stop it first"
     forget(chat)
     if history.CHAT == chat:
         select_chat(None)
@@ -386,37 +537,38 @@ def api_runs():  # the #runs page: every run, newest first, with its outcome
 
 @app.get("/api/sources")
 def api_sources():  # Settings > Search > Sources: the pages the agent read, across chats; days: how long the cache keeps them
-    return {"days": cfg()["cache_days"], "pages": history.sources()}
+    return {"days": C._cfg_ro()["cache_days"], "pages": history.sources()}
 
 
 @app.get("/api/checkpoints")
 def api_checkpoints(project: str):  # the project page: its checkpoints (newest first) and its AGENT.md check with the newest result of it
     p = project_of(local_path(project))
     assert Path(p).is_dir(), f"no such project folder: {project}"
-    cmd, last = shell.check_command(p), C.read_json(C.CHECKS).get(p)
-    return {"checkpoints": listing(p), "check": {"cmd": cmd, "last": last if last and last["cmd"] == cmd else None}}
+    cmd, last = _mod("tools.shell").check_command(p), C.read_json(C.CHECKS).get(p)
+    return {"checkpoints": _mod("tools.checkpoint").listing(p), "check": {"cmd": cmd, "last": last if last and last["cmd"] == cmd else None}}
 
 
 @app.post("/api/undo")
 def api_undo(project: str = Body(embed=True), ref: str = Body(embed=True), chat: str | None = Body(None, embed=True)):  # the Undo button under a checkpoint line (chat: that chat must not run) and Restore on the project page (no chat: no run at all, any of them may be writing here)
-    assert chat is None or not runs.busy(chat), "chat is running; stop it first"
-    assert chat is not None or not runs.busy(), "a run is active; stop it first"
-    return {"ok": True, "text": undo(project, ref)}
+    runs_mod = _mod("runs")
+    assert chat is None or not runs_mod.busy(chat), "chat is running; stop it first"
+    assert chat is not None or not runs_mod.busy(), "a run is active; stop it first"
+    return {"ok": True, "text": _mod("tools.checkpoint").undo(project, ref)}
 
 
 @app.post("/api/comment")
 def api_comment(project: str = Body(embed=True), path: str = Body(embed=True), line: int = Body(embed=True), expect: str = Body(embed=True), comment: str = Body(embed=True), chat: str = Body(embed=True)):  # the file pane's "+" on a line: a comment appended to that line. A project needs write access already (granted by a run's approval; this never grants it) and is snapshotted first, so Undo restores the file; a chat folder is free
-    assert not runs.busy(chat), "chat is running; stop it first"
+    assert not _mod("runs").busy(chat), "chat is running; stop it first"
     p = Path(path).resolve()
     root = workspace(project, chat)
     assert p.is_relative_to(root), f"not a file of the workspace: {path!r}"
-    assert not project or project in load_perms(), f"{project} is not writable yet: let a chat write there first"
+    assert not project or project in C._read_json_ro(C.PERMS)[1], f"{project} is not writable yet: let a chat write there first"
 
     def snapshot():  # after add_comment's checks, so a refused comment takes none (it would use a KEEP slot and could become the chat's baseline)
         C.RUN.set({"web": False, "checkpointed": set(), "chat": chat, "title": "Comment on " + p.name})
-        checkpoint(project)
+        _mod("tools.checkpoint").checkpoint(project)
 
-    return {"ok": True, "text": add_comment(p.as_posix(), line, expect, comment, snapshot if project else None)}
+    return {"ok": True, "text": _mod("tools.write").add_comment(p.as_posix(), line, expect, comment, snapshot if project else None)}
 
 
 @app.post("/api/start")
@@ -447,28 +599,32 @@ async def api_run(
     chat: str = Body(embed=True),
     project: str | None = Body(None, embed=True),
 ):
-    if runs.busy(chat):  # already running: the page attaches instead
+    runs_mod = _mod("runs")
+    if runs_mod.busy(chat):  # already running: the page attaches instead
         return JSONResponse({"active": True}, status_code=409)
 
     t0 = time.monotonic()  # a failed or stopped run's ledger row keeps how long it ran
 
     async def work(r):
+        llm_mod = _mod("llm")
+        run_fn = globals().get("run") or _mod("loop").run
         try:
-            first = not turns(chat)
-            answer, trace, stats, msgs = await run(
+            past = turns(chat)
+            first = not past
+            answer, trace, stats, msgs = await run_fn(
                 task,
                 think,
-                turns(chat),
-                lambda e: runs.emit(chat, e),
+                past,
+                lambda e: runs_mod.emit(chat, e),
                 project,
                 chat=chat,
-                live=runs.live(chat),
+                live=runs_mod.live(chat),
                 control=r.control,
             )
-            turn = add_to_history(chat, task, answer, trace, stats, msgs, outcome="forced" if stats["forced"] else "done")
+            turn = history._insert(chat, task, answer, trace, stats, msgs, outcome="forced" if stats["forced"] else "done")
             if first and project:  # the project sticks to the chat from its first turn
                 history.set_meta(chat, project=project)
-            runs.finish(
+            runs_mod.finish(
                 chat,
                 {
                     "type": "done",
@@ -479,6 +635,8 @@ async def api_run(
                     "stats": stats,
                 },
             )
+            if len(task) + len(answer) >= history.MIN_VEC_CHARS:  # embed off the event loop so "done" arrives immediately
+                threading.Thread(target=history.index_new, daemon=True).start()
         except (
             Exception
         ) as e:  # report the failure to the page instead of killing the server
@@ -486,23 +644,24 @@ async def api_run(
                 e, BaseExceptionGroup
             ):  # anyio wraps the real error; show the innermost one
                 e = e.exceptions[0]
-            msg = str(e) if isinstance(e, llm.ProviderError) else f"{type(e).__name__}: {e}"  # a provider's answer is the message itself, without the exception's name
+            msg = str(e) if isinstance(e, llm_mod.ProviderError) else f"{type(e).__name__}: {e}"  # a provider's answer is the message itself, without the exception's name
             if (isinstance(e, URLError) and not isinstance(e, HTTPError)) or "Connection" in type(e).__name__:  # the model server is down or still loading
                 msg += " — can't reach the model server; is it running (and finished loading)?"
             print(f"= ERROR: {msg}", file=sys.stderr)
-            k = llm.kind(e)
-            runs.finish(chat, {"type": "error", "error": msg, "kind": k})  # the page hears it first: a failing ledger write must not hold the error back
+            k = llm_mod.kind(e)
+            runs_mod.finish(chat, {"type": "error", "error": msg, "kind": k})  # the page hears it first: a failing ledger write must not hold the error back
             history.run_failed(chat, task, "error", msg, round(time.monotonic() - t0), k)
 
-    s = runs.start(chat, task, work, lambda: history.run_failed(chat, task, "stopped", "", round(time.monotonic() - t0)), project)
+    s = runs_mod.start(chat, task, work, lambda: history.run_failed(chat, task, "stopped", "", round(time.monotonic() - t0)), project)
     return StreamingResponse(s, media_type="text/event-stream")
 
 
 @app.post("/api/attach")
 async def api_attach(chat: str = Body(embed=True)):
-    if not runs.busy(chat):
+    runs_mod = _mod("runs")
+    if not runs_mod.busy(chat):
         return Response(media_type="text/event-stream")  # no active run: the page falls back to the saved history
-    return StreamingResponse(runs.stream(chat, True), media_type="text/event-stream")
+    return StreamingResponse(runs_mod.stream(chat, True), media_type="text/event-stream")
 
 
 @app.post("/api/steer")
@@ -511,7 +670,7 @@ async def api_steer(  # async: mutates the control dict on the event-loop thread
     message: str | None = Body(None, embed=True),
     answer_now: bool = Body(False, embed=True),
 ):
-    if not runs.steer(chat, message, answer_now):
+    if not _mod("runs").steer(chat, message, answer_now):
         return {"ok": False, "error": "no active run for this chat"}
     return {"ok": True}
 
@@ -519,7 +678,7 @@ async def api_steer(  # async: mutates the control dict on the event-loop thread
 @app.post("/api/compact")
 async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summarize older turns, keep the last 2 verbatim
     keep = 2
-    if runs.busy(chat):
+    if _mod("runs").busy(chat):
         return {"ok": False, "error": "a run is active; stop it first"}
     past = turns(chat)
     if len(past) <= keep + 1:
@@ -530,16 +689,19 @@ async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summari
         + "\ntools: " + ", ".join(c["function"]["name"] for m in t.get("msgs", []) for c in m.get("tool_calls") or [])
         for t in old
     )
+    llm_mod, loop_mod = _mod("llm"), _mod("loop")
     try:
-        a = llm.active()
-        async with llm.client(a) as cl:
-            summary = await loop.summarize(cl, a, text)
-    except (URLError, APIConnectionError):  # refused connection (HTTP errors are OSError, not URLError)
-        return {"ok": False, "error": "can't reach the model server; is it running (and finished loading)?"}
-    except llm.ProviderError as e:
+        a = llm_mod.active()
+        async with llm_mod.client(a) as cl:
+            summary = await loop_mod.summarize(cl, a, text)
+    except llm_mod.ProviderError as e:
         return {"ok": False, "error": str(e)}
+    except Exception as e:
+        if isinstance(e, URLError) or _is_api_conn_err(e):  # refused connection (HTTP errors are OSError, not URLError)
+            return {"ok": False, "error": "can't reach the model server; is it running (and finished loading)?"}
+        raise
     compact_chat(chat, "[Earlier conversation compacted]\n" + summary, keep)  # old turns stay searchable
-    tok = lambda ps: asyncio.to_thread(llm.text_tokens, a, "".join(p["question"] + p["answer"] for p in ps))
+    tok = lambda ps: asyncio.to_thread(llm_mod.text_tokens, a, "".join(p["question"] + p["answer"] for p in ps))
     after = turns(chat)
     return {"ok": True, "pairs": after, "before": await tok(past), "after": await tok(after)}
 
@@ -560,8 +722,9 @@ def api_upload(name: str = Body(embed=True), content: str = Body(embed=True), pr
 async def api_confirm(
     id: str = Body(embed=True), choice: str = Body(embed=True)
 ):  # async: resolves a future on the event loop
-    assert id in guard.PENDING, "this approval is no longer pending"
-    fut, options = guard.PENDING[id]
+    pending = _mod("tools.guard").PENDING
+    assert id in pending, "this approval is no longer pending"
+    fut, options = pending[id]
     assert choice in options, f"choice must be one of {list(options)}"
     fut.set_result(choice)
     return {"ok": True}
@@ -569,16 +732,17 @@ async def api_confirm(
 
 @app.post("/api/server/stop")
 def api_server_stop(id: str = Body(embed=True)):
-    return {"output": stop_command(id)}
+    return {"output": _mod("tools.shell").stop_command(id)}
 
 
 @app.get("/api/settings")
 def api_settings():  # everything the Settings view edits
+    c = cfg()
     return {
         "memory": memory_facts(),
         "permissions": load_perms(),
-        "agent": cfg(),
-        "defaults": C.defaults(cfg()["mode"]),
+        "agent": c,
+        "defaults": C.defaults(c["mode"]),
         "keys": {k: bool(C.ENV.get(k)) for k in C.KEYS},  # set or not, never the value
         "lan_url": C.ENV.get("LAN_URL", ""),  # a URL, not a secret: shown and editable. LAN_API_KEY and the API keys are never returned
         "paths": {"Chats, settings and logs": C.ETC.as_posix(), "Files of chats without a project": C.TMP.as_posix(), "Prompt cache": C.SLOTS.as_posix()},
@@ -587,33 +751,39 @@ def api_settings():  # everything the Settings view edits
 
 @app.get("/api/models")
 def api_models():  # the active mode's models, for the picker: {"mode", "model": the selected id or null, "models": [...]}. Local: {"id": launch script}. LAN: the server's ids, {"id", "context"} (null until set in Settings). Remote: the saved list, {"id", "provider", "context" (the cached window or null), "key_missing"}
-    c = cfg()
+    c = C._cfg_ro()
     if c["mode"] == "local":
         models = [{"id": str(s)} for s in services.MODEL_SCRIPTS()]
     elif c["mode"] == "lan":
+        llm_mod = _mod("llm")
         ctx = {m["id"]: m["context"] for m in c["models"]}
-        models = [{"id": i, "context": ctx.get(i)} for i in llm.get_models(llm.endpoint("lan"))]
+        models = [{"id": i, "context": ctx.get(i)} for i in llm_mod.get_models(llm_mod.endpoint("lan"))]
     else:  # the window is cached by Test and runs: no network call here
-        models = [m | {"context": llm.WINDOWS.get((m["provider"], m["id"])), "key_missing": not C.ENV.get(llm.PROVIDERS[m["provider"]]["key"])} for m in c["models"]]
+        llm_mod = _mod("llm")
+        models = [m | {"context": llm_mod.WINDOWS.get((m["provider"], m["id"])), "key_missing": not C.ENV.get(llm_mod.PROVIDERS[m["provider"]]["key"])} for m in c["models"]]
     return {"mode": c["mode"], "model": c["model"] or None, "models": models}
 
 
 @app.post("/api/models/fetch")
 def api_models_fetch(provider: str = Body(embed=True)):  # "Fetch from provider": the ids one provider lists, to pick from. Reads only: the list in settings changes when the page saves it
     assert provider in C.REMOTE_PROVIDERS, f"provider must be one of {C.REMOTE_PROVIDERS}"
-    return {"provider": provider, "ids": llm.get_models(llm.endpoint(provider))}
+    llm_mod = _mod("llm")
+    return {"provider": provider, "ids": llm_mod.get_models(llm_mod.endpoint(provider))}
 
 
 async def test_model():  # LAN and Remote: a 16-token reply through the client; model, context, latency and tok/s from the reported usage (left out when the server reports none)
+    llm_mod = _mod("llm")
     usage, t = {}, time.monotonic()
     try:
-        a = llm.active()  # inside: its window lookup can raise the provider's own error
-        async with llm.client(a) as cl:
-            await llm.complete(cl, a, [{"role": "user", "content": "Say hi."}], usage=usage, max_tokens=16)
-    except APIConnectionError:
-        raise AssertionError(f"can't reach {a['url']}") from None
-    except llm.ProviderError as e:  # the provider's message, shown as the page's {"error"}
+        a = llm_mod.active()  # inside: its window lookup can raise the provider's own error
+        async with llm_mod.client(a) as cl:
+            await llm_mod.complete(cl, a, [{"role": "user", "content": "Say hi."}], usage=usage, max_tokens=16)
+    except llm_mod.ProviderError as e:  # the provider's message, shown as the page's {"error"}
         raise AssertionError(str(e)) from None
+    except Exception as e:
+        if _is_api_conn_err(e):
+            raise AssertionError(f"can't reach {a['url']}") from None
+        raise
     dt = time.monotonic() - t
     return f"{a['model']} · {a['context']:,} context · {round(dt * 1000)} ms" + (f" · {usage['completion'] / dt:.0f} tok/s" if usage.get("completion") else "")
 
@@ -623,44 +793,46 @@ def api_test(what: str = Body(embed=True)):  # Settings' Test buttons: a one-lin
     assert what in ("model", "search"), "what must be model or search"
     if what == "search":
         t = time.monotonic()
-        data = searx("test")
+        data = _mod("tools.web").searx("test")
         ms = round((time.monotonic() - t) * 1000)
         down = ", ".join(n for n, _ in data.get("unresponsive_engines", []))
         return {"text": f"{len(data['results'])} results in {ms} ms" + (f"; failing: {down}" if down else "")}
-    local = cfg()["mode"] == "local"
+    local = C._cfg_ro()["mode"] == "local"
     assert not local or health() == "ready", "Model server isn't running: start a model first"
-    assert not runs.busy(), "busy with a run: try again when it finishes"
+    assert not _mod("runs").busy(), "busy with a run: try again when it finishes"
     if not local:
         return {"text": asyncio.run(test_model())}
-    props = json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5))
-    r = llm.post("/v1/chat/completions", {"messages": [{"role": "user", "content": "Say hi."}], "max_tokens": 16, "chat_template_kwargs": {"enable_thinking": False}})
+    with urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5) as resp:
+        props = json.load(resp)
+    r = _mod("llm").post("/v1/chat/completions", {"messages": [{"role": "user", "content": "Say hi."}], "max_tokens": 16, "chat_template_kwargs": {"enable_thinking": False}})
     return {"text": f"{Path(props['model_path']).name} · {props['default_generation_settings']['n_ctx']:,} context · {r['timings']['predicted_per_second']:.0f} tok/s"}
 
 
 @app.get("/api/memory")
 def api_memory(project: str = ""):  # the Run tab's Memory card: each fact with what it costs every prompt (exact on Local while its server is up, else an estimate), the notes (free until recalled) and the project's AGENT.md (read-only)
-    c, facts = cfg(), memory_facts()
+    c, facts = C._cfg_ro(), memory_facts()
     texts = [f"- {f}\n" for f in facts]
     if project:
         root = Path(project).resolve()
         assert C.in_project(root) and root.is_dir(), f"not one of your projects: {project!r}"
         if (root / "AGENT.md").exists():  # a project without one has no cost to show (it was read first: a 500 hid the whole card)
             texts.append((root / "AGENT.md").read_text("utf-8"))
+    llm_mod = _mod("llm")
     exact = c["mode"] == "local"
     if exact:
         try:
-            strata = llm.active(c)["strata"]
-            n = [llm.tokens(t, strata) for t in texts]
+            strata = llm_mod.active(c)["strata"]
+            n = [llm_mod.tokens(t, strata) for t in texts]
         except OSError:  # no model server up: an estimate still shows the cost
             exact = False
     if not exact:
-        n = [llm.estimate(llm.known(c, False), len(t)) for t in texts]  # Local stopped: the GGUF stem is unknown, so the start ratio
+        n = [llm_mod.estimate(llm_mod.known(c, False), len(t)) for t in texts]  # Local stopped: the GGUF stem is unknown, so the start ratio
     return {"use": c["use_memory"], "exact": exact, "facts": [{"text": f, "tokens": k} for f, k in zip(facts, n)], "notes": [x["title"] for x in C.memory_notes()], "agent": n[len(facts)] if len(n) > len(facts) else None}
 
 
 @app.post("/api/memory/add")
 def api_memory_add(text: str = Body(embed=True)):  # as the agent's remember: a long or multi-line text becomes a note
-    return {"text": remember(text)}
+    return {"text": _mod("tools.write").remember(text)}
 
 
 @app.post("/api/memory/remove")
@@ -700,7 +872,7 @@ def api_keys(name: str = Body(embed=True), value: str = Body(embed=True)):  # se
 
 @app.post("/api/cancel")
 async def api_cancel(chat: str = Body(embed=True)):  # async: Task.cancel must run on the event loop thread. Closing run()'s contexts aborts the llama-server stream
-    return {"cancelled": runs.cancel(chat)}
+    return {"cancelled": _mod("runs").cancel(chat)}
 
 
 def life(msg):  # lifecycle line in etc/agent.log: when this process started, was asked to quit, stopped serving
@@ -709,7 +881,8 @@ def life(msg):  # lifecycle line in etc/agent.log: when this process started, wa
 
 @app.post("/api/quit")
 def api_quit():  # run.sh calls this when the app window closes: uvicorn's Ctrl+C path; the process ending kills what it started (lifetime.py)
-    life(f"quit requested, {len(runs.RUNS)} run(s) active")
+    runs_mod = sys.modules.get("runs")
+    life(f"quit requested, {len(runs_mod.RUNS) if runs_mod else 0} run(s) active")
     signal.raise_signal(signal.SIGINT)
     return {"ok": True}
 
@@ -727,8 +900,7 @@ def drop_old_out(home):  # v1.6.27: out/ is gone; only after memory moved out of
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["undo"]:  # backend/main.py undo <project> [ref]
-        sys.exit(undo(*sys.argv[2:4]))
+    import uvicorn
     C.ETC.mkdir(exist_ok=True)
     lifetime.bind()  # first: everything started from here on dies with this process
     C.TMP.mkdir(parents=True, exist_ok=True)

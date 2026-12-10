@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, memo, useEffect, useState } from "react";
 import { get, post } from "./api";
 import { File, Lightbulb, Plus, Trash } from "./Dialog";
 import { Button, IconButton } from "./ui";
@@ -7,7 +7,7 @@ type Mem = { use: boolean; exact: boolean; facts: { text: string; tokens: number
 
 // the Run tab's Memory card (R-D25): the user's facts with what each costs every prompt (≈ when estimated), Move to notes (out of the prompt, still found by recall), Remove and Add;
 // the project's AGENT.md cost is read-only. fresh: changes when a run ends or the chat changes, so facts the agent saved show up
-export default function Memory({ project, fresh, onChange }: { project: string | null; fresh: unknown; onChange: () => void }) {
+export default memo(function Memory({ project, fresh, onChange }: { project: string | null; fresh: unknown; onChange: () => void }) {
   const [m, setM] = useState<Mem>(), [err, setErr] = useState(""), [text, setText] = useState("");
   const load = () => get("/api/memory?project=" + encodeURIComponent(project ?? "")).then(setM, (e: Error) => setErr(e.message));
   useEffect(() => { load(); }, [project, fresh]);
@@ -33,4 +33,4 @@ export default function Memory({ project, fresh, onChange }: { project: string |
     {!!m.notes.length && <p className="muted">{m.notes.length} note{m.notes.length === 1 ? "" : "s"}: free until the agent recalls one</p>}
     {err && <p className="muted tone-bad" role="alert">{/^not a folder/.test(err) ? "This chat's project folder no longer exists." : err}</p>}
   </section>;
-}
+});

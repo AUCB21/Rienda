@@ -1,39 +1,10 @@
-import { memo, useEffect, useMemo, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
-import { base, get, openOS, post, readText, revealOS, Status } from "./api";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { get, openOS, post, readText, revealOS, Status } from "./api";
 import { CopyBtn, More, OpenOut, Sidebar, X } from "./Dialog";
-import { DiffNums, IconButton, items, Menu, Switch, useSlidingPill } from "./ui";
+import { DiffNums, IconButton, items, Menu, Switch } from "./ui";
 import { FileBody, LINE_CAP, isMd, needsText } from "./FileView";
 
 export type PaneTab = { name: string; url: string };  // name: the path shown (relative to the project); url: where it is served
-
-// the strip over the right column: Activity, then one closeable tab per open file. tab "" = Activity. A tablist may hold only tabs, so the × is a glyph inside its tab (a click on it, Delete on the focused tab or a middle click closes)
-export function PaneTabs({ tabs, tab, onTab, onClose }: { tabs: PaneTab[]; tab: string; onTab: (url: string) => void; onClose: (url: string) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useSlidingPill(ref, tab);
-  const ids = ["", ...tabs.map(t => t.url)];
-  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
-    const d = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[e.key];
-    if (!d) return;
-    e.preventDefault();
-    onTab(ids[(ids.indexOf(tab) + d + ids.length) % ids.length]);
-    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus());
-  };
-  const del = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Delete" || !tab) return;
-    e.preventDefault(); onClose(tab);  // the focused tab is the selected one
-    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus());
-  };
-  const tabBtn = (id: string, label: string, title?: string) =>
-    <button type="button" role="tab" aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} className="tab" title={title} onClick={() => onTab(id)}>{label}</button>;
-  return <div ref={ref} className="tabs ftabs" role="tablist" aria-label="Right panel" onKeyDown={e => { keys(e); del(e); }}>
-    {tabBtn("", "Activity")}
-    {tabs.map(t => <button key={t.url} type="button" role="tab" aria-selected={tab === t.url} tabIndex={tab === t.url ? 0 : -1} className="tab ftab" title={`${t.name} (Delete closes it)`}
-      onClick={() => onTab(t.url)} onAuxClick={e => { if (e.button === 1) { e.preventDefault(); onClose(t.url); } }}>
-      <span className="ftab-t">{base(t.name)}</span>
-      <span className="ftab-x" aria-hidden onClick={e => { e.stopPropagation(); onClose(t.url); }}><X className="ic-s" /></span>
-    </button>)}
-  </div>;
-}
 
 // the file's path on this PC, from the url it is served at (/local/<drive>/<path> for a project, /out/… under Rienda's)
 const diskPath = (url: string, roots: Status["roots"]) => {
@@ -64,10 +35,16 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
   const shown = url.startsWith(`/out/${chat}/`) ? name.slice(chat.length + 1) : name;  // a no-project chat's file: no chat folder in front
   const dir = shown.slice(0, shown.lastIndexOf("/") + 1), file = shown.slice(dir.length);
   const canFind = text != null && needsText(name) && !diff && !isMd(name);  // only the numbered lines are searched (a rendered page is the browser's Ctrl+F)
+  const lowerLines = useMemo(() => find != null && canFind ? text!.split(/\r?\n/, LINE_CAP).map(l => l.toLowerCase()) : null, [text, find != null && canFind]);
   const hits = useMemo(() => {
     const q = (canFind && find || "").toLowerCase();
-    return q ? text!.split(/\r?\n/).slice(0, LINE_CAP).flatMap((l, i) => l.toLowerCase().includes(q) ? [i] : []) : [];
-  }, [text, canFind, find]);
+    if (!q || !lowerLines) return [];
+    const out: number[] = [];
+    for (let i = 0; i < lowerLines.length; i++) if (lowerLines[i].includes(q)) out.push(i);
+    return out;
+  }, [lowerLines, canFind, find]);
+  const onComment = useCallback((line: number, expect: string, comment: string) =>
+    post("/api/comment", { project: project ?? "", path: disk, line, expect, comment, chat }).then(onWrote), [project, disk, chat, onWrote]);
   const cur = hits.length ? at % hits.length : 0;
   const go = (f: () => void) => () => { menu.current!.hidePopover(); f(); };
   return <section className="code fp" aria-label={name}>
@@ -99,6 +76,6 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
       {d === undefined ? <span className="muted">Loading changes</span> : typeof d === "string" ? <span className="diff-del">{d}</span>
         : d.patch ? <><span className="muted">Changes since this chat started</span><DiffNums adds={d.adds} dels={d.dels} /></> : <span className="muted">This chat has not changed this file</span>}
     </div>}
-    <FileBody name={name} url={url} text={text} ver={seen.ver} onComment={canComment && !diff && !isMd(name) ? (line, expect, comment) => post("/api/comment", { project: project ?? "", path: disk, line, expect, comment, chat }).then(onWrote) : undefined} patch={diff && typeof d === "object" && d.patch ? d.patch : undefined} hits={find != null && canFind ? hits : undefined} cur={hits.length ? hits[cur] : undefined} />
+    <FileBody name={name} url={url} text={text} ver={seen.ver} onComment={canComment && !diff && !isMd(name) ? onComment : undefined} patch={diff && typeof d === "object" && d.patch ? d.patch : undefined} hits={find != null && canFind ? hits : undefined} cur={hits.length ? hits[cur] : undefined} />
   </section>;
 });

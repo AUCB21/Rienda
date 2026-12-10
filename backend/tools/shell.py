@@ -1,4 +1,4 @@
-import asyncio, itertools, re, subprocess, tempfile
+import asyncio, itertools, re, shutil, subprocess, tempfile, time
 from datetime import datetime
 from pathlib import Path
 import config as C, lifetime
@@ -18,6 +18,33 @@ SERVERS, SERVER_IDS, SERVER_WARMUP = (
     6,
 )  # background commands: id -> {proc, log, command, cwd}; seconds of first output run_command(background) waits for
 
+_SIMPLE_CMD = re.compile(r"^[A-Za-z0-9_./:@+-]+(?:[ \t]+[A-Za-z0-9_./:@+-]+)*$")
+_BASH_BUILTINS = frozenset(
+    "alias bg bind break builtin caller cd command compgen complete continue declare dirs disown echo enable eval exec exit export false fc fg getopts hash help history jobs kill let local logout mapfile popd printf pushd pwd read readarray readonly return set shift shopt source suspend test times trap true type typeset ulimit umask unalias unset wait".split()
+)
+_WHICH_CACHE = {}
+_MISSING = object()
+
+
+def _direct_argv(command):  # safe direct .exe argv skipping bash.exe (~35ms MSYS2 init), or None to run via bash
+    s = command.strip()
+    if not s or not _SIMPLE_CMD.match(s):
+        return None
+    argv = s.split()
+    cmd = argv[0]
+    if cmd in _BASH_BUILTINS or "/" in cmd or any(a.startswith("/") for a in argv):
+        return None
+    path_env = C.SHELL_ENV.get("PATH", "")
+    key = (cmd, path_env)
+    exe = _WHICH_CACHE.get(key, _MISSING)
+    if exe is _MISSING:
+        found = shutil.which(cmd, path=path_env)
+        exe = found if found and found.lower().endswith(".exe") and not found.startswith((".\\", "./")) else None
+        if len(_WHICH_CACHE) > 256:
+            _WHICH_CACHE.clear()
+        _WHICH_CACHE[key] = exe
+    return [exe, *argv[1:]] if exe else None
+
 
 async def command_ok(
     tool, command, cwd, emit
@@ -27,9 +54,10 @@ async def command_ok(
     project, chained = project_of(d), SHELL_OPS.search(command)
     scratch = d.is_relative_to(C.TMP)  # a no-project chat folder: nothing "Always" can be granted on it
     perms = load_perms()
-    trust, allowed = perms.get(project, {}).get("trust"), perms.get(project, {"allow": []})["allow"] + perms.get("*", {"allow": []})["allow"]  # "*": prefixes for every project
+    trust = perms.get(project, {}).get("trust")
     if trust and not RUN.get()["web"]:
         return d
+    allowed = perms.get(project, {"allow": []})["allow"] + perms.get("*", {"allow": []})["allow"]  # "*": prefixes for every project
     if chained or not any(command == a or command.startswith(a + " ") for a in allowed):
         words = command.split()  # prefix = "npm test", "python app.py"; never a flag ("python -c", "bash -c", "rm -rf" would allow anything)
         prefix = (
@@ -85,7 +113,7 @@ async def run_command(command, cwd=None, emit=None, background=False):
     log = Path(tempfile.gettempdir()) / f"agent-server-{sid}.log"
     with log.open("wb") as f:  # the child keeps its own handle
         proc, job = lifetime.spawn(
-            [C.BASH, "-c", command],
+            _direct_argv(command) or [C.BASH, "-c", command],
             cwd=d,
             stdin=subprocess.DEVNULL,
             stdout=f,
@@ -94,10 +122,25 @@ async def run_command(command, cwd=None, emit=None, background=False):
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
     SERVERS[sid] = {"proc": proc, "job": job, "log": log, "command": command, "cwd": d.as_posix()}
-    await asyncio.sleep(
-        SERVER_WARMUP
-    )  # most dev servers print their URL or their error by then
+    deadline = time.monotonic() + SERVER_WARMUP  # most dev servers print their URL or their error by then; stop waiting early if it already exited
+    while (rem := deadline - time.monotonic()) > 0:
+        if proc.poll() is not None:
+            break
+        await asyncio.sleep(min(0.05, rem))
     return f"background id {sid}\n" + command_output(sid)
+
+
+def _read_tail(log, cap):  # read only the tail bytes of a large server log when capped
+    if not cap:
+        return log.read_text("utf-8", errors="replace")
+    size = log.stat().st_size
+    window = cap * 4 + 64
+    if size <= window:
+        return log.read_text("utf-8", errors="replace")[-cap:]
+    with log.open("rb") as f:
+        f.seek(size - window)
+        data = f.read()
+    return data.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")[-cap:]
 
 
 @guard.tool("Latest output of a background command, and whether it still runs.", {"id": guard.STR}, ["id"], poll=True)
@@ -109,9 +152,10 @@ def command_output(id):
         if s["proc"].poll() is None
         else f"exited with code {s['proc'].returncode}"
     )
+    cap = cfg()["result_chars"]
     return (
-        f"{state}; output" + (f" (latest {cap} chars)" if (cap := cfg()["result_chars"]) else "") + ":\n"
-        + s["log"].read_text("utf-8", errors="replace")[-cap:]  # cap 0 = all
+        f"{state}; output" + (f" (latest {cap} chars)" if cap else "") + ":\n"
+        + _read_tail(s["log"], cap)  # cap 0 = all
     )
 
 
@@ -126,7 +170,7 @@ def shell(
     command, cwd
 ):  # ponytail: stopping the run doesn't kill a running command; C.CMD_TIMEOUT bounds it
     p, job = lifetime.spawn(
-        [C.BASH, "-c", command],
+        _direct_argv(command) or [C.BASH, "-c", command],
         cwd=cwd,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
@@ -168,7 +212,7 @@ async def check(project, files, emit):  # runs the project's check once, after a
     if (d := await command_ok("check", cmd, project, emit)) is None:  # same approvals as run_command
         return f"CHECK {cmd}: denied"
     head, _, out = (await asyncio.to_thread(shell, cmd, d)).partition("\n")
-    C.save_json(C.CHECKS, C.read_json(C.CHECKS) | {Path(project).as_posix(): {"cmd": cmd, "ok": head == "exit code 0", "head": head[:200], "at": datetime.now().isoformat(timespec="seconds")}})  # the project page shows the newest
+    C.save_json(C.CHECKS, C.read_json(C.CHECKS) | {d.as_posix(): {"cmd": cmd, "ok": head == "exit code 0", "head": head[:200], "at": datetime.now().isoformat(timespec="seconds")}})  # the project page shows the newest
     if head == "exit code 0":
         return f"CHECK {cmd}: exit 0"
     names = {Path(f).name for f in files}  # lines naming a changed file come first (its path in the project contains its name)

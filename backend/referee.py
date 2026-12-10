@@ -4,8 +4,9 @@ import json, re
 from dispatch import Outcome
 from tools import TOOLS
 
-BROWSER_ACTIONS = {"browser_click", "browser_type", "browser_navigate"}  # change the page: after one that worked, looking again is no repeat
-BROWSER_LOOKS = {"browser_snapshot", "browser_console_messages", "browser_evaluate"}
+BROWSER_ACTIONS = frozenset(("browser_click", "browser_type", "browser_navigate"))  # change the page: after one that worked, looking again is no repeat
+BROWSER_LOOKS = frozenset(("browser_snapshot", "browser_console_messages", "browser_evaluate"))
+READ_URL_TOOLS = frozenset(("fetch_page", "browser_navigate"))
 URL = re.compile(r"https?://(?!localhost|127\.0\.0\.1)[^\s<>\"'`\]*]+")  # a link in an answer; not the local dev server, which is no source
 
 
@@ -14,8 +15,24 @@ def norm(u):  # a URL as the source ledger compares it: no #fragment, no trailin
 
 
 def read_urls(msgs):  # URLs of fetch_page and browser_navigate calls that succeeded: what was really read in this chat (search results don't count)
-    ok = {m["tool_call_id"] for m in msgs if m["role"] == "tool" and not m["content"].startswith(("ERROR", "skipped")) and "### Error" not in m["content"]}
-    return {norm(json.loads(c["function"]["arguments"])["url"]) for m in msgs for c in m.get("tool_calls", []) if c["function"]["name"] in ("fetch_page", "browser_navigate") and c["id"] in ok}
+    candidates = [
+        (c["id"], c["function"]["arguments"])
+        for m in msgs
+        for c in m.get("tool_calls", ())
+        if c["function"]["name"] in READ_URL_TOOLS
+    ]
+    if not candidates:
+        return set()
+    want = {cid for cid, _ in candidates}
+    ok = {
+        m["tool_call_id"]
+        for m in msgs
+        if m["role"] == "tool"
+        and m["tool_call_id"] in want
+        and not m["content"].startswith(("ERROR", "skipped"))
+        and "### Error" not in m["content"]
+    }
+    return {norm(json.loads(args)["url"]) for cid, args in candidates if cid in ok}
 
 
 class Referee:
@@ -80,7 +97,7 @@ class Referee:
         self.read |= read_urls(msgs)
 
     def answer(self, content, msg):  # a final answer: (the unread URLs as text, whether to send it back once). msg: the assistant message, kept out of history if sent back
-        unread = ", ".join(sorted({norm(u) for u in URL.findall(content)} - self.read))  # a small model invents plausible URLs
+        unread = ", ".join(sorted({norm(u) for u in URL.findall(content)} - self.read)) if "http" in content else ""  # a small model invents plausible URLs
         retry = bool(unread) and not (self.rejected or self.capped)  # a capped one has no tools to read with
         if retry:
             self.rejected = msg

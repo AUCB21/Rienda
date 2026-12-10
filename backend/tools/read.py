@@ -1,10 +1,8 @@
-import re
-
-from tree_sitter_language_pack import get_parser
+import hashlib, os, re, threading
 
 from config import clip, local_path, text_slice
 from . import guard
-from .search import walk
+from .search import _pool, _walk_entries
 
 MAX_READ_BYTES = 20_000_000  # read_file loads the whole file to slice it by characters
 LANG = {".py": "python", ".ts": "typescript", ".tsx": "tsx", ".js": "javascript", ".jsx": "javascript"}
@@ -14,24 +12,79 @@ KIND = {  # tree-sitter node type -> label shown in the outline
 }
 FN = {"arrow_function", "function_expression", "function"}  # const f = () => ... counts as a function
 WRAP = {"export_statement", "decorated_definition", "lexical_declaration", "variable_declaration"}  # look inside, same depth
+_LINES_RE = re.compile(r"(\d+)-(\d+)")
+_IS_NT = os.name == "nt"
+_TLS = threading.local()
+_OUTLINE_LOCK = threading.Lock()
+_OUTLINE_CACHE = {}  # (lang, blake2b_16) -> outline string (never retains source bytes)
+_OUTLINE_LIMIT = 512
 
 
-def symbols(node, depth=0):
+def _parser(lang):
+    cache = getattr(_TLS, "parsers", None)
+    if cache is None:
+        cache = _TLS.parsers = {}
+    p = cache.get(lang)
+    if p is None:
+        from tree_sitter_language_pack import get_parser
+        p = cache[lang] = get_parser(lang)
+    return p
+
+
+def symbols(node, depth=0, data=None):
+    indent = "  " * depth
     for c in node.children:
-        v = c.child_by_field_name("value")
-        kind = KIND.get(c.type) or ("function" if c.type == "variable_declarator" and v and v.type in FN else "")
+        ct = c.type
+        kind = KIND.get(ct)
+        v = None
+        if not kind:
+            if ct == "variable_declarator":
+                v = c.child_by_field_name("value")
+                if v and v.type in FN:
+                    kind = "function"
+            elif ct in WRAP:
+                yield from symbols(c, depth, data)
+                continue
         if kind:
             ps = (v or c).child_by_field_name("parameters")
-            sig = " ".join(ps.text.decode().split()) if ps else ""
-            yield f"{'  ' * depth}{c.start_point.row + 1}: {kind} {c.child_by_field_name('name').text.decode()}{sig}"
-            if "class" in c.type:
-                yield from symbols(c.child_by_field_name("body"), depth + 1)
-        elif c.type in WRAP:
-            yield from symbols(c, depth)
+            if data is not None:
+                sig = " ".join(data[ps.start_byte : ps.end_byte].decode().split()) if ps else ""
+                nm = c.child_by_field_name("name")
+                name = data[nm.start_byte : nm.end_byte].decode()
+            else:
+                sig = " ".join(ps.text.decode().split()) if ps else ""
+                name = c.child_by_field_name("name").text.decode()
+            yield f"{indent}{c.start_point.row + 1}: {kind} {name}{sig}"
+            if kind == "class":
+                yield from symbols(c.child_by_field_name("body"), depth + 1, data)
+
+
+def _outline_bytes(lang, data):
+    if not data or (lang == "python" and b"def" not in data and b"class" not in data):
+        return ""
+    key = (lang, hashlib.blake2b(data, digest_size=16).digest())
+    with _OUTLINE_LOCK:
+        hit = _OUTLINE_CACHE.get(key)
+    if hit is not None:
+        return hit
+    out = "\n".join(symbols(_parser(lang).parse(data).root_node, 0, data))
+    with _OUTLINE_LOCK:
+        if len(_OUTLINE_CACHE) >= _OUTLINE_LIMIT:
+            for k in list(_OUTLINE_CACHE)[: _OUTLINE_LIMIT // 2]:
+                del _OUTLINE_CACHE[k]
+        _OUTLINE_CACHE[key] = out
+    return out
 
 
 def outline_file(p):
-    return "\n".join(symbols(get_parser(LANG[p.suffix]).parse(p.read_bytes()).root_node))
+    return _outline_bytes(LANG[p.suffix], p.read_bytes())
+
+
+def _outline_path(item):
+    rel, path, lang = item
+    with open(path, "rb") as fh:
+        data = fh.read()
+    return rel, _outline_bytes(lang, data)
 
 
 @guard.tool(
@@ -44,34 +97,49 @@ def outline(path):
     if p.is_file():
         assert p.suffix in LANG, f"outline supports {' '.join(LANG)}, not {p.suffix or p.name!r}"
         return clip(outline_file(p) or "no symbols")
-    blocks = ((q.relative_to(root).as_posix(), outline_file(q)) for root, q in walk(path, "*") if q.suffix in LANG)
+    assert p.is_dir(), f"not a folder: {path!r}"
+    items = []
+    for rel, e in _walk_entries(p, "*"):
+        dot = e.name.rfind(".")
+        if dot > 0 and (lang := LANG.get(e.name[dot:])):
+            items.append((rel, e.path, lang))
+    if not items:
+        return "no symbols"
+    blocks = _pool().map(_outline_path, items) if len(items) > 4 else map(_outline_path, items)
     return clip("\n".join(f"{name}\n{out}" for name, out in blocks if out) or "no symbols")
 
 
 @guard.tool('List a folder ("" = your workspace).', {"path": {"type": "string", "description": guard.WS_PATH}}, ["path"])
 def list_dir(path):
+    with os.scandir(local_path(path)) as it:
+        entries = list(it)
+    entries.sort(key=(lambda e: e.name.lower()) if _IS_NT else (lambda e: e.name))
     return clip(
         "\n".join(
-            f"{c.name}/" if c.is_dir() else f"{c.name}  ({c.stat().st_size} bytes)"
-            for c in sorted(local_path(path).iterdir())
+            f"{e.name}/" if e.is_dir() else f"{e.name}  ({e.stat(follow_symlinks=e.is_symlink()).st_size} bytes)"
+            for e in entries
         )
     )
 
 
-def read_file(path, start=0, lines=""):
-    p = local_path(path)
-    assert p.stat().st_size <= MAX_READ_BYTES, (
-        f"{p.stat().st_size} bytes is too big for read_file: use run_command (head, grep)"
+def _read_path(p, start=0, lines=""):
+    size = p.stat().st_size
+    assert size <= MAX_READ_BYTES, (
+        f"{size} bytes is too big for read_file: use run_command (head, grep)"
     )
     text = p.read_text("utf-8", errors="replace")
     if not lines:
         return text_slice(text, start, "read_file")
     assert not start, "use start or lines, not both"
-    m = re.fullmatch(r"(\d+)-(\d+)", lines)
+    m = _LINES_RE.fullmatch(lines)
     assert m and 1 <= int(m[1]) <= int(m[2]), f"lines must be like 120-180, got {lines!r}"
     a, b, rows = int(m[1]), int(m[2]), text.splitlines(keepends=True)
     assert a <= len(rows), f"file has {len(rows)} lines"
     return f"[lines {a}-{min(b, len(rows))} of {len(rows)}]\n" + clip("".join(rows[a - 1 : b]))
+
+
+def read_file(path, start=0, lines=""):
+    return _read_path(local_path(path), start, lines)
 
 
 @guard.tool(
@@ -96,4 +164,4 @@ async def read_any(path, emit, start=0, lines=""):  # see guard.SECRET
         == "deny"
     ):
         return guard.DENIED
-    return read_file(path, start, lines)
+    return _read_path(p, start, lines)

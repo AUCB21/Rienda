@@ -1,13 +1,41 @@
 """The model call: the providers table, the active model, one streaming and one plain call over the llama and openai formats, token counts."""
 
-import json, math, re, time
+import collections, http.client, json, math, re, sys, threading, time
+from json.decoder import scanstring as _scanstring
 from pathlib import Path
 from typing import Callable, NamedTuple
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
-from openai import APIConnectionError, APIStatusError, AsyncOpenAI
 import config as C
+
+_STDLIB_URLOPEN = urlopen
+_HTTP_POOL = {}  # (scheme, host, port, timeout) -> deque of idle HTTPConnection/HTTPSConnection
+_HTTP_LOCK = threading.Lock()
+_OPENAI_ATTRS = frozenset(("AsyncOpenAI", "APIConnectionError", "APIStatusError"))
+
+
+def __getattr__(name):  # lazy-load openai (~800ms): not needed at server startup or for Local-only probes
+    if name in _OPENAI_ATTRS:
+        import openai
+        for k in _OPENAI_ATTRS:
+            globals().setdefault(k, getattr(openai, k))
+        return globals()[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def _openai_exc(e, name):
+    cls = globals().get(name)
+    if cls is None:
+        m = sys.modules.get("openai")
+        if m is None:
+            return False
+        cls = getattr(m, name)
+    return isinstance(e, cls)
+
+
+def is_connection_error(e):
+    return _openai_exc(e, "APIConnectionError")
 
 PROVIDERS = {  # provider -> base URL, request format, key name in ENV. url None: read per use (lan: ENV LAN_URL, local: C.LLM_URL); key None: no key
     "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai/", "format": "openai", "key": "GEMINI_API_KEY"},
@@ -30,7 +58,7 @@ KINDS = {429: "quota", 503: "overloaded", 529: "overloaded", 401: "key", 403: "k
 def kind(e):  # "" = nothing to add: the page shows the provider's message alone
     if isinstance(e, ProviderError):
         return KINDS.get(e.status, "")
-    return "network" if isinstance(e, (APIConnectionError, TimeoutError)) or (isinstance(e, URLError) and not isinstance(e, HTTPError)) else ""
+    return "network" if isinstance(e, TimeoutError) or _openai_exc(e, "APIConnectionError") or (isinstance(e, URLError) and not isinstance(e, HTTPError)) else ""
 
 
 def message(body, text):  # the provider's message: a JSON body's error.message, else the response text (the SDK's e.message adds "Error code: N - "). Gemini's body is a list: [{"error": {...}}]
@@ -51,9 +79,51 @@ START_RATIO = 1 / 3.5  # tokens per char before a model's first call has been me
 RATIO = {}  # (provider, model id) -> tokens per char: LAN and OpenAI can share an id with different tokenizers; recalibrated from usage.prompt_tokens after every call
 
 
+def _post_keepalive(base, path, payload, timeout):
+    u = urlsplit(base)
+    key = (u.scheme, u.hostname, u.port, timeout)
+    full_path = u.path.rstrip("/") + path
+    with _HTTP_LOCK:
+        pool = _HTTP_POOL.get(key)
+        conn = pool.pop() if pool else None
+    reused = conn is not None
+    while True:
+        if conn is None:
+            cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+            conn = cls(u.hostname, u.port, timeout=timeout)
+        try:
+            conn.request("POST", full_path, payload, {"Content-Type": "application/json"})
+            resp = conn.getresponse()
+            raw = resp.read()
+        except (http.client.RemoteDisconnected, http.client.BadStatusLine, ConnectionError) as e:
+            conn.close()
+            if reused:  # retry once only on a stale pooled keep-alive socket; never double-POST on a fresh connection
+                conn, reused = None, False
+                continue
+            raise URLError(e) from None
+        except (http.client.HTTPException, OSError) as e:
+            conn.close()
+            raise URLError(e) from None
+        break
+    if resp.will_close:
+        conn.close()
+    else:
+        with _HTTP_LOCK:
+            pool = _HTTP_POOL.setdefault(key, collections.deque(maxlen=4))
+            if len(pool) == pool.maxlen:
+                pool.popleft().close()
+            pool.append(conn)
+    if resp.status >= 400:
+        raise OSError(f"llama-server {path}: HTTP {resp.status}: {raw.decode(errors='replace')[:500]}")
+    return json.loads(raw)
+
+
 def post(path, body, timeout=60):  # JSON POST to llama-server's root (not /v1), parsed reply: Local only
+    base = C.LLM_URL.removesuffix("/v1")
+    if urlopen is _STDLIB_URLOPEN:
+        return _post_keepalive(base, path, json.dumps(body, separators=(",", ":")).encode(), timeout)
     req = Request(
-        C.LLM_URL.removesuffix("/v1") + path,
+        base + path,
         json.dumps(body).encode(),
         {"Content-Type": "application/json"},
         method="POST",
@@ -160,7 +230,8 @@ def get_models(e):  # the ids a server lists at GET {url}/models (Gemini prefixe
 
 
 def client(a):  # one per run (async with): explicit key and URL, never the environment's. Retries off outside Local: a provider error ends the run
-    return AsyncOpenAI(base_url=a["url"], api_key=a["key"], **({} if a["format"] == "llama" else {"max_retries": 0}))
+    cls = globals().get("AsyncOpenAI") or __getattr__("AsyncOpenAI")
+    return cls(base_url=a["url"], api_key=a["key"], **({} if a["format"] == "llama" else {"max_retries": 0}))
 
 
 def models_request(url, key):  # GET {url}/models, the key as a Bearer token when there is one (the same call lists models and checks a LAN server is up)
@@ -195,11 +266,12 @@ def model_id(a):  # the name sent: llama-server serves whatever it loaded
     return "local" if a["format"] == "llama" else a["model"]
 
 
-async def stream(cl, a, msgs, tools, think, max_tokens, capped):
+async def stream(cl, a, msgs, tools, think, max_tokens, capped, c=None, chars=None):
     """One reply as normalized deltas, one dict per chunk holding only the keys present:
     progress {total, processed} (Local, reading the prompt), timings (llama's), usage {prompt, completion, cached},
     finish, reasoning, content, tools [{index, id, name, args, extra}] (extra: the call's non-standard fields, kept as they came)."""
-    c, llama, local = C.cfg(), a["format"] == "llama", a["provider"] == "local"
+    c = C.cfg() if c is None else c
+    llama, local = a["format"] == "llama", a["provider"] == "local"
     kw = {"model": model_id(a), "messages": msgs, "stream": True, "max_tokens": max_tokens}
     if llama:  # a capped turn keeps the tools: they sit in the template's system block, dropping them re-reads the whole context
         kw |= {"tools": tools, "tool_choice": "none" if capped else "auto", "extra_body": extras(a["format"], think) | ({} if local else {"top_k": 20, "min_p": 0.0})}
@@ -207,36 +279,54 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped):
         kw |= {"stream_options": {"include_usage": True}} | ({} if capped else {"tools": tools})
     if not local:  # Local sends no sampling: the launcher's server picks it (Strata: the model card's, per Think)
         kw |= {k: v for k in ("temperature", "top_p") if (v := c[k + "_think" * think]) is not None}  # sent only when set
-    chars, done = size(msgs, kw.get("tools")), False  # chars: of what is really sent. done: a chunk carried a finish_reason
+    done = False  # done: a chunk carried a finish_reason
     try:
         s = await cl.chat.completions.create(**kw)
         try:
             async for ch in s:
-                if (pp := getattr(ch, "prompt_progress", None)) is not None:  # a progress-only chunk carries no choices
+                pp = getattr(ch, "prompt_progress", None)
+                if pp is not None:  # a progress-only chunk carries no choices
                     tot = (pp.get("total") or pp.get("n_prompt_tokens")) if isinstance(pp, dict) else None
                     yield {"progress": {"total": tot, "processed": pp.get("processed", 0)}} if tot else {}
                     continue
                 d = {"timings": tg} if llama and (tg := getattr(ch, "timings", None)) else {}  # a LAN llama-server sends them too: its usage is what counts there
                 if u := getattr(ch, "usage", None):
-                    d["usage"] = {"prompt": u.prompt_tokens, "completion": u.completion_tokens, "cached": getattr(getattr(u, "prompt_tokens_details", None), "cached_tokens", 0) or 0}
-                    if u.prompt_tokens and chars:
-                        RATIO[a["provider"], a["model"]] = u.prompt_tokens / chars
-                if ch.choices:
-                    x = ch.choices[0].delta
-                    d["finish"] = ch.choices[0].finish_reason
+                    det = getattr(u, "prompt_tokens_details", None)
+                    d["usage"] = {"prompt": u.prompt_tokens, "completion": u.completion_tokens, "cached": (getattr(det, "cached_tokens", 0) or 0) if det is not None else 0}
+                    if u.prompt_tokens:
+                        if chars is None:
+                            chars = size(msgs, kw.get("tools"))  # chars: of what is really sent (computed lazily only when usage arrives)
+                        if chars:
+                            RATIO[a["provider"], a["model"]] = u.prompt_tokens / chars
+                choices = ch.choices
+                if choices:
+                    c0 = choices[0]
+                    x = c0.delta
+                    fr = c0.finish_reason
+                    d["finish"] = fr
                     d["reasoning"] = getattr(x, "reasoning_content", None) or getattr(x, "reasoning", None)  # whichever the provider sends
-                    d["content"] = x.content and x.content.removeprefix("</thought>")  # Gemini's first answer chunk opens with the closing tag
-                    if ((getattr(x, "model_extra", None) or {}).get("extra_content") or {}).get("google", {}).get("thought"):  # Gemini sends its thinking as content, flagged only by this extra field
-                        d["reasoning"], d["content"] = (x.content or "").removeprefix("<thought>"), None
-                    done = done or ch.choices[0].finish_reason is not None
-                    d["tools"] = [{"index": t.index, "id": t.id or "", "name": t.function.name or "", "args": t.function.arguments or "", "extra": getattr(t, "model_extra", None) or {}} for t in x.tool_calls or []]
+                    xc = x.content
+                    d["content"] = xc.removeprefix("</thought>") if xc and xc[0] == "<" else xc  # Gemini's first answer chunk opens with the closing tag
+                    me = getattr(x, "model_extra", None)
+                    if me is not None and (ec := me.get("extra_content")) and (g := ec.get("google")) and g.get("thought"):  # Gemini sends its thinking as content, flagged only by this extra field
+                        d["reasoning"], d["content"] = (xc or "").removeprefix("<thought>"), None
+                    if fr is not None:
+                        done = True
+                    tcs = x.tool_calls
+                    d["tools"] = (
+                        [{"index": t.index, "id": t.id or "", "name": t.function.name or "", "args": t.function.arguments or "", "extra": getattr(t, "model_extra", None) or {}} for t in tcs]
+                        if tcs
+                        else []
+                    )
                 yield d
         finally:
             await s.close()  # also when the caller stops early: frees llama-server's slot
         if not done:  # Gemini can end the stream with no finish_reason: a cut reply, not a finished one
             raise ProviderError("the provider ended the reply before finishing")
-    except APIStatusError as e:  # 400 context length, 429, 5xx...: the provider's own message, no retry
-        raise fail(e) from None
+    except Exception as e:  # 400 context length, 429, 5xx...: the provider's own message, no retry
+        if _openai_exc(e, "APIStatusError"):
+            raise fail(e) from None
+        raise
 
 
 async def complete(cl, a, msgs, usage=None, **kw):  # one plain reply (summaries, Test): text; Local with thinking off. usage: a dict filled with prompt and completion tokens when the server reports them
@@ -247,19 +337,53 @@ async def complete(cl, a, msgs, usage=None, **kw):  # one plain reply (summaries
         text = r.choices[0].message.content
         if usage is not None and r.usage:
             usage.update(prompt=r.usage.prompt_tokens, completion=r.usage.completion_tokens)
-    except APIStatusError as e:
-        raise fail(e) from None
+    except Exception as e:
+        if _openai_exc(e, "APIStatusError"):
+            raise fail(e) from None
+        raise
     return text
 
 
 DRAFT_KEYS = {"write_file": "content", "edit_file": "new"}  # the argument shown live while the model writes it
+_STR_BODY = re.compile(r'(?:[^"\\]+|\\u[0-9a-fA-F]{4}|\\["\\/bfnrt])*')
+_KEY_RES = {}
+_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+_JSON_END_CHARS = frozenset('}]"0123456789el \t\r\n')
+
+
+def _trim_partial_escape(s):  # strip an incomplete trailing \ or \uXXX (only when preceded by an even number of \)
+    if "\\" not in s[-6:]:
+        return s
+    n = len(s)
+    end, i = n, n - 1
+    while i >= 0 and n - i <= 3 and s[i] in _HEX_CHARS:
+        i -= 1
+    if i > 0 and s[i] == "u" and s[i - 1] == "\\":
+        end = i
+    if end == 0 or s[end - 1] != "\\":
+        return s
+    bs, j = 0, end - 1
+    while j >= 0 and s[j] == "\\":
+        bs += 1
+        j -= 1
+    return s[: end - 1] if (bs & 1) else s
 
 
 def partial_str(args, key):  # a string value from still-streaming JSON arguments, up to its last complete char; None until the value starts
-    if not (m := re.search(rf'"{key}"\s*:\s*"', args)):
+    pat = _KEY_RES.get(key)
+    if pat is None:
+        pat = _KEY_RES[key] = re.compile(rf'"{re.escape(key)}"\s*:\s*"')
+    if not (m := pat.search(args)):
         return None
-    body = re.match(r'(?:[^"\\]|\\u[0-9a-fA-F]{4}|\\["\\/bfnrt])*', args[m.end():])[0]  # stops at the closing quote or a partial escape (\ or \u12)
-    return json.loads(f'"{body}"', strict=False)  # strict=False: raw newlines a model may emit
+    start = m.end()
+    trimmed = _trim_partial_escape(args)
+    if len(trimmed) < start:
+        return ""
+    try:
+        return _scanstring(trimmed + '"', start, False)[0]  # C-level JSON string scanner; stops at the real closing quote if already closed
+    except json.JSONDecodeError:
+        body = _STR_BODY.match(args, start)[0]  # malformed escape inside the string: stop before it
+        return json.loads(f'"{body}"', strict=False) if "\\" in body else body  # strict=False: raw newlines a model may emit
 
 
 def add(items, kind, text):  # consecutive deltas of one kind within a model call merge into one item
@@ -270,6 +394,13 @@ def add(items, kind, text):  # consecutive deltas of one kind within a model cal
 
 
 def is_json(raw):  # arguments that already parse as JSON
+    if not raw:
+        return False
+    c = raw[-1]
+    if c not in _JSON_END_CHARS:
+        return False
+    if raw[0] == "{" and c != "}" and not raw.rstrip().endswith("}"):
+        return False
     try:
         json.loads(raw)
         return True
@@ -293,15 +424,32 @@ async def step(deltas, a, n, tm, used, emit, number, stop):
     n: prompt tokens. tm, used: the run's totals, added to when the step ends. number() -> the next call's step number. stop() -> True: cut now."""
     local, n_ctx = a["format"] == "llama", a["context"]
     t_call, last_tg, usage = time.monotonic(), None, None  # last_tg: llama-server's timings of its last chunk; usage: what other providers report
-    content = reasoning = ""
-    items, parts = [], {}  # parts: our own call number -> call being assembled from deltas
+    content_parts, reasoning_parts, gen_chars = [], [], 0
+    items, parts, arg_bufs = [], {}, {}  # parts: our own call number -> call being assembled from deltas
+    item_kind, item_chunks = None, []
     cur = {}  # the provider's index -> the number of its latest call (Gemini sends parallel calls under one index)
     last_prog = last_draft = 0.0  # throttle the live progress events to ~4/s; the live write_file/edit_file text has its own
     shown = {}  # tool call index -> its trace item, listed on the page once the model has finished writing it (a write_file/edit_file at its first draft)
 
+    def flush_item():
+        nonlocal item_kind
+        if item_kind is not None:
+            items.append({"type": item_kind, "text": "".join(item_chunks)})
+            item_kind = None
+            item_chunks.clear()
+
+    def flush_args(idx):
+        buf = arg_bufs.get(idx)
+        if buf:
+            f = parts[idx]["function"]
+            f["arguments"] = (f["arguments"] + "".join(buf)) if f["arguments"] else "".join(buf)
+            buf.clear()
+
     def show(done, text=None):  # done: indexes of calls to list now (complete, or drafting: then text is the header)
         for i in done:
             if i not in shown:
+                if text is None:
+                    flush_args(i)
                 f = parts[i]["function"]
                 emit(shown.setdefault(i, {"type": "tool", "step": number(), "text": text or f"{f['name']} {f['arguments'][:200]}"}))
 
@@ -321,31 +469,63 @@ async def step(deltas, a, n, tm, used, emit, number, stop):
             continue
         finish = d["finish"] or finish
         if text := d["reasoning"]:
-            reasoning += text
-            add(items, "reasoning", text)
+            reasoning_parts.append(text)
+            gen_chars += len(text)
+            if item_kind == "reasoning":
+                item_chunks.append(text)
+            else:
+                flush_item()
+                item_kind = "reasoning"
+                item_chunks.append(text)
             emit({"type": "reasoning", "text": text})
-        if d["content"]:
-            content += d["content"]
-            add(items, "content", d["content"])
-            emit({"type": "content", "text": d["content"]})
+        if text := d["content"]:
+            content_parts.append(text)
+            gen_chars += len(text)
+            if item_kind == "content":
+                item_chunks.append(text)
+            else:
+                flush_item()
+                item_kind = "content"
+                item_chunks.append(text)
+            emit({"type": "content", "text": text})
         for t in d["tools"]:
             k = cur.get(t["index"])
-            if k is None or (t["name"] and (g := parts[k]["function"])["name"] and is_json(g["arguments"])):  # a new index, or a named piece after a finished call (a repeated name on every piece of one call has unfinished arguments or none yet)
+            if k is None:
                 show(list(parts))  # a new call starts: the earlier ones are complete
                 k = cur[t["index"]] = len(parts)
                 parts[k] = {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+                arg_bufs[k] = []
+            elif t["name"] and (g := parts[k]["function"])["name"]:
+                buf = arg_bufs[k]
+                tail = buf[-1] if buf else g["arguments"]
+                first = g["arguments"][0] if g["arguments"] else (buf[0][0] if buf else "")
+                if tail and (tail[-1] in ("}", " ", "\t", "\r", "\n") if first == "{" else tail[-1] in _JSON_END_CHARS):
+                    flush_args(k)
+                    if is_json(g["arguments"]):  # a named piece after a finished call (a repeated name on every piece of one call has unfinished arguments or none yet)
+                        show(list(parts))
+                        k = cur[t["index"]] = len(parts)
+                        parts[k] = {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+                        arg_bufs[k] = []
             f = parts[k]
-            f["id"] += t["id"]
-            f["function"]["name"] += t["name"]
-            f["function"]["arguments"] += t["args"]
-            f |= t["extra"]  # the provider's opaque fields (Gemini's extra_content: a thought signature) ride on the call: saved, replayed unchanged
+            if t["id"]:
+                f["id"] += t["id"]
+            if t["name"]:
+                f["function"]["name"] += t["name"]
+            if a_chunk := t["args"]:
+                arg_bufs[k].append(a_chunk)
+                gen_chars += len(a_chunk)
+            if t["extra"]:
+                f |= t["extra"]  # the provider's opaque fields (Gemini's extra_content: a thought signature) ride on the call: saved, replayed unchanged
         if parts and now - last_draft > 0.25:  # live text of the call being written (the newest)
-            i = max(parts)
+            i = len(parts) - 1
             f = parts[i]["function"]
-            if (key := DRAFT_KEYS.get(f["name"])) and (text := partial_str(f["arguments"], key)) is not None:
-                last_draft = now
-                show([i], f"{f['name']} {partial_str(f['arguments'], 'path') or ''}")  # listed early: gets its step number now; header "write_file x.html" (the arguments are still partial)
-                emit({"type": "draft", "step": shown[i]["step"], "text": text})
+            if key := DRAFT_KEYS.get(f["name"]):
+                flush_args(i)
+                if (text := partial_str(f["arguments"], key)) is not None:
+                    last_draft = now
+                    if i not in shown:
+                        show([i], f"{f['name']} {partial_str(f['arguments'], 'path') or ''}")  # listed early: gets its step number now; header "write_file x.html" (the arguments are still partial)
+                    emit({"type": "draft", "step": shown[i]["step"], "text": text})
         if (tg := last_tg) and now - last_prog > 0.25:  # generating: live context use and speed
             last_prog = now
             emit({"type": "progress", "phase": "gen", "n_ctx": n_ctx,
@@ -354,8 +534,12 @@ async def step(deltas, a, n, tm, used, emit, number, stop):
                   "tps": round(1000 * tg["predicted_n"] / (tg["predicted_ms"] or 1), 1)})
         elif not local and now - last_prog > 0.25:  # no timings: the estimate of what has been written so far
             last_prog = now
-            g = estimate(a, len(content) + len(reasoning) + sum(len(p["function"]["arguments"]) for p in parts.values()))
+            g = estimate(a, gen_chars)
             emit({"type": "progress", "phase": "gen", "n_ctx": n_ctx, "ctx": n + g, "gen": tm["predicted_n"] + g, "tps": round(g / (now - t_call or 1), 1)})
+    flush_item()
+    for k in parts:
+        flush_args(k)
+    content, reasoning = "".join(content_parts), "".join(reasoning_parts)
     if cut:  # drop the half-written step (closing frees llama-server's slot)
         await deltas.aclose()
         return Step(content, items, parts, shown, finish, True, None, show)

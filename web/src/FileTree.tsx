@@ -9,8 +9,10 @@ type Entry = { name: string; dir: boolean; url?: string; more?: number };  // na
 export default memo(function FileTree({ project, rev, current, onFile }: { project: string; rev: unknown; current: string; onFile: (name: string, url: string) => void }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set([""]));  // "" = the workspace itself
   const [lists, setLists] = useState<Record<string, Entry[] | string>>({});  // a folder's entries, or why they could not be read
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const load = (dir: string) => get(`/api/tree?project=${encodeURIComponent(project)}&dir=${encodeURIComponent(dir)}`).then(
-    (r: Entry[]) => setLists(l => ({ ...l, [dir]: r })), (e: Error) => setLists(l => ({ ...l, [dir]: String(e.message ?? e) })));
+    (r: Entry[]) => mounted.current && setLists(l => ({ ...l, [dir]: r })), (e: Error) => mounted.current && setLists(l => ({ ...l, [dir]: String(e.message ?? e) })));
   useEffect(() => { open.forEach(load); }, [project, rev]);  // eslint-disable-line react-hooks/exhaustive-deps -- a folder opened later loads itself in toggle
   const toggle = (dir: string) => {
     const o = new Set(open);

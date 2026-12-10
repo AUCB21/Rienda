@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Md } from "./md";
 import { esc, hlLines } from "./highlight";
 import { Button, useStable } from "./ui";
@@ -8,6 +8,7 @@ export const IMG = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i;  // shown as <im
 export const needsText = (name: string) => !IMG.test(name) && !/\.html?$/i.test(name);  // html runs in an iframe from its url
 export const isMd = (name: string) => /\.md$/i.test(name);
 export const LINE_CAP = 5000;  // lines drawn; the rest is one click away in the default app
+const countLines = (text: string) => { if (!text) return 0; let n = 1, i = -1; while ((i = text.indexOf("\n", i + 1)) >= 0) n++; return text.charCodeAt(text.length - 1) === 10 ? n - 1 : n; };
 
 // one numbered line of code (kind add/del: a diff line; hit: a search match, cur the one in view; hot: the line the "+" is on, onAdd its click); html is hlLines() output, so every piece of the file went through esc(). memo: a hover moves `hot` and only two of thousands of rows draw again
 export const Line = memo(({ n, html, kind, hit, hot, onAdd }: { n: number | ""; html: string; kind?: "add" | "del"; hit?: "hit" | "cur"; hot?: boolean; onAdd?: (n: number) => void }) =>
@@ -32,8 +33,8 @@ function CommentForm({ line, onSubmit, onDone }: { line: number; onSubmit: (comm
 // hits: the indexes (0-based) of the lines a search matched; cur: the one in view, scrolled to when it changes
 // onComment: given, a "+" shows on the line the pointer is over (or the arrow keys chose; Enter opens the box) and a comment box opens under it
 export function CodeLines({ name, text, hits, cur, onComment }: { name: string; text: string; hits?: number[]; cur?: number; onComment?: (line: number, expect: string, comment: string) => Promise<unknown> }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [hot, setHot] = useState<number | null>(null), [at, setAt] = useState<number | null>(null);  // 0-based: the line the "+" is on, the line whose box is open
+  const ref = useRef<HTMLDivElement>(null), hotRef = useRef<number | null>(null), kbHot = useRef(false);
+  const [hot, setHot] = useState<number | null>(null), [at, setAt] = useState<number | null>(null); hotRef.current = hot;  // 0-based: the line the "+" is on, the line whose box is open
   const lines = useMemo(() => { const l = text.split(/\r?\n/); if (l[l.length - 1] === "") l.pop(); return l; }, [text]);  // a closing newline is not a line
   const html = useMemo(() => hlLines(lines.slice(0, LINE_CAP).join("\n"), name.split(".").pop()!.toLowerCase()), [lines, name]);
   const set = useMemo(() => new Set(hits), [hits]);
@@ -46,14 +47,14 @@ export function CodeLines({ name, text, hits, cur, onComment }: { name: string; 
     if (!onComment || !r) return;
     const key = (e: KeyboardEvent) => {
       if (e.target !== r) return;
-      if (e.key === "Enter" && hot != null) { e.preventDefault(); setAt(hot); }
-      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setHot(h => Math.max(0, Math.min(shown - 1, (h ?? (e.key === "ArrowDown" ? -1 : shown)) + (e.key === "ArrowDown" ? 1 : -1)))); }
+      if (e.key === "Enter" && hotRef.current != null) { e.preventDefault(); setAt(hotRef.current); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); kbHot.current = true; setHot(h => Math.max(0, Math.min(shown - 1, (h ?? (e.key === "ArrowDown" ? -1 : shown)) + (e.key === "ArrowDown" ? 1 : -1)))); }
     };
     r.addEventListener("keydown", key);
     return () => r.removeEventListener("keydown", key);
-  }, [onComment, hot, shown]);
-  useEffect(() => { if (hot != null) ref.current?.querySelector(".is-hot")?.scrollIntoView({ block: "nearest" }); }, [hot]);
-  const pick = onComment && ((e: PointerEvent<HTMLElement>) => { const n = (e.target as HTMLElement).closest<HTMLElement>(".diff-line")?.dataset.n; if (n && +n - 1 !== hot) setHot(+n - 1); });  // a pointer over a line, or a tap on it (touch has no hover)
+  }, [onComment, shown]);
+  useEffect(() => { if (kbHot.current && hot != null) { kbHot.current = false; ref.current?.querySelector(".is-hot")?.scrollIntoView({ block: "nearest" }); } }, [hot]);
+  const pick = onComment && ((e: PointerEvent<HTMLElement>) => { const n = (e.target as HTMLElement).closest<HTMLElement>(".diff-line")?.dataset.n; if (n && +n - 1 !== hotRef.current) { kbHot.current = false; setHot(+n - 1); } });  // a pointer over a line, or a tap on it (touch has no hover)
   return <div className="lines" ref={ref} onPointerMove={pick} onPointerDown={pick}>
     {html.map((h, i) => <Fragment key={i}>
       <Line n={i + 1} html={h} hit={i === cur ? "cur" : set.has(i) ? "hit" : undefined} hot={onComment && i === hot} onAdd={onComment && add} />
@@ -83,7 +84,7 @@ export function FileBody({ name, url, text, ver = 0, hits, cur, patch, onComment
     {/\.html?$/i.test(name) ? <iframe key={ver} sandbox="allow-scripts" src={url} title={name} />
       : IMG.test(name) ? <img src={url} alt={name} />
       : text === undefined ? null
-      : patch != null ? <DiffLines patch={patch} total={text ? text.split(/\r?\n/).length - +text.endsWith("\n") : 0} />
+      : patch != null ? <DiffLines patch={patch} total={text ? countLines(text) : 0} />
       : text == null ? <p className="muted">No preview for this file (binary or over 2 MB).</p>
       : isMd(name) ? <div className="md"><Md text={text} /></div>
       : <CodeLines name={name} text={text} hits={hits} cur={cur} onComment={onComment} />}

@@ -1,22 +1,24 @@
-import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { get, FileItem, post, Item, ModelList, Pair, Status } from "./api";
+import { get, FileItem, post, Item, ModelList, Pair, Queued, Status } from "./api";
 import { createRunSession } from "./runSession";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
 import RightPanel from "./RightPanel";
-import Settings from "./settings/Settings";
-import Project from "./Project";
 import { chatHash, chatRoute, closePage, onPage, openSettings, projectRoute, settingsRoute, useHash } from "./route";
-import Preview from "./Preview";
-import { PaneTab } from "./FilePane";
-import Palette from "./Palette";
+import type { PaneTab } from "./FilePane";
 import { Tip, useStable, vt } from "./ui";
+
+const Settings = lazy(() => import("./settings/Settings"));
+const Project = lazy(() => import("./Project"));
+const Preview = lazy(() => import("./Preview"));
+const Palette = lazy(() => import("./Palette"));
 
 const REM = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 const bound = (w: number, min: number, vw = 0.2) => Math.max(min, Math.min(w, innerWidth * vw / REM()));  // rem; a panel never takes more than 20% of the window (a file pane: 60%)
 const saved = (k: string, min: number, vw?: number) => { const v = parseFloat(localStorage.getItem(k) ?? ""); return Number.isFinite(v) ? bound(v, min, vw) : null; };
 const NONE: PaneTab[] = [];
+const EMPTY_QUEUE: Queued[] = [];
 
 const NARROW = matchMedia("(max-width:68em)"), PHONE = matchMedia("(max-width:40em)");  // keep in sync with style.css
 const useMq = (m: MediaQueryList) => useSyncExternalStore(useCallback((f: () => void) => (m.addEventListener("change", f), () => m.removeEventListener("change", f)), [m]), () => m.matches);  // a stable subscribe: an inline one re-subscribes on every render
@@ -24,10 +26,26 @@ const pref = (): boolean => JSON.parse(localStorage.getItem("sidebar") ?? "false
 
 // the new status with every part that has the same content swapped for the old object, so memoized children (chat rows, the rail) see an equal prop and skip
 const share = (o: any, n: any): any => {
-  if (o === n || !o || !n || typeof o !== "object" || typeof n !== "object" || Array.isArray(o) !== Array.isArray(n)) return n;
-  const ks = Object.keys(n), out: any = Array.isArray(n) ? [] : {};
+  if (o === n || !o || !n || typeof o !== "object" || typeof n !== "object") return n;
+  const arr = Array.isArray(n);
+  if (Array.isArray(o) !== arr) return n;
+  if (arr) {
+    let same = o.length === n.length;
+    const out = new Array(n.length);
+    for (let i = 0; i < n.length; i++) {
+      const v = share(o[i], n[i]);
+      out[i] = v;
+      if (same && v !== o[i]) same = false;
+    }
+    return same ? o : out;
+  }
+  const ks = Object.keys(n), out: any = {};
   let same = ks.length === Object.keys(o).length;
-  for (const k of ks) { out[k] = share(o[k], n[k]); same &&= out[k] === o[k]; }
+  for (let i = 0; i < ks.length; i++) {
+    const k = ks[i], v = share(o[k], n[k]);
+    out[k] = v;
+    if (same && v !== o[k]) same = false;
+  }
   return same ? o : out;
 };
 
@@ -62,10 +80,12 @@ export default function App() {
   const [paneW, setPaneW] = useState<number | null>(() => saved("paneW", 20, 0.6));
   const app = useRef<HTMLDivElement>(null), glow = useRef<HTMLDivElement>(null), glowRaf = useRef(0), pt = useRef({ x: 0, y: 0 });
   const drag = useRef<{ x: number; w: number; rem: number; last: number | null } | null>(null);
-  const [, bump] = useReducer(x => x + 1, 0);
+  const sideResRef = useRef<HTMLButtonElement>(null), rightResRef = useRef<HTMLButtonElement>(null);
+  const [projRev, bump] = useReducer(x => x + 1, 0);
   // latest values for the async run loop, which outlives the render that started it
   // a chat's project: the server's once the chat is saved, else the pending one set before its first answer, else its live run's (started on another device)
-  const projectOf = (id: string) => s?.chats.find(c => c.id === id)?.project ?? localStorage.getItem("project:" + id) ?? s?.active?.find(a => a.chat === id)?.project ?? null;
+  const chats = s?.chats, active = s?.active;
+  const projectOf = useCallback((id: string) => chats?.find(c => c.id === id)?.project ?? localStorage.getItem("project:" + id) ?? active?.find(a => a.chat === id)?.project ?? null, [chats, active, projRev]);
   const [files, setFiles] = useState<FileItem[]>([]), [wrote, setWrote] = useState(0);  // the chat's workspace: its project folder, or out/; wrote: bumped by each write a run reports, so the list refetches mid-run
   const project = projectOf(chat);
   const L = useRef({ chat, think, projectOf });  // latest values for the run session, which outlives the render that started a run
@@ -73,7 +93,8 @@ export default function App() {
   const [session] = useState(() => createRunSession({
     fetch: (...a) => fetch(...a), post, notify, now: Date.now,
     frame: f => { const h = requestAnimationFrame(f); return () => cancelAnimationFrame(h); },
-    every: (f, ms) => { const h = setInterval(f, ms); return () => clearInterval(h); },
+    // Chat discards slot.kind === "working" (the thread shows live run state directly), so skip the 1 Hz ticker to avoid pointless full-App re-renders.
+    every: () => () => {},
     chat: () => L.current.chat, think: () => L.current.think, projectOf: id => L.current.projectOf(id),
     onDone: (c, p) => { if (c === L.current.chat) flushSync(() => setPairs(ps => [...ps, p])); },  // flushSync: the pair commits before the session's live: null (sync priority)
     onWrote: () => setWrote(w => w + 1), refresh: () => refresh(), clear: id => clearChat(id),
@@ -86,15 +107,29 @@ export default function App() {
     return () => { live = false; };
   }, [chat, project, running, wrote, away]);  // away: a page (Restore on the project page) can have changed the files
 
-  const order = useRef<string[]>([]), raw = useRef("");  // raw: the last status as text; an unchanged poll sets no state, so nothing re-renders
-  const refresh = useStable(() => get("/api/status").then((r: Status) => {
+  const order = useRef<string[]>([]), raw = useRef(""), lastS = useRef<Status | undefined>(undefined);  // raw: the last status response text; an unchanged poll skips JSON.parse, JSON.stringify and setState
+  const refresh = useStable(async () => {
+    const res = await fetch("/api/status");
+    const text = await res.text();
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try { msg = JSON.parse(text)?.error ?? msg; } catch { /* non-JSON error body */ }
+      throw new Error(msg);
+    }
+    if (text === raw.current && lastS.current) {
+      session.attach(lastS.current.active);
+      return lastS.current;
+    }
+    const r = JSON.parse(text) as Status;
     const ids = r.chats.map(c => c.id), was = order.current;
     order.current = ids;
-    const j = JSON.stringify(r);
-    if (j !== raw.current) { raw.current = j; const n = share(s, r); ids.length === was.length && ids.some((id, i) => id !== was[i]) ? vt(() => setS(n), "vt-order") : setS(n); }  // a reordered chat list glides (view transition, one name per row)
+    raw.current = text;
+    const n = share(lastS.current, r) as Status;
+    lastS.current = n;
+    ids.length === was.length && ids.some((id, i) => id !== was[i]) ? vt(() => setS(n), "vt-order") : setS(n);  // a reordered chat list glides (view transition, one name per row)
     session.attach(r.active);  // a run survived a reload (or started in another window): re-attach
-    return r;
-  }));
+    return n;
+  });
   // project: the pending one for a new chat (none by default); the server may hand back the id of a running unsaved chat, which keeps its own
   async function openChat(id: string | null, project: string | null = null) {
     disarm();
@@ -110,8 +145,11 @@ export default function App() {
     refresh().then(r => { const id = r.chats.some(c => c.id === want) ? want! : r.chats.some(c => c.id === r.chat) ? r.chat : null; return openChat(id, localStorage.getItem("project:" + (id ?? r.chat))); });
     let flying = false;  // skip a tick while the previous poll is still in flight
     const down = "can't reach the agent server: check that it is running";  // a failed poll says so (cleared by the next good one) instead of leaving stale state looking live
-    const t = setInterval(() => { if (!flying) { flying = true; refresh().then(() => session.unnote(down), () => session.note(down)).finally(() => flying = false); } }, 2000);
-    return () => clearInterval(t);
+    const poll = () => { if (!flying && !document.hidden) { flying = true; refresh().then(() => session.unnote(down), () => session.note(down)).finally(() => flying = false); } };
+    const t = setInterval(poll, 2000);
+    const onVis = () => { if (!document.hidden) poll(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
   }, []);
 
   // the open chat is the hash: a switch pushes an entry (an empty hash, the first load or a Settings exit is replaced); Back and Forward between chats reopen them
@@ -128,14 +166,14 @@ export default function App() {
   // projects used to live in localStorage only: a saved chat without one on the server takes its local one (the key goes once saved);
   // keys of chats that are neither saved, open nor running are dropped
   useEffect(() => {
-    if (!s || !L.current.chat) return;
+    if (!chats || !chat) return;
     for (const k of Object.keys(localStorage).filter(k => k.startsWith("project:"))) {
-      const id = k.slice("project:".length), c = s.chats.find(c => c.id === id);
+      const id = k.slice("project:".length), c = chats.find(c => c.id === id);
       if (c?.project) localStorage.removeItem(k);
       else if (c && !session.streaming(id)) post("/api/chat/meta", { id, project: localStorage.getItem(k) }).then(() => { localStorage.removeItem(k); return refresh(); });
-      else if (id !== L.current.chat && !session.streaming(id)) localStorage.removeItem(k);  // a running unsaved chat keeps its project
+      else if (id !== chat && !session.streaming(id)) localStorage.removeItem(k);  // a running unsaved chat keeps its project
     }
-  }, [s]);
+  }, [chats, chat]);
 
   // outside Local: the mode's models (reloaded when the mode, the selected model or the server's health changes, and after Settings saves)
   const mode = s?.mode;
@@ -170,14 +208,29 @@ export default function App() {
     key === "side" ? setSideW(w) : key === "rail" ? setRailW(w) : setPaneW(w);
     w == null ? (localStorage.removeItem(key + "W"), app.current!.style.removeProperty("--" + key)) : localStorage.setItem(key + "W", String(w));
   };
+  // sync separator ARIA/readout only on layout changes, resize, or active drag (never in an inline ref callback on every render, which forced synchronous reflows at 60 fps)
+  const syncResizer = (b: HTMLElement | null, key: "side" | "rail" | "pane", min: number, vw: number) => {
+    if (!b || !app.current) return;
+    const panel = app.current.querySelector<HTMLElement>("." + key);
+    if (!panel) return;
+    const w = Math.round(panel.getBoundingClientRect().width), rem = REM();
+    b.setAttribute("aria-valuenow", String(w));
+    b.setAttribute("aria-valuemin", String(Math.round(min * rem)));
+    b.setAttribute("aria-valuemax", String(Math.round(innerWidth * vw)));
+    b.dataset.w = w + "px";
+  };
+  useLayoutEffect(() => {
+    if (!s) return;
+    const run = () => {
+      if (!collapsed) syncResizer(sideResRef.current, "side", 14, 0.2);
+      if (!railHidden && !away) paneOn ? syncResizer(rightResRef.current, "pane", 20, 0.6) : syncResizer(rightResRef.current, "rail", 16, 0.2);
+    };
+    run();
+    addEventListener("resize", run);
+    return () => removeEventListener("resize", run);
+  }, [!!s, collapsed, railHidden, paneOn, away, sideW, railW, paneW]);
   const resizer = (key: "side" | "rail" | "pane", min: number, dir: 1 | -1, vw = 0.2) => {
     const el = () => app.current!.querySelector<HTMLElement>("." + key)!;
-    // the separator's value in px (aria-valuenow, and data-w for the drag readout); run on every render and while dragging, since a drag writes the width straight to the DOM
-    const sync = (b: HTMLElement) => {
-      const w = Math.round(b.closest(".app")!.querySelector("." + key)!.getBoundingClientRect().width);
-      b.setAttribute("aria-valuenow", String(w)); b.setAttribute("aria-valuemin", String(Math.round(min * REM()))); b.setAttribute("aria-valuemax", String(Math.round(innerWidth * vw)));
-      b.dataset.w = w + "px";
-    };
     const onPointerUp = () => {
       const d = drag.current;
       if (!d) return;
@@ -187,7 +240,8 @@ export default function App() {
       if (d.last != null) commitW(key, d.last);
     };
     return {
-      role: "separator", "aria-orientation": "vertical" as const, ref: (b: HTMLButtonElement | null) => { b && sync(b); },
+      role: "separator", "aria-orientation": "vertical" as const,
+      ref: key === "side" ? sideResRef : rightResRef,
       onPointerDown: (e: RPointerEvent<HTMLButtonElement>) => {
         if (e.button) return;
         e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
@@ -199,7 +253,7 @@ export default function App() {
         if (!d) return;
         d.last = bound((d.w + dir * (e.clientX - d.x)) / d.rem, min, vw);
         app.current!.style.setProperty("--" + key, d.last + "rem");
-        sync(e.currentTarget);
+        syncResizer(e.currentTarget, key, min, vw);
       },
       onPointerUp,  // pointerup, pointercancel and lostpointercapture all land here; the later calls find no drag
       onPointerCancel: onPointerUp,
@@ -333,32 +387,53 @@ export default function App() {
     session.steer(chat, text);
   };
 
+  const onSavedStable = useStable(onSaved);
+  const onToggleSide = useStable(toggle);
+  const onOpenChat = useStable(pick(openChat));
+  const onDeleteChat = useStable(del);
+  const onSettingsToggle = useStable(() => { if (phone) setCollapsed(true); route ? closePage() : openSettings(); });
+  const onNewInStable = useStable(pick(newChatIn));
+  const onProjectStable = useStable((p: string | null) => setProject(chat, p));
+  const onDraftStable = useStable(setDraft);
+  const onEnterStable = useStable(enter);
+  const onAnswerNowStable = useStable(() => live && session.answerNow(live.chat));
+  const onUnqueueStable = useStable((q: Queued) => setQueue(queue.filter(x => x !== q)));
+  const onRetryStable = useStable(() => live && session.ask(live.task, live.chat));
+  const onClearStable = useStable(() => clear());
+  const onSideStable = useStable(flip);
+  const onRailStable = useStable(flipRail);
+  const chatQueue = useMemo(() => { const q = queue.filter(x => x.chat === chat); return q.length ? q : EMPTY_QUEUE; }, [queue, chat]);
+
   if (!s) return <div className="app" role="status" style={{ alignItems: "center", justifyContent: "center", gap: "var(--pad-row)" }}><span className="spin" aria-hidden /><span className="muted">Connecting to the agent…</span></div>;
   return (
     <div className="app" ref={app} onPointerMove={onMove} onPointerLeave={onLeave}
       style={{ "--side": sideW && sideW + "rem", "--rail": railW && railW + "rem", "--pane": paneW && paneW + "rem" } as CSSProperties}>
       <div className="glow" ref={glow} aria-hidden />
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed} phone={phone}
-        onToggle={toggle} onOpen={pick(openChat)} onDelete={del} onSettings={() => { if (phone) setCollapsed(true); route ? closePage() : openSettings(); }} settingsOpen={!!route} away={away}
+        onToggle={onToggleSide} onOpen={onOpenChat} onDelete={onDeleteChat} onSettings={onSettingsToggle} settingsOpen={!!route} away={away}
         refresh={refresh}
-        projectOf={projectOf} onNewIn={pick(newChatIn)} />
+        projectOf={projectOf} onNewIn={onNewInStable} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("side", 14, 1)} />}
-      {route && <Settings s={s} ml={ml} onSaved={onSaved} refresh={refresh} onTurn={openTurn} onSide={flip} sideOpen={!collapsed} />}
-      {proj != null && <Project path={proj} s={s} refresh={refresh} onNewIn={pick(newChatIn)} onSide={flip} sideOpen={!collapsed} />}
-      <Chat ml={ml} onSaved={onSaved} refresh={refresh} onOpen={pick(openChat)} s={s} hidden={away} files={files} chat={chat} project={project} onProject={p => setProject(chat, p)} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} slot={running && !here ? null : slot} think={think} onThink={setThink}
-          draft={drafts[chat] ?? ""} onDraft={setDraft} onSubmit={onSubmit} onEnter={enter} onAnswerNow={() => live && session.answerNow(live.chat)} choose={choose}
-          queue={queue.filter(q => q.chat === chat)} onUnqueue={q => setQueue(queue.filter(x => x !== q))} onRetry={() => live && session.ask(live.task, live.chat)} onFile={openFile}
-          onClear={() => clear()} busy={busy}
+      <Suspense fallback={null}>
+        {route && <Settings s={s} ml={ml} onSaved={onSavedStable} refresh={refresh} onTurn={openTurn} onSide={onSideStable} sideOpen={!collapsed} />}
+        {proj != null && <Project path={proj} s={s} refresh={refresh} onNewIn={onNewInStable} onSide={onSideStable} sideOpen={!collapsed} />}
+      </Suspense>
+      <Chat ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} slot={running && !here ? null : slot} think={think} onThink={setThink}
+          draft={drafts[chat] ?? ""} onDraft={onDraftStable} onSubmit={onSubmit} onEnter={onEnterStable} onAnswerNow={onAnswerNowStable} choose={choose}
+          queue={chatQueue} onUnqueue={onUnqueueStable} onRetry={onRetryStable} onFile={openFile}
+          onClear={onClearStable} busy={busy}
           onUndo={onUndo}
-          sideOpen={!collapsed} onSide={flip} railOpen={narrow ? rail : !railOff} onRail={flipRail} />
+          sideOpen={!collapsed} onSide={onSideStable} railOpen={narrow ? rail : !railOff} onRail={onRailStable} />
       <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}
       {!railHidden && <button className="resizer" type="button" aria-label={paneOn ? "Resize file panel" : "Resize activity panel"} title="Drag or press ← → to resize; double-click or Home resets" {...(paneOn ? resizer("pane", 20, -1, 0.6) : resizer("rail", 16, -1))} />}
       <RightPanel open={rail} hidden={railHidden} idle={railHidden || paneOn || (narrow && !rail)} tabs={narrow ? NONE : ptabs} fileTab={ptab} onTab={setPtab} onClose={closeTab} s={s} chat={chat} think={think} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} onWrote={onWrote} />
       </div>
       <Tip />
       <div className="scrim" hidden={!open} onClick={close} />{/* stays mounted so it can fade out */}
-      {palette && <Palette s={s} files={files} refresh={refresh} onChat={pick(openChat)} onFile={openFile} onClose={run => { setPalette(false); run && setTimeout(run); }} />}
-      {preview && <Preview key={preview.url} {...preview} rev={files} onClose={() => setPreview(null)} />}
+      <Suspense fallback={null}>
+        {palette && <Palette s={s} files={files} refresh={refresh} onChat={onOpenChat} onFile={openFile} onClose={run => { setPalette(false); run && setTimeout(run); }} />}
+        {preview && <Preview key={preview.url} {...preview} rev={files} onClose={() => setPreview(null)} />}
+      </Suspense>
     </div>
   );
 }

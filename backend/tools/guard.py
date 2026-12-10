@@ -6,7 +6,7 @@ from datetime import datetime
 # Reads are free and so is browsing: injected page text could make the model ship a file out. So secret-looking names ask first.
 # ponytail: by file name only; secrets inside ordinary source files still read freely. Upgrade: ask before browsing once a local file was read.
 SECRET = re.compile(
-    r"\.env.*|.*\.(pem|key|pfx|p12|kdbx)|id_(rsa|dsa|ecdsa|ed25519).*|\.(npmrc|pypirc|netrc|git-credentials)|.*(secret|credential).*",
+    r"\.env.*|.*\.(?:pem|key|pfx|p12|kdbx)|id_(?:rsa|dsa|ecdsa|ed25519).*|\.(?:npmrc|pypirc|netrc|git-credentials)|.*(?:secret|credential).*",
     re.I,
 )
 DENIED = "The user denied this call. Don't retry it: continue another way or answer."

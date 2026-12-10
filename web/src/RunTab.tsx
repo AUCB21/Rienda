@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { base, get, nearStop, rootUrl, Budget, Item, Live, Pair, Status } from "./api";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { base, get, nearStop, rootUrl, Budget, Live, Pair, Status } from "./api";
 import { Bolt, File, Globe } from "./Dialog";
 import { openLink } from "./md";
 import { DiffNums } from "./ui";
@@ -8,21 +8,54 @@ import { hostsOf, touched, turnItems } from "./thread.ts";
 
 // what the chat on screen has done so far: its saved turns plus the live run
 type Next = Omit<Budget, "limit" | "n_ctx"> & { limit: number | null; n_ctx: number | null };  // /api/budget: what the next run starts with; null: the window isn't known without asking a provider
-export default function RunTab({ s, chat, think, pairs, live, project, onFile }: { s: Status; chat: string; think: boolean; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void }) {
-  const items = useMemo(() => [...pairs.flatMap(turnItems), ...(live?.items ?? [])], [pairs, live]);
-  const hosts = hostsOf(items);
-  const files = touched(items);
+type Props = { s: Status; chat: string; think: boolean; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void };
+const SERIES: Record<string, string> = { "Tool results": "var(--sand)", Agent: "var(--rose)" };
+const tone = (k: string, i: number) => SERIES[k] ? { background: SERIES[k] } : { background: "var(--t-2)", opacity: 1 - i * .15 };  // neutral steps, sand for tool results and rose for the agent: never the accent
+
+const sameProps = (a: Props, b: Props) =>
+  a.chat === b.chat && a.think === b.think && a.pairs === b.pairs && a.live === b.live && a.project === b.project && a.onFile === b.onFile &&
+  a.s.mode === b.s.mode && a.s.model === b.s.model && (a.s.health === "ready") === (b.s.health === "ready") && a.s.roots === b.s.roots && a.s.projects === b.s.projects;
+
+export default memo(function RunTab({ s, chat, think, pairs, live, project, onFile }: Props) {
+  // Saved turns' hosts/files are memoized independently so live SSE stream frames only scan live.items instead of re-scanning all past turns.
+  const saved = useMemo(() => {
+    const it = pairs.flatMap(turnItems);
+    return { hosts: hostsOf(it), files: touched(it) };
+  }, [pairs]);
+  const liveItems = live?.items;
+  const { hosts, files } = useMemo(() => {
+    if (!liveItems || !liveItems.length) return saved;
+    const lh = hostsOf(liveItems), lf = touched(liveItems);
+    let hosts = saved.hosts;
+    if (lh.size) {
+      hosts = new Map(saved.hosts);
+      for (const [k, v] of lh) if (!hosts.has(k)) hosts.set(k, v);
+    }
+    let files = saved.files;
+    if (lf.size) {
+      files = new Map(saved.files);
+      for (const [p, f] of lf) {
+        const prev = files.get(p);
+        files.set(p, prev ? { adds: prev.adds + f.adds, dels: prev.dels + f.dels, gone: f.gone } : f);
+      }
+    }
+    return { hosts, files };
+  }, [saved, liveItems]);
   const [next, setNext] = useState<Next>(), [facts, setFacts] = useState(0);  // facts: bumped when the Memory card adds or removes one
+  const onMemChange = useCallback(() => setFacts(n => n + 1), []);
   useEffect(() => {  // refetched when the chat, its project, Think, the mode or model, the saved turns (a run ended, /compact, /clear) or a fact changes
     let stale = false;
     get(`/api/budget?chat=${encodeURIComponent(chat)}&project=${encodeURIComponent(project ?? "")}&think=${think}`).then(b => stale || setNext(b), () => stale || setNext(undefined));
     return () => { stale = true; };
   }, [chat, project, think, s.mode, s.model, s.health === "ready", pairs.length, facts]);
-  const b: Next | undefined = live?.budget ?? next ?? [...pairs].reverse().find(p => p.stats?.budget)?.stats?.budget, ahead = !live?.budget && b === next;  // ahead: before a run
+  const lastSavedBudget = useMemo(() => {
+    for (let i = pairs.length - 1; i >= 0; i--) if (pairs[i].stats?.budget) return pairs[i].stats!.budget;
+    return undefined;
+  }, [pairs]);
+  const b: Next | undefined = live?.budget ?? next ?? lastSavedBudget, ahead = !live?.budget && b === next;  // ahead: before a run
   const g = live?.signals;
   const est = b?.exact === false ? "≈" : "";  // the turn was measured by an estimate (outside Local), whatever the mode is now
   const frac = b?.limit ? b.n / b.limit : 0, level = frac >= .9 ? " is-bad" : frac >= .7 ? " is-warn" : "";  // reddens as auto-compact (and a failing run) nears
-  const SERIES: Record<string, string> = { "Tool results": "var(--sand)", Agent: "var(--rose)" }, tone = (k: string, i: number) => SERIES[k] ? { background: SERIES[k] } : { background: "var(--t-2)", opacity: 1 - i * .15 };  // neutral steps, sand for tool results and rose for the agent: never the accent
   return <>
     {g && <section className={"panel ctx" + (nearStop(g) ? " is-bad" : "")}>
       <div className="hbar"><Bolt />Stop signals</div>
@@ -56,6 +89,6 @@ export default function RunTab({ s, chat, think, pairs, live, project, onFile }:
         </div>;
       })}</div>
     </section>}
-    <Memory project={project} fresh={live === null} onChange={() => setFacts(n => n + 1)} />
+    <Memory project={project} fresh={live === null} onChange={onMemChange} />
   </>;
-}
+}, sameProps);

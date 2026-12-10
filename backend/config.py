@@ -1,8 +1,48 @@
 """Paths, knobs and settings shared by every module. Tests repoint these (config.PROJECTS = ...): other modules read them as C.NAME."""
 
-import contextvars, json, os, re, shutil, sys, tempfile
+import contextvars, json, os, re, shutil, sys, tempfile, threading, time
 from datetime import datetime
 from pathlib import Path
+
+_JSON_CACHE = {}  # str(path) -> (stat_sig, obj, trusted_atomic)
+_TEXT_CACHE = {}  # str(path) -> (stat_sig, parsed)
+_CFG_CACHE = [None]  # (cache_key, merged_dict)
+_DEFAULTS_CACHE = {}  # (mode, CMD_TIMEOUT, SYSTEM, frozenset(CONFIRM)) -> dict
+_PROJECTS_CACHE = [None]  # (stat_sig, str(PROJECTS), list[str], tuple[(q_low, q_slash, q)])
+_TOOLS_MOD = None
+_NOTE_SPLIT = re.compile(r"^## ", re.M)
+_RACY_NS = 50_000_000  # 50 ms: bypass non-atomic cache within Windows NTFS coarse mtime window
+
+
+def _clone(v):  # fast recursive copy for JSON-shaped dicts/lists
+    t = type(v)
+    if t is dict:
+        return {k: _clone(val) for k, val in v.items()}
+    if t is list:
+        return [_clone(val) for val in v]
+    return v
+
+
+def _stat_sig(path):
+    try:
+        st = os.stat(path)
+        return (st.st_ino, st.st_mtime_ns, st.st_size)
+    except FileNotFoundError:
+        return None
+
+
+def _read_json_ro(path):  # internal read-only cached JSON loader; callers must not mutate the result
+    key, sig = str(path), _stat_sig(path)
+    if sig is None:
+        _JSON_CACHE.pop(key, None)
+        return None, {}
+    hit = _JSON_CACHE.get(key)
+    if hit is not None and hit[0] == sig and (hit[2] or time.time_ns() - sig[1] > _RACY_NS):
+        return sig, hit[1]
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    _JSON_CACHE[key] = (sig, data, False)
+    return sig, data
 
 LLM_URL = os.environ.get("LLM_URL", "http://127.0.0.1:9931/v1")
 if sys.flags.optimize:
@@ -114,33 +154,56 @@ LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remo
 }
 
 
-def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all off)
+def _defaults_ro(mode="local"):  # cached base defaults; callers must not mutate
     assert mode in MODES, f"mode must be one of {MODES}: {mode!r}"
-    return {
-        "mode": "local",
-        "instructions": "",
-        "use_memory": True,
-        "generate_memory": True,
-        "system_prompt": SYSTEM,
-        "cmd_timeout": CMD_TIMEOUT,
-        "temperature": 0.4,  # LAN's sampling (Local: the launcher's server decides, Remote: unset); lower than Qwen3's recommended for coding (deterministic code, reliable tool-call JSON)
-        "temperature_think": 0.5,
-        "top_p": 0.8,
-        "top_p_think": 0.95,
-        "answer_tokens": 6144,  # cap on one model reply (max_tokens), the room kept free in n_ctx for it, and the compact summary
-        "search_results": 10,  # web_search hits returned
-        "cache_days": 14,  # tool results cached per chat (history.cached) are reused this long, then purged when the DB opens
-        "slots_keep": 5,  # newest prompt-cache files kept (~700 MB each at 31K tokens)
-        "confirm_tools": sorted(CONFIRM),
-        "model": GEMINI[0] if mode == "remote" else "",  # the selected id and the mode's list; Local uses neither (the model is whatever the launcher runs). LAN entries: {"id", "context"}; Remote: {"id", "provider"} (the provider fixes the context)
-        "models": [{"id": m, "provider": "gemini"} for m in GEMINI] if mode == "remote" else [],
-    } | {k: v[mode == "remote"] for k, v in LIMITS.items()} | {k: None for k in SAMPLING if mode != "lan"}
+    ck = (mode, CMD_TIMEOUT, SYSTEM, frozenset(CONFIRM))
+    d = _DEFAULTS_CACHE.get(ck)
+    if d is None:
+        d = {
+            "mode": "local",
+            "instructions": "",
+            "use_memory": True,
+            "generate_memory": True,
+            "system_prompt": SYSTEM,
+            "cmd_timeout": CMD_TIMEOUT,
+            "temperature": 0.4,  # LAN's sampling (Local: the launcher's server decides, Remote: unset); lower than Qwen3's recommended for coding (deterministic code, reliable tool-call JSON)
+            "temperature_think": 0.5,
+            "top_p": 0.8,
+            "top_p_think": 0.95,
+            "answer_tokens": 6144,  # cap on one model reply (max_tokens), the room kept free in n_ctx for it, and the compact summary
+            "search_results": 10,  # web_search hits returned
+            "cache_days": 14,  # tool results cached per chat (history.cached) are reused this long, then purged when the DB opens
+            "slots_keep": 5,  # newest prompt-cache files kept (~700 MB each at 31K tokens)
+            "confirm_tools": sorted(CONFIRM),
+            "model": GEMINI[0] if mode == "remote" else "",  # the selected id and the mode's list; Local uses neither (the model is whatever the launcher runs). LAN entries: {"id", "context"}; Remote: {"id", "provider"} (the provider fixes the context)
+            "models": [{"id": m, "provider": "gemini"} for m in GEMINI] if mode == "remote" else [],
+        } | {k: v[mode == "remote"] for k, v in LIMITS.items()} | {k: None for k in SAMPLING if mode != "lan"}
+        if len(_DEFAULTS_CACHE) > 8:
+            _DEFAULTS_CACHE.clear()
+        _DEFAULTS_CACHE[ck] = d
+    return d
+
+
+def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all off)
+    d = _defaults_ro(mode)
+    return d | {"confirm_tools": list(d["confirm_tools"]), "models": [dict(m) for m in d["models"]]}
+
+
+def _cfg_ro():  # cached merged settings; internal read-only callers avoid copying
+    sig, s = _read_json_ro(SETTINGS)
+    ck = (str(SETTINGS), sig, CMD_TIMEOUT, SYSTEM, frozenset(CONFIRM))
+    hit = _CFG_CACHE[0]
+    if hit is not None and hit[0] == ck:
+        return hit[1]
+    mode = s.get("mode", "local")
+    merged = _defaults_ro(mode) | {k: v for k, v in s.items() if k not in MODE_KEYS and k not in MODES} | s.get(mode, {})
+    _CFG_CACHE[0] = (ck, merged)
+    return merged
 
 
 def cfg():  # read per use: changes saved in the page apply to the next question or command. Defaults | the file's shared keys | the active mode's saved keys
-    s = read_json(SETTINGS)
-    mode = s.get("mode", "local")
-    return defaults(mode) | {k: v for k, v in s.items() if k not in MODE_KEYS and k not in MODES} | s.get(mode, {})
+    d = _cfg_ro()
+    return d | {"confirm_tools": list(d["confirm_tools"]), "models": [dict(m) for m in d["models"]]}
 
 
 RANGES = {  # inclusive (min, max) per number setting; max None = none (the limits: 0 is their off, the right value depends on the GPU)
@@ -240,15 +303,16 @@ def move_memory():
 
 
 def memory_facts():
-    return (
-        [
-            l.removeprefix("- ")
-            for l in MEMORY.read_text("utf-8").splitlines()
-            if l.strip()
-        ]
-        if MEMORY.exists()
-        else []
-    )
+    key, sig = str(MEMORY), _stat_sig(MEMORY)
+    if sig is None:
+        _TEXT_CACHE.pop(("facts", key), None)
+        return []
+    hit = _TEXT_CACHE.get(("facts", key))
+    if hit is not None and hit[0] == sig and time.time_ns() - sig[1] > _RACY_NS:
+        return list(hit[1])
+    facts = [l.removeprefix("- ") for l in MEMORY.read_text("utf-8").splitlines() if l.strip()]
+    _TEXT_CACHE[("facts", key)] = (sig, facts)
+    return list(facts)
 
 
 def save_memory(facts):
@@ -256,15 +320,25 @@ def save_memory(facts):
         "each fact must be one non-empty line"
     )
     MEMORY.parent.mkdir(exist_ok=True)
-    MEMORY.write_text("".join(f"- {f.strip()}\n" for f in facts), "utf-8")
+    tmp = MEMORY.with_suffix(f".{threading.get_ident()}.tmp")
+    tmp.write_text("".join(f"- {f.strip()}\n" for f in facts), "utf-8")
+    tmp.replace(MEMORY)
+    _TEXT_CACHE.pop(("facts", str(MEMORY)), None)
 
 
 def memory_notes():
     """Parse memory_notes.md into [{"title": ..., "body": ...}]."""
-    if not MEMORY_NOTES.exists():
+    key, sig = str(MEMORY_NOTES), _stat_sig(MEMORY_NOTES)
+    if sig is None:
+        _TEXT_CACHE.pop(("notes", key), None)
         return []
-    parts = re.split(r"^## ", MEMORY_NOTES.read_text("utf-8"), flags=re.M)[1:]  # text before the first heading is dropped
-    return [{"title": h.strip(), "body": b.strip()} for h, _, b in (p.partition("\n") for p in parts)]
+    hit = _TEXT_CACHE.get(("notes", key))
+    if hit is not None and hit[0] == sig and time.time_ns() - sig[1] > _RACY_NS:
+        return [dict(n) for n in hit[1]]
+    parts = _NOTE_SPLIT.split(MEMORY_NOTES.read_text("utf-8"))[1:]  # text before the first heading is dropped
+    notes = [{"title": h.strip(), "body": b.strip()} for h, _, b in (p.partition("\n") for p in parts)]
+    _TEXT_CACHE[("notes", key)] = (sig, notes)
+    return [dict(n) for n in notes]
 
 
 def save_memory_note(title, body):
@@ -274,9 +348,10 @@ def save_memory_note(title, body):
     notes = [n for n in memory_notes() if n["title"] != title]
     notes.append({"title": title, "body": body.strip()})
     MEMORY_NOTES.parent.mkdir(exist_ok=True)
-    MEMORY_NOTES.write_text(
-        "\n".join(f"## {n['title']}\n{n['body']}\n" for n in notes), "utf-8"
-    )
+    tmp = MEMORY_NOTES.with_suffix(f".{threading.get_ident()}.tmp")
+    tmp.write_text("\n".join(f"## {n['title']}\n{n['body']}\n" for n in notes), "utf-8")
+    tmp.replace(MEMORY_NOTES)
+    _TEXT_CACHE.pop(("notes", str(MEMORY_NOTES)), None)
     import history
     history.index_memory(notes)
 
@@ -347,11 +422,26 @@ def grant(
     save_json(PERMS, p)
 
 
-def projects():  # the folders the user added; first look seeds the list with the folders of C:/Projects, the old fixed root
-    if not PROJECTS.exists():
+def _projects_ro():  # cached (list[str], matchers) for projects() and in_project(); inherits _read_json_ro's racy-mtime guard
+    sig, ps = _read_json_ro(PROJECTS)
+    if sig is None:
         root = Path("C:/Projects")
         save_json(PROJECTS, sorted(d.resolve().as_posix() for d in root.iterdir() if d.is_dir() and d.name[0] != ".") if root.is_dir() else [])
-    return read_json(PROJECTS)
+        sig, ps = _read_json_ro(PROJECTS)
+    key = str(PROJECTS)
+    hit = _PROJECTS_CACHE[0]
+    if hit is not None and hit[0] is ps and hit[1] == key:
+        return ps, hit[2]
+    matchers = tuple((ql := Path(q).as_posix().rstrip("/").lower(), ql + "/", q) for q in ps)
+    _PROJECTS_CACHE[0] = (ps, key, matchers)
+    return ps, matchers
+
+
+def projects():  # the folders the user added; first look seeds the list with the folders of C:/Projects, the old fixed root
+    return list(_projects_ro()[0])
+
+
+_real_projects = projects
 
 
 def add_project(path):  # -> its posix path. Nested projects would make project_of ambiguous; TMP is the chat folders'
@@ -374,6 +464,13 @@ def remove_project(path):  # the folder, its chats and its permissions stay
 
 
 def in_project(path):  # the registered project containing path, else None
+    if projects is _real_projects and ".." not in path.parts:
+        _, matchers = _projects_ro()
+        p_low = path.as_posix().lower()
+        for q_low, q_slash, q in matchers:
+            if p_low == q_low or p_low.startswith(q_slash):
+                return q
+        return None
     return next((q for q in projects() if path.is_relative_to(q)), None)
 
 
@@ -386,22 +483,29 @@ def project_of(path):  # <project>/... -> the registered "<project>"; TMP/<chat>
 
 
 def read_json(path):  # {} until the file exists
-    return json.loads(path.read_text("utf-8")) if path.exists() else {}
+    return _clone(_read_json_ro(path)[1])
 
 
 def save_json(
     path, data
 ):  # history, permissions, settings: write aside, then swap, so a crash mid-write can't corrupt the file
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
+    tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
+    raw = json.dumps(data, ensure_ascii=False, indent=1)
+    tmp.write_text(raw, "utf-8")
     tmp.replace(path)
+    sig = _stat_sig(path)
+    if sig is not None:
+        _JSON_CACHE[str(path)] = (sig, json.loads(raw), True)
+    _CFG_CACHE[0] = None
+    _PROJECTS_CACHE[0] = None
 
 
 def rienda_dir(project):  # <project>/.rienda, which ignores itself (`*`): git-backed or not, Rienda's files never show up in the project. Every creator calls this
     d = Path(project) / ".rienda"
-    d.mkdir(exist_ok=True)
-    if not (g := d / ".gitignore").exists():
-        g.write_text("*" + chr(10))
+    g = d / ".gitignore"
+    if not os.path.exists(g):
+        d.mkdir(exist_ok=True)
+        g.write_text("*\n")
     return d
 
 
@@ -417,14 +521,24 @@ def workdir():
 
 def local_path(path):  # relative paths resolve against the run's workspace; absolute ones as-is. Both must stay inside a project, or in the run's own chat folder (not another chat's)
     p = Path(path)
-    p = (p if p.is_absolute() else workdir() / p).resolve()  # absolute: routes call this outside run(), with no workspace
-    assert in_project(p) or p.is_relative_to(workdir()), f"outside your projects and the workspace: {path!r}"
+    w = WORKDIR.get()
+    if p.is_absolute():
+        p = p.resolve()
+    else:
+        assert w is not None, "no workspace: only run() sets one (tests set config.WORKDIR)"
+        p = (w / p).resolve()
+    assert (w is not None and p.is_relative_to(w)) or in_project(p) or p.is_relative_to(workdir()), f"outside your projects and the workspace: {path!r}"
     return p
 
 
 def is_web(name):
-    from tools import TOOLS  # not at the top: the tools import this module
-    return name.startswith("browser_") or getattr(TOOLS.get(name), "web", False)
+    if name.startswith("browser_"):
+        return True
+    global _TOOLS_MOD
+    if _TOOLS_MOD is None:
+        from tools import TOOLS
+        _TOOLS_MOD = TOOLS
+    return getattr(_TOOLS_MOD.get(name), "web", False)
 
 
 def tainted(past):
@@ -437,7 +551,7 @@ def tainted(past):
 
 
 def clip(text):
-    n, cap = len(text), cfg()["result_chars"]
+    n, cap = len(text), _cfg_ro()["result_chars"]
     return (
         text
         if not cap or n <= cap  # 0 = no cut
@@ -449,7 +563,7 @@ def clip(text):
 def text_slice(
     text, start, tool, size=None
 ):  # one chunk (default result_chars; 0 = the rest), telling the model how to get the next
-    cap = cfg()["result_chars"] if size is None else size
+    cap = _cfg_ro()["result_chars"] if size is None else size
     end = start + cap if cap else len(text)
     if end < len(text):
         tail = f"\n[showing chars {start}-{end} of {len(text)}; call {tool} with start={end} for more]"

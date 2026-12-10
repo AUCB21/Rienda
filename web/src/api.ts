@@ -44,11 +44,13 @@ export const rootUrl = (p: string, s: Pick<Status, "roots" | "projects">): [stri
   const d = s.projects.find(x => p.startsWith(x.path + "/"));
   return d && [base(d.path) + p.slice(d.path.length), localUrl(p)];
 };
-export const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });  // "1 Dec, 15:42"
+const WHEN_FMT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const AGO_FMT = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+export const when = (iso: string) => WHEN_FMT.format(new Date(iso));  // "1 Dec, 15:42"
 export const dur = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;  // "42s", "6m 25s", "1h 4m"
 export const ago = (iso: string) => {  // "just now", "3 minutes ago": the largest whole unit
-  const s = (Date.now() - new Date(iso).getTime()) / 1000, f = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  return s < 60 ? "just now" : s < 3600 ? f.format(-Math.floor(s / 60), "minute") : s < 86400 ? f.format(-Math.floor(s / 3600), "hour") : f.format(-Math.floor(s / 86400), "day");
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  return s < 60 ? "just now" : s < 3600 ? AGO_FMT.format(-Math.floor(s / 60), "minute") : s < 86400 ? AGO_FMT.format(-Math.floor(s / 3600), "hour") : AGO_FMT.format(-Math.floor(s / 86400), "day");
 };
 export type FileItem = { name: string; path: string; url: string; adds?: number; dels?: number; diff?: string };  // a file of the chat's workspace (/api/files); the newest 10 changed since the last checkpoint carry their counts and patch
 // what ends a run early (the loop's latest step): the failure score against its limit (forces the answer), tool calls against the cap (null: none), the worst repeated call (the guard refuses the 3rd)
@@ -78,11 +80,12 @@ export const openOS = (url: string) => post("/api/open", { url }).catch((e: Erro
 // the same file or folder shown in Explorer (selected) instead of opened
 export const revealOS = (url: string) => post("/api/open", { url, reveal: true }).catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })));
 // a served file's text; null when it is over 2 MB, binary (a NUL in its first 8 KB) or refused. no-cache: a file the agent just changed is read again, not taken from the browser's copy
+const UTF8 = new TextDecoder();
 export async function readText(url: string): Promise<string | null> {
   const r = await fetch(url, { cache: "no-cache" });
   if (!r.ok || +(r.headers.get("content-length") ?? 0) > 2e6) { r.body?.cancel(); return null; }
   const b = new Uint8Array(await r.arrayBuffer());
-  return b.length <= 2e6 && !b.subarray(0, 8192).includes(0) ? new TextDecoder().decode(b) : null;
+  return b.length <= 2e6 && !b.subarray(0, 8192).includes(0) ? UTF8.decode(b) : null;
 }
 
 const launches = createLaunch(post);

@@ -1,18 +1,48 @@
-import { Button, DiffNums, IconButton, Tabs } from "./ui";
-import { memo, useEffect, useRef, useState } from "react";
+import { Button, DiffNums, IconButton, Tabs, useSlidingPill } from "./ui";
+import { lazy, memo, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status, searxState, useLaunch } from "./api";
 import { LaunchBtn } from "./settings/ui";
 import { esc } from "./md";
 import { DiffView } from "./Chat";
 import RunTab from "./RunTab";
-import FilePane, { PaneTab, PaneTabs } from "./FilePane";
-import FileTree from "./FileTree";
+import type { PaneTab } from "./FilePane";
 import Dialog, { Bolt, Chevron, File, Globe, Lock, OpenOut, Terminal, Trash, X } from "./Dialog";
+
+const FilePane = lazy(() => import("./FilePane"));
+const FileTree = lazy(() => import("./FileTree"));
+
+// the strip over the right column: Activity, then one closeable tab per open file (kept eager so RightPanel doesn't pull FilePane/FileView into the initial bundle)
+function PaneTabs({ tabs, tab, onTab, onClose }: { tabs: PaneTab[]; tab: string; onTab: (url: string) => void; onClose: (url: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useSlidingPill(ref, tab);
+  const ids = ["", ...tabs.map(t => t.url)];
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const d = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[e.key];
+    if (!d) return;
+    e.preventDefault();
+    onTab(ids[(ids.indexOf(tab) + d + ids.length) % ids.length]);
+    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus());
+  };
+  const del = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Delete" || !tab) return;
+    e.preventDefault(); onClose(tab);  // the focused tab is the selected one
+    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus());
+  };
+  return <div ref={ref} className="tabs ftabs" role="tablist" aria-label="Right panel" onKeyDown={e => { keys(e); del(e); }}>
+    <button type="button" role="tab" aria-selected={tab === ""} tabIndex={tab === "" ? 0 : -1} className="tab" onClick={() => onTab("")}>Activity</button>
+    {tabs.map(t => <button key={t.url} type="button" role="tab" aria-selected={tab === t.url} tabIndex={tab === t.url ? 0 : -1} className="tab ftab" title={`${t.name} (Delete closes it)`}
+      onClick={() => onTab(t.url)} onAuxClick={e => { if (e.button === 1) { e.preventDefault(); onClose(t.url); } }}>
+      <span className="ftab-t">{base(t.name)}</span>
+      <span className="ftab-x" aria-hidden onClick={e => { e.stopPropagation(); onClose(t.url); }}><X className="ic-s" /></span>
+    </button>)}
+  </div>;
+}
 
 // llama.cpp tags lines with a level letter: " E " = error, " W " = warning
 const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="tone-bad">${esc(l)}</span>` : / W /.test(l) ? `<span class="tone-warn">${esc(l)}</span>` : esc(l);
 
 const TABS = ["Run", "Files", "Machine"] as const;
+const TAB_ITEMS = TABS.map(t => [t, t] as const);
 const gb = (mb: number) => (mb / 1024).toFixed(1);
 
 export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onTab, onClose, s, chat, think, files, pairs, live, project, onFile, refresh, onWrote }: { open: boolean; hidden: boolean; idle: boolean; tabs: PaneTab[]; fileTab: string; onTab: (url: string) => void; onClose: (url: string) => void; s: Status; chat: string; think: boolean; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void; onWrote: () => void }) {
@@ -24,23 +54,28 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
   const [tree, setTree] = useState(() => localStorage.tree === "on");  // the pane's file tree
   useEffect(() => { localStorage.tree = tree ? "on" : "off"; }, [tree]);
   const [zoom, setZoom] = useState(false), [size, setSize] = useState(""), [shown, setShown] = useState<string>();  // shown: the file whose changes are open
+  const [seenDiffs, setSeenDiffs] = useState<ReadonlySet<string>>(() => new Set());
   const term = useRef<HTMLPreElement>(null), next = useRef(0);
   // model terminal: fetch only the bytes added to llama.log since last poll; follows the bottom unless you scrolled up
   useEffect(() => {
-    const poll = async () => {
-      if (document.hidden || idle || tab !== "Machine") return;  // nobody can see it; the next visible tick (or reopening the drawer or the tab) catches up
-      const r = await get(`/api/log?from=${next.current}`), t = term.current;
-      if (!t) return;  // the mode left Local while the request was in flight
-      const atBottom = t.scrollTop + t.clientHeight >= t.scrollHeight - 5;
-      if (r.reset) t.innerHTML = "";
-      if (r.text) t.insertAdjacentHTML("beforeend", r.text.split("\n").map(paint).join("\n"));
-      next.current = r.next;
-      if (atBottom) t.scrollTop = t.scrollHeight;
-    };
     if (!local) { next.current = 0; return; }  // no terminal outside Local; a fresh one reads the log from the start
+    let dead = false, flying = false;
+    const poll = async () => {
+      if (dead || flying || document.hidden || idle || tab !== "Machine") return;  // nobody can see it; the next visible tick (or reopening the drawer or the tab) catches up
+      flying = true;
+      try {
+        const r = await get(`/api/log?from=${next.current}`), t = term.current;
+        if (dead || !t) return;  // unmounted or mode left Local while the request was in flight
+        const atBottom = t.scrollTop + t.clientHeight >= t.scrollHeight - 5;
+        if (r.reset) t.innerHTML = "";
+        if (r.text) t.insertAdjacentHTML("beforeend", r.text.split("\n").map(paint).join("\n"));
+        next.current = r.next;
+        if (atBottom) t.scrollTop = t.scrollHeight;
+      } finally { flying = false; }
+    };
     poll();
     const t = setInterval(poll, 1000);
-    return () => clearInterval(t);
+    return () => { dead = true; clearInterval(t); };
   }, [idle, tab, local]);
   const sh = s.shots[chat], shot = `/api/shot?chat=${encodeURIComponent(chat)}&v=${sh?.v}`;  // the open chat's own browser
   const state = s.health.split(" ")[0];
@@ -50,7 +85,7 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
     <aside id="rail" aria-label="Activity" className={"rail" + (open ? " is-open" : "") + (cur ? " pane" : "")} hidden={hidden} tabIndex={-1} onAnimationEnd={e => e.target instanceof HTMLElement && e.target.matches("section.panel") && (e.target.dataset.seen = "")}>
       {tabs.length > 0 && <PaneTabs tabs={tabs} tab={fileTab} onTab={onTab} onClose={onClose} />}
       <div hidden={!!cur} style={{ display: "contents" }}>
-      <Tabs id="rail" label="Activity" items={TABS.map(t => [t, t] as const)} value={tab} onChange={pick} />
+      <Tabs id="rail" label="Activity" items={TAB_ITEMS} value={tab} onChange={pick} />
 
       <div {...panel("Run")}><RunTab s={s} chat={chat} think={think} pairs={pairs} live={live} project={project} onFile={onFile} /></div>
 
@@ -121,10 +156,10 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
                 <IconButton label={`Open ${f.name} with the default app`} onClick={() => openOS(f.url)}><OpenOut className="ic-s" /></IconButton>
                 {f.diff != null && <>
                   <DiffNums adds={f.adds} dels={f.dels} />
-                  <IconButton label={`Show changes in ${f.name}`} aria-expanded={o} onClick={() => setShown(o ? undefined : f.path)}><Chevron className="chev" /></IconButton>
+                  <IconButton label={`Show changes in ${f.name}`} aria-expanded={o} onClick={() => { if (!o && !seenDiffs.has(f.path)) setSeenDiffs(s => new Set(s).add(f.path)); setShown(o ? undefined : f.path); }}><Chevron className="chev" /></IconButton>
                 </>}
               </div>
-              {f.diff != null && <div className="acc"><div className="acc-in" inert={!o}><DiffView text={f.diff} path={f.name} /></div></div>}
+              {f.diff != null && <div className="acc"><div className="acc-in" inert={!o}>{(o || seenDiffs.has(f.path)) && <DiffView text={f.diff} path={f.name} />}</div></div>}
             </div>;
           })}
           {!files.length && <p className="empty">No files in this folder yet.</p>}
@@ -133,8 +168,10 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
       </div>
       </div>
       {!!tabs.length && <div className="pane-body" hidden={!cur}>
-        {tree && <FileTree key={project ?? ""} project={project ?? ""} rev={files} current={fileTab} onFile={onFile} />}
-        {cur && <FilePane key={cur.url} {...cur} rev={files} roots={s.roots} project={project} chat={chat} tree={tree} onTree={setTree} canComment={project == null || s.projects.some(p => p.path === project && p.writable)} onWrote={onWrote} />}
+        <Suspense fallback={null}>
+          {tree && <FileTree key={project ?? ""} project={project ?? ""} rev={files} current={fileTab} onFile={onFile} />}
+          {cur && <FilePane key={cur.url} {...cur} rev={files} roots={s.roots} project={project} chat={chat} tree={tree} onTree={setTree} canComment={project == null || s.projects.some(p => p.path === project && p.writable)} onWrote={onWrote} />}
+        </Suspense>
       </div>}
 
       {zoom && sh?.v && <Dialog label="Agent browser" className="lightbox" onClose={() => setZoom(false)}>{close => <>

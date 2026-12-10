@@ -16,7 +16,8 @@ export const vtRaw = (f: () => void | Promise<void>, cls?: string) => {
 export const vt = (f: () => void, cls?: string) => vtRaw(() => flushSync(f), cls);  // flushSync commits before the new snapshot
 
 // styled tooltips: Chromium's interest invokers (a button with interestfor shows the shared #tip popover on hover/focus, after a delay); elsewhere the native title
-const HAS_INTEREST = "interestForElement" in HTMLButtonElement.prototype;
+const HAS_INTEREST = typeof HTMLButtonElement !== "undefined" && "interestForElement" in HTMLButtonElement.prototype;
+const REDUCED_MOTION = typeof matchMedia !== "undefined" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 // returned as a loose record because React's types don't know interestfor; the button keeps its aria-label or visible text as its name, so the tip adds nothing for screen readers
 // off = the button is disabled: interest invokers don't fire on disabled buttons, so they keep the native title
 export const tip = (text?: string, off?: boolean): Record<string, string> => text == null ? {} : HAS_INTEREST && !off ? { interestfor: "tip", "data-tip": text } : { title: text };
@@ -28,7 +29,7 @@ export function Tip() {
     if (!el) return;
     // already open when the pointer hops to a neighbour: FLIP the tip from where it was (measure, let it re-anchor and resize, animate the difference). First show keeps the CSS fade
     const f = (e: Event) => {
-      const was = el.matches(":popover-open") && !matchMedia("(prefers-reduced-motion: reduce)").matches ? el.getBoundingClientRect() : null;
+      const was = el.matches(":popover-open") && !REDUCED_MOTION?.matches ? el.getBoundingClientRect() : null;
       el.textContent = (e as Event & { source: HTMLElement }).source.dataset.tip ?? "";
       if (was) requestAnimationFrame(() => {
         const now = el.getBoundingClientRect();
@@ -60,12 +61,13 @@ export function useCount(target: number) {
   const [n, setN] = useState(target), cur = useRef(target);
   useEffect(() => {
     if (cur.current === target) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { cur.current = target; return setN(target); }
+    if (REDUCED_MOTION?.matches) { cur.current = target; return setN(target); }
     const from = cur.current, t0 = performance.now();
     let id = 0;
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / 800);
-      setN(cur.current = t === 1 ? target : Math.round(from + (target - from) * (1 - 2 ** (-10 * t))));
+      const next = t === 1 ? target : Math.round(from + (target - from) * (1 - 2 ** (-10 * t)));
+      if (next !== cur.current) setN(cur.current = next);
       if (t < 1) id = requestAnimationFrame(step);
     };
     id = requestAnimationFrame(step);
@@ -93,12 +95,15 @@ export function Button({ variant = "text", size = "m", icon: I, arm, href, child
   variant?: "text" | "primary" | "danger"; size?: "m" | "s"; icon?: ComponentType<{ className?: string }>; arm?: string; href?: string; download?: string; ref?: Ref<HTMLButtonElement>;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className">) {
   const [armed, setArmed] = useState(false);
+  const armTimer = useRef(0);
+  const disarm = () => { if (armTimer.current) { clearTimeout(armTimer.current); armTimer.current = 0; } setArmed(false); };
+  useEffect(() => () => { if (armTimer.current) clearTimeout(armTimer.current); }, []);
   const bare = arm && !children && !armed;  // an icon-only arm button rests as the icon button (same node, so the flip keeps focus) and shows its question when armed
   const c = bare ? { className: "iconbtn", "data-tone": "danger" } : { className: "btn", "data-v": variant, "data-s": size };
   const body = <>{I && <I />}{arm ? (children || armed) && <SwapText text={armed ? arm : children as string} /> : children}</>;
   if (href) return <a {...{ ...p, onClick } as unknown as AnchorHTMLAttributes<HTMLAnchorElement>} {...c} href={href}>{body}</a>;
-  return <button {...p} {...c} data-armed={armed || undefined} onBlur={e => { setArmed(false); onBlur?.(e); }}
-    onClick={e => { if (!arm || armed) { setArmed(false); onClick?.(e); } else { setArmed(true); setTimeout(() => setArmed(false), 3000); } }}>{body}</button>;
+  return <button {...p} {...c} data-armed={armed || undefined} onBlur={e => { disarm(); onBlur?.(e); }}
+    onClick={e => { if (!arm || armed) { disarm(); onClick?.(e); } else { setArmed(true); armTimer.current = window.setTimeout(disarm, 3000); } }}>{body}</button>;
 }
 
 // icon-only button, one size (28; 44 on a touch screen): label doubles as aria-label and tooltip unless a separate title is given. className is only for a layout hook (top-menu, pg-new)

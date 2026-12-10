@@ -23,11 +23,11 @@ cd ..
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 app() { "$EDGE" --app="$URL" --start-maximized --user-data-dir="$(cygpath -w "$PWD/.edge-profile")" --no-first-run || true; }
 
-if curl -sf -o /dev/null "$URL"; then app; exit; fi # agent already running: just open another window
+if curl -sf --connect-timeout 0.1 -o /dev/null "$URL"; then app; exit; fi # agent already running: just open another window
 mkdir -p etc
 "$PY" backend/main.py >> etc/agent.log 2>&1 & # append: the last session's start/quit/exit lines survive a relaunch
-for _ in $(seq 120); do curl -sf -o /dev/null "$URL" && break; sleep 0.5; done
-curl -sf -o /dev/null "$URL" || { echo "agent didn't start: see etc/agent.log" >&2; exit 1; }
+for _ in $(seq 300); do curl -sf --connect-timeout 0.1 -o /dev/null "$URL" && break; sleep 0.1; done
+curl -sf --connect-timeout 0.5 -o /dev/null "$URL" || { echo "agent didn't start: see etc/agent.log" >&2; exit 1; }
 app # blocks until the window is closed
 curl -s -X POST "$URL/api/quit" > /dev/null || true
 wait

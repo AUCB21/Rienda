@@ -1,5 +1,5 @@
 import { IconButton, IconSwap, RenameInput, SwapText, leave, tip, useStable, vt } from "./ui";
-import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { addProject, base, get, post, Queued, SearchHit, Status } from "./api";
 import { Check, Chevron, Folder, Logo, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, X } from "./Dialog";
 
@@ -137,7 +137,27 @@ function ChatMenu({ c, x, y, canDelete, canMove, running, project, projects, onC
   );
 }
 
-export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, away, refresh, projectOf, onNewIn }: Props) {
+const EMPTY_SET: ReadonlySet<string> = new Set();
+const EMPTY_HITS: ReadonlyMap<string, SearchHit> = new Map();
+const EMPTY_COUNTS: ReadonlyMap<string, number> = new Map();
+
+// Only compare drafts of OTHER chats (the current chat's keystrokes never show "draft" on its own row).
+const sameOtherDrafts = (a: Record<string, string>, b: Record<string, string>, chat: string) => {
+  if (a === b) return true;
+  for (const k in a) if (k !== chat && Boolean(a[k]?.trim()) !== Boolean(b[k]?.trim())) return false;
+  for (const k in b) if (k !== chat && !(k in a) && Boolean(b[k]?.trim())) return false;
+  return true;
+};
+
+const sameSidebarProps = (a: Props, b: Props) =>
+  a.s.chats === b.s.chats && a.s.projects === b.s.projects && a.s.health === b.s.health &&
+  a.chat === b.chat && a.liveChat === b.liveChat && a.queue === b.queue &&
+  a.collapsed === b.collapsed && a.phone === b.phone && a.settingsOpen === b.settingsOpen && a.away === b.away &&
+  a.projectOf === b.projectOf && a.onToggle === b.onToggle && a.onOpen === b.onOpen && a.onDelete === b.onDelete &&
+  a.onSettings === b.onSettings && a.refresh === b.refresh && a.onNewIn === b.onNewIn &&
+  sameOtherDrafts(a.drafts, b.drafts, a.chat);
+
+export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, away, refresh, projectOf, onNewIn }: Props) {
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem("folded") ?? "[]"));  // project paths ("" = No project) collapsed by the user
   const [secs, setSecs] = useState<Record<string, boolean>>({});  // open Section flags; kept here so a section that comes and goes (archived) keeps its state
@@ -145,10 +165,6 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);  // only one chat menu open at a time
   const [renaming, setRenaming] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
-  // the open chat is highlighted (an unsaved new one gets its own row)
-  // unsaved chats (no answer yet) aren't on the server's list: show the open one and a running one, so a run you switched away from stays reachable
-  const unsaved = [...new Set([chat, liveChat])].filter((id): id is string => !!id && !s.chats.some(c => c.id === id));
-  const rows: Chat[] = [...unsaved.map(id => ({ id, title: "New chat", count: 0 })), ...s.chats];
   const [hits, setHits] = useState<SearchHit[]>([]);  // full-text matches inside the chats, not just their titles
   useEffect(() => {
     if (!q.trim()) return setHits([]);
@@ -156,14 +172,51 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
     const t = setTimeout(() => get("/api/search?q=" + encodeURIComponent(q)).then(h => { if (!dead) setHits(h); }, () => { if (!dead) setHits([]); }), 250);
     return () => { dead = true; clearTimeout(t); };
   }, [q]);
-  const hitOf = (id: string) => hits.find(h => h.chat === id);
-  const shown = rows.filter(c => c.title.toLowerCase().includes(q.toLowerCase()) || hitOf(c.id));
-  // the groups are the projects of the chats: ordered by their newest chat (rows is newest first), then "No project" (null) last if it has chats. Archived chats stay in their own group at the bottom.
-  const projs = [...new Set([...s.projects.map(p => p.path), ...rows.map(c => projectOf(c.id)).filter((p): p is string => !!p)])];  // every project, for the Move to project menu
-  const kept = rows.filter(c => !c.archived).map(c => projectOf(c.id) || null);
-  const groups = [...new Set(kept.filter(Boolean)), ...kept.includes(null) ? [null] : []]
-    .map(p => ({ key: p, cs: shown.filter(c => !c.archived && (projectOf(c.id) || null) === p) })).filter(g => !q || g.cs.length);  // searching hides groups with no match
-  const archived = shown.filter(c => c.archived);
+  const savedSet = useMemo(() => new Set(s.chats.map(c => c.id)), [s.chats]);
+  const projMap = useMemo(() => s.projects.length ? new Map(s.projects.map(p => [p.path, p])) : null, [s.projects]);
+  const hitMap = useMemo(() => { if (!hits.length) return EMPTY_HITS; const m = new Map<string, SearchHit>(); for (const h of hits) if (!m.has(h.chat)) m.set(h.chat, h); return m; }, [hits]);
+  const qCount = useMemo(() => { if (!queue.length) return EMPTY_COUNTS; const m = new Map<string, number>(); for (const x of queue) m.set(x.chat, (m.get(x.chat) ?? 0) + 1); return m; }, [queue]);
+  const foldedSet = useMemo(() => folded.length ? new Set(folded) : EMPTY_SET, [folded]);
+  // unsaved chats (no answer yet) aren't on the server's list: show the open one and a running one, so a run you switched away from stays reachable
+  const rows: Chat[] = useMemo(() => {
+    const unsaved: Chat[] = [];
+    if (chat && !savedSet.has(chat)) unsaved.push({ id: chat, title: "New chat", count: 0 });
+    if (liveChat && liveChat !== chat && !savedSet.has(liveChat)) unsaved.push({ id: liveChat, title: "New chat", count: 0 });
+    return unsaved.length ? [...unsaved, ...s.chats] : s.chats;
+  }, [chat, liveChat, savedSet, s.chats]);
+  const ql = q.toLowerCase();
+  const { groups, archived, shownCount, projs } = useMemo(() => {
+    const projSet = new Set(s.projects.map(p => p.path));
+    const groupOrder: (string | null)[] = [];
+    const byGroup = new Map<string | null, Chat[]>();
+    let hasNull = false;
+    const arch: Chat[] = [];
+    let count = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const c = rows[i];
+      const p = projectOf(c.id) || null;
+      if (p) projSet.add(p);
+      if (!c.archived) {
+        if (p === null) hasNull = true;
+        else if (!byGroup.has(p)) { byGroup.set(p, []); groupOrder.push(p); }
+      }
+      if (ql && !c.title.toLowerCase().includes(ql) && !hitMap.has(c.id)) continue;
+      count++;
+      if (c.archived) arch.push(c);
+      else {
+        let bucket = byGroup.get(p);
+        if (!bucket) { bucket = []; byGroup.set(p, bucket); }
+        bucket.push(c);
+      }
+    }
+    if (hasNull) groupOrder.push(null);
+    const gs: { key: string | null; cs: Chat[] }[] = [];
+    for (let i = 0; i < groupOrder.length; i++) {
+      const k = groupOrder[i], cs = byGroup.get(k) ?? [];
+      if (!ql || cs.length) gs.push({ key: k, cs });
+    }
+    return { groups: gs, archived: arch, shownCount: count, projs: [...projSet] };
+  }, [rows, s.projects, projectOf, ql, hitMap]);
   const menuChat = menu && s.chats.find(c => c.id === menu.id);
   const patch = (body: Record<string, unknown>) => post("/api/chat/meta", body).then(() => refresh());
   const fork = (id: string) => post("/api/chat/fork", { id }).then(async r => { await refresh(); onOpen(r.chat); });
@@ -177,16 +230,16 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
   const openMenu = useStable((id: string, x: number, y: number) => setMenu(m => m?.id === id && m.x === x && m.y === y ? null : { id, x, y }));
   const onOpenRow = useStable(open), onRenameRow = useStable(rename), closeMenu = useStable(() => setMenu(null));  // closeMenu: a fixed onClose, so the menu's listeners are added once, not on every poll
   const toggleFold = (k: string) => {
-    const f = folded.includes(k) ? folded.filter(x => x !== k) : [...folded, k];
+    const f = foldedSet.has(k) ? folded.filter(x => x !== k) : [...folded, k];
     localStorage.setItem("folded", JSON.stringify(f));
     setFolded(f);
   };
   const rowOf = (c: Chat) => {
-    const nq = queue.filter(x => x.chat === c.id).length, answering = c.id === liveChat;
+    const nq = qCount.get(c.id) ?? 0, answering = c.id === liveChat;
     const draft = c.id !== chat && drafts[c.id]?.trim();
     const meta = [c.pinned && "pinned", answering && "answering", nq > 0 && `${nq} queued`, draft && "draft"].filter(Boolean).join(" · ");
-    const h = q && hitOf(c.id);  // a content match shows where it matched; the search marks it with [ ]
-    const saved = s.chats.some(x => x.id === c.id);  // the unsaved "New chat" row has no menu
+    const h = q ? hitMap.get(c.id) : undefined;  // a content match shows where it matched; the search marks it with [ ]
+    const saved = savedSet.has(c.id);  // the unsaved "New chat" row has no menu
     return <ChatRow key={c.id} c={c} q={q} snippet={h ? h.snippet : undefined} active={!away && c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
       meta={meta} saved={saved} onOpen={onOpenRow} onMenu={openMenu} onRename={onRenameRow} />;
   };
@@ -226,11 +279,13 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
 
       <div className="side-mid">
       {groups.map(({ key, cs }) => {
-        const k = key ?? "", name = key ? base(key) : "No project", info = key ? s.projects.find(p => p.path === key) : undefined;
+        const k = key ?? "", name = key ? base(key) : "No project", info = key ? projMap?.get(key) : undefined;
         const tag = tagOf(info);
         const fixed = !!q;  // open for good while searching (no toggle, no chevron); otherwise every group folds, the open chat's too
-        const open = fixed || !folded.includes(k);
-        const pinned = cs.filter(c => c.pinned), others = cs.filter(c => !c.pinned);  // pinned rows lead their group
+        const open = fixed || !foldedSet.has(k);
+        let hasPinned = false;
+        for (let i = 0; i < cs.length; i++) if (cs[i].pinned) { hasPinned = true; break; }
+        const ordered = hasPinned ? [...cs.filter(c => c.pinned), ...cs.filter(c => !c.pinned)] : cs;  // pinned rows lead their group
         return <div key={k} className={"sec hc pg" + (open ? " is-open" : "")}>
           <div className="pg-h">
             <button className="ri pg-t" aria-expanded={open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={fixed ? undefined : () => toggleFold(k)}>
@@ -238,10 +293,10 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
             </button>
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
           </div>
-          <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{[...pinned, ...others].map(rowOf)}</div></div></div>
+          <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{ordered.map(rowOf)}</div></div></div>
         </div>;
       })}
-      {!shown.length && <p className="empty">{q ? <>No chat mentions <b>{q}</b>. Titles and messages were both searched.</> : "No chats yet"}</p>}
+      {!shownCount && <p className="empty">{q ? <>No chat mentions <b>{q}</b>. Titles and messages were both searched.</> : "No chats yet"}</p>}
 
       {archived.length > 0 && <Section title={`Archived (${archived.length})`} {...sec("arch", !!q)}>
         <div className="list">{archived.map(rowOf)}</div>
@@ -260,4 +315,4 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
       </div>
     </aside>
   );
-}
+}, sameSidebarProps);
