@@ -33,7 +33,7 @@ export default function Palette({ s, files, refresh, onChat, onFile, onClose }: 
   const chats: Row[] = s.chats.filter(c => !c.archived).map(c => ({ group: "Chats", label: c.title.replace(/\s+/g, " "), meta: c.project && base(c.project), run: () => onChat(c.id) }));
   const rows: Row[] = (INDEX.filter(([pg, , , only]) => (!only || only === s.mode) && !(s.mode === "remote" && pg === "limits"))
     .map(([pg, t, d]) => ({ group: "Settings", label: t, meta: pg[0].toUpperCase() + pg.slice(1), desc: d, run: () => settingsTo(pg + "/" + encodeURIComponent(t)) })));
-  const projects: Row[] = s.projects.map(p => ({ group: "Projects", label: base(p.path), meta: "Project page", run: () => openPage(projectHash(base(p.path))) }));  // typed only: too many to list unasked
+  const projects: Row[] = s.projects.map(p => ({ group: "Projects", label: base(p.path), meta: "Project page", run: () => openPage(projectHash(p.path)) }));  // typed only: too many to list unasked
   const fl: Row[] = files.map(f => ({ group: "Files", label: f.name, run: () => onFile(f.name, f.url) }));
   const all = [...actions, ...chats, ...rows, ...projects, ...fl].filter(r => !scope || r.group === scope);
   // no query: the recent chats and every action the state allows; no settings (too many to list)

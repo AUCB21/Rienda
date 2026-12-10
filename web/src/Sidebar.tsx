@@ -1,7 +1,7 @@
-import { Button, IconButton, IconSwap, RenameInput, SwapText, leave, tip, useStable, vt } from "./ui";
+import { IconButton, IconSwap, RenameInput, SwapText, leave, tip, useStable, vt } from "./ui";
 import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { base, get, post, Queued, SearchHit, Status } from "./api";
-import Dialog, { Check, Chevron, Folder, Logo, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, X } from "./Dialog";
+import { addProject, base, get, post, Queued, SearchHit, Status } from "./api";
+import { Check, Chevron, Folder, Logo, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
 
@@ -137,21 +137,7 @@ function ChatMenu({ c, x, y, canDelete, canMove, running, project, projects, onC
   );
 }
 
-// "New project": names a folder in the projects root, then a new chat opens in it; a taken or bad name shows the server's refusal here
-function NewProject({ root, onDone, onClose }: { root: string; onDone: (path: string) => void; onClose: () => void }) {
-  const [name, setName] = useState(""), [err, setErr] = useState("");
-  return <Dialog label="New project" head className="small" onClose={onClose}>
-    <form onSubmit={e => { e.preventDefault(); post("/api/project", { name: name.trim() }).then(r => onDone(r.path), (x: Error) => setErr(x.message)); }}>
-      <div className="muted">A folder in {root}</div>
-      <div className="row"><input data-focus aria-label="Project name" placeholder="e.g. my-app" value={name} onChange={e => { setName(e.target.value); setErr(""); }} />
-        <Button variant="primary" disabled={!name.trim()}>Create</Button></div>
-      <div className="tone-bad" role="alert">{err}</div>
-    </form>
-  </Dialog>;
-}
-
 export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, away, refresh, projectOf, onNewIn }: Props) {
-  const [newProj, setNewProj] = useState(false);  // the "New project" modal is open
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem("folded") ?? "[]"));  // project paths ("" = No project) collapsed by the user
   const [secs, setSecs] = useState<Record<string, boolean>>({});  // open Section flags; kept here so a section that comes and goes (archived) keeps its state
@@ -219,7 +205,7 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
 
       <nav className="nav">
         <button className="ri nav-new" aria-label="New chat" {...tip(icons ? "New chat" : undefined)} onClick={() => onOpen(null)}><Plus /><span className="nav-l hc">New chat</span></button>
-        <button className="ri" aria-label="New project" {...tip(icons ? "New project" : "New project: a folder in " + s.roots.local)} onClick={() => setNewProj(true)}><Folder /><span className="nav-l hc">New project</span></button>
+        <button className="ri" aria-label="Add project" {...tip(icons ? "Add project" : undefined)} onClick={() => addProject(refresh).then(p => p && onNewIn(p))}><Folder /><span className="nav-l hc">Add project</span></button>
         {icons && <>
           <button className="ri" aria-label="Search chats" {...tip("Search chats (/)")} onClick={openSearch}><Search /></button>
         </>}
@@ -263,7 +249,6 @@ export default function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, p
 
       </div>
 
-      {newProj && <NewProject root={s.roots.local} onClose={() => setNewProj(false)} onDone={p => { setNewProj(false); onNewIn(p); }} />}
       {menuChat && menu && <ChatMenu key={menu.id} c={menuChat} x={menu.x} y={menu.y} canDelete={!!menuChat.count}
         canMove={menuChat.id !== liveChat} running={menuChat.id === liveChat} project={projectOf(menuChat.id)} projects={projs}
         onClose={closeMenu} onMeta={b => patch({ id: menuChat.id, ...b })} onRename={() => setRenaming(menuChat.id)}

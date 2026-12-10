@@ -35,10 +35,10 @@ export function PaneTabs({ tabs, tab, onTab, onClose }: { tabs: PaneTab[]; tab: 
   </div>;
 }
 
-// the file's path on this PC, from the url it is served at (/local/… under the projects folder, /out/… under Rienda's)
+// the file's path on this PC, from the url it is served at (/local/<drive>/<path> for a project, /out/… under Rienda's)
 const diskPath = (url: string, roots: Status["roots"]) => {
-  const m = /^\/(out|local)\/(.*)$/.exec(url);
-  return m ? (roots[m[1] as "out" | "local"] + "/" + decodeURIComponent(m[2])).replace(/\//g, "\\") : url;
+  const m = /^\/(out|local)\/(.*)$/.exec(url), d = m && decodeURIComponent(m[2]);
+  return m ? (m[1] === "out" ? roots.out + "/" + d : d![0] + ":" + d!.slice(1)).replace(/\//g, "\\") : url;
 };
 
 // a file open in the right column. It reads its text again whenever rev changes (the chat's file list is refetched on a run's start, end and each write), so it follows what the agent edits

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { get, openOS, post, Status, when } from "./api";
+import { base, get, localUrl, openOS, post, Status, when } from "./api";
+import { closePage } from "./route";
 import Page from "./Page";
 import { Grant, provText, Row, Sec } from "./settings/ui";
 import { Button, DiffNums } from "./ui";
@@ -7,10 +8,10 @@ import { Button, DiffNums } from "./ui";
 type Checkpoint = { ref: string; at: string; chat: string | null; title: string; files: string[]; n: number; adds: number; dels: number };
 type Check = { cmd: string | null; last: { ok: boolean; head: string; at: string } | null };
 
-// #project/<name> (R-D27): a project in one place. Its folder and trust, the checkpoints with Restore, the grants with Revoke and the AGENT.md check with its last result.
+// #project/<path> (R-D27): a project in one place. Its folder and trust, the checkpoints with Restore, the grants with Revoke and the AGENT.md check with its last result.
 // Restore and Revoke ask first (Button arm); Restore is also off while any run is active, and the server refuses it then too
-export default function Project({ name, s, onNewIn, onSide, sideOpen }: { name: string; s: Status; onNewIn: (path: string) => void; onSide: () => void; sideOpen: boolean }) {
-  const path = s.roots.local + "/" + name, info = s.projects.find(p => p.path === path), running = !!s.active?.length;
+export default function Project({ path, s, refresh, onNewIn, onSide, sideOpen }: { path: string; s: Status; refresh: () => Promise<unknown>; onNewIn: (path: string) => void; onSide: () => void; sideOpen: boolean }) {
+  const info = s.projects.find(p => p.path === path), running = !!s.active?.length;
   const [cps, setCps] = useState<Checkpoint[]>(), [check, setCheck] = useState<Check>(), [grant, setGrant] = useState<Grant>(), [err, setErr] = useState(""), [note, setNote] = useState("");
   const load = () => Promise.all([get("/api/checkpoints?project=" + encodeURIComponent(path)), get("/api/settings")]).then(([c, d]) => {
     setCps(c.checkpoints); setCheck(c.check); setGrant(d.permissions[path]);
@@ -21,13 +22,14 @@ export default function Project({ name, s, onNewIn, onSide, sideOpen }: { name: 
   // the permission map is read again right before it is saved whole, so a grant made meanwhile is not lost
   const revoke = (edit: (all: Record<string, Grant>) => void) => act(get("/api/settings").then(d => { const all = structuredClone(d.permissions); edit(all); return post("/api/settings", { permissions: all }); }));
   const g = grant, more = (c: Checkpoint) => c.n > c.files.length ? ` and ${c.n - c.files.length} more` : "";
-  return <Page title={name} onSide={onSide} sideOpen={sideOpen}>
-    {!info ? <p className="empty">No project folder named {name} in {s.roots.local}.</p> : <>
+  return <Page title={base(path)} onSide={onSide} sideOpen={sideOpen}>
+    {!info ? <p className="empty">Not in your projects.</p> : <>
       <div role="status" className="muted">{note}</div>
       {err && <div className="tone-bad" role="alert">{err}</div>}
       <Sec name="Project">
         <Row title="Folder" desc={<span className="mono">{path}</span>}>
-          <Button size="s" onClick={() => openOS("/local/" + name)}>Open folder</Button><Button size="s" onClick={() => onNewIn(path)}>New chat here</Button></Row>
+          <Button size="s" onClick={() => openOS(localUrl(path))}>Open folder</Button><Button size="s" onClick={() => onNewIn(path)}>New chat here</Button>
+          <Button size="s" onClick={() => post("/api/project/remove", { path }).then(async () => { await refresh(); closePage(); }, (e: Error) => setErr(e.message))}>Remove from list</Button></Row>
         <Row title="Access" desc={info.trusted ? "Trusted: commands run without asking until a chat has browsed the web." : info.writable ? "The agent may write here; each new command asks." : "The agent may not write here until you allow it."} />
       </Sec>
       <Sec name="Checkpoints">

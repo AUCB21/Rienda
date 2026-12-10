@@ -37,10 +37,12 @@ export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segmen
 // an absolute path under a served root -> [its name relative to the root, its URL]
 // a path shown without the no-project chat folder it is in ("index.html", not "C:/…/Temp/Rienda/31/index.html")
 export const tidy = (p: string, scratch: string) => p.startsWith(scratch) ? p.slice(scratch.length) : p;
-export const rootUrl = (p: string, roots: Status["roots"]): [string, string] | undefined => {
-  const r = Object.entries(roots).find(([, d]) => p.startsWith(d + "/"));
-  const name = r && p.slice(r[1].length + 1);
-  return r && [name!, `/${r[0]}/${name!.split("/").map(encodeURIComponent).join("/")}`];
+const enc = (p: string) => p.split("/").map(encodeURIComponent).join("/");
+export const localUrl = (p: string) => "/local/" + enc(p.replace(":", ""));  // a file of a project: its absolute path without the drive colon
+export const rootUrl = (p: string, s: Pick<Status, "roots" | "projects">): [string, string] | undefined => {
+  if (p.startsWith(s.roots.out + "/")) { const n = p.slice(s.roots.out.length + 1); return [n, "/out/" + enc(n)]; }
+  const d = s.projects.find(x => p.startsWith(x.path + "/"));
+  return d && [base(d.path) + p.slice(d.path.length), localUrl(p)];
 };
 export const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });  // "1 Dec, 15:42"
 export const dur = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;  // "42s", "6m 25s", "1h 4m"
@@ -64,11 +66,13 @@ export type Status = {
   chats: { id: string; title: string; count: number; web?: boolean; pinned?: boolean; unread?: boolean; archived?: boolean; project?: string }[];
   servers: { id: string; command: string; cwd: string; running: boolean }[];
   projects: { path: string; writable: boolean; trusted: boolean }[];
-  roots: { out: string; local: string };
+  roots: { out: string };
   active?: { chat: string; task: string; project: string | null }[];
   gpu: { util: number | null; vram_used: number | null; vram_total: number | null; model_vram: number | null; model_ram: number | null; spill: boolean; error: string | null };  // MiB / MB; the model_* are null while no llama-server runs
 };
 export const spillMsg = (s: Status) => `${(s.gpu.model_ram! / 1024).toFixed(1)} GB of the model is in system RAM: generation slows down. Lower the context size or use a smaller quant.`;
+// the folder dialog; the chosen folder joins the projects (null: cancelled or refused, the footer says why)
+export const addProject = (refresh: () => unknown) => post("/api/project/add").then(async r => { await refresh(); return r.path as string | null; }, (e: Error) => { dispatchEvent(new CustomEvent("msg", { detail: "add project failed: " + e.message })); return null; });
 // open a served file or web link with the OS default app; a refusal shows in the footer
 export const openOS = (url: string) => post("/api/open", { url }).catch((e: Error) => dispatchEvent(new CustomEvent("msg", { detail: "open failed: " + e.message })));
 // the same file or folder shown in Explorer (selected) instead of opened

@@ -55,7 +55,7 @@ def search(pattern, path="", glob="*"):
     for n, (root, p) in enumerate(walk(path, glob)):
         if (
             time.monotonic() - t0 > SEARCH_SECONDS
-        ):  # all of C:/Projects is tens of thousands of files
+        ):  # a big project is tens of thousands of files
             note = f"\n[stopped after {SEARCH_SECONDS} s and {n} files: narrow the path or glob to search the rest]"
             break
         if guard.SECRET.fullmatch(p.name) or p.stat().st_size > 1_000_000:

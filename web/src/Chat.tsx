@@ -3,7 +3,7 @@ import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
-import { ago, base, dur, nearStop, rootUrl, tidy, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import { addProject, ago, base, dur, localUrl, nearStop, rootUrl, tidy, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
@@ -11,8 +11,8 @@ import { Block, blocks, label, turn } from "./thread.ts";
 import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
 
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
-const linkLine = (l: string, roots: Status["roots"], open: (name: string, url: string) => void, scratch: string): ReactNode => {
-  const m = /^(wrote \d+ chars to |edited |\+\+\+ )(.+?)(: replaced .*)?$/.exec(l), f = m && rootUrl(m[2], roots);
+const linkLine = (l: string, s: Status, open: (name: string, url: string) => void, scratch: string): ReactNode => {
+  const m = /^(wrote \d+ chars to |edited |\+\+\+ )(.+?)(: replaced .*)?$/.exec(l), f = m && rootUrl(m[2], s);
   return f ? <>{m[1]}<a onClick={() => open(...f)}>{tidy(m[2], scratch)}</a>{m[3]}</> : l;
 };
 // render multi-line tool output / diff text, linkifying any file-path line
@@ -58,7 +58,7 @@ function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }
   // a new approval takes focus, unless the user is typing (composer, search) (then the role=alert text only announces it)
   useEffect(() => { if (!document.activeElement?.matches("input,textarea")) first.current?.focus(); }, []);
   const [head, ...rest] = it.text.split("\n"), body = rest.join("\n");  // "run_command in C:/…" heads the card; the box shows just the command
-  // the card already names the project: "… in C:/Projects/x" -> "… here"; the full label stays as the tooltip
+  // the card already names the project: "… in C:/work/x" -> "… here"; the full label stays as the tooltip
   const short = (l: string) => l.replace(/ in [A-Za-z]:\/\S*$/, " here").replace(/ in every project$/, " everywhere");
   // three controls: the first option (once) is Primary, "deny" is Text danger, every other option (the "always" scopes) goes under "Always allow"
   const [[once, onceLabel], ...more] = Object.entries(it.options!), always = more.filter(([v]) => v !== "deny");
@@ -206,11 +206,11 @@ const Turn = memo(function Turn({ p, n, chat, last, running, file, link, scratch
 export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local", note = slot?.kind === "working" ? null : slot;  // the ticker is not a note: the run on screen shows its own state
   const scratch = s.roots.out + "/" + chat + "/";  // a no-project chat's own folder: paths inside it show relative
-  const link = useCallback((l: string) => linkLine(l, s.roots, onFile, scratch), [s.roots, onFile, scratch]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
+  const link = useCallback((l: string) => linkLine(l, s, onFile, scratch), [s.roots, s.projects, onFile, scratch]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
-  const missing = !!project && !s.projects.some(p => p.path === project), gone = "This folder no longer exists. Pick another project from this menu.";  // status lists only the folders that exist
+  const missing = !!project && !s.projects.some(p => p.path === project), gone = "Not in your projects anymore. Pick another from this menu."; // status lists only the folders that exist
   const pickRef = useRef<HTMLDivElement>(null), chipRef = useRef<HTMLButtonElement>(null);
   const launch = useLaunch(s, refresh);
   // the header's ⋯ menu (Rename, Fork, Clear): the sidebar row menu's actions on the open chat
@@ -235,7 +235,7 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
   // stable between renders (only a changed file list makes a new one) so the memoized Md of saved answers skips SSE and keystroke renders
   const fileUrl = useMemo(() => {
     const urls = new Map(files.flatMap(f => [[f.name, f.url], [f.path, f.url]]));
-    return (c: string) => urls.get(c.replace(/^file:\/\/\//, "").replace(/\\/g, "/").replace(/&amp;/g, "&"));  // "x.html", "C:/Projects/…/x.html" or "file:///…" in an answer
+    return (c: string) => urls.get(c.replace(/^file:\/\/\//, "").replace(/\\/g, "/").replace(/&amp;/g, "&"));  // "x.html", "C:/work/…/x.html" or "file:///…" in an answer
   }, [files]);
   const conv = useRef<HTMLDivElement>(null);
   const stick = useRef(true);  // follow new content only while the user is already at the bottom; scrolling up frees them
@@ -424,7 +424,8 @@ export default function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, c
                 <span><span className="mono">{base(p.path)}</span>{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
               </button>)}
               <hr className="cm-sep" />
-              <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? "/local/" + project.slice(s.roots.local.length + 1).split("/").map(encodeURIComponent).join("/") : "/out/" + chat); }}><span>Open in Explorer</span></button>
+              <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); addProject(refresh).then(p => p && onProject(p)); }}><span>Add project…</span></button>
+              <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? localUrl(project) : "/out/" + chat); }}><span>Open in Explorer</span></button>
             </Menu>
             <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
             {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>

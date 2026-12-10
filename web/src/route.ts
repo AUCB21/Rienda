@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { vt, vtRaw } from "./ui";
 
-// the hash is the route: #chat/<id>[/t/<n>], #settings/<page>[/<anchor>] or #project/<name>. Opening a page pushes one history entry (marked s), so Back returns to the chat;
+// the hash is the route: #chat/<id>[/t/<n>], #settings/<page>[/<anchor>] or #project/<full path>. Opening a page pushes one history entry (marked s), so Back returns to the chat;
 // moving between pages replaces it
 const fire = () => dispatchEvent(new HashChangeEvent("hashchange"));  // pushState and replaceState don't fire it
 const onHash = (f: () => void) => (addEventListener("hashchange", f), () => removeEventListener("hashchange", f));  // module level: a stable subscribe
@@ -9,8 +9,8 @@ export const useHash = () => useSyncExternalStore(onHash, () => location.hash);
 export const settingsRoute = (hash: string) => hash.startsWith("#settings") ? hash.split("/").slice(1) : null;  // [page, anchor?], null: the chat
 export const chatRoute = (hash: string) => { const m = hash.match(/^#chat\/([^/]+)(?:\/t\/(\d+))?$/); return m && { id: decodeURIComponent(m[1]), turn: m[2] ? +m[2] : null }; };  // null: not a chat hash
 export const chatHash = (id: string, turn?: number | null) => "#chat/" + encodeURIComponent(id) + (turn ? "/t/" + turn : "");
-export const projectRoute = (hash: string) => hash.startsWith("#project/") ? decodeURIComponent(hash.slice(9)) : null;  // the folder's name under C:/Projects
-export const projectHash = (name: string) => "#project/" + encodeURIComponent(name);
+export const projectRoute = (hash: string) => hash.startsWith("#project/") ? decodeURIComponent(hash.slice(9)) : null;  // the project's full path
+export const projectHash = (path: string) => "#project/" + encodeURIComponent(path);
 export const onPage = (hash: string) => !!settingsRoute(hash) || projectRoute(hash) != null;  // a page that replaces the chat column
 // a row of Settings from outside it (the command palette): a page change inside Settings, else Settings itself
 export const settingsTo = (to: string) => settingsRoute(location.hash) ? go(to) : openSettings(to);

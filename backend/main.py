@@ -1,4 +1,4 @@
-r"""Local LLM agent: web UI + API. Browses via Playwright MCP, works in C:/Projects, starts/stops model servers.
+r"""Local LLM agent: web UI + API. Browses via Playwright MCP, works in the folders you add as projects, starts/stops model servers.
 usage: ./run.sh, or .venv\Scripts\python backend\main.py   ->   http://127.0.0.1:8000"""
 
 import asyncio, ctypes, itertools, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, webbrowser
@@ -60,7 +60,7 @@ def status():
         "active": runs.active(),
         "gpu": dict(services.GPU),
         "shots": runs.shots(),
-        "roots": {"out": C.TMP.as_posix(), "local": C.LOCAL.as_posix()},
+        "roots": {"out": C.TMP.as_posix()},
         "chats": history.chats(),
         "servers": [
             {
@@ -73,12 +73,12 @@ def status():
         ],
         "projects": [
             {
-                "path": d.as_posix(),
-                "writable": d.as_posix() in perms,
-                "trusted": bool(perms.get(d.as_posix(), {}).get("trust")),
+                "path": d,
+                "writable": d in perms,
+                "trusted": bool(perms.get(d, {}).get("trust")),
             }
-            for d in sorted(C.LOCAL.iterdir())
-            if d.is_dir() and d.name[0] != "."
+            for d in C.projects()
+            if Path(d).is_dir()
         ],
     }
 
@@ -117,14 +117,19 @@ async def sandbox_files(request, call_next):  # agent-made pages open in a tab: 
 
 
 def servable(p):
-    return p.is_file() and p.is_relative_to(C.LOCAL) and not guard.SECRET.fullmatch(p.name)
+    return p.is_file() and C.in_project(p) and not guard.SECRET.fullmatch(p.name)
+
+
+def unurl(rel):  # "C/Users/x/f.txt" (a /local/ URL after the prefix) -> C:/Users/x/f.txt
+    assert re.match(r"[A-Za-z]/", rel), f"not a file link: {rel}"
+    return Path(f"{rel[0]}:{rel[1:]}").resolve()
 
 
 @app.get("/local/{path:path}")
 def local_file(
     path: str,
-):  # any non-secret file under C:/Projects (read_file reads those too)
-    p = (C.LOCAL / path).resolve()
+):  # any non-secret file inside a project (read_file reads those too)
+    p = unurl(path)
     assert servable(p), f"not a servable file: {path}"
     return FileResponse(p)
 
@@ -144,15 +149,19 @@ U.GetWindowThreadProcessId.argtypes, U.GetClassNameW.argtypes = [wintypes.HWND, 
 ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
 
-def explorers():  # Explorer's folder windows open now
-    out, b = set(), ctypes.create_unicode_buffer(16)
-    U.EnumWindows(ENUM(lambda h, _: (U.IsWindowVisible(h) and U.GetClassNameW(h, b, 16) and b.value == "CabinetWClass" and out.add(h)) or True), 0)
+def windows(cls, pid=None):  # the visible windows of a class now (of one process, if pid)
+    out, b, owner = set(), ctypes.create_unicode_buffer(16), wintypes.DWORD()
+    U.EnumWindows(ENUM(lambda h, _: (U.IsWindowVisible(h) and U.GetClassNameW(h, b, 16) and b.value == cls and (pid is None or (U.GetWindowThreadProcessId(h, ctypes.byref(owner)), owner.value)[1] == pid) and out.add(h)) or True), 0)
     return out
 
 
-def to_front(before):  # the Explorer window opened since `before`, brought to the front: Windows keeps a background process's new window behind the app the user just clicked, so this thread borrows that app's input queue to hand it the focus
+def explorers():  # Explorer's folder windows open now
+    return windows("CabinetWClass")
+
+
+def to_front(find):  # the new window find() returns, brought to the front: Windows keeps a background process's new window behind the app the user just clicked, so this thread borrows that app's input queue to hand it the focus
     for _ in range(50):  # ponytail: gives up after 5 s (Explorer reused a window, or none opened)
-        if new := explorers() - before:
+        if new := find():
             U.IsGUIThread(True)  # AttachThreadInput needs a message queue on this thread
             fg, me = U.GetWindowThreadProcessId(U.GetForegroundWindow(), None), ctypes.windll.kernel32.GetCurrentThreadId()
             U.AttachThreadInput(me, fg, True)
@@ -171,28 +180,27 @@ def api_open(url: str = Body(embed=True), reveal: bool = Body(False, embed=True)
         return {"ok": True}
     kind, _, rel = url.removeprefix("/").partition("/")
     assert kind in ("out", "local"), f"not a file link: {url}"
-    root = (C.TMP if kind == "out" else C.LOCAL).resolve()
-    p = (root / unquote(rel)).resolve()
-    assert (p.is_dir() and p.is_relative_to(root)) or (p.is_file() and (p.is_relative_to(root) if kind == "out" else servable(p))), f"not a servable file or folder: {url}"  # a folder opens in Explorer
+    p = (C.TMP / unquote(rel) if kind == "out" else unurl(unquote(rel))).resolve()
+    assert (p.is_relative_to(C.TMP) if kind == "out" else C.in_project(p)) and (p.is_dir() or (p.is_file() and (kind == "out" or servable(p)))), f"not a servable file or folder: {url}"  # a folder opens in Explorer
     before, explorer = explorers(), reveal is True or p.suffix.lower() in RUNS_ON_OPEN  # `is True`: a direct call (test_agent.py) that leaves reveal out gets the Body() default object, which is truthy
     if explorer:
         subprocess.Popen(f'explorer /select,"{p}"')
     else:
         os.startfile(p)
     if explorer or p.is_dir():  # a file opened by its default app comes up as it will
-        threading.Thread(target=to_front, args=(before,), daemon=True).start()
+        threading.Thread(target=to_front, args=(lambda: explorers() - before,), daemon=True).start()
     return {"ok": True}
 
 
 def file_url(p: Path):  # where a file of a chat folder or a project is served: the one spelling every list uses, because an open tab is matched by it
-    return "/out/" + quote(p.relative_to(C.TMP).as_posix()) if p.is_relative_to(C.TMP) else "/local/" + quote(p.relative_to(C.LOCAL).as_posix())
+    return "/out/" + quote(p.relative_to(C.TMP).as_posix()) if p.is_relative_to(C.TMP) else "/local/" + quote(p.as_posix().replace(":", "", 1))
 
 
-def workspace(project, chat):  # a chat's workspace folder: the project (under LOCAL), else its temp folder, created on first look
+def workspace(project, chat):  # a chat's workspace folder: the project (a registered one), else its temp folder, created on first look
     root = Path(project).resolve() if project else C.chat_dir(chat)
     if not project:
         root.mkdir(parents=True, exist_ok=True)
-    assert root.is_dir() and (root.is_relative_to(C.LOCAL) or not project), f"not a folder under {C.LOCAL}: {project!r}"
+    assert root.is_dir() and (C.in_project(root) or not project), f"not one of your projects: {project!r}"
     C.WORKDIR.set(root)  # routes run outside a run: local_path must admit this chat's folder
     return root
 
@@ -244,7 +252,7 @@ def api_tree(project: str = "", dir: str = ""):  # one folder of the workspace (
 @app.get("/api/diff")
 def api_diff(project: str, chat: str, path: str):  # one file against the chat's first checkpoint (the project before the chat's first change): {adds, dels, patch}; {} when the chat made no checkpoint or did not change this file
     root = Path(project).resolve()
-    assert root.is_relative_to(C.LOCAL) and root.is_dir(), f"not a folder under {C.LOCAL}: {project!r}"
+    assert C.in_project(root) and root.is_dir(), f"not one of your projects: {project!r}"
     p = Path(path).resolve()
     assert p.is_file() and p.is_relative_to(root) and not guard.SECRET.fullmatch(p.name), f"not a file of the project: {path!r}"
     rel, ign = p.relative_to(root).as_posix(), ignored(root.as_posix())
@@ -333,13 +341,28 @@ def api_chat_meta(id: str = Body(), pinned: bool | None = Body(None), title: str
     return {"ok": True}
 
 
-@app.post("/api/project")
-def api_project(name: str = Body(embed=True)):  # the sidebar's "New project": a folder directly in LOCAL, which status() lists; not writable until the first "Always"
-    assert re.fullmatch(r"\w([\w.-]*\w)?", name), f"bad project name {name!r}: letters, digits, _ . - (starting and ending with a letter or digit)"
-    p = C.LOCAL / name
-    assert not p.exists(), f"{p.as_posix()} already exists"
-    p.mkdir()
-    return {"path": p.as_posix()}
+DIALOG = threading.Lock()
+
+
+@app.post("/api/project/add")
+def api_project_add():  # the sidebar's and composer's "Add project": Windows' folder dialog in a process of its own (Tk would block this one; it dies with Rienda), brought to the front; the chosen folder joins the list (not writable until the first "Always"). {path}: null when cancelled
+    assert DIALOG.acquire(blocking=False), "a folder dialog is already open"
+    try:
+        p, job = lifetime.spawn([sys.executable, "-X", "utf8", "-c", 'import tkinter as t, tkinter.filedialog as d\nr = t.Tk(); r.withdraw(); r.attributes("-topmost", True)\nprint(d.askdirectory(parent=r, mustexist=True, title="Add project"))'],
+                                stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        threading.Thread(target=to_front, args=(lambda: windows("#32770", p.pid),), daemon=True).start()
+        out = p.communicate()[0].strip()
+        lifetime.kill(job)
+        assert p.returncode == 0, "the folder dialog failed"
+    finally:
+        DIALOG.release()
+    return {"path": C.add_project(out) if out else None}
+
+
+@app.post("/api/project/remove")
+def api_project_remove(path: str = Body(embed=True)):
+    C.remove_project(path)
+    return {"ok": True}
 
 
 @app.post("/api/chat/fork")
@@ -620,7 +643,7 @@ def api_memory(project: str = ""):  # the Run tab's Memory card: each fact with 
     texts = [f"- {f}\n" for f in facts]
     if project:
         root = Path(project).resolve()
-        assert root.is_relative_to(C.LOCAL) and root.is_dir(), f"not a folder under {C.LOCAL}: {project!r}"
+        assert C.in_project(root) and root.is_dir(), f"not one of your projects: {project!r}"
         if (root / "AGENT.md").exists():  # a project without one has no cost to show (it was read first: a 500 hid the whole card)
             texts.append((root / "AGENT.md").read_text("utf-8"))
     exact = c["mode"] == "local"

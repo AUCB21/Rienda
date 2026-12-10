@@ -13,7 +13,8 @@ import tools.checkpoint, tools.guard, tools.read, tools.search, tools.shell, too
 def seed(chat):  # a live run's handle with no task: the busy rule only asks whether it exists
     runs.RUNS[chat] = h = runs.Run("t")
     return h
-base = Path(tempfile.mkdtemp()).resolve()  # scratch root of the tests: LOCAL once set below
+base = Path(tempfile.mkdtemp()).resolve()  # scratch root of the tests: every folder of it is a project once set below
+config.PROJECTS = base / "projects.json"  # never the real etc/projects.json
 config.TMP = Path(tempfile.mkdtemp()).resolve() / "Rienda"  # no-project chat folders
 real_chat_dir = config.chat_dir
 shim_chat_dir = lambda chat: real_chat_dir(chat if str(chat).isdigit() else "1")  # the tests' chat ids are words, or None: they share chat 1's folder
@@ -171,7 +172,7 @@ config.MEMORY_NOTES.write_text("", "utf-8")
 assert "searchable via recall" not in loop.system_prompt()
 config.MEMORY_NOTES.unlink(missing_ok=True)
 assert "searchable via recall" not in loop.system_prompt()
-config.LOCAL = base; setrc(1000)  # read-only local files: listing, paging, no escape, absolute paths inside are fine
+real_projects, real_in_project = config.projects, config.in_project; config.projects = lambda: [d.as_posix() for d in base.iterdir() if d.is_dir()]; config.in_project = lambda p: (base / p.relative_to(base).parts[0]).as_posix() if p.is_relative_to(base) and p != base else None; setrc(1000)  # every folder of base is a project, even one made later (the real list is tested at the end)  # read-only local files: listing, paging, no escape, absolute paths inside are fine
 assert "memory.md  (" in tools.read.list_dir("") and "sub/" in tools.read.list_dir(".")
 assert tools.read.read_file(str(base / "sub/r.md")) == "hi" + EOF2 and tools.read.read_file("memory.md", 5).startswith("es green")
 for bad in ["..", "C:/Windows/win.ini"]:
@@ -518,7 +519,7 @@ assert meta == {"at": meta["at"], "chat": "c1", "title": "hello"}
 asked.clear()
 assert ask("echo q2 again", "deny").startswith("exit code 0") and ask("echo q2", "deny").startswith("exit code 0") and not asked  # runs in another project, no ask
 assert ask("echo q2 && echo y", "deny") == tools.guard.DENIED and asked and "everywhere" not in asked[-1]  # chained still asks
-assert "*" not in [p["path"] for p in main.status()["projects"]] and all(p["path"].startswith(config.LOCAL.as_posix()) for p in main.status()["projects"])
+assert "*" not in [p["path"] for p in main.status()["projects"]] and all(p["path"].startswith(base.as_posix()) for p in main.status()["projects"])
 config.save_perms(perms0)
 config.WORKDIR.set(c7); asked.clear()  # no cwd: a command runs in the chat folder
 assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("pwd", emit=None))[1]).endswith("/7\n") and list(asked[-1]) == ["once", "everywhere", "deny"]  # no "Always" on a folder deleted with its chat
@@ -761,7 +762,7 @@ assert "t.py  (" in tools.read.list_dir("") and tools.search.search("x", "", "t.
 asked.clear()
 assert asyncio.run(tools.shell.run_command("pwd", emit=None)).endswith("proj\n") and asked  # default cwd = workspace (asks: project has no allowed prefix)
 assert tools.read.read_file(str(base / "sub/r.md")) == "hi" + EOF2  # absolute still reaches elsewhere
-for bad in ["../..", "C:/Windows/win.ini"]:  # and still can't leave LOCAL
+for bad in ["../..", "C:/Windows/win.ini"]:  # and still can't leave the projects
     try:
         tools.read.read_file(bad)
         raise SystemExit(f"escape not caught: {bad}")
@@ -969,7 +970,7 @@ pu = base / "upl"; pu.mkdir(exist_ok=True)
 r = main.api_upload(name="a.txt", content="x", project=pu.as_posix())
 assert r["path"] == (pu / ".rienda/out/attachments/a.txt").as_posix() and tools.read.read_file(r["path"]) == "x" + EOF1
 for bad in [lambda: main.api_files(project="C:/Windows"), lambda: main.api_upload(name="a", content="x", project="C:/Windows")]:
-    try: bad(); raise SystemExit("a folder outside LOCAL was served")
+    try: bad(); raise SystemExit("a folder outside the projects was served")
     except AssertionError: pass
 history.CHAT = chat0
 # a route's assert reaches the page as JSON {"error"} with status 400
@@ -1080,13 +1081,13 @@ def mcp_err(self, name, args): raise dispatch.MCPError(-32001, "timed out")
 Session.call_tool = mcp_err  # an MCP protocol error is the model's tool result, not the end of the run
 [r] = [e for e in decide("browser_run_code_unsafe", {"code": "1"}, "once") if e["type"] == "tool"]
 assert r["out"] == "ERROR: timed out"
-# file:// in the browser: only under C.LOCAL, like read_file; other URLs pass through
-assert dispatch.file_outside("http://localhost:8080/x") is None and dispatch.file_outside((config.LOCAL / "a/x.html").as_uri()) is None
+# file:// in the browser: only inside a project, like read_file; other URLs pass through
+assert dispatch.file_outside("http://localhost:8080/x") is None and dispatch.file_outside((base / "a/x.html").as_uri()) is None
 c7, c8 = config.chat_dir("7"), config.chat_dir("8")  # a no-project run's browser reads its own chat folder only
 config.WORKDIR.set(c7)
 assert dispatch.file_outside((c7 / "r.html").as_uri()) is None and dispatch.file_outside((c8 / "r.html").as_uri()).startswith("ERROR") and dispatch.file_outside((config.TMP / "x.html").as_uri()).startswith("ERROR")
 config.WORKDIR.set(base)
-assert dispatch.file_outside("FILE:///C:/Users/x/.ssh/id_rsa").startswith("ERROR") and dispatch.file_outside(config.LOCAL.as_uri() + "/../win.ini").startswith("ERROR")
+assert dispatch.file_outside("FILE:///C:/Users/x/.ssh/id_rsa").startswith("ERROR") and dispatch.file_outside(base.as_uri() + "/../win.ini").startswith("ERROR")
 # dispatch directly, with a fake session: a local tool in confirm_tools asks too; the Outcome says what happened; a refused file:// neither asks nor calls the session
 class FakeSession:
     def __init__(self, text): self.calls, self.text = [], text
@@ -1127,7 +1128,7 @@ assert o == dispatch.Outcome(tools.guard.DENIED, False) and not probed and [(e["
 o, _, got = dcall("probe", {})
 assert o == dispatch.Outcome("probed") and probed == [1] and got[-1]["choice"] == "once"
 config.save_settings({"confirm_tools": ["browser_navigate"]})
-secret = (config.LOCAL / "p/.env").as_uri()
+secret = (base / "p/.env").as_uri()
 o, calls, got = dcall("browser_navigate", {"url": secret})
 assert o == dispatch.Outcome(dispatch.file_outside(secret), False) and o.text.startswith("ERROR: file://") and not calls and not got
 config.save_settings({"confirm_tools": sorted(config.CONFIRM)})
@@ -1497,16 +1498,10 @@ async def confirm_api():  # /api/confirm refuses an unknown id and a choice that
     await main.api_confirm(id=got[0]["id"], choice="once")
     assert await t == "once" and got[1] == {"type": "approval", "id": got[0]["id"], "text": "t", "choice": "once", "label": "Allow", "at": got[1]["at"]} and not tools.guard.PENDING
 asyncio.run(confirm_api())
-p = main.api_project(name="demo")["path"]  # "New project": a folder in LOCAL, listed, not writable until granted
+p = (base / "demo").as_posix(); Path(p).mkdir()  # a listed project, not writable until granted
 assert {"path": p, "writable": False, "trusted": False} in main.status()["projects"]
 for n in ("a.md", ".env", "node_modules/x.js"): (Path(p) / n).parent.mkdir(exist_ok=True); (Path(p) / n).write_text("x")
-assert [(f["name"], f["url"]) for f in main.api_files(p)] == [("a.md", "/local/" + Path(p).relative_to(config.LOCAL).as_posix() + "/a.md")]  # project files: no secrets, no pruned dirs
-for n in ["demo", "", "../x", ".x", "a/b", "x.", "C:"]:  # taken, or not a plain folder name
-    try:
-        main.api_project(name=n)
-        raise SystemExit(f"bad project name not refused: {n!r}")
-    except AssertionError:
-        pass
+assert [(f["name"], f["url"]) for f in main.api_files(p)] == [("a.md", "/local/" + p[0] + p[2:] + "/a.md")]  # project files: no secrets, no pruned dirs; the URL is the absolute path without the drive colon
 # 1.1 .env outside the workspace: parsed by hand into config.ENV, never into os.environ or the commands' environment; never echoed by the API (a temp file stands in for %APPDATA%\Rienda\.env)
 import sys
 tmpd = Path(tempfile.mkdtemp()).resolve()
@@ -1531,10 +1526,10 @@ config.ENV_FILE.write_text("# keys\nGEMINI_API_KEY=secret-g\nOPENAI_API_KEY=secr
 env_before = dict(os.environ)
 config.load_env()
 assert config.ENV == {"GEMINI_API_KEY": "secret-g", "OPENAI_API_KEY": "secret-o"} and dict(os.environ) == env_before and not {"secret-g", "secret-o"} & set(config.SHELL_ENV.values())
-refuses(lambda: tools.read.read_file(str(config.ENV_FILE)), "outside")  # outside LOCAL: read_file can't reach it
-for u in [config.ENV_FILE.as_uri(), (config.LOCAL / "p/.env").as_uri(), (config.LOCAL / "p/.env.local").as_uri(), (config.LOCAL / "client_secret.json").as_uri()]:
-    assert dispatch.file_outside(u).startswith("ERROR"), u  # the browser refuses it outside LOCAL and a secret-looking name inside
-assert dispatch.file_outside((config.LOCAL / "p/a.html").as_uri()) is None
+refuses(lambda: tools.read.read_file(str(config.ENV_FILE)), "outside")  # outside the projects: read_file can't reach it
+for u in [config.ENV_FILE.as_uri(), (base / "p/.env").as_uri(), (base / "p/.env.local").as_uri(), (base / "client_secret.json").as_uri()]:
+    assert dispatch.file_outside(u).startswith("ERROR"), u  # the browser refuses it outside the projects and a secret-looking name inside
+assert dispatch.file_outside((base / "p/a.html").as_uri()) is None
 s = main.api_settings()
 assert s["keys"] == {"GEMINI_API_KEY": True, "ANTHROPIC_API_KEY": False, "OPENAI_API_KEY": True, "LAN_URL": False, "LAN_API_KEY": False} and not any(v in json.dumps(s) for v in ("secret-g", "secret-o"))
 assert main.api_keys(name="GEMINI_API_KEY", value="new-g") == {"GEMINI_API_KEY": True}  # replaced where it was
@@ -2236,4 +2231,47 @@ tg = {"cache_n": 0, "prompt_n": 5, "prompt_ms": 50, "predicted_n": 30, "predicte
 tm, used = dict.fromkeys(list(tg)[1:], 0), dict.fromkeys(("prompt_tokens", "completion_tokens", "cached_tokens"), 0)
 asyncio.run(llm.step(Deltas([sdelta(content="hi", finish="stop", timings=tg, usage={"prompt": 5, "completion": 30, "cached": 0})]), {"provider": "local", "format": "llama", "context": 1000, "model": "m"}, 10, tm, used, lambda e: None, lambda: 1, lambda: False))
 assert tm == {k: tg[k] for k in tm}, tm
+# projects.json: seeded once, add_project's refusals and re-add, project_of / local_path / URLs for a project outside C:/Projects
+config.projects, config.in_project = real_projects, real_in_project  # back to the real list, in a temp file
+config.PROJECTS.unlink(missing_ok=True)
+seeded = config.projects()
+assert config.PROJECTS.exists() and seeded == sorted(d.resolve().as_posix() for d in Path("C:/Projects").iterdir() if d.is_dir() and d.name[0] != ".") * Path("C:/Projects").is_dir()
+config.save_json(config.PROJECTS, []); assert config.projects() == []  # an existing file is never reseeded
+ext = Path(tempfile.mkdtemp()).resolve()  # a project far from C:/Projects
+(ext / "app/sub").mkdir(parents=True); (ext / "app/f.txt").write_text("hi"); (ext / "app/.env").write_text("k")
+def refused_add(path):
+    try: config.add_project(path)
+    except AssertionError: return
+    raise SystemExit(f"add_project accepted {path}")
+for bad in [Path.home().anchor, Path.home(), config.TMP, config.TMP / "3", config.TMP.parent, ext / "missing", "//server/share/x", ext / "app/f.txt"]: refused_add(bad)
+app_ = config.add_project(ext / "app"); assert app_ == (ext / "app").as_posix() and config.add_project(ext / "app") == app_ and config.projects() == [app_]  # idempotent
+for bad in [ext, ext / "app/sub"]: refused_add(bad)  # containing / inside a project
+other = (ext / "other"); other.mkdir(); assert config.add_project(other) == other.as_posix() and config.projects() == [app_, other.as_posix()]
+assert config.project_of(ext / "app/sub/x.py") == app_ and config.project_of(ext / "app") == app_ and config.local_path(ext / "app/f.txt") == ext / "app/f.txt"
+for bad in [lambda: config.project_of(ext / "nope"), lambda: config.local_path(ext / "nope/f.txt"), lambda: config.save_perms({ext.as_posix(): {"allow": []}})]:
+    try: bad(); raise SystemExit("outside the projects not refused")
+    except AssertionError: pass
+config.save_perms({app_: {"allow": []}})
+u = main.file_url(ext / "app/f.txt"); assert u == "/local/" + app_[0] + app_[2:] + "/f.txt" and u.startswith("/local/" + ext.as_posix()[0] + "/")
+assert Path(main.local_file(u.removeprefix("/local/")).path) == ext / "app/f.txt"
+assert [x["url"] for x in main.api_files(app_)] == [u] and [e.get("url") for e in main.api_tree(app_)] == [None, u]  # the .env is not listed
+for bad in [lambda: main.local_file(str(ext / "app/.env").replace(":", "", 1)), lambda: main.local_file(base.as_posix()[0] + base.as_posix()[2:] + "/sub/r.md"), lambda: main.local_file("x")]:
+    try: bad(); raise SystemExit("an unservable file was served")
+    except AssertionError: pass
+assert main.servable(ext / "app/f.txt") and not main.servable(ext / "app/.env") and not main.servable(base / "sub/r.md")
+assert [p_["path"] for p_ in main.status()["projects"]] == [app_, other.as_posix()] and main.status()["roots"] == {"out": config.TMP.as_posix()}
+opened.clear(); main.os.startfile, main.subprocess.Popen = (lambda p: opened.append(("open", p.name))), (lambda c: opened.append(("show", c)))
+main.api_open(url=u); main.api_open(url="/local/" + app_[0] + app_[2:] + "/sub"); assert opened == [("open", "f.txt"), ("open", "sub")]
+for bad in ["/local/" + ext.as_posix()[0] + ext.as_posix()[2:], "/local/" + app_[0] + app_[2:] + "/.env"]:
+    try: main.api_open(url=bad); raise SystemExit("opened outside a project")
+    except AssertionError: pass
+dispatch_ok = dispatch.file_outside((ext / "app/f.txt").as_uri()) is None and dispatch.file_outside((ext / "app/.env").as_uri()).startswith("ERROR") and dispatch.file_outside((base / "sub/r.md").as_uri()).startswith("ERROR")
+assert dispatch_ok
+tools.write.writable_file(ext / "app/f.txt"); tools.write.writable_file(ext / "app/.rienda/out/o.txt")  # the .rienda rule holds for a project anywhere
+for bad in [ext / "app/.rienda/checkpoints/x", ext / "app/.rienda", ext / "app/n.py::$DATA", config.HOME / "backend/x.py", config.PROJECTS]:
+    try: tools.write.writable_file(bad); raise SystemExit(f"writable: {bad}")
+    except AssertionError: pass
+config.remove_project(other.as_posix()); assert config.projects() == [app_] and other.is_dir() and app_ in config.load_perms()
+try: config.remove_project(other.as_posix()); raise SystemExit("removed twice")
+except AssertionError: pass
 print("ok")

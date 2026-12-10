@@ -48,7 +48,7 @@ export default function RunTab({ s, chat, think, pairs, live, project, onFile }:
     {!!files.size && <section className="panel">
       <div className="hbar"><File />Files touched</div>
       <div className="files">{[...files].map(([p, f]) => {
-        const r = !f.gone && rootUrl(p, s.roots);
+        const r = !f.gone && rootUrl(p, s);
         return <div key={p} className="frow">
           {r ? <button className="ri mono file" title={p} onClick={() => onFile(...r)}><File /><span className="file-n">{base(p)}</span></button>
             : <span className="ri mono file" title={p}><File /><span className="file-n">{base(p)}</span></span>}

@@ -24,15 +24,14 @@ def remember(fact):
 
 def writable_file(p):  # the checks every write of a workspace file shares (the agent's, and the UI's inline comment)
     # Windows drops trailing dots/spaces and reads "x::$DATA" as x: such names would slip past the checks below
-    assert all(
-        ":" not in s and s == s.rstrip(". ") for s in p.relative_to(C.TMP if p.is_relative_to(C.TMP) else C.LOCAL).parts
-    ), f"not a plain file name: {p.as_posix()}"
-    rel = p.relative_to(C.TMP if p.is_relative_to(C.TMP) else C.LOCAL).parts  # <project>/.rienda holds Rienda's state (snapshots, .gitignore); only its out/ is the agent's
+    rel = p.relative_to(Path(project_of(p)).parent).parts  # <project>/.rienda holds Rienda's state (snapshots, .gitignore); only its out/ is the agent's
+    assert all(":" not in s and s == s.rstrip(". ") for s in rel), f"not a plain file name: {p.as_posix()}"
     assert not (rel[1:2] == (".rienda",) and rel[2:3] != ("out",)), f"{p.as_posix()} is Rienda's state and can only be changed by Rienda"
     # the agent may edit the project (its UI in web/, etc.) but never its own code, control files, state or runtime
     assert p not in (
         C.HOME / "run.sh",
         C.PERMS,
+        C.PROJECTS,
         C.SETTINGS,
         C.DB,
         C.MEMORY,
@@ -173,7 +172,7 @@ async def write_any(
 
 @guard.tool(
     "Replace one exact piece of text in an existing file in your workspace. Fails unless old occurs exactly once.",
-    {"path": {"type": "string", "description": "relative to your workspace (e.g. main.py), or absolute C:/Projects/..."}, "old": guard.STR, "new": guard.STR},
+    {"path": {"type": "string", "description": "relative to your workspace (e.g. main.py), or the absolute path of another of the user's projects"}, "old": guard.STR, "new": guard.STR},
     ["path", "old", "new"],
     writes=True,
 )

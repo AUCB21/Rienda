@@ -27,7 +27,7 @@ MCP = StdioServerParameters(
         "--isolated",
         "--blocked-origins",
         BLOCKED,
-        "--allow-unrestricted-file-access",  # file:// pages; file_outside() limits navigation to C.LOCAL
+        "--allow-unrestricted-file-access",  # file:// pages; file_outside() limits navigation to projects
         "--output-dir",
         str(Path(tempfile.gettempdir()) / "agent-playwright"),
     ],
@@ -51,12 +51,12 @@ class Outcome(NamedTuple):
     read: bool = False  # a page was read: resets the count of searches without reading
 
 
-def file_outside(url):  # the browser reads file:// only where read_file can (C.LOCAL, or this run's chat folder); returns the refusal, or None
+def file_outside(url):  # the browser reads file:// only where read_file can (a project, or this run's chat folder); returns the refusal, or None
     # ponytail: checks browser_navigate only; a file:// page could still script its way to another file. Upgrade: a Playwright route filter
     if not url.lower().startswith("file:"):
         return None
     p = Path(url2pathname(urlparse(url).path)).resolve()
-    return None if (p.is_relative_to(C.LOCAL) or p.is_relative_to(C.workdir())) and not guard.SECRET.fullmatch(p.name) else f"ERROR: file:// can only open non-secret files under {C.LOCAL.as_posix()} or this chat's folder: {url}"
+    return None if (C.in_project(p) or p.is_relative_to(C.workdir())) and not guard.SECRET.fullmatch(p.name) else f"ERROR: file:// can only open non-secret files inside your projects or this chat's folder: {url}"
 
 
 @asynccontextmanager
@@ -146,7 +146,7 @@ class Dispatcher:
     async def local(self, f, args, emit):  # each tool bounds its own output (a clip here would cut read_file's paging hint)
         wants = inspect.signature(f).parameters  # tools that may ask the user get emit; read_page gets the browser's session
         kw = args | ({"emit": emit} if "emit" in wants else {}) | ({"session": self.browser.s} if "session" in wants else {})
-        try:  # sync tools (a search over all of C:/Projects) run in a thread: the page and Stop keep working
+        try:  # sync tools (a search over a big project) run in a thread: the page and Stop keep working
             assert self.files is None or not getattr(f, "writes", False) or C.local_path(args.get("path", "")) in self.files, f"you may only change these files: {', '.join(p.as_posix() for p in self.files)}"
             return await (f(**kw) if inspect.iscoroutinefunction(f) else asyncio.to_thread(f, **kw))
         except (AssertionError, OSError, TypeError, ValueError) as e:

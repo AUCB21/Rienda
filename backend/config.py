@@ -1,4 +1,4 @@
-"""Paths, knobs and settings shared by every module. Tests repoint these (config.LOCAL = ...): other modules read them as C.NAME."""
+"""Paths, knobs and settings shared by every module. Tests repoint these (config.PROJECTS = ...): other modules read them as C.NAME."""
 
 import contextvars, json, os, re, shutil, sys, tempfile
 from datetime import datetime
@@ -20,14 +20,12 @@ DB = ETC / "agent.db"  # chats: SQLite, see history.py
 ENV_FILE = Path(os.environ["APPDATA"]) / "Rienda" / ".env"  # API keys and the LAN URL: outside every workspace, so no file tool reaches it
 KEYS = ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "LAN_URL", "LAN_API_KEY")
 ENV = {}  # ENV_FILE parsed (load_env). Never copied into os.environ: SHELL_ENV hands that to every command
-LOCAL = Path(
-    "C:/Projects"
-).resolve()  # list_dir/read_file read anything under here; projects (C:/Projects/<name>) can be written
+PROJECTS = ETC / "projects.json"  # ["C:/x/app", ...]: the folders the user added (add_project); list_dir/read_file read anything inside them, and they can be written
 PERMS = (
     ETC / "permissions.json"
-)  # {"C:/Projects/<name>": {"allow": [command prefixes], "trust"?: true}}: set by the page's "Always" buttons
+)  # {"<project path>": {"allow": [command prefixes], "trust"?: true}}: set by the page's "Always" buttons
 # or by hand, never by the model (write_file refuses this file).
-CHECKS = ETC / "checks.json"  # {"C:/Projects/<name>": {"cmd", "ok", "head", "at"}}: the newest result of each project's AGENT.md check, for its project page
+CHECKS = ETC / "checks.json"  # {"<project path>": {"cmd", "ok", "head", "at"}}: the newest result of each project's AGENT.md check, for its project page
 # "*" = {"allow": [prefixes]} holds command prefixes for every project (no trust, not a project). Each entry may have "meta":
 # {"cmd:<prefix>" | "trust" | "write": {"at", "chat", "title"}}: who granted what, when.
 # State of the current run: web = web content is in the chat's context (trust is paused), checkpointed = projects snapshotted this run,
@@ -57,7 +55,7 @@ SYSTEM = """You are an agent on the user's Windows PC. Do the work with your too
 ## Workspace
 - You work in one workspace: the chosen project, or a temp folder of this chat when none. Plain filenames act there: write_file('x.py'), read_file('x.py'), run_command('python x.py').
 - Edit project files in place. In a project, anything that is not a project edit (reports, screenshots, scratch files) goes in .rienda/out/.
-- An absolute C:/Projects/... path reaches another project. Local files outside C:/Projects are out of reach.
+- An absolute path reaches another of the user's projects. Other local files are out of reach.
 - The user approves new folders and commands in the app: never ask them to confirm or say "yes" in chat.
 
 ## Which tool for which job
@@ -66,7 +64,7 @@ SYSTEM = """You are an agent on the user's Windows PC. Do the work with your too
 - Run code or tests: run_command. Dev servers and other long-running commands: run_command with background=true, read them with command_output, end them with stop_command.
 - Research: web_search, then fetch_page on 3+ of the best results with your question as query. Snippets are not research. Never guess URLs.
 - Read a web page: fetch_page. browser_navigate (returns the text; read_page with start=N for more) only to click/type, for JS pages, or to check a page you built. Click or type on a page: browser_snapshot first to get element refs, then browser_click or browser_type with that ref as target.
-- Open a local HTML file: browser_navigate to file:///C:/Projects/<path>. Never start a server just to show a file. A dev server you started: http://localhost:<port>.
+- Open a local HTML file: browser_navigate to file:///<absolute path>. Never start a server just to show a file. A dev server you started: http://localhost:<port>.
 - Check a page you built: browser_evaluate to read what rendered (getComputedStyle(el).display and colors of key elements, el.getBoundingClientRect() sizes, text color differs from its background), then browser_console_messages for errors.
 - You cannot see images.
 - Past chats: recall. A lasting fact about the user, or "remember this": remember.
@@ -303,7 +301,7 @@ def save_perms(
     for k, v in perms.items():
         assert k == "*" or not Path(k).is_relative_to(TMP), f"a chat folder is deleted with its chat: no grant for {k}"
         assert k == "*" or project_of(local_path(k)) == k, (
-            f"not a project folder (C:/Projects/<name>): {k}"
+            f"not one of your projects: {k}"
         )
         assert (
             isinstance(v, dict)
@@ -349,12 +347,42 @@ def grant(
     save_json(PERMS, p)
 
 
-def project_of(path):  # C:/Projects/<name>/... -> "C:/Projects/<name>"; TMP/<chat>/... -> TMP/<chat>
-    root = TMP if path.is_relative_to(TMP) else LOCAL
-    assert path.is_relative_to(root), f"outside {LOCAL} and {TMP}: {path.as_posix()}"
-    rel = path.relative_to(root)
-    assert rel.parts, f"not inside a project folder: {path.as_posix()}"
-    return (root / rel.parts[0]).as_posix()
+def projects():  # the folders the user added; first look seeds the list with the folders of C:/Projects, the old fixed root
+    if not PROJECTS.exists():
+        root = Path("C:/Projects")
+        save_json(PROJECTS, sorted(d.resolve().as_posix() for d in root.iterdir() if d.is_dir() and d.name[0] != ".") if root.is_dir() else [])
+    return read_json(PROJECTS)
+
+
+def add_project(path):  # -> its posix path. Nested projects would make project_of ambiguous; TMP is the chat folders'
+    p = Path(path).resolve()
+    assert p.is_dir() and len(p.drive) == 2, f"not a folder on a drive: {path!r}"
+    assert p != Path(p.anchor) and p != Path.home(), f"not a drive root or your home folder: {p.as_posix()}"
+    assert not (p.is_relative_to(TMP) or TMP.is_relative_to(p)), f"overlaps the chat folders: {p.as_posix()}"
+    ps = projects()
+    if p in map(Path, ps):
+        return p.as_posix()
+    assert not any(p.is_relative_to(q) or Path(q).is_relative_to(p) for q in ps), f"overlaps another project: {p.as_posix()}"
+    save_json(PROJECTS, ps + [p.as_posix()])
+    return p.as_posix()
+
+
+def remove_project(path):  # the folder, its chats and its permissions stay
+    ps = projects()
+    assert path in ps, f"not one of your projects: {path!r}"
+    save_json(PROJECTS, [q for q in ps if q != path])
+
+
+def in_project(path):  # the registered project containing path, else None
+    return next((q for q in projects() if path.is_relative_to(q)), None)
+
+
+def project_of(path):  # <project>/... -> the registered "<project>"; TMP/<chat>/... -> TMP/<chat>
+    if path.is_relative_to(TMP):
+        assert path != TMP, f"not inside a project folder: {path.as_posix()}"
+        return (TMP / path.relative_to(TMP).parts[0]).as_posix()
+    assert (q := in_project(path)), f"outside your projects and {TMP}: {path.as_posix()}"
+    return q
 
 
 def read_json(path):  # {} until the file exists
@@ -387,10 +415,10 @@ def workdir():
     return WORKDIR.get()
 
 
-def local_path(path):  # relative paths resolve against the run's workspace; absolute ones as-is. Both must stay under LOCAL, or in the run's own chat folder (not another chat's)
+def local_path(path):  # relative paths resolve against the run's workspace; absolute ones as-is. Both must stay inside a project, or in the run's own chat folder (not another chat's)
     p = Path(path)
     p = (p if p.is_absolute() else workdir() / p).resolve()  # absolute: routes call this outside run(), with no workspace
-    assert p.is_relative_to(LOCAL) or p.is_relative_to(workdir()), f"outside {LOCAL} and the workspace: {path!r}"
+    assert in_project(p) or p.is_relative_to(workdir()), f"outside your projects and the workspace: {path!r}"
     return p
 
 
