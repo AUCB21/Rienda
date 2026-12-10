@@ -58,7 +58,8 @@ def web_search(query):
         if (hit := cached(chat, "web_search", query)) is not None:
             return hit
     data = searx(query)
-    hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in data.get("results", [])][: C.cfg()["search_results"]]
+    assert "results" in data, f"SearXNG answered without results: {str(data)[:200]}"
+    hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in data["results"]][: C.cfg()["search_results"]]
     down = ", ".join(f"{n} ({why})" for n, why in data.get("unresponsive_engines", []))
     assert hits, (  # "try rephrasing" alone made the model hammer rate-limited engines with ever more queries
         f"no results from SearXNG; engines failing right now: {down}. If most are rate-limited or blocked, stop searching "
