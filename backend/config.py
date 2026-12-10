@@ -300,8 +300,8 @@ def save_perms(
 ):  # {project or "*": {"allow": [prefixes], "trust"?: bool, "meta"?: {...}}}; meta of removed items is dropped, the rest is validated
     for k, v in perms.items():
         assert k == "*" or not Path(k).is_relative_to(TMP), f"a chat folder is deleted with its chat: no grant for {k}"
-        assert k == "*" or project_of(local_path(k)) == k, (
-            f"not one of your projects: {k}"
+        assert k == "*" or (Path(k).is_absolute() and Path(k).resolve().as_posix() == k and in_project(Path(k)) in (None, k)), (  # a project, or a folder removed from the list (or deleted) that keeps its grants; never a folder inside a project
+            f"not a project folder: {k}"
         )
         assert (
             isinstance(v, dict)

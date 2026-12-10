@@ -2248,7 +2248,7 @@ app_ = config.add_project(ext / "app"); assert app_ == (ext / "app").as_posix() 
 for bad in [ext, ext / "app/sub"]: refused_add(bad)  # containing / inside a project
 other = (ext / "other"); other.mkdir(); assert config.add_project(other) == other.as_posix() and config.projects() == [app_, other.as_posix()]
 assert config.project_of(ext / "app/sub/x.py") == app_ and config.project_of(ext / "app") == app_ and config.local_path(ext / "app/f.txt") == ext / "app/f.txt"
-for bad in [lambda: config.project_of(ext / "nope"), lambda: config.local_path(ext / "nope/f.txt"), lambda: config.save_perms({ext.as_posix(): {"allow": []}})]:
+for bad in [lambda: config.project_of(ext / "nope"), lambda: config.local_path(ext / "nope/f.txt")]:  # a grant for a folder in no project saves: a removed project keeps its grants (below)
     try: bad(); raise SystemExit("outside the projects not refused")
     except AssertionError: pass
 config.save_perms({app_: {"allow": []}})
@@ -2272,6 +2272,7 @@ for bad in [ext / "app/.rienda/checkpoints/x", ext / "app/.rienda", ext / "app/n
     try: tools.write.writable_file(bad); raise SystemExit(f"writable: {bad}")
     except AssertionError: pass
 config.remove_project(other.as_posix()); assert config.projects() == [app_] and other.is_dir() and app_ in config.load_perms()
+config.save_perms(config.load_perms() | {other.as_posix(): {"allow": []}}); assert other.as_posix() in config.load_perms()  # a removed folder's grant still saves (Revoke saves the whole map)
 try: config.remove_project(other.as_posix()); raise SystemExit("removed twice")
 except AssertionError: pass
 print("ok")
