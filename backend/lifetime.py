@@ -6,6 +6,14 @@ from ctypes import wintypes
 import config as C
 
 K = ctypes.WinDLL("kernel32", use_last_error=True)
+K.CreateJobObjectW.restype = wintypes.HANDLE
+K.GetCurrentProcess.restype = wintypes.HANDLE
+K.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+K.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+K.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+K.CloseHandle.argtypes = [wintypes.HANDLE]
+N = ctypes.WinDLL("ntdll", use_last_error=True)
+N.NtResumeProcess.argtypes = [wintypes.HANDLE]
 JOB = None  # the handle, kept for the life of the process: closing it (the process dying) kills the job's members
 
 
@@ -22,13 +30,23 @@ def bind():  # call once, first thing in the process
     global JOB
     C.SEARX_FLAG.unlink(missing_ok=True)  # a flag from an earlier session belongs to its own waiter
     subprocess.Popen([sys.executable, str(C.HOME / "backend" / "waiter.py"), str(os.getpid()), str(C.ETC), str(C.HOME)], creationflags=subprocess.CREATE_NO_WINDOW)  # before joining the job: it must outlive us
-    K.CreateJobObjectW.restype = wintypes.HANDLE
-    K.GetCurrentProcess.restype = wintypes.HANDLE
-    K.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
-    K.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
     JOB = K.CreateJobObjectW(None, None)
     assert JOB, f"CreateJobObject failed: {ctypes.get_last_error()}"
     info = Extended()
     info.Basic.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
     assert K.SetInformationJobObject(JOB, 9, ctypes.byref(info), ctypes.sizeof(info)), f"SetInformationJobObject failed: {ctypes.get_last_error()}"  # 9: JobObjectExtendedLimitInformation
     assert K.AssignProcessToJobObject(JOB, K.GetCurrentProcess()), f"AssignProcessToJobObject failed: {ctypes.get_last_error()}"
+
+
+def spawn(args, **kw):  # Popen in a job of its own (nested in Rienda's): kill(job) ends the whole tree, even grandchildren whose parent already exited, which taskkill /T can't see. -> (proc, job)
+    p = subprocess.Popen(args, creationflags=kw.pop("creationflags", 0) | 0x4, **kw)  # 0x4 CREATE_SUSPENDED: in the job before it can start anything
+    job = K.CreateJobObjectW(None, None)
+    assert job, f"CreateJobObject failed: {ctypes.get_last_error()}"
+    assert K.AssignProcessToJobObject(job, int(p._handle)), f"AssignProcessToJobObject failed: {ctypes.get_last_error()}"
+    assert N.NtResumeProcess(int(p._handle)) == 0, "NtResumeProcess failed"  # Popen closed the thread handle
+    return p, job
+
+
+def kill(job):  # ends every process in the job, then frees the handle
+    assert K.TerminateJobObject(job, 1), f"TerminateJobObject failed: {ctypes.get_last_error()}"
+    assert K.CloseHandle(job), f"CloseHandle failed: {ctypes.get_last_error()}"

@@ -1,4 +1,4 @@
-import shutil, socket, tempfile, types
+import shutil, socket, subprocess, tempfile, types
 def _tripwire(real):  # a stub that stops applying after a refactor must fail loud, never reach the real model server (9931) or SearXNG (8888)
     def guard(self, addr):
         assert not (isinstance(addr, tuple) and addr[1] in (9931, 8888)), f"test reached real port {addr[1]}: a fake no longer applies"
@@ -288,21 +288,7 @@ for bad in [config.HOME / "backend/main.py", config.HOME / "backend/test_agent.p
         pass
 assert w(str(config.HOME / "web/src/App.tsx"), "always").startswith("wrote")  # the agent may edit its UI, just not its own code/state
 assert cmd("sleep 5", "once").startswith("TIMED OUT")
-real_run = tools.shell.subprocess.run  # a taskkill that fails raises (else communicate() would hang); the stub kills for real, so no sleep is left behind
-tools.shell.subprocess.run = lambda a, **kw: (real_run(a, **kw), tools.shell.subprocess.CompletedProcess(a, 1, "", "denied"))[1]
-try:
-    cmd("sleep 5", "once")
-    raise SystemExit("failed taskkill not caught")
-except AssertionError as e:
-    assert "taskkill" in str(e) and "denied" in str(e), e
-tools.shell.subprocess.run = real_run
-try:  # an orphan (its parent is gone, so taskkill /T can't see it) keeps the output pipe open: an ERROR after 2+5 s, not a hang until it exits
-    cmd("(sleep 15 & cat /proc/$!/winpid > orphan.pid); sleep 60", "once")
-    raise SystemExit("orphan holding the output not caught")
-except AssertionError as e:
-    assert "background=true" in str(e), e
-finally:
-    tools.shell.subprocess.run(["taskkill", "/F", "/PID", (base / "app/orphan.pid").read_text().strip()], capture_output=True)
+assert cmd("bash -c 'ping -n 64 127.0.0.4 >/dev/null &'; sleep 60", "once").startswith("TIMED OUT")  # a timeout ends the orphaned ping too: its parent bash is gone, taskkill /T couldn't reach it
 config.SETTINGS = base / "settings.json"  # settings: memory/permissions/agent editing, validated
 config.save_memory(["likes green", "lives in BA"]) or None
 assert config.memory_facts() == ["likes green", "lives in BA"]
@@ -376,6 +362,12 @@ sid = out.split()[2]
 assert out.startswith("background id ") and "running;" in out and "up" in out, out
 proc = tools.shell.SERVERS[sid]["proc"]
 assert tools.shell.stop_command(sid) == f"background command {sid} stopped" and proc.wait(5) is not None and sid not in tools.shell.SERVERS
+alive = lambda m: subprocess.run(["powershell", "-NoProfile", "-c", f"(Get-CimInstance Win32_Process | ? CommandLine -like '*{m[:-1]}[{m[-1]}]*' | measure).Count"], capture_output=True, text=True).stdout.strip() != "0"
+sid = srv("bash -c 'ping -n 63 127.0.0.3 >/dev/null &'; sleep 60").split()[2]  # an orphan: the inner bash exits, so ping's parent is gone and taskkill /T couldn't reach it
+assert alive("127.0.0.3")
+tools.shell.stop_command(sid)
+time.sleep(1)
+assert not alive("127.0.0.3") and not alive("127.0.0.4"), "stop_command/timeout left a ping running"
 assert "exited with code 3" in tools.shell.command_output(srv("exit 3").split()[2])
 try:
     tools.shell.command_output("nope")

@@ -1,7 +1,7 @@
 import asyncio, itertools, re, subprocess, tempfile
 from datetime import datetime
 from pathlib import Path
-import config as C
+import config as C, lifetime
 from config import RUN, cfg, clip, grant, load_perms, local_path, project_of, workdir
 from . import guard
 from .checkpoint import checkpoint_once
@@ -84,7 +84,7 @@ async def run_command(command, cwd=None, emit=None, background=False):
     )  # background: output goes to a temp log file, read with command_output
     log = Path(tempfile.gettempdir()) / f"agent-server-{sid}.log"
     with log.open("wb") as f:  # the child keeps its own handle
-        proc = subprocess.Popen(
+        proc, job = lifetime.spawn(
             [C.BASH, "-c", command],
             cwd=d,
             stdin=subprocess.DEVNULL,
@@ -93,7 +93,7 @@ async def run_command(command, cwd=None, emit=None, background=False):
             env=C.SHELL_ENV,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
-    SERVERS[sid] = {"proc": proc, "log": log, "command": command, "cwd": d.as_posix()}
+    SERVERS[sid] = {"proc": proc, "job": job, "log": log, "command": command, "cwd": d.as_posix()}
     await asyncio.sleep(
         SERVER_WARMUP
     )  # most dev servers print their URL or their error by then
@@ -118,17 +118,14 @@ def command_output(id):
 @guard.tool("Stop a background command and everything it started.", {"id": guard.STR}, ["id"])
 def stop_command(id):
     assert id in SERVERS, f"no background command {id!r}; running: {list(SERVERS)}"
-    subprocess.run(
-        ["taskkill", "/F", "/T", "/PID", str(SERVERS.pop(id)["proc"].pid)],
-        capture_output=True,
-    )  # /T: node & co. too
+    lifetime.kill(SERVERS.pop(id)["job"])  # the job: node & co. too, even orphans
     return f"background command {id} stopped"
 
 
 def shell(
     command, cwd
 ):  # ponytail: stopping the run doesn't kill a running command; C.CMD_TIMEOUT bounds it
-    p = subprocess.Popen(
+    p, job = lifetime.spawn(
         [C.BASH, "-c", command],
         cwd=cwd,
         stdin=subprocess.DEVNULL,
@@ -144,13 +141,11 @@ def shell(
         )
     except (
         subprocess.TimeoutExpired
-    ):  # /T: npm & co. spawn children that would keep the output pipe open
-        k = subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, text=True)
-        assert k.returncode in (0, 128), f"timed out, but taskkill of PID {p.pid} failed ({k.returncode}): {(k.stdout + k.stderr).strip()}"  # 128: it exited meanwhile
-        try:
-            out, head = p.communicate(timeout=5)[0], f"TIMED OUT after {t} s, killed"
-        except subprocess.TimeoutExpired:  # an orphan taskkill /T couldn't see (a dev server) still holds the pipe
-            raise AssertionError(f"timed out after {t} s and was killed, but a process it started still holds its output (a server?): start long-running commands with background=true")
+    ):  # the whole job dies: npm & co. spawn children that would keep the output pipe open
+        lifetime.kill(job)
+        out, head = p.communicate(timeout=5)[0], f"TIMED OUT after {t} s, killed"
+    else:
+        assert lifetime.K.CloseHandle(job), "CloseHandle failed"
     return clip(f"{head}\n{out.decode('utf-8', 'replace')}")
 
 
