@@ -64,8 +64,8 @@ export default function App() {
   const drag = useRef<{ x: number; w: number; rem: number; last: number | null } | null>(null);
   const [, bump] = useReducer(x => x + 1, 0);
   // latest values for the async run loop, which outlives the render that started it
-  // a chat's project: the server's once the chat is saved, else the pending one set before its first answer
-  const projectOf = (id: string) => s?.chats.find(c => c.id === id)?.project ?? localStorage.getItem("project:" + id);
+  // a chat's project: the server's once the chat is saved, else the pending one set before its first answer, else its live run's (started on another device)
+  const projectOf = (id: string) => s?.chats.find(c => c.id === id)?.project ?? localStorage.getItem("project:" + id) ?? s?.active?.find(a => a.chat === id)?.project ?? null;
   const [files, setFiles] = useState<FileItem[]>([]), [wrote, setWrote] = useState(0);  // the chat's workspace: its project folder, or out/; wrote: bumped by each write a run reports, so the list refetches mid-run
   const project = projectOf(chat);
   const L = useRef({ chat, think, projectOf });  // latest values for the run session, which outlives the render that started a run

@@ -440,7 +440,7 @@ async def api_run(
             runs.finish(chat, {"type": "error", "error": msg, "kind": k})  # the page hears it first: a failing ledger write must not hold the error back
             history.run_failed(chat, task, "error", msg, round(time.monotonic() - t0), k)
 
-    s = runs.start(chat, task, work, lambda: history.run_failed(chat, task, "stopped", "", round(time.monotonic() - t0)))
+    s = runs.start(chat, task, work, lambda: history.run_failed(chat, task, "stopped", "", round(time.monotonic() - t0)), project)
     return StreamingResponse(s, media_type="text/event-stream")
 
 

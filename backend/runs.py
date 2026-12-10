@@ -10,8 +10,8 @@ SHOTS = {}  # chat id -> the live dict its runs' browser fills (dispatch.Browser
 
 
 class Run:
-    def __init__(self, task):
-        self.task = task
+    def __init__(self, task, project=None):
+        self.task, self.project = task, project  # project: for a page that watches a run it didn't start (another device): an unsaved chat keeps its project only in the starting browser
         self.events, self.subs = [], set()  # events: replay buffer for a page that attaches late; subs: live queues
         self.control = {"inject": [], "answer_now": False}  # see steer()
         self.t = None  # the asyncio.Task (a strong ref: the run must finish and save even if the page disconnects)
@@ -31,7 +31,7 @@ def shots():  # for status(): only chats that browsed
 
 
 def active():
-    return [{"chat": c, "task": r.task} for c, r in RUNS.items()]
+    return [{"chat": c, "task": r.task, "project": r.project} for c, r in RUNS.items()]
 
 
 def emit(chat, e):
@@ -69,8 +69,8 @@ def stream(chat, replay):  # plain def: subscribe now, not when Starlette first 
     return gen()
 
 
-def start(chat, task, work, on_stopped):  # work(run): the coroutine function that does the run and finish()es it; on_stopped(): the ledger row of a cancel. Returns the first subscriber's stream
-    r = RUNS[chat] = Run(task)
+def start(chat, task, work, on_stopped, project=None):  # work(run): the coroutine function that does the run and finish()es it; on_stopped(): the ledger row of a cancel. Returns the first subscriber's stream
+    r = RUNS[chat] = Run(task, project)
     s = stream(chat, False)  # subscribe before work() can finish
     r.t = asyncio.create_task(work(r))
 
