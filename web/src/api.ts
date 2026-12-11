@@ -20,15 +20,15 @@ export const renameChat = (id: string, title: string, v: string | null, refresh:
 
 // one step of a run: tool call, thinking, narration/content, approval card, ...
 export type Kind = "" | "quota" | "overloaded" | "key" | "model" | "network";  // what an error asks of the user, from the HTTP status (llm.kind)
-export type Item = { type: string; text: string; kind?: Kind; out?: string; open?: boolean; id?: string; options?: Record<string, string>; chosen?: string; step?: number; choice?: string; label?: string; at?: string; draft?: string };  // draft: live text of a write_file/edit_file call still being written
+export type Item = { type: string; text: string; kind?: Kind; question?: boolean; out?: string; open?: boolean; id?: string; options?: Record<string, string>; chosen?: string; step?: number; choice?: string; label?: string; at?: string; draft?: string };  // draft: live text of a write_file/edit_file call still being written
 // one SSE event of a run: backend/config.py EVENTS lists the same names (emit refuses any other)
 export type Ev =
   | { type: "meta"; model: string; n_ctx: number; steps: number | null }
   | { type: "step" | "stopped" }
   | { type: "reasoning" | "content" | "nar" | "diff" | "inject" | "warn"; text: string }  // nar, diff, inject, warn are kept as trace Items
   | { type: "tool"; text: string; step?: number }  // a notice ("compacting context…") has no step
-  | { type: "confirm"; id: string; text: string; options: Record<string, string> }
-  | { type: "approval"; id: string; label: string }
+  | { type: "confirm"; id: string; text: string; options: Record<string, string>; question?: boolean }
+  | { type: "approval"; id: string; label: string; question?: boolean }
   | { type: "result" | "draft"; step: number; text: string }
   | { type: "progress"; phase: "prompt"; ctx: number; n_ctx: number; frac: number }
   | { type: "progress"; phase: "gen"; ctx: number; n_ctx: number; gen: number; tps: number }
