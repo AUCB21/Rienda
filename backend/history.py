@@ -1,6 +1,7 @@
 """Chats: the SQLite store (agent.db: turns + an FTS5 index over question, answer and tool calls/results), the selected chat."""
 
 import json, sqlite3, sys, threading
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 import config as C
 
@@ -399,19 +400,16 @@ def index_memory(notes):  # sync memory notes into turns as chat='_memory' so FT
         want = [(n["title"], n["body"]) for n in notes]
         if [(q, a) for _, q, a in cur] == want:
             return
-        need = {}
-        for pair in want:
-            need[pair] = need.get(pair, 0) + 1
-        del_ids, kept = [], {}
+        need = Counter(want)
+        del_ids, kept = [], Counter()
         for row_id, q, a in cur:
-            pair = (q, a)
-            if kept.get(pair, 0) < need.get(pair, 0):
-                kept[pair] = kept.get(pair, 0) + 1
+            if kept[q, a] < need[q, a]:
+                kept[q, a] += 1
             else:
                 del_ids.append((row_id,))
         to_add = []
         for pair in want:
-            if kept.get(pair, 0) > 0:
+            if kept[pair] > 0:
                 kept[pair] -= 1
             else:
                 to_add.append(pair)
