@@ -464,10 +464,9 @@ async def run(
                     note({"type": "warn", "text": f"answered after {ref.why}: claims may be unverified"})
                 if chat is not None and not sub:
                     HOT.pop(chat, None)  # re-inserted last = newest
-                    if not ref.why:  # a forced answer leaves its "you cannot call tools" message in msgs: the cold replay drops it
-                        HOT[chat] = (len(past) + 1, project, model, msgs, budget["n"])  # model: a switched provider never saw these messages
-                        while len(HOT) > lim["slots_keep"]:
-                            del HOT[next(iter(HOT))]
+                    HOT[chat] = (len(past) + 1, project, model, msgs, budget["n"])  # model: a switched provider never saw these messages
+                    while len(HOT) > lim["slots_keep"]:
+                        del HOT[next(iter(HOT))]
                 if chat and slots and not sub:
                     await asyncio.to_thread(slot, "save", model, chat, log, lim["slots_keep"])
                 return (
