@@ -29,7 +29,7 @@ class Extended(ctypes.Structure):
 def bind():  # call once, first thing in the process
     global JOB
     C.SEARX_FLAG.unlink(missing_ok=True)  # a flag from an earlier session belongs to its own waiter
-    subprocess.Popen([sys.executable, str(C.HOME / "backend" / "waiter.py"), str(os.getpid()), str(C.ETC), str(C.HOME)], creationflags=subprocess.CREATE_NO_WINDOW)  # before joining the job: it must outlive us
+    subprocess.Popen([sys.executable, str(C.HOME / "backend" / "waiter.py"), str(os.getpid()), str(C.HOME), str(C.SEARX_FLAG), str(C.SEARX_SECRET)], creationflags=subprocess.CREATE_NO_WINDOW)  # before joining the job: it must outlive us
     JOB = K.CreateJobObjectW(None, None)
     assert JOB, f"CreateJobObject failed: {ctypes.get_last_error()}"
     info = Extended()

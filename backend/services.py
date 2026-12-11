@@ -67,7 +67,7 @@ CURRENT = None  # script started from the UI, if any (tells which row is loading
 
 
 def searx_secret():  # SearXNG's secret_key, made once per install: the tracked settings.yml only holds a placeholder
-    f = C.ETC / "searxng_secret"
+    f = C.SEARX_SECRET
     if not f.exists():
         f.parent.mkdir(exist_ok=True)
         f.write_text(secrets.token_hex(32))
