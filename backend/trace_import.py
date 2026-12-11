@@ -20,6 +20,7 @@ SECRET = re.compile(
     r"|AIza[0-9A-Za-z_\-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:bearer)\s+[A-Za-z0-9._\-]{20,}"
     r"|(?i:(?:password|passwd|secret|api_?key|token)[\"']?\s*[:=]\s*[\"']?)(?=[^\s\"',;\\]*\d)[^\s\"',;\\]{8,})"
 )
+BOOKKEEPING = {"mcp__ccd_turn__update_plan", "mcp__ccd_turn__wrap_up", "advisor", "ToolSearch", "Skill"}  # harness calls Qwen has no match for: traced, not counted as steps
 CHECK = re.compile(r"\b(test|pytest|tsc|lint|build|vitest|jest|cargo check|go vet)\b")
 
 
@@ -60,7 +61,7 @@ def build(turn):
     for r in turn["recs"]:
         m = r["message"]
         if r["type"] == "assistant":
-            usage[m.get("id")] = m.get("usage") or {}
+            usage[m.get("id")] = m.get("usage") or {}  # insertion order: the last key is the turn's last call
             stop = m.get("stop_reason") or stop
             for b in m["content"]:
                 t = b.get("type")
@@ -72,9 +73,10 @@ def build(turn):
                     msgs.append({"role": "assistant", "content": b["text"]})
                     answer = b["text"]
                 elif t in ("tool_use", "server_tool_use"):
-                    step += 1
+                    if b["name"] not in BOOKKEEPING:
+                        step += 1
                     args = json.dumps(b.get("input") or {}, ensure_ascii=False)
-                    item = {"type": "tool", "step": step, "text": f"{b['name']} {args}"}
+                    item = {"type": "tool", "step": None if b["name"] in BOOKKEEPING else step, "text": f"{b['name']} {args}"}
                     calls[b["id"]] = item
                     trace.append(item)
                     msgs.append({"role": "assistant", "content": None, "tool_calls": [{"id": b["id"], "type": "function", "function": {"name": b["name"], "arguments": args}}]})
@@ -106,12 +108,14 @@ def build(turn):
     secs = round((datetime.fromisoformat(stamps[-1].replace("Z", "+00:00")) - datetime.fromisoformat(stamps[0].replace("Z", "+00:00"))).total_seconds())
     tok_in = sum(u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0) + u.get("cache_creation_input_tokens", 0) for u in usage.values())
     tok_out = sum(u.get("output_tokens", 0) for u in usage.values())
+    last = list(usage.values())[-1] if usage else {}
+    ctx = last.get("input_tokens", 0) + last.get("cache_read_input_tokens", 0) + last.get("cache_creation_input_tokens", 0)  # like Rienda's budget.n: the last call's context
     model = next((r["message"].get("model") for r in turn["recs"] if r["type"] == "assistant"), None) or "claude"
     origin = (s.get("origin") or {}).get("kind") or s.get("turnOrigin")
     tags = sorted({Path(f).suffix.lstrip(".").lower() for f in files if Path(f).suffix})
     claude = {"session": s["sessionId"], "turn": s["uuid"], "origin": origin, "cwd": s.get("cwd"), "branch": s.get("gitBranch"),
               "tokens": {"in": tok_in, "out": tok_out}, "checks": checks, "tags": tags, "files": sorted(files)}
-    stats = {"model": model, "forced": None, "seconds": secs, "budget": {"n": tok_in + tok_out, "exact": True}, "claude": claude}
+    stats = {"model": model, "forced": None, "seconds": secs, "budget": {"n": ctx, "exact": True}, "claude": claude}
     outcome = "done" if stop in ("end_turn", None) else "stopped"
     return text_of(s["message"]["content"]), answer, trace, stats, msgs, outcome
 
@@ -127,11 +131,13 @@ def import_file(path, live_cwd=None):
     records = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
     added = []
     turns = turns_of(records)
+    sid = turns[0]["start"]["sessionId"] if turns else None
+    done = {r[0] for r in history.db().execute("SELECT json_extract(data, '$.stats.claude.turn') FROM turns WHERE json_extract(data, '$.stats.claude.session') = ?", (sid,))}
     if not live_cwd and time.time() - os.path.getmtime(path) < 600:  # a backfill of a running session leaves its open turn to the Stop hook
         turns = turns[:-1]
     for turn in turns:
         s = turn["start"]
-        if history.db().execute("SELECT 1 FROM turns WHERE data LIKE ?", (f'%"turn": "{s["uuid"]}"%',)).fetchone():
+        if s["uuid"] in done:
             continue
         q, a, trace, stats, msgs, outcome = build(turn)
         cwd = s.get("cwd") or live_cwd
@@ -150,6 +156,22 @@ def import_file(path, live_cwd=None):
     return added
 
 
+def locked(fn):  # async Stop hooks overlap: one import at a time, or two runs insert the same turn
+    import msvcrt
+    with open(C.DB.with_suffix(".import.lock"), "a+b") as f:
+        while True:
+            try:
+                msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)  # LK_LOCK retries for ~10 s, then raises
+                break
+            except OSError:
+                pass
+        try:
+            return fn()
+        finally:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def main(argv):
     db = C.ETC / "gemini_trace.db"
     if "--db" in argv:
@@ -159,10 +181,10 @@ def main(argv):
     C.DB = db.resolve()
     if argv:
         for f in argv:
-            print(f, len(import_file(f)))
+            print(f, len(locked(lambda: import_file(f))))
         return
     hook = json.load(sys.stdin)
-    import_file(hook["transcript_path"], live_cwd=hook.get("cwd"))
+    locked(lambda: import_file(hook["transcript_path"], live_cwd=hook.get("cwd")))
 
 
 if __name__ == "__main__":
