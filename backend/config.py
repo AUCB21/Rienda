@@ -324,11 +324,8 @@ def grant(
     save_json(PERMS, p)
 
 
-def projects():  # the folders the user added; first look seeds the list with the folders of C:/Projects, the old fixed root
-    if not PROJECTS.exists():
-        root = Path("C:/Projects")
-        save_json(PROJECTS, sorted(d.resolve().as_posix() for d in root.iterdir() if d.is_dir() and d.name[0] != ".") if root.is_dir() else [])
-    return read_json(PROJECTS)
+def projects():  # the folders the user added (any folder can be one)
+    return read_json(PROJECTS) or []
 
 
 def add_project(path):  # -> its posix path. Nested projects would make project_of ambiguous; TMP is the chat folders'

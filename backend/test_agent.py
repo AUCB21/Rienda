@@ -2193,9 +2193,6 @@ asyncio.run(llm.step(Deltas([sdelta(content="hi", finish="stop", timings=tg, usa
 assert tm == {k: tg[k] for k in tm}, tm
 # projects.json: seeded once, add_project's refusals and re-add, project_of / local_path / URLs for a project outside C:/Projects
 config.projects, config.in_project = real_projects, real_in_project  # back to the real list, in a temp file
-config.PROJECTS.unlink(missing_ok=True)
-seeded = config.projects()
-assert config.PROJECTS.exists() and seeded == sorted(d.resolve().as_posix() for d in Path("C:/Projects").iterdir() if d.is_dir() and d.name[0] != ".") * Path("C:/Projects").is_dir()
 config.save_json(config.PROJECTS, []); assert config.projects() == []  # an existing file is never reseeded
 ext = Path(tempfile.mkdtemp()).resolve()  # a project far from C:/Projects
 (ext / "app/sub").mkdir(parents=True); (ext / "app/f.txt").write_text("hi"); (ext / "app/.env").write_text("k")
