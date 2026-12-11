@@ -296,6 +296,19 @@ export default function App() {
     pend.current.delete(id);
     return id === chat ? openChat(null) : refresh();
   };
+  const delAll = async (ids: string[], kept: number) => {  // sequential, stops at the first failure; one refresh (or one reset of the open chat) at the end
+    let d = 0, err = "";
+    for (const id of ids) {
+      setQueue(session.get().queue.filter(q => q.chat !== id));
+      try { await post("/api/chat/delete", { id }); } catch (e) { err = (e as Error).message; break; }
+      setDrafts(({ [id]: _, ...r }) => r);
+      pend.current.delete(id);
+      d++;
+    }
+    if (err) toast("delete failed: " + err);
+    else toast(`Deleted ${d} chat${d === 1 ? "" : "s"}` + (kept ? ` · ${kept} running, kept` : ""));
+    return ids.slice(0, d).includes(chat) ? openChat(null) : refresh();
+  };
   const clear = async (id = chat): Promise<void> => {  // the backend deletes the chat's turns (refused while it runs); on screen, a fresh chat takes its place, in the same project. id: a queued /clear may be for a chat no longer open
     const p = projectOf(id);
     const err = await post("/api/clear", { chat: id }).then(() => "", (e: Error) => e.message);
@@ -379,7 +392,7 @@ export default function App() {
   const onSavedStable = useStable(onSaved);
   const onToggleSide = useStable(toggle);
   const onOpenChat = useStable(pick(openChat));
-  const onDeleteChat = useStable(del);
+  const onDeleteChat = useStable(del), onDeleteAll = useStable(delAll);
   const onSettingsToggle = useStable(() => { if (phone) setCollapsed(true); route ? closePage() : openSettings(); });
   const onNewInStable = useStable(pick(newChatIn));
   const onProjectStable = useStable((p: string | null) => setProject(chat, p));
@@ -399,7 +412,7 @@ export default function App() {
       style={{ "--side": sideW && sideW + "rem", "--rail": railW && railW + "rem", "--pane": paneW && paneW + "rem" } as CSSProperties}>
       <div className="glow" ref={glow} aria-hidden />
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed} phone={phone}
-        onToggle={onToggleSide} onOpen={onOpenChat} onDelete={onDeleteChat} onSettings={onSettingsToggle} settingsOpen={!!route} away={away}
+        onToggle={onToggleSide} onOpen={onOpenChat} onDelete={onDeleteChat} onDeleteAll={onDeleteAll} onSettings={onSettingsToggle} settingsOpen={!!route} away={away}
         refresh={refresh}
         projectOf={projectOf} onNewIn={onNewInStable} />
       {!collapsed && <button className="resizer" type="button" aria-label="Resize sidebar" title="Drag or press ← → to resize; double-click or Home resets" {...resizer("side", 14, 1)} />}

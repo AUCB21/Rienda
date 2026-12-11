@@ -1,13 +1,13 @@
-import { IconButton, IconSwap, RenameInput, SwapText, leave, tip, useStable, vt } from "./ui";
+import { Button, IconButton, IconSwap, RenameInput, SwapText, leave, tip, useStable, vt } from "./ui";
 import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { addProject, base, get, post, toast, Queued, SearchHit, Status } from "./api";
-import { Check, Chevron, Folder, Logo, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, X } from "./Dialog";
+import Dialog, { Check, Chevron, Folder, Logo, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, Trash, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
 
 type Props = {
   s: Status; chat: string; drafts: Record<string, string>; queue: Queued[]; liveChat?: string; collapsed: boolean; phone: boolean;
-  onToggle: () => void; onOpen: (id: string | null) => void; onDelete: (id: string) => void;
+  onToggle: () => void; onOpen: (id: string | null) => void; onDelete: (id: string) => void; onDeleteAll: (ids: string[], kept: number) => void;
   onSettings: () => void; settingsOpen: boolean; away: boolean; refresh: () => void;
   projectOf: (id: string) => string | null; onNewIn: (path: string | null) => void;
 };
@@ -149,15 +149,16 @@ const sameOtherDrafts = (a: Record<string, string>, b: Record<string, string>, c
   return true;
 };
 
+const runIds = (p: Props) => (p.s.active ?? []).map(a => a.chat).join();  // s.active is a new array every poll: compare its ids
 const sameSidebarProps = (a: Props, b: Props) =>
   a.s.chats === b.s.chats && a.s.projects === b.s.projects && a.s.health === b.s.health &&
   a.chat === b.chat && a.liveChat === b.liveChat && a.queue === b.queue &&
   a.collapsed === b.collapsed && a.phone === b.phone && a.settingsOpen === b.settingsOpen && a.away === b.away &&
-  a.projectOf === b.projectOf && a.onToggle === b.onToggle && a.onOpen === b.onOpen && a.onDelete === b.onDelete &&
+  a.projectOf === b.projectOf && a.onToggle === b.onToggle && a.onOpen === b.onOpen && a.onDelete === b.onDelete && a.onDeleteAll === b.onDeleteAll && runIds(a) === runIds(b) &&
   a.onSettings === b.onSettings && a.refresh === b.refresh && a.onNewIn === b.onNewIn &&
   sameOtherDrafts(a.drafts, b.drafts, a.chat);
 
-export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onSettings, settingsOpen, away, refresh, projectOf, onNewIn }: Props) {
+export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collapsed, phone, onToggle, onOpen, onDelete, onDeleteAll, onSettings, settingsOpen, away, refresh, projectOf, onNewIn }: Props) {
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem("folded") ?? "[]"));  // project paths ("" = No project) collapsed by the user
   const [secs, setSecs] = useState<Record<string, boolean>>({});  // open Section flags; kept here so a section that comes and goes (archived) keeps its state
@@ -217,6 +218,11 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
     }
     return { groups: gs, archived: arch, shownCount: count, projs: [...projSet] };
   }, [rows, s.projects, projectOf, ql, hitMap]);
+  const [delAll, setDelAll] = useState<{ key: string | null } | null>(null);  // the "Delete all chats" confirm: the group it was opened from
+  const delGroup = delAll && groups.find(g => g.key === delAll.key);
+  const delIds = delGroup ? delGroup.cs.filter(c => savedSet.has(c.id)).map(c => c.id) : [];
+  const running = new Set([...(s.active ?? []).map(a => a.chat), ...(liveChat ? [liveChat] : [])]);  // running chats are kept
+  const kept = delIds.filter(id => running.has(id)).length;
   const menuChat = menu && s.chats.find(c => c.id === menu.id);
   const patch = (body: Record<string, unknown>) => post("/api/chat/meta", body).then(() => refresh());
   const fork = (id: string) => post("/api/chat/fork", { id }).then(async r => { await refresh(); onOpen(r.chat); });
@@ -292,6 +298,7 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
               <span className="pg-n">{name}</span>{!fixed && <Chevron className="chev" />}
             </button>
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
+            {!q && cs.some(c => savedSet.has(c.id)) && <IconButton label={key ? `Delete all chats in ${name}` : "Delete all chats without a project"} className="pg-del" tone="danger" onClick={() => setDelAll({ key })}><Trash className="ic-s" /></IconButton>}
           </div>
           <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{ordered.map(rowOf)}</div></div></div>
         </div>;
@@ -303,6 +310,13 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
       </Section>}
 
       </div>
+
+      {delGroup && <Dialog label={`Delete ${delIds.length} chat${delIds.length > 1 ? "s" : ""}?`} head className="small" onClose={() => setDelAll(null)}
+        foot={close => <><Button type="button" data-focus onClick={close}>Cancel</Button>
+          <Button variant="danger" disabled={!(delIds.length - kept)} onClick={() => { onDeleteAll(delIds.filter(id => !running.has(id)), kept); close(); }}>Delete {delIds.length - kept}</Button></>}>
+        <p>This can't be undone.</p>
+        {kept > 0 && <p>{kept} running chat{kept > 1 ? "s" : ""} will be kept.</p>}
+      </Dialog>}
 
       {menuChat && menu && <ChatMenu key={menu.id} c={menuChat} x={menu.x} y={menu.y} canDelete={!!menuChat.count}
         canMove={menuChat.id !== liveChat} running={menuChat.id === liveChat} project={projectOf(menuChat.id)} projects={projs}
