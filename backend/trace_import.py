@@ -129,11 +129,7 @@ def build(turn):
 
 def chat_for(session):  # one chat per Claude Code session; None for a new one
     row = history.db().execute("SELECT chat FROM turns WHERE json_extract(data, '$.stats.claude.session') = ? LIMIT 1", (session,)).fetchone()
-    return row[0] if row else new_chat()
-
-
-def new_chat():
-    return str(history.db().execute("SELECT coalesce(max(CAST(chat AS INTEGER)), 0) FROM turns").fetchone()[0] + 1)
+    return row[0] if row else history.next_chat()
 
 
 def import_rienda(src):  # another Rienda's agent.db (the local model's runs): its chats become chats here, tagged stats.source so a rerun skips them
@@ -149,7 +145,7 @@ def import_rienda(src):  # another Rienda's agent.db (the local model's runs): i
             continue
         d = json.loads(data)
         row = history.db().execute(q1 % "chat" + " AND json_extract(data, '$.stats.source.chat') = ? LIMIT 1", (key, chat)).fetchone()
-        dst = row[0] if row else new_chat()
+        dst = row[0] if row else history.next_chat()
         stats = (d.get("stats") or {}) | {"source": {"db": key, "chat": chat, "id": tid}}
         added.append(history._insert(dst, q, a, d.get("trace") or [], stats, d.get("msgs"), outcome=d.get("outcome")))
         if not row and (proj := json.loads(meta.get(chat, "{}")).get("project")):
