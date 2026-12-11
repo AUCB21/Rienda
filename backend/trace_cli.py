@@ -2,7 +2,7 @@
 
 usage:
   .venv/Scripts/python backend/trace_cli.py tools
-  .venv/Scripts/python backend/trace_cli.py begin --task "..." [--project PATH] [--chat ID] [--model NAME] [--db PATH] [--trust]
+  .venv/Scripts/python backend/trace_cli.py begin --task "..." [--project PATH] [--chat ID] --model NAME [--db PATH] [--trust]
   .venv/Scripts/python backend/trace_cli.py call SESSION TOOL [--args JSON | --args-file PATH] [--thought TEXT] [--narration TEXT]
   .venv/Scripts/python backend/trace_cli.py finish SESSION (--answer TEXT | --answer-file PATH) [--thought TEXT] [--outcome done|forced]
   .venv/Scripts/python backend/trace_cli.py export [--db PATH] [--out PATH] [--model SUBSTR] [--min-rating N]   (claude rows only with --model claude)
@@ -263,7 +263,7 @@ def main(argv=None):
     p_begin.add_argument("--task", required=True)
     p_begin.add_argument("--project", default=None)
     p_begin.add_argument("--chat", default=None)
-    p_begin.add_argument("--model", default="gemini-4-neon")
+    p_begin.add_argument("--model", required=True)
     p_begin.add_argument("--db", default=None)
     p_begin.add_argument("--trust", action="store_true")
 
