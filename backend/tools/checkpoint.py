@@ -22,14 +22,8 @@ def git(
 ):  # git on a project's snapshots: in its own repo, or in .rienda/checkpoints (the project's files are untouched; .rienda ignores itself)
     p = Path(project)
     extra = {"GIT_INDEX_FILE": str(index)} if index else None
-    rienda = p / ".rienda"
-    if rienda.is_dir() and not (rienda / ".gitignore").exists():  # a .rienda from before v1.6.25 has no .gitignore: undo's clean would delete .rienda/out, listing would count it
-        C.rienda_dir(project)
     if not (p / ".git").exists():
         d = snap_repo(project)
-        if not d.exists() and (old := C.HOME / "checkpoints" / p.name).exists():  # the old global location: moved once, undo history kept
-            C.rienda_dir(project)
-            shutil.move(old, d)
         if not d.exists():
             C.rienda_dir(project)
             subprocess.run(
@@ -149,7 +143,7 @@ def listing(project):  # the project's checkpoints, newest first: {ref, at (loca
 
 def has_repo(project):  # its own .git or a snapshot repo already exists: asking git() then creates nothing
     p = Path(project)
-    return (p / ".git").exists() or snap_repo(project).exists() or (C.HOME / "checkpoints" / p.name).exists()  # the old repo counts: git() moves it
+    return (p / ".git").exists() or snap_repo(project).exists()
 
 
 def chat_base(project, chat):  # the oldest checkpoint this chat made = the project as it was before the chat's first change (the JSON trailer names the chat); None when it made none, or its oldest was pruned (KEEP)

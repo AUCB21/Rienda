@@ -49,15 +49,6 @@ CREATE TRIGGER IF NOT EXISTS turns_vec_ad AFTER DELETE ON turns BEGIN
 END;
 """ % C.EMBED_DIM
 
-_BACKFILL_RUNS = (
-    "INSERT OR IGNORE INTO turn_runs(id, chat, created, outcome, detail, model, seconds, tokens, exact, calls, question) "
-    "SELECT id, chat, created, json_extract(data, '$.outcome'), json_extract(data, '$.stats.forced'), "
-    "json_extract(data, '$.stats.model'), json_extract(data, '$.stats.seconds'), "
-    "json_extract(data, '$.stats.budget.n'), json_extract(data, '$.stats.budget.exact'), "
-    "(SELECT count(*) FROM json_each(t.data, '$.trace') WHERE json_extract(value, '$.type') = 'tool' AND json_extract(value, '$.step') IS NOT NULL), "
-    "question FROM turns t WHERE chat != '_memory' AND json_extract(data, '$.stats') != '{}' AND json_extract(data, '$.fork') IS NULL"
-)
-
 
 def db():
     global conn
@@ -75,10 +66,6 @@ def db():
             c.enable_load_extension(False)
             if c.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
                 c.executescript(SCHEMA)
-                if "kind" not in [r[1] for r in c.execute("PRAGMA table_info(failed_runs)")]:  # a ledger from before kinds
-                    c.execute("ALTER TABLE failed_runs ADD COLUMN kind TEXT")
-                with c:
-                    c.execute(_BACKFILL_RUNS)
                 c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             cut = _cutoff()
             if c.execute("SELECT 1 FROM cache WHERE created < ? LIMIT 1", (cut,)).fetchone():

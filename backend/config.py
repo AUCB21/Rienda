@@ -1,6 +1,6 @@
 """Paths, knobs and settings shared by every module. Tests repoint these (config.PROJECTS = ...): other modules read them as C.NAME."""
 
-import contextvars, json, os, re, shutil, sys, tempfile, threading
+import contextvars, json, os, re, sys, tempfile, threading
 from datetime import datetime
 from pathlib import Path
 
@@ -194,21 +194,6 @@ def save_settings(
     save_json(SETTINGS, s | {k: v for k, v in changes.items() if k not in MODE_KEYS} | ({mode: s.get(mode, {}) | own} if own else {}))
 
 
-def migrate_settings():  # V3 shape: MODE_KEYS found at the top level of settings.json move under "local" (the old file is kept as settings.json.bak); a saved Remote model's "context" is dropped (the provider fixes it). Returns what it did, one line each
-    s = read_json(SETTINGS)
-    old, notes = {k: v for k, v in s.items() if k in MODE_KEYS}, []
-    if old:
-        SETTINGS.with_name(SETTINGS.name + ".bak").write_bytes(SETTINGS.read_bytes())
-        s = {k: v for k, v in s.items() if k not in old} | {"local": old | s.get("local", {})}
-        notes.append(f"moved {', '.join(sorted(old))} under local; the old file is settings.json.bak")
-    if any("context" in m for m in s.get("remote", {}).get("models", [])):
-        s["remote"]["models"] = [{k: v for k, v in m.items() if k != "context"} for m in s["remote"]["models"]]
-        notes.append("dropped context from the Remote models: the provider fixes it")
-    if notes:
-        save_json(SETTINGS, s)
-    return notes
-
-
 def parse_env(text):  # KEY=VALUE lines; blank lines and # comments skipped
     env = {}
     for i, l in enumerate(text.splitlines(), 1):
@@ -241,15 +226,6 @@ def set_key(name, value):  # set, replace (same line) or, with "", remove one ke
 
 
 load_env()
-
-
-def move_memory():
-    """Startup, once: memory lived in out/ before v1.6.20. Never overwrites: both files present is a conflict for the user to resolve."""
-    for new in (MEMORY, MEMORY_NOTES):
-        old = HOME / "out" / new.name
-        assert not (old.exists() and new.exists()), f"{old} and {new} both exist: keep one, delete the other"
-        if old.exists():
-            shutil.move(old, new)
 
 
 def memory_facts():

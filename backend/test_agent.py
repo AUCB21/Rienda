@@ -119,26 +119,10 @@ for f, text in zip(sh, ['llama-server -m "C:/m/Qwen-Q6.gguf" -c 1\n', "llama-ser
 assert services.script_for("D:\\x\\Qwen-Q6.gguf", map(str, sh)) == str(sh[0]) and services.script_for("C:/m/other.gguf", map(str, sh)) == str(sh[2])
 assert services.script_for("C:/m/none.gguf", map(str, sh)) is None
 assert config.MEMORY == config.ETC / "memory.md" and config.MEMORY_NOTES == config.ETC / "memory_notes.md"  # memory lives in etc/, not out/
-etc = Path(tempfile.mkdtemp()).resolve()  # startup move: out/memory*.md goes to etc/ once; never overwrites, no-op when absent
+etc = Path(tempfile.mkdtemp()).resolve()
 config.MEMORY, config.MEMORY_NOTES = etc / "memory.md", etc / "memory_notes.md"
-real_home, config.HOME = config.HOME, Path(tempfile.mkdtemp()).resolve(); (config.HOME / "out").mkdir()  # the old memory location is HOME/out
-config.move_memory(); assert not config.MEMORY.exists() and not config.MEMORY_NOTES.exists()
-(config.HOME / "out/memory.md").write_text("- old\n", "utf-8"); (config.HOME / "out/memory_notes.md").write_text("## n\nb\n", "utf-8")
-config.move_memory()
-assert config.memory_facts() == ["old"] and config.memory_notes() == [{"title": "n", "body": "b"}] and not (config.HOME / "out/memory.md").exists() and not (config.HOME / "out/memory_notes.md").exists()
-(config.HOME / "out/memory.md").write_text("- stray\n", "utf-8")
-try: config.move_memory(); raise SystemExit("both memory files present not caught")
-except AssertionError: pass
-assert config.memory_facts() == ["old"] and (config.HOME / "out/memory.md").read_text("utf-8") == "- stray\n"  # nothing lost
-# startup removal of the old out/: only once memory has left it; a stray memory.md keeps it (and fails loud)
-(config.HOME / "out/x.txt").write_text("x")
-try: main.drop_old_out(config.HOME); raise SystemExit("out/ removed while memory.md is still in it")
-except AssertionError: pass
-assert (config.HOME / "out/x.txt").exists()
-(config.HOME / "out/memory.md").unlink(); main.drop_old_out(config.HOME); assert not (config.HOME / "out").exists(); main.drop_old_out(config.HOME)  # gone; a second start is a no-op
-config.MEMORY_NOTES.unlink(); config.MEMORY.unlink()
-config.save_memory(["x"]); assert config.MEMORY.read_text("utf-8") == "- x\n" and not (config.HOME / "out/memory.md").exists()  # saves land beside MEMORY
-config.MEMORY.unlink(); config.HOME = real_home
+config.save_memory(["x"]); assert config.MEMORY.read_text("utf-8") == "- x\n"  # saves land beside MEMORY
+config.MEMORY.unlink()
 config.MEMORY = base / "memory.md"  # global memory: appended facts end up in the system prompt
 config.MEMORY_NOTES = base / "memory_notes.md"
 today = datetime.date.today()
@@ -528,7 +512,7 @@ for bad in [lambda: config.project_of(config.TMP.parent / "x"), lambda: config.p
     except AssertionError:
         pass
 asyncio.run(tools.checkpoint.checkpoint_once(c7.as_posix(), None))
-assert not (config.HOME / "checkpoints" / "7").exists() and not (c7 / ".git").exists() and c7.as_posix() not in config.load_perms()  # no snapshot repo for a folder that is deleted
+assert not (c7 / ".git").exists() and c7.as_posix() not in config.load_perms()  # no snapshot repo for a folder that is deleted
 for c in (c7, c8): shutil.rmtree(c)
 config.RUN.set({"web": True, "checkpointed": set()})  # tainted: asks, says why
 texts = []
@@ -572,7 +556,7 @@ assert ran("curl --version", str(base / "tr")).startswith("exit code 0") and not
 config.RUN.set({"web": False, "checkpointed": set()})  # no .git: snapshot kept outside the project, once per run; undo works the same
 lines.clear()
 assert asyncio.run(tools.write.write_any(f"{tr}/f.txt", "x", lines.append)).startswith("wrote") and asyncio.run(tools.write.write_any(f"{tr}/g.txt", "x", lines.append)).startswith("wrote")
-assert [l["type"] for l in lines] == ["nar", "diff", "diff"] and lines[0]["text"].startswith("checkpoint refs/agent/") and not (base / "tr/.git").exists() and (base / "tr/.rienda/checkpoints").is_dir() and not (config.HOME / "checkpoints" / "tr").exists(), lines
+assert [l["type"] for l in lines] == ["nar", "diff", "diff"] and lines[0]["text"].startswith("checkpoint refs/agent/") and not (base / "tr/.git").exists() and (base / "tr/.rienda/checkpoints").is_dir(), lines
 assert tools.checkpoint.undo(tr).startswith(f"{tr} restored") and not (base / "tr/f.txt").exists() and not (base / "tr/g.txt").exists()
 # P4: .rienda ignores itself and is never snapshotted; an upload there survives checkpoint + undo; the old global repo moves in; Rienda's state is not writable
 up = base / "up4"; up.mkdir(); (up / "a.txt").write_text("a\n"); (up / ".gitignore").write_text("*.log\n")
@@ -588,13 +572,7 @@ assert not (up / "b.txt").exists() and Path(r["path"]).read_text() == "x" and (u
 ug = base / "up5"; ug.mkdir(); subprocess.run(["git", "init", "-q"], cwd=ug, check=True); (ug / "a.txt").write_text("a\n")  # git-backed: .rienda stays out of git status
 r = main.api_upload(name="n.txt", content="y", project=ug.as_posix()); tools.checkpoint.checkpoint(ug.as_posix()); (ug / "b.txt").write_text("b\n"); tools.checkpoint.undo(ug.as_posix())
 assert Path(r["path"]).read_text() == "y" and not (ug / "b.txt").exists() and ".rienda" not in tools.checkpoint.git(ug.as_posix(), "status", "--porcelain")
-(ug / ".rienda/.gitignore").unlink(); (ug / ".rienda/out/old.txt").write_text("o")  # a v1.6.23 .rienda: no .gitignore
-tools.checkpoint.undo(ug.as_posix())  # a restore before any new checkpoint: clean must not take it
-assert (ug / ".rienda/out/old.txt").read_text() == "o" and (ug / ".rienda/.gitignore").read_text() == "*\n"
 assert not any(".rienda" in f.as_posix() for _, f in tools.search.walk(up.as_posix(), "*"))  # find_files/search skip it
-old = config.HOME / "checkpoints" / "mv4"; subprocess.run(["git", "init", "-q", "--bare", str(old)], check=True); mv = base / "mv4"; mv.mkdir()
-subprocess.run(["git", "update-ref", "refs/agent/20000101-000000", subprocess.run(["git", "commit-tree", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-m", "old"], cwd=old, capture_output=True, text=True, check=True, env=config.SHELL_ENV | {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@b", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@b"}).stdout.strip()], cwd=old, check=True)
-assert tools.checkpoint.has_repo(mv.as_posix()) and tools.checkpoint.git(mv.as_posix(), "for-each-ref", "--format=%(refname)", "refs/agent") == "refs/agent/20000101-000000" and not old.exists() and (mv / ".rienda/.gitignore").is_file()  # the old repo moved, its refs kept
 for bad in [".rienda/checkpoints/x", ".rienda/.gitignore", ".rienda/other"]:
     try: asyncio.run(tools.write.write_any(f"{up.as_posix()}/{bad}", "x", lines.append)); raise SystemExit(f"write to {bad} not refused")
     except AssertionError: pass
@@ -1531,19 +1509,10 @@ assert main.api_keys(name="ANTHROPIC_API_KEY", value="") == {"ANTHROPIC_API_KEY"
 assert config.ENV_FILE.read_text().splitlines() == ["# keys", "GEMINI_API_KEY=new-g", "LAN_API_KEY=k"] and dict(os.environ) == env_before
 refuses(lambda: main.api_keys(name="PATH", value="x"), "unknown key")
 refuses(lambda: main.api_keys(name="LAN_URL", value="a\nGEMINI_API_KEY=b"), "one line")
-# 1.2 settings keyed by mode: migrating a flat file (on a copy, with the .bak), switching, saving per mode
+# 1.2 settings keyed by mode: switching, saving per mode
 config.SETTINGS = tmpd / "settings.json"
-flat = {"instructions": "hi", "cmd_timeout": 7, "temperature": 0.9, "top_p": 0.5, "result_chars": 5000, "tokens_per_call": 256}
-config.save_json(config.SETTINGS, flat)
-assert config.migrate_settings() == ["moved result_chars, temperature, tokens_per_call, top_p under local; the old file is settings.json.bak"] and json.loads((tmpd / "settings.json.bak").read_text()) == flat
 moved = {"instructions": "hi", "cmd_timeout": 7, "local": {"temperature": 0.9, "top_p": 0.5, "result_chars": 5000, "tokens_per_call": 256}}
-assert config.read_json(config.SETTINGS) == moved and config.migrate_settings() == [] and config.read_json(config.SETTINGS) == moved  # once
-config.SETTINGS = tmpd / "s12.json"  # a saved Remote list with a context: dropped (the provider fixes it), LAN's kept, Local-shaped file untouched, idempotent
-old_remote = {"lan": {"models": [{"id": "a", "context": 4}]}, "remote": {"temperature": 0.2, "models": [{"id": "x", "provider": "gemini", "context": 5}, {"id": "y", "provider": "openai"}]}}
-config.save_json(config.SETTINGS, old_remote)
-assert config.migrate_settings() == ["dropped context from the Remote models: the provider fixes it"]
-new_remote = {"lan": old_remote["lan"], "remote": {"temperature": 0.2, "models": [{"id": "x", "provider": "gemini"}, {"id": "y", "provider": "openai"}]}}
-assert config.read_json(config.SETTINGS) == new_remote and config.migrate_settings() == [] and config.read_json(config.SETTINGS) == new_remote
+config.save_json(config.SETTINGS, moved)
 config.SETTINGS = tmpd / "settings.json"
 assert {k: config.cfg()[k] for k in ("temperature", "result_chars", "tokens_per_call", "cmd_timeout", "answer_tokens")} == {"temperature": 0.9, "result_chars": 5000, "tokens_per_call": 256, "cmd_timeout": 7, "answer_tokens": 6144}
 config.save_settings({"mode": "remote"})  # switching mode changes cfg(): the shared keys stay, the saved Local ones and Local's limits don't apply
