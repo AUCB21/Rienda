@@ -88,15 +88,7 @@ async def run_command(command, cwd=None, emit=None, background=False):
     )  # background: output goes to a temp log file, read with command_output
     log = Path(tempfile.gettempdir()) / f"agent-server-{sid}.log"
     with log.open("wb") as f:  # the child keeps its own handle
-        proc, job = lifetime.spawn(
-            [*ARGV, PRELUDE + command],
-            cwd=d,
-            stdin=subprocess.DEVNULL,
-            stdout=f,
-            stderr=subprocess.STDOUT,
-            env=C.PWSH_ENV,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
+        proc, job = _spawn(command, d, f)
     SERVERS[sid] = {"proc": proc, "job": job, "log": log, "command": command, "cwd": d.as_posix()}
     deadline = time.monotonic() + SERVER_WARMUP  # most dev servers print their URL or their error by then; stop waiting early if it already exited
     while (rem := deadline - time.monotonic()) > 0:
@@ -142,18 +134,22 @@ def stop_command(id):
     return f"background command {id} stopped"
 
 
-def shell(
-    command, cwd
-):  # ponytail: stopping the run doesn't kill a running command; C.CMD_TIMEOUT bounds it
-    p, job = lifetime.spawn(
+def _spawn(command, cwd, stdout):  # -> (process, job): stderr joins stdout
+    return lifetime.spawn(
         [*ARGV, PRELUDE + command],
         cwd=cwd,
         stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
+        stdout=stdout,
         stderr=subprocess.STDOUT,
         env=C.PWSH_ENV,
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
+
+
+def shell(
+    command, cwd
+):  # ponytail: stopping the run doesn't kill a running command; C.CMD_TIMEOUT bounds it
+    p, job = _spawn(command, cwd, subprocess.PIPE)
     try:
         out, head = (
             p.communicate(timeout=(t := cfg()["cmd_timeout"]))[0],
