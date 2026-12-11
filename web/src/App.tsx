@@ -1,6 +1,6 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { get, FileItem, post, toast, Item, ModelList, Pair, Queued, Status } from "./api";
+import { get, httpError, FileItem, post, toast, Item, ModelList, Pair, Queued, Status } from "./api";
 import { createRunSession } from "./runSession";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
@@ -110,12 +110,8 @@ export default function App() {
   const order = useRef<string[]>([]), raw = useRef(""), lastS = useRef<Status | undefined>(undefined);  // raw: the last status response text; an unchanged poll skips JSON.parse, JSON.stringify and setState
   const refresh = useStable(async () => {
     const res = await fetch("/api/status");
+    if (!res.ok) throw await httpError(res);
     const text = await res.text();
-    if (!res.ok) {
-      let msg = `HTTP ${res.status}`;
-      try { msg = JSON.parse(text)?.error ?? msg; } catch { /* non-JSON error body */ }
-      throw new Error(msg);
-    }
     if (text === raw.current && lastS.current) {
       session.attach(lastS.current.active);
       return lastS.current;

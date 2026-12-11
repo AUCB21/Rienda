@@ -2,7 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createLaunch, view } from "./launch.ts";
 
 // a non-2xx answer rejects (a refused assert: {"error"}, 400), so an error body never reaches code that expects data
-const json = async (r: Response) => r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? `HTTP ${r.status}`));
+export const httpError = async (r: Response) => new Error((await r.json().catch(() => null))?.error ?? `HTTP ${r.status}`);  // the body's {error} or the status
+const json = async (r: Response) => r.ok ? r.json() : Promise.reject(await httpError(r));
 export const get = (url: string, params?: Record<string, string>) => fetch(params ? url + "?" + new URLSearchParams(params) : url).then(json);
 export function useGet<T>(url: string): [T | undefined, string] {  // [data, error]: one fetch per url
   const [d, setD] = useState<T>(), [err, setErr] = useState("");
