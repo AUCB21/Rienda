@@ -2266,4 +2266,19 @@ config.remove_project(other.as_posix()); assert config.projects() == [app_] and 
 config.save_perms(config.load_perms() | {other.as_posix(): {"allow": []}}); assert other.as_posix() in config.load_perms()  # a removed folder's grant still saves (Revoke saves the whole map)
 try: config.remove_project(other.as_posix()); raise SystemExit("removed twice")
 except AssertionError: pass
+# the embedder: started on first use and restarted if gone (a refused connection: one start, then asked again); a server that answered with an error is not restarted
+eu, eo, ups, answers = services.embed_up, services.urlopen, [], []
+services.embed_up = lambda: ups.append(1)  # never a real start here
+def emb_open(req, **kw):
+    a = answers.pop(0)
+    if isinstance(a, Exception): raise a
+    return a
+services.urlopen = emb_open
+answers[:] = [URLError(ConnectionRefusedError(10061, "refused")), io.BytesIO(b'{"data": [{"embedding": [0.5]}]}')]
+assert services.embed(["t"], "search_query") == [[0.5]] and ups == [1] and not answers
+answers[:] = [urllib.error.HTTPError(config.EMBED_URL, 500, "x", {}, io.BytesIO(b"boom"))]
+try: services.embed(["t"], "search_query"); raise SystemExit("embedder error not raised")
+except OSError: pass
+assert ups == [1]
+services.embed_up, services.urlopen = eu, eo
 print("ok")
