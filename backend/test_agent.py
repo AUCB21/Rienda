@@ -1581,8 +1581,8 @@ for ans, msg in [(urllib.error.HTTPError("u", 403, "x", {}, io.BytesIO(b"permiss
     else: raise SystemExit(f"no error for {ans}")
 assert ("gemini", "gemini-y") not in llm.WINDOWS  # a failure isn't cached
 for p in ("openai",): refuses(lambda: llm.window(p, "m"), f"no context-window source for {p} yet")
-config.ENV.pop("GEMINI_API_KEY"); llm.WINDOWS.clear()
-refuses(lambda: llm.window("gemini", "gemini-3.8-flash"), "GEMINI_API_KEY is not set")
+config.ENV.pop("GEMINI_API_KEY"); llm.WINDOWS.clear(); n = len(wreqs)
+refuses(llm.active, "GEMINI_API_KEY"); assert len(wreqs) == n  # a Remote run without its key fails naming it, before any keyless request
 config.ENV["GEMINI_API_KEY"] = "g1"
 config.save_settings({"model": "gpt-x", "models": [{"id": "gpt-x", "provider": "openai"}]})
 refuses(llm.active, "OPENAI_API_KEY is not set")
