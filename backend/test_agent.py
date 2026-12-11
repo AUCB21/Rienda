@@ -716,7 +716,7 @@ assert loop.compaction_span(long, 2, 6) == (2, 4)  # walked back to the assistan
 # multi-turn: the current task sits after past turns (lo = where this turn begins), so the task is kept verbatim, not summarized
 multi = [t("system"), t("user"), t("assistant"), t("user")] + [t("assistant")] * 8  # past Q&A at 1-2, current task at 3, this turn begins at 4
 assert loop.compaction_span(multi, 4, 6) == (4, 6) and multi[3]["role"] == "user"  # summarizes only [4:6]; the task at index 3 stays out of the span
-bp = loop.budget_parts(ms := multi + [t("tool")], 4, [], 1000, _lens=[len(json.dumps(m, ensure_ascii=False)) for m in ms], _tools_len=2)  # this turn begins at 4: the task is at 3, Earlier turns are 1-2
+bp = loop.budget_parts(multi + [t("tool")], 4, [], 1000)  # this turn begins at 4: the task is at 3, Earlier turns are 1-2
 assert sum(bp.values()) == 1000 and list(bp) == ["System & tools", "Earlier turns", "Task", "Tool results", "Agent"] and bp["Tool results"] > 0, bp
 # one workspace: relative paths of every file tool resolve against WORKDIR (the project), else the chat's folder
 (base / "outd").mkdir()
