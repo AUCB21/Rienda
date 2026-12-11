@@ -5,7 +5,7 @@ usage:
   .venv/Scripts/python backend/trace_cli.py begin --task "..." [--project PATH] [--chat ID] --model NAME [--db PATH] [--trust]
   .venv/Scripts/python backend/trace_cli.py call SESSION TOOL [--args JSON | --args-file PATH] [--thought TEXT] [--narration TEXT] [--reply TEXT | --reply-file PATH]
   .venv/Scripts/python backend/trace_cli.py finish SESSION (--answer TEXT | --answer-file PATH) [--thought TEXT] [--outcome done|forced]
-  .venv/Scripts/python backend/trace_cli.py export [--db PATH] [--out PATH] [--model SUBSTR] [--min-rating N]   (claude rows only with --model claude)
+  .venv/Scripts/python backend/trace_cli.py export [--db PATH] [--out PATH] [--model SUBSTR] [--min-rating N] [--per-turn]   (claude rows only with --model claude)
   .venv/Scripts/python backend/trace_cli.py rate TURN -1|0|1 [--db PATH]
 """
 
@@ -212,7 +212,7 @@ def cmd_export(args):
         for ch, d in history.db().execute("SELECT chat, data FROM chat_meta"):
             meta[ch] = json.loads(d)
     tool_schemas = [f.schema for f in TOOLS.values()]
-    records = []
+    groups = {}  # (chat, model) -> multi-turn record, or (tid,) with --per-turn
     for tid, chat, _ord, q, a, raw, rating, created in rows:
         d = json.loads(raw)
         if d.get("fork") or not d.get("stats"):
@@ -225,22 +225,21 @@ def cmd_export(args):
         if args.min_rating is not None and (rating or 0) < args.min_rating:
             continue
         project = meta.get(chat, {}).get("project")
-        msgs = [{"role": "system", "content": loop.system_prompt(project)}, {"role": "user", "content": q}]
-        msgs.extend(d.get("msgs") or [])
-        msgs.append({"role": "assistant", "content": a})
-        records.append({
-            "messages": msgs,
-            "tools": tool_schemas,
-            "metadata": {
-                "turn_id": tid,
-                "chat": chat,
-                "project": project,
-                "model": model,
-                "rating": rating or 0,
-                "outcome": d.get("outcome"),
-                "created": created,
-            },
-        })
+        key = (tid,) if args.per_turn else (chat, model)
+        rec = groups.get(key)
+        if rec is None:
+            rec = groups[key] = {
+                "messages": [{"role": "system", "content": loop.system_prompt(project)}],
+                "tools": tool_schemas,
+                "metadata": {"turn_id": tid, "turn_ids": [], "chat": chat, "project": project, "model": model, "rating": rating or 0, "outcome": d.get("outcome"), "created": created},
+            }
+        rec["messages"].extend([{"role": "user", "content": q}, *(d.get("msgs") or []), {"role": "assistant", "content": a}])
+        m = rec["metadata"]
+        m["turn_id"], m["outcome"] = tid, d.get("outcome")
+        if m["turn_ids"]:
+            m["rating"] = min(m["rating"], rating or 0)
+        m["turn_ids"].append(tid)
+    records = list(groups.values())
     lines = "\n".join(json.dumps(r, ensure_ascii=False) for r in records) + ("\n" if records else "")
     if args.out:
         Path(args.out).write_text(lines, "utf-8")
@@ -291,6 +290,7 @@ def main(argv=None):
     p_exp.add_argument("--out", default=None)
     p_exp.add_argument("--model", default=None)
     p_exp.add_argument("--min-rating", type=int, default=None)
+    p_exp.add_argument("--per-turn", action="store_true")
 
     p_rate = sub.add_parser("rate")
     p_rate.add_argument("turn", type=int)
