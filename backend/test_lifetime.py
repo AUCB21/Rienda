@@ -40,7 +40,7 @@ def main():
     tmp = Path(tempfile.mkdtemp())
     (tmp / "llama").mkdir(), (tmp / "etc").mkdir(), (tmp / "bin").mkdir()
     (tmp / "llama" / "run_fake.sh").write_text(f'exec "{Path(PY).as_posix()}" -c "{STANDIN}" model "{(tmp / "model.pid").as_posix()}"' + chr(10))
-    (tmp / "bin" / "docker.bat").write_text(f'@echo off\necho %* >> "{tmp / "docker.log"}"\n')  # the stub: every call is recorded, none reaches Docker
+    (tmp / "bin" / "docker.bat").write_text(f'@echo off\necho %* >> "{tmp / "docker.log"}"\nif "%2"=="stop" (echo stub stop refused 1>&2& exit /b 1)\n')  # the stub: every call is recorded, none reaches Docker; its stop fails, so the waiter must log it
     env = os.environ | {"RIENDA_ETC": str(tmp / "etc"), "LLAMA_DIR": str(tmp / "llama"), "LLM_URL": "http://127.0.0.1:19944/v1", "PATH": str(tmp / "bin") + os.pathsep + os.environ["PATH"]}
     p = subprocess.Popen([PY, __file__, "driver", str(tmp)], env=env, stdout=subprocess.PIPE, text=True)
     try:
@@ -56,15 +56,17 @@ def check(p, tmp):
     assert all(alive(x) for x in pids.values()), pids
     assert (tmp / "etc" / "searxng.started").exists() and "stop" not in (tmp / "docker.log").read_text()
     subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True)  # no /T: only the process itself dies, its children must follow through the job
-    log = tmp / "docker.log"
+    log, agent_log = tmp / "docker.log", tmp / "etc" / "agent.log"
+    failed = lambda: agent_log.exists() and "SearXNG not stopped" in agent_log.read_text()
     for _ in range(50):  # the job kills at once; the waiter then runs the stub
-        if not any(alive(x) for x in pids.values()) and "compose stop searxng" in log.read_text():
+        if not any(alive(x) for x in pids.values()) and "compose stop searxng" in log.read_text() and failed():
             break
         time.sleep(0.2)
     left = {n: x for n, x in pids.items() if alive(x)}
     assert not left, f"survived the kill: {left}"
     assert "compose stop searxng" in log.read_text(), "the waiter did not stop SearXNG"
-    print("ok: embedder, model and dev-server stand-ins died with the scratch Rienda; the waiter stopped SearXNG")
+    assert failed(), "the waiter's failed stop is not in agent.log"
+    print("ok: embedder, model and dev-server stand-ins died with the scratch Rienda; the waiter ran its SearXNG stop and logged its failure")
 
 
 if __name__ == "__main__":
