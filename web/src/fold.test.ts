@@ -44,7 +44,7 @@ test("confirm, approval (also replayed), nar, diff, inject and warn are items", 
 });
 
 test("budget, signals, stats and meta", () => {
-  const budget = { n: 1, limit: 2, n_ctx: 3, parts: {} }, signals = { fails: 0, fail_limit: 6, calls: 1, max_calls: null, repeat: null };
+  const budget = { n: 1, limit: 2, n_ctx: 3, exact: true, parts: {} }, signals = { fails: 0, fail_limit: 6, calls: 1, max_calls: null, repeat: null };
   const d = run([{ type: "budget", ...budget }, { type: "signals", ...signals }, { type: "stats", model: "m", prompt_tps: 5, gen_tps: 9 }]);
   const s = d.snapshot();
   assert.equal(s.budget?.n, 1); assert.equal(s.signals?.calls, 1);
