@@ -13,16 +13,7 @@ MAX_DISTANCE = 0.30  # cosine distance cut for vector hits (EmbeddingGemma-2, 12
 # nearest neighbours always exist and an unrelated web turn must not come back and pause trust mode
 MIN_VEC_CHARS = 40  # shorter turns ("ok", "thanks") get no vector: they sit ~0.27 from any short query; keyword search still finds them
 SCHEMA_VERSION = 2
-_VEC_MOD = None
 _CHATS_CACHE = [None]  # (id(conn), total_changes, list[dict])
-
-
-def _vec():  # lazy import: avoids loading sqlite_vec until DB/vector ops run
-    global _VEC_MOD
-    if _VEC_MOD is None:
-        import sqlite_vec
-        _VEC_MOD = sqlite_vec
-    return _VEC_MOD
 
 
 SCHEMA = """
@@ -79,7 +70,8 @@ def db():
             c.execute("PRAGMA cache_size=-16000")
             c.execute("PRAGMA busy_timeout=5000")
             c.enable_load_extension(True)
-            _vec().load(c)
+            import sqlite_vec  # lazy: loaded only when the DB opens
+            sqlite_vec.load(c)
             c.enable_load_extension(False)
             if c.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
                 c.executescript(SCHEMA)
@@ -272,9 +264,9 @@ def index_vectors(wait=True):
                 ).fetchall()
             if not rows:
                 return
-            import services
+            import services, sqlite_vec
             vecs = services.embed([f"{q}\n{a}" for _, q, a in rows], "search_document")  # question first: always inside the cut; DB_LOCK released during HTTP
-            ser = _vec().serialize_float32
+            ser = sqlite_vec.serialize_float32
             with DB_LOCK:
                 if conn is not cur_conn:  # DB was closed/repointed while embedding
                     return
@@ -426,9 +418,9 @@ def index_memory(notes):  # sync memory notes into turns as chat='_memory' so FT
 
 
 def hybrid(query, limit=20):  # recall: keyword hits (search) and meaning hits (vectors) merged by reciprocal rank fusion
-    import services
+    import services, sqlite_vec
     vec = services.embed([query], "search_query")[0]
-    ser_vec = _vec().serialize_float32(vec)
+    ser_vec = sqlite_vec.serialize_float32(vec)
     with DB_LOCK:
         rows = db().execute(
             "SELECT t.chat, t.id, t.question, substr(t.answer, 1, 200), t.created, t.web, t.rating FROM "

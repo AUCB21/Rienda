@@ -7,7 +7,7 @@ if __name__ == "__main__" and sys.argv[1:2] == ["undo"]:  # CLI fast path: skip 
     from tools.checkpoint import undo
     sys.exit(undo(*sys.argv[2:4]))
 
-import asyncio, ctypes, itertools, json, os, shutil, signal, subprocess, tempfile, threading, time, webbrowser
+import asyncio, ctypes, functools, itertools, json, os, shutil, signal, subprocess, tempfile, threading, time, webbrowser
 from ctypes import wintypes
 from importlib import import_module
 from pathlib import Path
@@ -179,27 +179,20 @@ RUNS_ON_OPEN = {".py", ".pyw", ".pyz", ".bat", ".cmd", ".ps1", ".psm1", ".ps1xml
                 ".application", ".appref-ms", ".diagcab", ".settingcontent-ms", ".library-ms", ".docm", ".xlsm", ".pptm", ".rb", ".pl", ".ahk"}
 
 
-_U32 = None
-_ENUM = None
-
-
-def _user32():  # lazy: only loaded when /api/open or /api/project/add runs
-    global _U32, _ENUM
-    if _U32 is None:
-        u = ctypes.WinDLL("user32", use_last_error=True)
-        u.GetForegroundWindow.restype = wintypes.HWND
-        for f in (u.SetForegroundWindow, u.BringWindowToTop, u.IsWindowVisible):
-            f.argtypes = [wintypes.HWND]
-        u.GetWindowThreadProcessId.argtypes, u.GetClassNameW.argtypes = [wintypes.HWND, ctypes.c_void_p], [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
-        _ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-        _U32 = u
-    return _U32
+@functools.cache
+def _user32():  # lazy: only loaded when /api/open or /api/project/add runs; (user32, callback type of EnumWindows)
+    u = ctypes.WinDLL("user32", use_last_error=True)
+    u.GetForegroundWindow.restype = wintypes.HWND
+    for f in (u.SetForegroundWindow, u.BringWindowToTop, u.IsWindowVisible):
+        f.argtypes = [wintypes.HWND]
+    u.GetWindowThreadProcessId.argtypes, u.GetClassNameW.argtypes = [wintypes.HWND, ctypes.c_void_p], [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    return u, ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
 
 def windows(cls, pid=None):  # the visible windows of a class now (of one process, if pid)
-    u = _user32()
+    u, ENUM = _user32()
     out, b, owner = set(), ctypes.create_unicode_buffer(16), wintypes.DWORD()
-    u.EnumWindows(_ENUM(lambda h, _: (u.IsWindowVisible(h) and u.GetClassNameW(h, b, 16) and b.value == cls and (pid is None or (u.GetWindowThreadProcessId(h, ctypes.byref(owner)), owner.value)[1] == pid) and out.add(h)) or True), 0)
+    u.EnumWindows(ENUM(lambda h, _: (u.IsWindowVisible(h) and u.GetClassNameW(h, b, 16) and b.value == cls and (pid is None or (u.GetWindowThreadProcessId(h, ctypes.byref(owner)), owner.value)[1] == pid) and out.add(h)) or True), 0)
     return out
 
 
@@ -208,7 +201,7 @@ def explorers():  # Explorer's folder windows open now
 
 
 def to_front(find):  # the new window find() returns, brought to the front: Windows keeps a background process's new window behind the app the user just clicked, so this thread borrows that app's input queue to hand it the focus
-    u = _user32()
+    u = _user32()[0]
     for _ in range(50):  # ponytail: gives up after 5 s (Explorer reused a window, or none opened)
         if new := find():
             u.IsGUIThread(True)  # AttachThreadInput needs a message queue on this thread

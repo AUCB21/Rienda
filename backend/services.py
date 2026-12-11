@@ -1,6 +1,6 @@
 """External processes: the local SearXNG container, the llama-server model and the embedding server."""
 
-import csv, ctypes, json, os, re, secrets, shutil, socket, subprocess, threading, time
+import csv, ctypes, functools, json, os, re, secrets, shutil, socket, subprocess, threading, time
 from ctypes import wintypes
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -103,7 +103,6 @@ def searxng_health():
         return "down"
 
 
-_IPHLP = None
 _V4_LOOPBACK = frozenset((0, 0x0100007F))  # 0.0.0.0 and 127.0.0.1 in network byte order
 _V6_LOOPBACK = frozenset((b"\x00" * 16, b"\x00" * 15 + b"\x01", b"\x00" * 10 + b"\xff\xff\x7f\x00\x00\x01"))
 
@@ -119,17 +118,20 @@ class _MIB_TCP6ROW_OWNER_PID(ctypes.Structure):
                 ("dwState", wintypes.DWORD), ("dwOwningPid", wintypes.DWORD)]
 
 
+@functools.cache
+def _iphlp():
+    return ctypes.WinDLL("iphlpapi.dll")
+
+
 def _tcp_table(af, tc):  # fetch a Windows listener table via GetExtendedTcpTable; retries once if table grew between size and read
-    global _IPHLP
-    if _IPHLP is None:
-        _IPHLP = ctypes.WinDLL("iphlpapi.dll")
+    iphlp = _iphlp()
     sz = wintypes.ULONG(0)
-    _IPHLP.GetExtendedTcpTable(None, ctypes.byref(sz), False, af, tc, 0)
+    iphlp.GetExtendedTcpTable(None, ctypes.byref(sz), False, af, tc, 0)
     for _ in range(2):
         if not sz.value:
             return None
         buf = ctypes.create_string_buffer(sz.value)
-        rc = _IPHLP.GetExtendedTcpTable(buf, ctypes.byref(sz), False, af, tc, 0)
+        rc = iphlp.GetExtendedTcpTable(buf, ctypes.byref(sz), False, af, tc, 0)
         if rc == 0:
             return buf
         if rc != 122:  # ERROR_INSUFFICIENT_BUFFER

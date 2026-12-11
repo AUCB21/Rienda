@@ -4,7 +4,6 @@ import contextvars, json, os, re, shutil, sys, tempfile, threading
 from datetime import datetime
 from pathlib import Path
 
-_TOOLS_MOD = None
 _NOTE_SPLIT = re.compile(r"^## ", re.M)
 
 
@@ -429,11 +428,8 @@ def local_path(path):  # relative paths resolve against the run's workspace; abs
 def is_web(name):
     if name.startswith("browser_"):
         return True
-    global _TOOLS_MOD
-    if _TOOLS_MOD is None:
-        from tools import TOOLS
-        _TOOLS_MOD = TOOLS
-    return getattr(_TOOLS_MOD.get(name), "web", False)
+    from tools import TOOLS
+    return getattr(TOOLS.get(name), "web", False)
 
 
 def tainted(past):
