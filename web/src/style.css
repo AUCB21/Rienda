@@ -39,9 +39,6 @@
         --s-1:.25rem; --s-1h:.375rem; --s-2:.5rem; --pad-row:.625rem; --s-3:.75rem; --s-4:1rem; --s-5:1.25rem; --s-6:1.5rem; --s-8:2rem; --s-12:3rem;  /* 4 6(icon and its label) 8 10(row inset) 12 16 20 24 32 48 */
         --pad:clamp(1rem,3vw,2.5rem); --col:min(100%,56rem);
           --sans:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace; }
-  /* optical alignment: single-line labels trim to cap height (text-box). --trim is the padding that gives back what the trim removes, so padding-sized elements keep their height; min-height ones need none */
-  :root { --trim:0px }
-  @supports (text-box: trim-both cap alphabetic) { :root { --trim:calc((1lh - 1cap) / 2) } }
   /* faded scroll edges: a scroll-driven animation grows the mask's fade size from 0 at the start edge, and shrinks it to 0 at the end edge, so a fade only shows on a side with more content (none when it doesn't scroll). Not on the chat thread */
   @property --fade-s { syntax:"<length>"; inherits:false; initial-value:0px }
   @property --fade-e { syntax:"<length>"; inherits:false; initial-value:0px }
