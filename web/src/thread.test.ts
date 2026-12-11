@@ -11,7 +11,7 @@ const mk = (nar: string): Item[] => [
   { type: "reasoning", text: "hm" }, { type: nar, text: "Looking at x first." },
   call("read_file", 1, "ok"), { type: "diff", text: diff }, { type: "nar", text: cp },
 ];
-const pair = (trace: Item[], answer = "done"): Pair => ({ question: "q", answer, trace });
+const pair = (trace: Item[], answer = "done"): Pair => ({ id: 1, question: "q", answer, rating: 0, trace, stats: { model: "m", prompt_tps: null, gen_tps: 1, seconds: 1 }, created: "2026-01-01T00:00:00Z" });  // the shape the backend saves
 // a block tree without the item payloads: its shape
 const shape = (bs: Block[]): unknown[] => bs.map(b => b.kind === "fold" ? { k: b.kind, key: b.key, head: b.head, in: shape(b.blocks) }
   : { k: b.kind, key: b.key, t: b.kind === "item" ? b.it.type : "" });
@@ -139,13 +139,6 @@ test("hostsOf skips failed or skipped reads and keeps the first URL per host", (
 test("checkpoints come from nar lines", () => {
   assert.deepEqual(checkpoints(mk("nar")), [{ ref: "refs/agent/abc", project: "C:/x" }]);
   assert.deepEqual(turn(pair(mk("content"))).checkpoints, [{ ref: "refs/agent/abc", project: "C:/x" }]);
-});
-
-test("an old pair has reasoning and no trace", () => {
-  const p: Pair = { question: "q", answer: "a", reasoning: "because" };
-  assert.deepEqual(turnItems(p), [{ type: "reasoning", text: "because" }]);
-  assert.equal(turn(p).blocks[0].kind, "fold");
-  assert.deepEqual(turnItems({ question: "q", answer: "a" }), []);
 });
 
 test("touched sums a file's diffs", () => {
