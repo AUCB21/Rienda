@@ -568,7 +568,7 @@ assert not (up / "b.txt").exists() and Path(r["path"]).read_text() == "x" and (u
 ug = base / "up5"; ug.mkdir(); subprocess.run(["git", "init", "-q"], cwd=ug, check=True); (ug / "a.txt").write_text("a\n")  # git-backed: .rienda stays out of git status
 r = main.api_upload(name="n.txt", content="y", project=ug.as_posix()); tools.checkpoint.checkpoint(ug.as_posix()); (ug / "b.txt").write_text("b\n"); tools.checkpoint.undo(ug.as_posix())
 assert Path(r["path"]).read_text() == "y" and not (ug / "b.txt").exists() and ".rienda" not in tools.checkpoint.git(ug.as_posix(), "status", "--porcelain")
-assert not any(".rienda" in f.as_posix() for _, f in tools.search.walk(up.as_posix(), "*"))  # find_files/search skip it
+assert ".rienda" not in tools.search.find_files("*", up.as_posix())  # find_files/search skip it
 for bad in [".rienda/checkpoints/x", ".rienda/.gitignore", ".rienda/other"]:
     try: asyncio.run(tools.write.write_any(f"{up.as_posix()}/{bad}", "x", lines.append)); raise SystemExit(f"write to {bad} not refused")
     except AssertionError: pass

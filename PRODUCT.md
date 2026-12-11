@@ -118,7 +118,7 @@ stay there (`out/` is gone since v1.6.27; chat files live in `%TEMP%\Rienda\<cha
 | `tools/read.py` | `list_dir`, `read_file` (char offset or line range), `outline` (tree-sitter symbols) |
 | `tools/write.py` | `remember`, `write_file` (`append`), `edit_file`, `delete_file`, write sandbox, `add_comment` (the file pane's inline comment) |
 | `loop.py` `delegate` | Subagents, see "Subagents" below |
-| `tools/search.py` | `search` (regex), `find_files` (glob); `walk(path, glob, skip)` is shared with `/api/files` |
+| `tools/search.py` | `search` (regex), `find_files` (glob); `walk_files(root, skip)` is shared with `/api/files` |
 | `tools/shell.py` | `run_command`, `command_output`, `stop_command`, background dev servers, AGENT.md `check:` |
 | `tools/web.py` | `web_search` (SearXNG, cached per chat), `fetch_page` (HTTP + trafilatura + BM25 passages, cached per chat), `read_page` (Playwright MCP) |
 | `lifetime.py` also | `spawn()`: every command runs in its own Job Object, `kill(job)` ends the whole tree |
@@ -147,7 +147,7 @@ Shared paths/knobs: `import config as C`, tests repoint them (`config.OUT = ...`
 5. No tool calls → source ledger check: answer URLs (not localhost) that no successful `fetch_page`/`browser_navigate`
    in this chat read get one corrective user message and the loop goes on; still there on the next answer → a `warn`
    event (in the trace, "unverified source"). The ledger comes from the chat's messages (`referee.read_urls`), no table.
-   Then save the slot, return. `main` saves the turn (`history.add_to_history`, then embeds it), emits `done`
+   Then save the slot, return. `main` saves the turn (`history._insert`, then embeds it in a thread), emits `done`
    (or `error` / `stopped`).
 
 Event types: `meta`, `step`, `progress`, `reasoning`, `content`, `tool`, `result`, `stats`, `signals`, `confirm`, `approval`,

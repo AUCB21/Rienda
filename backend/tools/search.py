@@ -37,13 +37,6 @@ def _walk_entries(root, glob, skip=frozenset()):  # walk_files narrowed to files
             yield rel, full
 
 
-def walk(path, glob, skip=frozenset()):  # files under local_path(path) whose name or relative path matches glob, sorted, PRUNE skipped; skip: relative paths to leave out ("dir/" for a folder, as git ls-files --directory prints them)
-    root = local_path(path)
-    assert root.is_dir(), f"not a folder: {path!r}"
-    for _, full in _walk_entries(root, glob, skip):
-        yield root, Path(full)
-
-
 def _scan_one(rel, path, rx):  # "path:line: text" lines of one file, [] for secrets, big files and binaries
     if guard.SECRET.fullmatch(os.path.basename(path)) or os.stat(path).st_size > 1_000_000:
         return []
