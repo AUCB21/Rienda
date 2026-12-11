@@ -3,6 +3,7 @@
 usage:
   Stop hook (stdin = hook JSON with transcript_path, cwd):  .venv/Scripts/python backend/trace_import.py
   backfill:  .venv/Scripts/python backend/trace_import.py FILE.jsonl [...]
+  local model runs:  .venv/Scripts/python backend/trace_import.py --rienda OTHER/agent.db  (another Rienda's chats, e.g. the Qwen runs)
   [--db PATH] defaults to etc/gemini_trace.db. Idempotent: turns already imported are skipped.
 """
 
@@ -127,9 +128,32 @@ def build(turn):
 
 def chat_for(session):  # one chat per Claude Code session; None for a new one
     row = history.db().execute("SELECT chat FROM turns WHERE json_extract(data, '$.stats.claude.session') = ? LIMIT 1", (session,)).fetchone()
-    if row:
-        return row[0]
+    return row[0] if row else new_chat()
+
+
+def new_chat():
     return str(history.db().execute("SELECT coalesce(max(CAST(chat AS INTEGER)), 0) FROM turns").fetchone()[0] + 1)
+
+
+def import_rienda(src):  # another Rienda's agent.db (the local model's runs): its chats become chats here, tagged stats.source so a rerun skips them
+    import sqlite3
+    key = Path(src).resolve().as_posix()
+    s = sqlite3.connect(f"file:{key}?mode=ro", uri=True)
+    q1 = "SELECT %s FROM turns WHERE json_extract(data, '$.stats.source.db') = ?"
+    done = {r[0] for r in history.db().execute(q1 % "json_extract(data, '$.stats.source.id')", (key,))}
+    meta = dict(s.execute("SELECT chat, data FROM chat_meta"))
+    added = []
+    for tid, chat, q, a, data in s.execute("SELECT id, chat, question, answer, data FROM turns WHERE NOT compacted ORDER BY CAST(chat AS INTEGER), ord").fetchall():
+        if tid in done:
+            continue
+        d = json.loads(data)
+        row = history.db().execute(q1 % "chat" + " AND json_extract(data, '$.stats.source.chat') = ? LIMIT 1", (key, chat)).fetchone()
+        dst = row[0] if row else new_chat()
+        stats = (d.get("stats") or {}) | {"source": {"db": key, "chat": chat, "id": tid}}
+        added.append(history._insert(dst, q, a, d.get("trace") or [], stats, d.get("msgs"), outcome=d.get("outcome")))
+        if not row and (proj := json.loads(meta.get(chat, "{}")).get("project")):
+            history.set_meta(dst, project=proj)
+    return added
 
 
 def import_file(path, live_cwd=None):
@@ -186,6 +210,9 @@ def main(argv):
         db = Path(argv[i + 1])
         argv = argv[:i] + argv[i + 2:]
     C.DB = db.resolve()
+    if argv[:1] == ["--rienda"]:
+        print(len(locked(lambda: import_rienda(argv[1]))))
+        return
     if argv:
         for f in argv:
             print(f, len(locked(lambda: import_file(f))))
