@@ -31,7 +31,7 @@ def driver(tmp):
     shell.SERVER_WARMUP = 1
     C.chat_dir("1").mkdir(parents=True)
     C.WORKDIR.set(C.chat_dir("1"))
-    asyncio.run(shell.run_command(f'"{PY}" -c "{STANDIN}" dev "{tmp / "dev.pid"}"'.replace("\\", "/"), None, None, True))
+    asyncio.run(shell.run_command(f'& "{PY}" -c "{STANDIN}" dev "{tmp / "dev.pid"}"'.replace("\\", "/"), None, None, True))
     print("ready", os.getpid(), flush=True)  # the real interpreter: the venv python.exe is a launcher in front of it
     time.sleep(600)
 
