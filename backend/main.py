@@ -350,14 +350,10 @@ def api_log(
     start: int = Query(alias="from"),
 ):  # bytes of C.LOG after offset; offset past the end = log was restarted
     try:
-        size = os.stat(C.LOG).st_size
-    except FileNotFoundError:
-        return {"text": "", "next": 0, "reset": True}
-    if start == size:
-        return {"text": "", "next": size, "reset": start == 0}
-    try:
         with open(C.LOG, "rb") as f:
             size = os.fstat(f.fileno()).st_size
+            if start == size:
+                return {"text": "", "next": size, "reset": start == 0}
             start = 0 if start > size else start
             if start:
                 f.seek(start)
