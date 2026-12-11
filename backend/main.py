@@ -218,10 +218,6 @@ def api_open(url: str = Body(embed=True), reveal: bool = Body(False, embed=True)
     return {"ok": True}
 
 
-def file_url(p: Path):  # where a file of a chat folder or a project is served: the one spelling every list uses, because an open tab is matched by it
-    return "/out/" + quote(p.relative_to(C.TMP).as_posix()) if p.is_relative_to(C.TMP) else "/local/" + quote(p.as_posix().replace(":", "", 1))
-
-
 def workspace(project, chat):  # a chat's workspace folder: the project (a registered one), else its temp folder, created on first look
     root = Path(project).resolve() if project else C.chat_dir(chat)
     if not project:
@@ -231,7 +227,7 @@ def workspace(project, chat):  # a chat's workspace folder: the project (a regis
     return root
 
 
-def _url_prefix(d: Path):  # URL prefix for files directly under folder d
+def _url_prefix(d: Path):  # URL prefix for files directly under folder d: the one spelling every list uses, because an open tab is matched by it
     if d.is_relative_to(C.TMP):
         rel = d.relative_to(C.TMP).as_posix()
         return "/out/" + ("" if rel == "." else quote(rel) + "/")
