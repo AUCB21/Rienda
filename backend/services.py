@@ -54,7 +54,7 @@ def embed(texts, kind):  # kind: "search_query" (what recall looks for) or "sear
         return [d["embedding"] for d in json.load(r)["data"]]
 
 
-def _model_scripts():  # model launchers listed in the UI (re-scanned on each refresh)
+def MODEL_SCRIPTS():  # model launchers listed in the UI (re-scanned on each refresh)
     try:
         with os.scandir(C.LLAMA) as it:
             return sorted(Path(e.path) for e in it if e.name.lower().endswith(".sh"))
@@ -62,7 +62,6 @@ def _model_scripts():  # model launchers listed in the UI (re-scanned on each re
         return []
 
 
-MODEL_SCRIPTS = _model_scripts
 PROC = None  # the Popen of that script: stop_model kills its tree
 CURRENT = None  # script started from the UI, if any (tells which row is loading: /props answers 503 then)
 
