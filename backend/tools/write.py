@@ -67,7 +67,7 @@ async def _guard_path(p, path, emit, label, extra=""):
             grant(project)
     if not free:
         await checkpoint_once(project, emit)  # before the write/delete, so the user can undo it
-    return p, free
+    return p
 
 
 # a line comment's syntax by file type: (before, after). A type that is not here has no comment to write (json, a binary, plain text)
@@ -114,10 +114,8 @@ def _unified_diff(old, content, label):
 async def delete_file(path, emit):  # same guards as write_any; a project delete is checkpointed (undoable)
     p = local_path(path)
     assert p.is_file(), f"not an existing file (a directory or missing path can't be deleted): {path!r}"  # before any ask
-    g = await _guard_path(p, path, emit, "delete_file")
-    if g is None:
+    if await _guard_path(p, path, emit, "delete_file") is None:
         return guard.DENIED
-    p, _ = g
     p.unlink()
     if emit:
         emit({"type": "diff", "text": f"deleted {p.as_posix()}"})
@@ -125,10 +123,8 @@ async def delete_file(path, emit):  # same guards as write_any; a project delete
 
 
 async def _write_path(p, path, content, emit, append=False, old_text=None, *, exists):
-    g = await _guard_path(p, path, emit, "write_file", f" ({len(content)} chars)")
-    if g is None:
+    if await _guard_path(p, path, emit, "write_file", f" ({len(content)} chars)") is None:
         return guard.DENIED
-    p, _ = g
     old = old_text if old_text is not None else (p.read_bytes().decode("utf-8", "replace") if exists else "")
     added = len(content.splitlines()) if append else 0
     if append:
