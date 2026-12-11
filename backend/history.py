@@ -149,8 +149,12 @@ def chat_title(chat):  # single-chat title lookup (matches chats() without scann
         row = c.execute("SELECT question FROM turns WHERE chat = ? AND NOT compacted ORDER BY ord LIMIT 1", (chat,)).fetchone()
         if not row:
             return None
-        m = c.execute("SELECT json_extract(data, '$.title') FROM chat_meta WHERE chat = ?", (chat,)).fetchone()
-    return (m[0] if m and m[0] else None) or clip(row[0])
+        m = c.execute("SELECT data FROM chat_meta WHERE chat = ?", (chat,)).fetchone()
+    return _title(row[0], m and json.loads(m[0]))
+
+
+def _title(question, meta):  # the sidebar title: a rename (chat_meta) wins over the clipped first question
+    return (meta or {}).get("title") or clip(question)
 
 
 def chats():  # newest first; count and title ignore compacted turns; web: some turn used a web tool (trust is paused in that chat); a renamed chat's title and its other sidebar flags come from chat_meta
@@ -163,7 +167,7 @@ def chats():  # newest first; count and title ignore compacted turns; web: some 
         meta = {ch: json.loads(d) for ch, d in c.execute("SELECT chat, data FROM chat_meta")}
         # min(ord) is the sole min/max aggregate, so SQLite guarantees `question` comes from the min(ord) row
         rows = [
-            {"id": r[0], "title": clip(r[1]), "count": r[2], "web": bool(r[3])} | meta.get(r[0], {})
+            {"id": r[0], "count": r[2], "web": bool(r[3])} | (m := meta.get(r[0], {})) | {"title": _title(r[1], m)}
             for r in c.execute(
                 "SELECT chat, question, count(*), coalesce(sum(web), 0) > 0, min(ord) "
                 "FROM turns WHERE NOT compacted AND chat != '_memory' GROUP BY chat ORDER BY CAST(chat AS INTEGER) DESC"
