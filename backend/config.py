@@ -110,14 +110,13 @@ SAMPLING = ("temperature", "temperature_think", "top_p", "top_p_think")  # a num
 REMOTE_PROVIDERS = ("gemini", "anthropic", "openai")  # llm.PROVIDERS minus lan and local: what a Remote model entry may name
 GEMINI = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen")  # Remote's default list; input window 1,048,576 on all three (aistudio.google.com/docs/models, 2026-11-27)
 MODE_KEYS = {"model", "models", "temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens", "tokens_per_call", "fail_limit", "search_budget", "search_unread",
-             "result_chars", "past_result_chars", "page_chars", "all_browser_tools", "verified_ending", "subagents"}
+             "result_chars", "page_chars", "all_browser_tools", "verified_ending", "subagents"}
 LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remote): 0 = off; all_browser_tools and verified_ending are on/off
     "tokens_per_call": (512, 0),  # tool-call cap per task = n_ctx // this (64K ctx: 128, 128K: 256); stops loops. Not told to the model, so it doesn't stop early
     "fail_limit": (6, 0),  # failure score that forces the final answer
     "search_budget": (8, 0),  # web_searches per run (usage data: 12 of 25 searching turns went over 8, max 28)
     "search_unread": (3, 0),  # web_searches in a row without reading a page
     "result_chars": (24_000, 0),  # per tool result, cut with a visible marker (~60 s of prompt processing each)
-    "past_result_chars": (2000, 0),  # what a finished turn keeps of each tool result in history
     "page_chars": (8000, 0),  # page text browser_navigate returns: ~2K tokens, so 3-4 pages fit the Q8 context
     "all_browser_tools": (False, True),  # False: only dispatch.BROWSER_TOOLS reach the model
     "verified_ending": (True, False),  # forced answers end with "Verified:" / "Not verified:" lists
@@ -158,7 +157,7 @@ RANGES = {  # inclusive (min, max) per number setting; max None = none (the limi
     "tokens_per_call": (0, None), "cmd_timeout": (1, 3600), "temperature": (0, 2), "temperature_think": (0, 2),
     "top_p": (0.01, 1), "top_p_think": (0.01, 1), "answer_tokens": (256, 32768), "search_results": (1, 20),
     "result_chars": (0, None), "cache_days": (0, 365), "slots_keep": (1, 50), "fail_limit": (0, None), "search_budget": (0, None),
-    "search_unread": (0, None), "past_result_chars": (0, None), "page_chars": (0, None), "subagents": (0, 3),
+    "search_unread": (0, None), "page_chars": (0, None), "subagents": (0, 3),
 }
 def save_settings(
     changes,

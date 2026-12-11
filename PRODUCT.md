@@ -165,7 +165,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 - Over the limit: the oldest tool results are elided first (never the newest), each counted exactly. Still over: the
   older middle of the turn is summarized by the model (the last 6 messages stay). Still over: the run fails loudly.
   Manual: `/api/compact` (reports before/after tokens, exact in Local).
-- Follow-up turns: a chat's own run continues from the exact message list of its previous run (reasoning and uncut tool results included, `loop.HOT`) when the saved turn count, the project and the model are unchanged and that run's last prompt (`budget.n`) was at most 3/4 of `n_ctx − answer_tokens`; otherwise the compacted replay of the saved turns (`first_msgs`) as before. Kept in memory for the newest `slots_keep` chats only (a restart starts cold). A forced answer (tool-call cap, failure score, Answer now) only ends that run: the next turn continues like after any other answer (owner, 2026-12-10). Deleting or clearing a chat drops it. Saved history and compaction are unchanged. Subagents never use it.
+- Follow-up turns: a chat's own run continues from the exact message list of its previous run (reasoning and uncut tool results included, `loop.HOT`) when the saved turn count, the project and the model are unchanged and that run's last prompt (`budget.n`) was at most 3/4 of `n_ctx − answer_tokens`; otherwise the replay of the saved turns (`first_msgs`, stripping `reasoning_content` outside Local). Kept in memory for the newest `slots_keep` chats only (a restart starts cold). A forced answer (tool-call cap, failure score, Answer now) only ends that run: the next turn continues like after any other answer (owner, 2026-12-10). Deleting or clearing a chat drops it. Saved history keeps full tool calls, tool results, and reasoning verbatim. Subagents never use it.
 - Each model call emits `budget` `{n, limit, n_ctx, exact, parts}` (`parts`: n split by each part's share of characters).
   The last one is saved in the turn's stats. The Run tab draws it as the context bar: amber at ≥70% of the limit,
   red at ≥90%, because auto-compact (and often a failing run) is near. The Context card always shows: before a run it
@@ -192,7 +192,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
   - Forced final answers: the capped turn tells the model to end with "Verified:" (only what a tool result showed)
     and "Not verified:" lists; when the cap or the failure score (not answer-now) ended the run, a `warn` "answered
     after …: claims may be unverified" goes to the page and the trace.
-- Saved turns keep tool results cut to 2000 chars (`past_result_chars`), args to 500 (`[N chars omitted]`). One result is capped at 24,000 chars (`result_chars`, `[TRUNCATED: showing 24000 of N chars]`).
+- Saved turns keep tool calls, tool results, and reasoning verbatim (no end-of-turn truncation). One live tool result is capped at 24,000 chars (`result_chars`, `[TRUNCATED: showing 24000 of N chars]`).
 - Refusal texts (details, the rules are not): a 3rd identical call "ERROR: you already made this exact call N times with no file changed in between…"; the 4th search over the budget "ERROR: search budget used up (8): answer from what you have read"; the unread-search guard "ERROR: you searched 3 times without reading a page…". Only successful `web_search`es count against the budget; any read page (`fetch_page`, or `browser_*` text with "### Page text") resets the unread count. `command_output` is exempt from the repeat guard (polling).
 - A tool call whose arguments are not valid JSON, or cut off at the `answer_tokens` limit, runs nothing and returns an `ERROR` naming the cause. A `write_file` cut off at the limit keeps its whole lines (written, then the model is told to continue with `append=true`).
 
@@ -296,7 +296,6 @@ A route's `assert` becomes `400 {"error": msg}` (`main.refused`); `api.ts` `post
 | `search_budget` | 8 | 0 | at least 0 |
 | `search_unread` | 3 | 0 | at least 0 |
 | `result_chars` | 24000 | 0 | at least 0 |
-| `past_result_chars` | 2000 | 0 | at least 0 |
 | `page_chars` | 8000 | 0 | at least 0 |
 | `all_browser_tools` | false | true | bool |
 | `verified_ending` | true | false | bool |

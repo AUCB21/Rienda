@@ -415,19 +415,15 @@ try:
 except AssertionError:
     pass
 assert "Current project: C:/p" in loop.system_prompt("C:/p") and "no AGENT.md yet" in loop.system_prompt("C:/p") and "`check: <command>`" in loop.system_prompt("C:/p")
-import json  # working context: compact, replay, named elision, msgs in history
+import json  # working context: replay, named elision, msgs in history
 call = lambda i, n, a: {"id": i, "type": "function", "function": {"name": n, "arguments": a}}
 turn = [{"role": "assistant", "content": None, "reasoning_content": "hmm", "tool_calls": [call("c1", "write_file", json.dumps({"path": "a.py", "content": "x" * 600})), call("c2", "read_file", "{bad json")]},
         {"role": "tool", "tool_call_id": "c1", "content": "y" * 2500}, {"role": "tool", "tool_call_id": "c2", "content": "short"}]
-snap = json.dumps(turn)
-cm = loop.compact(turn)
-assert json.dumps(turn) == snap and "reasoning_content" not in cm[0] and cm[0] is not turn[0]  # input untouched
-assert cm[1]["content"].startswith("y" * 2000 + "\n[CUT") and "2500" in cm[1]["content"] and cm[2]["content"] == "short"
-assert json.loads(cm[0]["tool_calls"][0]["function"]["arguments"]) == {"path": "a.py", "content": "[600 chars omitted]"}
-assert cm[0]["tool_calls"][1]["function"]["arguments"] == "{bad json"
 pair = {"question": "q", "answer": "a"}
 assert loop.replay([pair]) == [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}]
-assert loop.replay([pair | {"msgs": cm}, pair]) == [{"role": "user", "content": "q"}, *cm, {"role": "assistant", "content": "a"}] + loop.replay([pair])
+assert loop.replay([pair | {"msgs": turn}, pair]) == [{"role": "user", "content": "q"}, *turn, {"role": "assistant", "content": "a"}] + loop.replay([pair])
+assert "reasoning_content" not in loop.replay([pair | {"msgs": turn}], keep_reasoning=False)[1] and "reasoning_content" in turn[0]  # non-llama replay strips reasoning without mutating saved turn
+cm = turn
 tm = [{"role": "assistant", "content": None, "tool_calls": [call("c1", "read_file", '{"path": "' + "p" * 200 + '"}')]}, {"role": "tool", "tool_call_id": "c1", "content": "x" * 100},
       {"role": "tool", "tool_call_id": "zz", "content": "x" * 100}, {"role": "tool", "tool_call_id": "c3", "content": "x" * 100}]
 loop.trim_history(tm, 1000)
@@ -1442,11 +1438,6 @@ for rc, want in [(1000, 1000 + len("\n[TRUNCATED: showing 1000 of 3000 chars]"))
     assert len(r) == want, (rc, len(r))
 assert config.clip("a" * 100_000) == "a" * 100_000 and config.text_slice("a" * 20, 0, "read_file") == "a" * 20 + "\n[end of file: 20 chars, 1 lines]"  # result_chars is still 0: read_file's chunk is the whole file too
 config.save_settings({"result_chars": 1000})
-longt = [{"role": "tool", "tool_call_id": "c", "content": "y" * 2500}]  # what a finished turn keeps of a tool result
-for pc, want in [(100, "y" * 100 + "\n[CUT: showing 100 of 2500 chars]"), (0, "y" * 2500)]:
-    config.save_settings({"past_result_chars": pc})
-    assert loop.compact(longt)[0]["content"] == want, pc
-config.save_settings({"past_result_chars": 2000})
 Session.call_tool, loop.TRACE_CHARS = (lambda self, name, args: (eval_call if name == "browser_evaluate" else nav_call)(self, name, args)), 10**6
 for pc, tail in [(100, "\n[showing chars 0-100 of 8005; call read_page with start=100 for more]"), (0, "\n[end of page: 8005 chars]")]:  # browser_navigate's page text: page_chars of it; 0 = whole page
     config.save_settings({"page_chars": pc})
@@ -1454,8 +1445,8 @@ for pc, tail in [(100, "\n[showing chars 0-100 of 8005; call read_page with star
     assert r == "### Page\n### Page text\n" + "w" * (pc or 8005) + tail, (pc, r[-90:])
 config.save_settings({"page_chars": 8000}); loop.TRACE_CHARS = 4000
 dloc, drem = config.defaults(), config.defaults("remote")  # Local and LAN keep today's limits; Remote has every one off
-assert [dloc[k] for k in config.LIMITS] == [512, 6, 8, 3, 24_000, 2000, 8000, False, True, 0] and config.defaults("lan") == dloc | dict(zip(config.SAMPLING, (0.4, 0.5, 0.8, 0.95)))  # LAN keeps sampling; Local sends none
-assert [drem[k] for k in config.LIMITS] == [0, 0, 0, 0, 0, 0, 0, True, False, 0] and set(config.LIMITS) <= config.MODE_KEYS
+assert [dloc[k] for k in config.LIMITS] == [512, 6, 8, 3, 24_000, 8000, False, True, 0] and config.defaults("lan") == dloc | dict(zip(config.SAMPLING, (0.4, 0.5, 0.8, 0.95)))  # LAN keeps sampling; Local sends none
+assert [drem[k] for k in config.LIMITS] == [0, 0, 0, 0, 0, 0, True, False, 0] and set(config.LIMITS) <= config.MODE_KEYS
 # a failing llama-server surfaces its reason, and is not reported as unreachable
 def err500(req, timeout=0): raise urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(b'{"error": "Failed to parse tool call arguments"}'))
 llm.urlopen = err500
@@ -1785,7 +1776,7 @@ assert r1["body"]["model"] == "fake" and (r1["body"]["temperature"], r1["body"][
 assert "Tool call limit reached" in r2["body"]["messages"][-1]["content"]
 sent = [c for m in r2["body"]["messages"] for c in m.get("tool_calls", [])]
 assert sent[0]["id"] == "c0" and sent[1] == {"id": "call_1", "type": "function", "function": {"name": "web_search", "arguments": '{"query": "zz"}'}, "extra_content": SIG}  # the Local turn replayed as saved; the opaque field back unchanged
-assert saved[0]["tool_calls"][0]["extra_content"] == SIG and "reasoning_content" not in saved[0]  # kept by compact(), no llama field on a message outside Local
+assert saved[0]["tool_calls"][0]["extra_content"] == SIG and "reasoning_content" not in saved[0]  # kept in saved, no llama field on a message outside Local
 assert "".join(e["text"] for e in ev if e["type"] == "reasoning") == "think hardalt " and "".join(e["text"] for e in ev if e["type"] == "content") == "Looking.all done"  # reasoning_content or reasoning
 assert [e for e in ev if e["type"] == "meta"] == [{"type": "meta", "model": "fake", "n_ctx": 20000, "steps": 1}]
 assert [e["phase"] for e in ev if e["type"] == "progress"] and {e["phase"] for e in ev if e["type"] == "progress"} == {"gen"}  # progress from the text written: no prompt-reading phase

@@ -13,7 +13,6 @@ from tools import TOOLS, guard, shell
 from config import is_web, tainted
 
 TRACE_CHARS = 4000  # of each tool result, shown under its call in the page and kept in the chat's trace
-PAST_ARG_CHARS = 500  # a finished turn keeps string arguments cut to this (tool results: cfg()["past_result_chars"])
 # Context knobs. Prompt size is counted exactly by llama-server (/apply-template + /tokenize); the prompt may use n_ctx - cfg()['answer_tokens'].
 # Over that: old tool results are elided first, then the older middle of the chat is summarized.
 KEEP_TAIL = 6  # recent messages kept verbatim by compaction
@@ -129,70 +128,26 @@ def salvage(raw):  # write_file kwargs from a cut-off call: whole lines of conte
     return {"path": json.loads(m[1]), "content": content, "append": bool(a) and a[1] == "true"}
 
 
-def short_args(
-    args,
-):  # a tool call's JSON arguments with long strings replaced; unparseable ones stay as they are
-    if len(args) <= PAST_ARG_CHARS:
-        return args  # no string value inside valid JSON can exceed the JSON string's own length
-    try:
-        d = json.loads(args)
-    except ValueError:
-        return args
-    if not isinstance(d, dict):
-        return args
-    changed = False
-    out = {}
-    for k, v in d.items():
-        if isinstance(v, str) and len(v) > PAST_ARG_CHARS:
-            out[k] = f"[{len(v)} chars omitted]"
-            changed = True
-        else:
-            out[k] = v
-    return json.dumps(out, ensure_ascii=False) if changed else args
-
-
-def compact(
-    msgs,
-    cap=None,
-):  # a turn's assistant/tool messages as kept in history: new dicts, no reasoning, long results and arguments cut
-    out, cap = [], cfg()["past_result_chars"] if cap is None else cap  # 0 = keep whole
-    for m in msgs:
-        m = dict(m)
-        m.pop("reasoning_content", None)
-        if m["role"] == "tool" and cap and len(m["content"]) > cap:
-            m["content"] = (
-                m["content"][:cap]
-                + f"\n[CUT: showing {cap} of {len(m['content'])} chars]"
-            )
-        if m.get("tool_calls"):
-            m["tool_calls"] = [
-                c
-                | {
-                    "function": c["function"]
-                    | {"arguments": short_args(c["function"]["arguments"])}
-                }
-                for c in m["tool_calls"]
-            ]
-        out.append(m)
-    return out
-
-
 def replay(
     past,
+    keep_reasoning=True,
 ):  # earlier Q&A of a chat as messages: question, the turn's saved tool messages (if any), answer
+    def clean(m):
+        return m if keep_reasoning or "reasoning_content" not in m else {k: v for k, v in m.items() if k != "reasoning_content"}
+
     return [
         m
         for qa in past
         for m in [
             {"role": "user", "content": qa["question"]},
-            *qa.get("msgs", []),
+            *(clean(x) for x in qa.get("msgs", [])),
             {"role": "assistant", "content": qa["answer"]},
         ]
     ]
 
 
-def first_msgs(project, past, c=None):  # what a run starts from, before its task: the system prompt and the earlier turns with their (compacted) tool calls and results
-    return [{"role": "system", "content": system_prompt(project, c)}] + replay(past)
+def first_msgs(project, past, c=None, keep_reasoning=True):  # what a run starts from, before its task: the system prompt and the earlier turns with their saved tool calls and results
+    return [{"role": "system", "content": system_prompt(project, c)}] + replay(past, keep_reasoning=keep_reasoning)
 
 
 NO_RUN = frozenset(("run_command", "stop_command", "command_output"))  # a research subagent only reads
@@ -368,7 +323,7 @@ async def run(
             await asyncio.to_thread(slot, "restore", model, chat, log)
         hot = HOT.get(chat) if chat is not None and not sub else None
         # ponytail: full earlier turns only while under 3/4 of the limit; past that, trimming would soon break the cached prefix anyway, so the compacted replay costs nothing extra
-        msgs = copy.deepcopy(hot[3]) if hot and hot[:3] == (len(past), project, model) and hot[4] <= (n_ctx - answer_tokens) * 3 // 4 else first_msgs(project, past, lim)  # deep copy: run mutates messages in place (trim_history), a failed run must leave HOT intact
+        msgs = copy.deepcopy(hot[3]) if hot and hot[:3] == (len(past), project, model) and hot[4] <= (n_ctx - answer_tokens) * 3 // 4 else first_msgs(project, past, lim, keep_reasoning=local)  # deep copy: run mutates messages in place (trim_history), a failed run must leave HOT intact
         msgs.append({"role": "user", "content": task})
         ref = Referee(lim, n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None, msgs, bool(project) and shell.green(project))  # None = no cap on tool calls
         if not sub:  # a subagent shares its parent's (undo snapshots, web taint)
@@ -473,7 +428,7 @@ async def run(
                     content,
                     trace,
                     stats(),
-                    compact([m for m in msgs[start:-1] if m["role"] != "user" and m is not ref.rejected], lim["past_result_chars"]),
+                    [copy.deepcopy(m) for m in msgs[start:-1] if m["role"] != "user" and m is not ref.rejected],
                 )
             assert not ref.capped, "model called a tool after the cap"
             st.show(list(parts))
