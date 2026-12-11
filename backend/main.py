@@ -28,14 +28,6 @@ WEB = (
 )  # the built UI (cd web; npm run build); npm run dev serves it with hot reload instead
 
 
-def __getattr__(name):  # keeps `main.run` patchable by tests without importing loop at startup
-    if name == "run":
-        r = import_module("loop").run
-        globals()["run"] = r
-        return r
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
 def status():
     h, searx = health(), searxng_health()
     scripts = list(map(str, services.MODEL_SCRIPTS()))
@@ -519,7 +511,7 @@ async def api_run(
     async def work(r):
         llm_mod = import_module("llm")
         try:
-            run_fn = globals().get("run") or import_module("loop").run  # inside: a failed loop import gets its run_failed row too
+            run_fn = import_module("loop").run  # inside: a failed loop import gets its run_failed row too
             past = turns(chat)
             first = not past
             answer, trace, stats, msgs = await run_fn(
