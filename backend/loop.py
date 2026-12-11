@@ -61,6 +61,10 @@ def _msg_len(m):
     return len(json.dumps(m, ensure_ascii=False))
 
 
+def cut_trace(out):  # a tool result as shown under its call and kept in the trace
+    return out if len(out) <= TRACE_CHARS else out[:TRACE_CHARS] + f"\n[{len(out) - TRACE_CHARS} more chars]"
+
+
 def budget_parts(msgs, start, tools, n, *, _lens=None, _tools_len=None):  # n split by each part's share of characters; start: where this turn's messages begin (after its task)
     lens = _lens if _lens is not None else [_msg_len(m) for m in msgs]
     tools_len = _tools_len if _tools_len is not None else len(json.dumps(tools))
@@ -342,7 +346,7 @@ async def run(
             emit(e)
 
         def result(item, out):  # a call's output under it on the page (a repeat replaces the text) and in the trace, cut
-            item["out"] = out if len(out) <= TRACE_CHARS else out[:TRACE_CHARS] + f"\n[{len(out) - TRACE_CHARS} more chars]"
+            item["out"] = cut_trace(out)
             emit({"type": "result", "step": item["step"], "text": item["out"]})
 
         dispatcher = dispatch.Dispatcher(note, browser, files, lim["confirm_tools"])

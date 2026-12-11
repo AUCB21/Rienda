@@ -362,13 +362,18 @@ def compact_chat(chat, summary, keep):  # all but the last `keep` turns become c
     index_new()
 
 
+def next_chat():  # the id a new chat gets: one past the highest saved
+    with DB_LOCK:
+        return str(db().execute("SELECT coalesce(max(CAST(chat AS INTEGER)), 0) + 1 FROM turns").fetchone()[0])
+
+
 def select_chat(
     chat_id,
 ):  # None = new chat; an empty chat isn't saved until its first answer
     global CHAT
     with DB_LOCK:
         assert chat_id is None or _exists(chat_id), f"unknown chat {chat_id!r}"
-        CHAT = chat_id or str(db().execute("SELECT coalesce(max(CAST(chat AS INTEGER)), 0) + 1 FROM turns").fetchone()[0])
+        CHAT = chat_id or next_chat()
         return {"chat": CHAT, "pairs": turns(CHAT)}
 
 

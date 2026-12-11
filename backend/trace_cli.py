@@ -47,12 +47,6 @@ def _save(sid, data):
     _session_path(sid).write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
 
 
-def _next_chat():
-    with history.DB_LOCK:
-        top = history.db().execute("SELECT coalesce(max(CAST(chat AS INTEGER)), 0) FROM turns").fetchone()[0]
-    return str(top + 1)
-
-
 def cmd_tools(_args):
     out = [f.schema for f in TOOLS.values()]
     print(json.dumps(out, ensure_ascii=False, indent=2))
@@ -62,7 +56,7 @@ def cmd_begin(args):
     _use_db(args.db)
     project = str(Path(args.project).resolve()) if args.project else None
     assert project is None or Path(project).is_dir(), f"no such project folder: {args.project}"
-    chat = args.chat or _next_chat()
+    chat = args.chat or history.next_chat()
     sid = secrets.token_hex(6)
     data = {
         "id": sid,
@@ -139,7 +133,7 @@ async def _run_call(data, tool_name, tool_args, thought, narration):
         dispatcher = dispatch.Dispatcher(note, browser, confirm_tools=confirm_tools)
         outcome = await dispatcher.call(tool_name, tool_args, step)
 
-    item["out"] = outcome.text if len(outcome.text) <= loop.TRACE_CHARS else outcome.text[: loop.TRACE_CHARS] + f"\n[{len(outcome.text) - loop.TRACE_CHARS} more chars]"
+    item["out"] = loop.cut_trace(outcome.text)
 
     asst_msg = {
         "role": "assistant",
