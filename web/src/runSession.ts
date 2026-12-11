@@ -42,7 +42,7 @@ export function createRunSession(d: Deps) {
     const handle = (e: Ev) => {
       draft.apply(e);
       switch (e.type) {
-        case "confirm": d.notify("● ", "Approval waiting: " + e.text.split("\n")[0]); break;
+        case "confirm": d.notify("● ", (e.question ? "Question: " : "Approval waiting: ") + e.text.split("\n")[0]); break;
         case "diff": d.onWrote(); break;
         case "error": set({ slot: slot("error", `run failed: ${e.error.split("\n")[0]}. Retry from the thread`, e.kind ?? "") }); d.notify("✗ ", "Run failed: " + e.error); break;
         case "stopped": set({ slot: slot("stopped", "stopped") }); d.notify("", "Run stopped"); break;
@@ -106,9 +106,9 @@ export function createRunSession(d: Deps) {
     stop: (chat: string) => { set({ queue: [] }); return d.post("/api/cancel", { chat }); },  // the run's handler then gets the "stopped" event
     steer: (chat: string, message: string) => d.post("/api/steer", { chat, message }),
     answerNow: (chat: string) => d.post("/api/steer", { chat, answer_now: true }),
-    choose: (it: Item, v: string) => {  // a choice on a tool call that waits for approval
+    choose: (it: Item, v: string) => {  // a choice on an approval or question card
       d.post("/api/confirm", { id: it.id, choice: v });
-      if (state.live && cur && it.id && cur.choose(it.id, it.options![v])) flush();
+      if (state.live && cur && it.id && cur.choose(it.id, it.options?.[v] ?? v)) flush();
     },
   };
 }
