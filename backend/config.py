@@ -112,8 +112,6 @@ MODES = ("local", "lan", "remote")  # one at a time: settings.json = shared keys
 SAMPLING = ("temperature", "temperature_think", "top_p", "top_p_think")  # a number, or None = not sent (the provider's default); Remote's default. Local never sends them (llm.stream)
 REMOTE_PROVIDERS = ("gemini", "anthropic", "openai")  # llm.PROVIDERS minus lan and local: what a Remote model entry may name
 GEMINI = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen")  # Remote's default list; input window 1,048,576 on all three (aistudio.google.com/docs/models, 2026-11-27)
-MODE_KEYS = {"model", "models", "temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens", "tokens_per_call", "fail_limit", "search_budget", "search_unread",
-             "result_chars", "page_chars", "all_browser_tools", "verified_ending", "subagents"}
 LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remote): 0 = off; all_browser_tools and verified_ending are on/off
     "tokens_per_call": (512, 0),  # tool-call cap per task = n_ctx // this (64K ctx: 128, 128K: 256); stops loops. Not told to the model, so it doesn't stop early
     "fail_limit": (6, 0),  # failure score that forces the final answer
@@ -125,6 +123,7 @@ LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remo
     "verified_ending": (True, False),  # forced answers end with "Verified:" / "Not verified:" lists
     "subagents": (0, 0),  # background helpers one run may have at once (max 3); 0 = none
 }
+MODE_KEYS = {"model", "models", "temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens"} | LIMITS.keys()
 
 
 def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all off)
