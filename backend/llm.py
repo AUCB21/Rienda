@@ -31,8 +31,11 @@ def _openai_exc(e, name):
     return isinstance(e, cls)
 
 
-def is_connection_error(e):
-    return _openai_exc(e, "APIConnectionError")
+UNREACHABLE = "can't reach the model server; is it running (and finished loading)?"
+
+
+def is_connection_error(e):  # the model server is down or still loading (an HTTPError is a URLError, but it got an answer)
+    return _openai_exc(e, "APIConnectionError") or (isinstance(e, URLError) and not isinstance(e, HTTPError))
 
 PROVIDERS = {  # provider -> base URL, request format, key name in ENV. url None: read per use (lan: ENV LAN_URL, local: C.LLM_URL); key None: no key
     "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai/", "format": "openai", "key": "GEMINI_API_KEY"},
@@ -55,7 +58,7 @@ KINDS = {429: "quota", 503: "overloaded", 529: "overloaded", 401: "key", 403: "k
 def kind(e):  # "" = nothing to add: the page shows the provider's message alone
     if isinstance(e, ProviderError):
         return KINDS.get(e.status, "")
-    return "network" if isinstance(e, TimeoutError) or is_connection_error(e) or (isinstance(e, URLError) and not isinstance(e, HTTPError)) else ""
+    return "network" if isinstance(e, TimeoutError) or is_connection_error(e) else ""
 
 
 def message(body, text):  # the provider's message: a JSON body's error.message, else the response text (the SDK's e.message adds "Error code: N - "). Gemini's body is a list: [{"error": {...}}]

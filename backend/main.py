@@ -11,7 +11,6 @@ import asyncio, ctypes, functools, itertools, json, os, shutil, signal, subproce
 from ctypes import wintypes
 from importlib import import_module
 from pathlib import Path
-from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import urlopen
 from fastapi import Body, FastAPI, Query
@@ -561,8 +560,8 @@ async def api_run(
             ):  # anyio wraps the real error; show the innermost one
                 e = e.exceptions[0]
             msg = str(e) if isinstance(e, llm_mod.ProviderError) else f"{type(e).__name__}: {e}"  # a provider's answer is the message itself, without the exception's name
-            if (isinstance(e, URLError) and not isinstance(e, HTTPError)) or "Connection" in type(e).__name__:  # the model server is down or still loading
-                msg += " — can't reach the model server; is it running (and finished loading)?"
+            if llm_mod.is_connection_error(e):
+                msg += " — " + llm_mod.UNREACHABLE
             print(f"= ERROR: {msg}", file=sys.stderr)
             k = llm_mod.kind(e)
             runs.finish(chat, {"type": "error", "error": msg, "kind": k})  # the page hears it first: a failing ledger write must not hold the error back
@@ -612,8 +611,8 @@ async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summari
     except llm_mod.ProviderError as e:
         return {"ok": False, "error": str(e)}
     except Exception as e:
-        if isinstance(e, URLError) or llm_mod.is_connection_error(e):  # refused connection (HTTP errors are OSError, not URLError)
-            return {"ok": False, "error": "can't reach the model server; is it running (and finished loading)?"}
+        if llm_mod.is_connection_error(e):
+            return {"ok": False, "error": llm_mod.UNREACHABLE}
         raise
     compact_chat(chat, "[Earlier conversation compacted]\n" + summary, keep)  # old turns stay searchable
     tok = lambda ps: asyncio.to_thread(llm_mod.text_tokens, a, "".join(p["question"] + p["answer"] for p in ps))
