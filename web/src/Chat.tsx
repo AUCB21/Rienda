@@ -1,5 +1,5 @@
 import "./chat.css";
-import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, FormEvent, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
@@ -54,9 +54,30 @@ const Think = memo(function Think({ it, busy, id }: { it: Item; busy: boolean; i
 });
 
 const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }) {
-  const first = useRef<HTMLButtonElement>(null), id = useId(), a = "--" + id.replace(/\W/g, "");  // a: this card's anchor name for its menu
-  // a new approval takes focus, unless the user is typing (composer, search) (then the role=alert text only announces it)
-  useEffect(() => { if (!document.activeElement?.matches("input,textarea")) first.current?.focus(); }, []);
+  const first = useRef<HTMLButtonElement>(null), inp = useRef<HTMLInputElement>(null), id = useId(), a = "--" + id.replace(/\W/g, "");  // a: this card's anchor name for its menu
+  const [reply, setReply] = useState("");
+  // a new approval or question takes focus, unless the user is typing (composer, search) (then the role=alert text only announces it)
+  useEffect(() => { if (!document.activeElement?.matches("input,textarea")) (first.current ?? inp.current)?.focus(); }, []);
+  if (it.question) {
+    const opts = Object.entries(it.options ?? {});
+    const send = (e: FormEvent) => { e.preventDefault(); const v = reply.trim(); if (v) choose(it, v); };
+    return <div className={"ask-g" + (it.chosen ? "" : " is-open")}>
+      <div className="acc"><div className="acc-in" inert={!!it.chosen}><div className="panel ask" role="group" aria-labelledby={id}>
+        {!it.chosen && <span className="sr" role="alert">Question: {it.text.split("\n")[0]}</span>}
+        <div className="ask-t"><span id={id}>Question</span></div>
+        <div className="md"><Md text={it.text} /></div>
+        {!it.chosen && <>
+          {!!opts.length && <div className="ask-a is-opts">{opts.map(([v, label], i) =>
+            <Button key={v} ref={i === 0 ? first : undefined} type="button" variant={i === 0 ? "primary" : undefined} onClick={() => choose(it, v)}>{label}</Button>)}</div>}
+          <form className="ask-a" onSubmit={send}>
+            <input ref={inp} type="text" value={reply} onChange={e => setReply(e.target.value)} placeholder="Type a reply…" aria-label="Reply" />
+            <Button type="submit" variant={opts.length ? undefined : "primary"} disabled={!reply.trim()}>Reply</Button>
+          </form>
+        </>}
+      </div></div></div>
+      {it.chosen && <Done text={it.text} label={it.chosen} deny={false} question />}
+    </div>;
+  }
   const [head, ...rest] = it.text.split("\n"), body = rest.join("\n");  // "run_command in C:/…" heads the card; the box shows just the command
   // the card already names the project: "… in C:/work/x" -> "… here"; the full label stays as the tooltip
   const short = (l: string) => l.replace(/ in [A-Za-z]:\/\S*$/, " here").replace(/ in every project$/, " everywhere");
@@ -84,11 +105,12 @@ const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: 
   </div>;
 });
 
-// the one-line outcome of an approval card, live or saved: what was decided and the command (struck through when denied)
-const Done = memo(function Done({ text, label, deny, at }: { text: string; label: string; deny: boolean; at?: string }) {
+// the one-line outcome of an approval or question card, live or saved: what was decided and the command or question (struck through when denied)
+const Done = memo(function Done({ text, label, deny, at, question }: { text: string; label: string; deny: boolean; at?: string; question?: boolean }) {
   const [head, ...rest] = text.split("\n");
-  return <div className={"decision" + (deny ? " is-deny" : "")}><Shield className="ic-s" /><span>{deny ? "Denied" : label.replace(/^(Always a|A)llow /, "$1llowed ")}</span>{/* past tense: "Allow once" -> "Allowed once" */}
-    <span className="decision-text mono">{rest.join(" ") || head}</span>{at && <span className="muted" title={at}>{at.slice(11, 16)}</span>}</div>;
+  const verb = question ? `Answered: ${label}` : deny ? "Denied" : label.replace(/^(Always a|A)llow /, "$1llowed ");  // past tense: "Allow once" -> "Allowed once"
+  return <div className={"decision" + (deny ? " is-deny" : "")}>{!question && <Shield className="ic-s" />}<span>{verb}</span>
+    <span className="decision-text mono">{question ? head : rest.join(" ") || head}</span>{at && <span className="muted" title={at}>{at.slice(11, 16)}</span>}</div>;
 });
 
 // a diff as numbered lines (new-side numbers; removed lines get none), gaps between hunks folded; link turns the header path into a link
@@ -195,7 +217,7 @@ const Ai = memo(function Ai({ id, list, running, retry, fix, link, scratch, choo
     if (b.kind === "fold") return <Steps key={b.key} b={b} id={id} running={running} retry={retry} fix={fix} link={link} scratch={scratch} choose={choose} />;
     const it = b.it;
     if (it.type === "confirm") return <Ask key={b.key} it={it} choose={choose} />;
-    if (it.type === "approval") return <Done key={b.key} text={it.text} label={it.label!} deny={it.choice === "deny"} at={it.at} />;
+    if (it.type === "approval") return <Done key={b.key} text={it.text} label={it.label!} deny={!it.question && it.choice === "deny"} at={it.at} question={it.question} />;
     if (it.type === "content") return <div key={b.key} className="md md-live"><Md text={it.text} />{running && <span className="caret" aria-hidden />}</div>;
     if (it.type === "error") return <div key={b.key} className="err-line" role="alert"><Warn className="ic-s tone-bad" /><span><b className="tone-bad">{it.text}</b> This turn wasn't saved. {it.kind ? <Cause kind={it.kind} /> : fix}</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
     if (it.type === "stopped") return <div key={b.key} className="err-line"><span>Stopped. Retry asks the same question again.</span>{retry && <Button size="s" type="button" onClick={retry}>Retry</Button>}</div>;
