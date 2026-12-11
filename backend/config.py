@@ -51,10 +51,7 @@ CMD_TIMEOUT = 120  # seconds per run_command
 SETTINGS = (
     ETC / "settings.json"
 )  # agent settings edited in the page (keys of cfg()); missing keys = the defaults here
-SHELL_ENV = {
-    **os.environ,
-    "PATH": str(Path(BASH).parent) + os.pathsep + os.environ["PATH"],
-}  # Git Bash's ls, grep, sleep...
+SHELL_ENV = dict(os.environ)  # what commands inherit; ENV (the keys) is never merged in
 PYTHON = Path(sys._base_executable).parent  # the interpreter Rienda runs on: `python`/`pip` in commands, a real file and not the WindowsApps alias
 PWSH_ENV = SHELL_ENV | {"PATH": os.pathsep.join([str(PYTHON), str(PYTHON / "Scripts"), *(p for p in os.environ["PATH"].split(os.pathsep) if "\\git\\usr\\" not in p.lower() and "\\microsoft\\windowsapps" not in p.lower())]), "PYTHONUTF8": "1"}  # no Git usr/bin: MSYS tools can create files Windows can't handle (nul); no WindowsApps: a packaged-app alias starts outside the job, so stop/exit would not kill it; Python children print UTF-8, not cp1252
 CONFIRM = {
