@@ -38,7 +38,8 @@ def text_of(content):
 def turns_of(records, sub=False):  # a turn starts at a human prompt or an app event (task notification, subagent hand-back); tool results stay in it
     if sub:  # a subagent's transcript is one turn: its brief, then its run
         recs = [r for r in records if r.get("type") in ("user", "assistant") and not r.get("isMeta")]
-        return [{"start": recs[0], "recs": recs[1:]}] if recs else []
+        i = next((i for i, r in enumerate(recs) if r["type"] == "user" and "<fork-boilerplate>" in json.dumps(r["message"]["content"])), 0)  # a fork replays its parent's history first: its run starts at its directive
+        return [{"start": recs[i], "recs": recs[i + 1:]}] if recs else []
     turns = []
     for r in records:
         if r.get("isSidechain") or r.get("isMeta") or r.get("type") not in ("user", "assistant"):
