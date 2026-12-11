@@ -13,7 +13,6 @@ KIND = {  # tree-sitter node type -> label shown in the outline
 FN = {"arrow_function", "function_expression", "function"}  # const f = () => ... counts as a function
 WRAP = {"export_statement", "decorated_definition", "lexical_declaration", "variable_declaration"}  # look inside, same depth
 _LINES_RE = re.compile(r"(\d+)-(\d+)")
-_IS_NT = os.name == "nt"
 _TLS = threading.local()
 _OUTLINE_LOCK = threading.Lock()
 _OUTLINE_CACHE = {}  # (lang, blake2b_16) -> outline string (never retains source bytes)
@@ -112,7 +111,7 @@ def outline(path):
 def list_dir(path):
     with os.scandir(local_path(path)) as it:
         entries = list(it)
-    entries.sort(key=(lambda e: e.name.lower()) if _IS_NT else (lambda e: e.name))
+    entries.sort(key=lambda e: e.name.lower())
     return clip(
         "\n".join(
             f"{e.name}/" if e.is_dir() else f"{e.name}  ({e.stat(follow_symlinks=e.is_symlink()).st_size} bytes)"
