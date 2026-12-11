@@ -498,7 +498,7 @@ assert ask("echo q2 && echo y", "deny") == tools.guard.DENIED and asked and "eve
 assert "*" not in [p["path"] for p in main.status()["projects"]] and all(p["path"].startswith(base.as_posix()) for p in main.status()["projects"])
 config.save_perms(perms0)
 config.WORKDIR.set(c7); asked.clear()  # no cwd: a command runs in the chat folder
-assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("pwd", emit=None))[1]).endswith("/7\n") and list(asked[-1]) == ["once", "everywhere", "deny"]  # no "Always" on a folder deleted with its chat
+assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("$PWD.Path", emit=None))[1]).endswith("\\7\n") and list(asked[-1]) == ["once", "everywhere", "deny"]  # no "Always" on a folder deleted with its chat
 config.WORKDIR.set(base)
 assert config.project_of(c7 / "a/b.txt") == c7.as_posix()  # a chat folder is its own project
 for bad in [lambda: config.project_of(config.TMP.parent / "x"), lambda: config.project_of(config.TMP), lambda: config.grant(c7.as_posix()), lambda: config.save_perms({c7.as_posix(): {"allow": []}})]:  # outside both roots (AssertionError, not ValueError), the TMP root, no grants on a chat folder
@@ -639,19 +639,19 @@ asked.clear()
 assert asyncio.run(tools.shell.check(ck, [ckf], None)) is None and chk("# notes\ncheck:\ncheck: \n") is None  # no AGENT.md; no command on the check lines
 assert chk("check: echo hi\n") == "CHECK echo hi: denied" and len(asked) == 1  # untrusted project: asks like run_command
 config.save_perms(config.load_perms() | {ck: {"allow": [], "trust": True}})
-assert chk("# x\r\ncheck: true\r\n") == "CHECK true: exit 0"
+assert chk("# x\r\ncheck: exit 0\r\n") == "CHECK exit 0: exit 0"
 assert tools.shell.green(ck) and (notes.write_text("check: other", "utf-8"), not tools.shell.green(ck))[1]  # green: it passed last time and AGENT.md still names that command
-r = chk("check: echo other.txt:1 warn; echo f.py:2 error; exit 1\n")
-assert r == "CHECK echo other.txt:1 warn; echo f.py:2 error; exit 1: exit code 1\nf.py:2 error\nother.txt:1 warn", r
+r = chk("check: echo 'other.txt:1 warn'; echo 'f.py:2 error'; exit 1\n")
+assert r == "CHECK echo 'other.txt:1 warn'; echo 'f.py:2 error'; exit 1: exit code 1\nf.py:2 error\nother.txt:1 warn", r
 cr = config.read_json(config.CHECKS)[ck]  # the project page's last check result: the command, whether it passed, the exit line and when; only while AGENT.md still names that command
-assert (cr["cmd"], cr["ok"], cr["head"]) == ("echo other.txt:1 warn; echo f.py:2 error; exit 1", False, "exit code 1") and cr["at"] and not tools.shell.green(ck)
+assert (cr["cmd"], cr["ok"], cr["head"]) == ("echo 'other.txt:1 warn'; echo 'f.py:2 error'; exit 1", False, "exit code 1") and cr["at"] and not tools.shell.green(ck)
 assert main.api_checkpoints(ck) == {"checkpoints": [], "check": {"cmd": cr["cmd"], "last": cr}} and not (base / "ck/.rienda").exists()  # asking creates no snapshot repo
 notes.write_text("check: another command", "utf-8"); assert main.api_checkpoints(ck)["check"] == {"cmd": "another command", "last": None}
 notes.write_text("no check line", "utf-8"); assert main.api_checkpoints(ck)["check"] == {"cmd": None, "last": None}
 setrc(10_000)  # above the cap: the shell's own clip must not cut first
-r = chk("check: seq 2000; echo f.py:9 late; exit 1\n")
+r = chk("check: 1..2000; echo 'f.py:9 late'; exit 1\n")
 setrc(1000)
-assert len(r) == 3000 and r.startswith("CHECK seq 2000; echo f.py:9 late; exit 1: exit code 1\nf.py:9 late\n1\n2\n"), r
+assert len(r) == 3000 and r.startswith("CHECK 1..2000; echo 'f.py:9 late'; exit 1: exit code 1\nf.py:9 late\n1\n2\n"), r
 # S7: a checkpoint carries a JSON trailer (its chat and title); /api/checkpoints lists them newest first with what changed after each (until the next one, the newest until now); Restore is /api/undo without a chat id, refused while any run is active
 tools.checkpoint.KEEP = 20
 cp7 = base / "cp7"; cp7.mkdir(); p7 = cp7.as_posix(); (cp7 / "a.txt").write_text("one\n")
@@ -730,7 +730,7 @@ assert w("t.py", "deny") == tools.guard.DENIED and not (base / "proj/t.py").exis
 assert w("t.py", "always").startswith("wrote") and (base / "proj/t.py").exists() and tools.read.read_file("t.py") == "x" + EOF1
 assert "t.py  (" in tools.read.list_dir("") and tools.search.search("x", "", "t.py") == "t.py:1: x" and tools.search.find_files("t.py") == "t.py"
 asked.clear()
-assert asyncio.run(tools.shell.run_command("pwd", emit=None)).endswith("proj\n") and asked  # default cwd = workspace (asks: project has no allowed prefix)
+assert asyncio.run(tools.shell.run_command("$PWD.Path", emit=None)).endswith("proj\n") and asked  # default cwd = workspace (asks: project has no allowed prefix)
 assert tools.read.read_file(str(base / "sub/r.md")) == "hi" + EOF2  # absolute still reaches elsewhere
 for bad in ["../..", "C:/Windows/win.ini"]:  # and still can't leave the projects
     try:
@@ -1193,15 +1193,15 @@ Session.call_tool = lambda self, name, args: asyncio.sleep(0, NS(content=[NS(typ
 script(clicks(), Stream([chunk(text="final")]))
 assert choices == ["auto", "auto"], choices
 # a step's writes run the project's check once; its text ends the last write inside the project (not the one outside) and the page gets that call's result again
-notes.write_text("check: echo run >> n.txt; echo f.py:1 err; exit 1\n")
+notes.write_text("check: echo run >> n.txt; echo 'f.py:1 err'; exit 1\n")
 config.save_perms(perms0 | {ck: {"allow": [], "trust": True}})
 wr = lambda i, p: NS(index=i, id=f"c{i}", function=NS(name="write_file", arguments=json.dumps({"path": p, "content": "x"})))
 loop.TOOLS["write_file"] = fake_wf
 ctl["answer_now"], streams[:], plan[:], ev[:] = False, [], [Stream([chunk([wr(0, "f.py"), wr(1, "g.py"), wr(2, ".rienda/out/s.py"), wr(3, str(base / "other.py"))])]), Stream([chunk(text="final")])], []
 trace, hist = asyncio.run(loop.run("q", project=ck, emit=ev.append, control=ctl, log=lambda s: None))[1::2]
 loop.TOOLS["write_file"] = real_wf
-CK = "wrote\nCHECK echo run >> n.txt; echo f.py:1 err; exit 1: exit code 1\nf.py:1 err"
-assert [m["content"] for m in hist if m["role"] == "tool"] == ["wrote", CK, "wrote", "wrote"] and (base / "ck/n.txt").read_text() == "run\n"
+CK = "wrote\nCHECK echo run >> n.txt; echo 'f.py:1 err'; exit 1: exit code 1\nf.py:1 err"
+assert [m["content"] for m in hist if m["role"] == "tool"] == ["wrote", CK, "wrote", "wrote"] and (base / "ck/n.txt").read_bytes() == b"run\r\n"
 assert [e["text"] for e in ev if e["type"] == "result" and e["step"] == 2] == ["wrote", CK] and [i["out"] for i in trace if i["type"] == "tool"] == ["wrote", CK, "wrote", "wrote"]  # a .rienda/out write after g.py does not take the check note
 # a failing check makes its step's writes no progress (+1 per step, not -1 per edit): on a project whose check passed before the run, 6 steps of one good edit and a failing check force the answer; a passing check does not, nor a project already red before the run
 for check_cmd, was_ok, forced in [("exit 1", True, True), ("exit 0", True, False), ("exit 1", False, False)]:
