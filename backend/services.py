@@ -42,12 +42,15 @@ PREFIX = {"search_query": "task: search result | query: ", "search_document": "t
 
 def embed(texts, kind):  # kind: "search_query" (what recall looks for) or "search_document" (stored turns)
     body = json.dumps({"input": [PREFIX[kind] + t[: C.EMBED_CHARS] for t in texts]}).encode()
-    post = lambda: urlopen(Request(C.EMBED_URL + "/v1/embeddings", body, {"Content-Type": "application/json"}), timeout=300)
+    post = lambda: urlopen(Request(C.EMBED_URL + "/v1/embeddings", body, {"Content-Type": "application/json"}), timeout=180)
     try:
         r = post()
     except HTTPError:
         raise
-    except OSError:  # not running (first use, or killed by stop_model): start it, once
+    except OSError as e:  # not running (first use, or killed by stop_model): start it, once. A timeout means busy, not down
+        import llm
+        if not llm.is_connection_error(e):
+            raise
         embed_up()
         r = post()
     with r:
