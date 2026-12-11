@@ -1,0 +1,169 @@
+"""Import Claude Code turns into a Rienda trace db, for comparing Claude against Qwen/Neon on the same table (never training: export skips claude rows).
+
+usage:
+  Stop hook (stdin = hook JSON with transcript_path, cwd):  .venv/Scripts/python backend/trace_import.py
+  backfill:  .venv/Scripts/python backend/trace_import.py FILE.jsonl [...]
+  [--db PATH] defaults to etc/gemini_trace.db. Idempotent: turns already imported are skipped.
+"""
+
+import json, os, re, subprocess, sys, time
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import config as C
+import history
+
+SECRET = re.compile(
+    r"(sk-[A-Za-z0-9_\-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9\-]{10,}"
+    r"|AIza[0-9A-Za-z_\-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:bearer)\s+[A-Za-z0-9._\-]{20,}"
+    r"|(?i:(?:password|passwd|secret|api_?key|token)[\"']?\s*[:=]\s*[\"']?)(?=[^\s\"',;\\]*\d)[^\s\"',;\\]{8,})"
+)
+CHECK = re.compile(r"\b(test|pytest|tsc|lint|build|vitest|jest|cargo check|go vet)\b")
+
+
+def redact(obj):  # a secret never reaches the db; matches stay inside JSON strings (no quotes or backslashes in the classes)
+    return json.loads(SECRET.sub("[REDACTED]", json.dumps(obj, ensure_ascii=False)))
+
+
+def text_of(content):
+    if isinstance(content, str):
+        return content
+    return "\n".join(b.get("text", "") if b.get("type") == "text" else f"[{b.get('type')}]" for b in content or [])
+
+
+def turns_of(records):  # a turn starts at a human prompt or an app event (task notification, subagent hand-back); tool results stay in it
+    turns = []
+    for r in records:
+        if r.get("isSidechain") or r.get("isMeta") or r.get("type") not in ("user", "assistant"):
+            continue
+        c = r["message"]["content"]
+        if r["type"] == "user" and not (isinstance(c, list) and any(b.get("type") == "tool_result" for b in c)):
+            if r.get("origin") or r.get("turnOrigin"):
+                turns.append({"start": r, "recs": []})
+                continue
+        if turns:
+            turns[-1]["recs"].append(r)
+    return turns
+
+
+def git(cwd, *a):
+    p = subprocess.run(["git", "-C", cwd, *a], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return p.stdout if p.returncode == 0 else None
+
+
+def build(turn):
+    s = turn["start"]
+    msgs, trace, answer, usage, files, checks = [], [], "", {}, set(), []
+    stop, step, calls = None, 0, {}
+    for r in turn["recs"]:
+        m = r["message"]
+        if r["type"] == "assistant":
+            usage[m.get("id")] = m.get("usage") or {}
+            stop = m.get("stop_reason") or stop
+            for b in m["content"]:
+                t = b.get("type")
+                if t == "thinking" and b.get("thinking"):
+                    trace.append({"type": "reasoning", "text": b["thinking"]})
+                    msgs.append({"role": "assistant", "content": None, "reasoning_content": b["thinking"]})
+                elif t == "text" and b["text"].strip():
+                    trace.append({"type": "content", "text": b["text"]})
+                    msgs.append({"role": "assistant", "content": b["text"]})
+                    answer = b["text"]
+                elif t in ("tool_use", "server_tool_use"):
+                    step += 1
+                    args = json.dumps(b.get("input") or {}, ensure_ascii=False)
+                    item = {"type": "tool", "step": step, "text": f"{b['name']} {args}"}
+                    calls[b["id"]] = item
+                    trace.append(item)
+                    msgs.append({"role": "assistant", "content": None, "tool_calls": [{"id": b["id"], "type": "function", "function": {"name": b["name"], "arguments": args}}]})
+                    inp = b.get("input") or {}
+                    for k in ("file_path", "path"):
+                        if isinstance(inp.get(k), str):
+                            files.add(inp[k])
+                    if b["name"] in ("Bash", "PowerShell") and CHECK.search(inp.get("command", "")):
+                        item["check"] = inp["command"]
+                    answer = ""  # the answer is the text after the last tool call
+        else:
+            for b in m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]:
+                if b.get("type") == "tool_result":
+                    out = text_of(b.get("content"))
+                    msgs.append({"role": "tool", "tool_call_id": b["tool_use_id"], "content": out})
+                    item = calls.get(b["tool_use_id"])
+                    if item is not None:
+                        item["out"] = out
+                        item["error"] = bool(b.get("is_error"))
+                        if r.get("permissionDecision"):
+                            item["permission"] = r["permissionDecision"]
+                        if "check" in item:
+                            checks.append({"command": item.pop("check"), "ok": not item["error"]})
+                elif b.get("type") == "text":
+                    msgs.append({"role": "user", "content": b["text"]})
+                    if "[Request interrupted" in b["text"]:
+                        stop = "interrupted"
+    stamps = [x["timestamp"] for x in [s, *turn["recs"]] if x.get("timestamp")]
+    secs = round((datetime.fromisoformat(stamps[-1].replace("Z", "+00:00")) - datetime.fromisoformat(stamps[0].replace("Z", "+00:00"))).total_seconds())
+    tok_in = sum(u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0) + u.get("cache_creation_input_tokens", 0) for u in usage.values())
+    tok_out = sum(u.get("output_tokens", 0) for u in usage.values())
+    model = next((r["message"].get("model") for r in turn["recs"] if r["type"] == "assistant"), None) or "claude"
+    origin = (s.get("origin") or {}).get("kind") or s.get("turnOrigin")
+    tags = sorted({Path(f).suffix.lstrip(".").lower() for f in files if Path(f).suffix})
+    claude = {"session": s["sessionId"], "turn": s["uuid"], "origin": origin, "cwd": s.get("cwd"), "branch": s.get("gitBranch"),
+              "tokens": {"in": tok_in, "out": tok_out}, "checks": checks, "tags": tags, "files": sorted(files)}
+    stats = {"model": model, "forced": None, "seconds": secs, "budget": {"n": tok_in + tok_out, "exact": True}, "claude": claude}
+    outcome = "done" if stop in ("end_turn", None) else "stopped"
+    return text_of(s["message"]["content"]), answer, trace, stats, msgs, outcome
+
+
+def chat_for(session):  # one chat per Claude Code session; None for a new one
+    row = history.db().execute("SELECT chat FROM turns WHERE json_extract(data, '$.stats.claude.session') = ? LIMIT 1", (session,)).fetchone()
+    if row:
+        return row[0]
+    return str(history.db().execute("SELECT coalesce(max(CAST(chat AS INTEGER)), 0) FROM turns").fetchone()[0] + 1)
+
+
+def import_file(path, live_cwd=None):
+    records = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
+    added = []
+    turns = turns_of(records)
+    if not live_cwd and time.time() - os.path.getmtime(path) < 600:  # a backfill of a running session leaves its open turn to the Stop hook
+        turns = turns[:-1]
+    for turn in turns:
+        s = turn["start"]
+        if history.db().execute("SELECT 1 FROM turns WHERE data LIKE ?", (f'%"turn": "{s["uuid"]}"%',)).fetchone():
+            continue
+        q, a, trace, stats, msgs, outcome = build(turn)
+        cwd = s.get("cwd") or live_cwd
+        chat = chat_for(s["sessionId"])
+        new = not history.turns(chat)
+        if live_cwd and turn is turns[-1] and git(cwd, "rev-parse", "--git-dir"):  # live hook, last turn only: the repo is in its end state
+            head = (git(cwd, "rev-parse", "HEAD") or "").strip()
+            prev = history.db().execute("SELECT json_extract(data, '$.stats.claude.head') FROM turns WHERE chat = ? ORDER BY ord DESC LIMIT 1", (chat,)).fetchone()
+            base = prev[0] if prev and prev[0] else None
+            diff = (git(cwd, "diff", base, head) if base and base != head else "") + (git(cwd, "diff", "HEAD") or "")
+            stats["claude"] |= {"head": head, "base": base, "diff": diff[:200000]}
+        q, a, trace, stats, msgs = redact([q, a, trace, stats, msgs])
+        added.append(history._insert(chat, q, a, trace, stats, msgs, outcome=outcome))
+        if new and cwd:
+            history.set_meta(chat, project=cwd)
+    return added
+
+
+def main(argv):
+    db = C.ETC / "gemini_trace.db"
+    if "--db" in argv:
+        i = argv.index("--db")
+        db = Path(argv[i + 1])
+        argv = argv[:i] + argv[i + 2:]
+    C.DB = db.resolve()
+    if argv:
+        for f in argv:
+            print(f, len(import_file(f)))
+        return
+    hook = json.load(sys.stdin)
+    import_file(hook["transcript_path"], live_cwd=hook.get("cwd"))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

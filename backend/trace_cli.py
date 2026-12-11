@@ -5,7 +5,8 @@ usage:
   .venv/Scripts/python backend/trace_cli.py begin --task "..." [--project PATH] [--chat ID] [--model NAME] [--db PATH] [--trust]
   .venv/Scripts/python backend/trace_cli.py call SESSION TOOL [--args JSON | --args-file PATH] [--thought TEXT] [--narration TEXT]
   .venv/Scripts/python backend/trace_cli.py finish SESSION (--answer TEXT | --answer-file PATH) [--thought TEXT] [--outcome done|forced]
-  .venv/Scripts/python backend/trace_cli.py export [--db PATH] [--out PATH] [--model SUBSTR] [--min-rating N]
+  .venv/Scripts/python backend/trace_cli.py export [--db PATH] [--out PATH] [--model SUBSTR] [--min-rating N]   (claude rows only with --model claude)
+  .venv/Scripts/python backend/trace_cli.py rate TURN -1|0|1 [--db PATH]
 """
 
 import argparse, asyncio, json, secrets, sys, time
@@ -223,6 +224,8 @@ def cmd_export(args):
         model = d["stats"].get("model") or ""
         if args.model and args.model.lower() not in model.lower():
             continue
+        if not args.model and "claude" in model.lower():  # Claude rows are for comparison only, never a training set: name the model to export them
+            continue
         if args.min_rating is not None and (rating or 0) < args.min_rating:
             continue
         project = meta.get(chat, {}).get("project")
@@ -248,6 +251,12 @@ def cmd_export(args):
         print(json.dumps({"exported": len(records), "out": str(Path(args.out).resolve())}))
     else:
         sys.stdout.buffer.write(lines.encode("utf-8"))
+
+
+def cmd_rate(args):
+    _use_db(args.db)
+    history.rate_turn(args.turn, args.rating)
+    print(json.dumps({"turn": args.turn, "rating": args.rating}))
 
 
 def main(argv=None):
@@ -285,8 +294,13 @@ def main(argv=None):
     p_exp.add_argument("--model", default=None)
     p_exp.add_argument("--min-rating", type=int, default=None)
 
+    p_rate = sub.add_parser("rate")
+    p_rate.add_argument("turn", type=int)
+    p_rate.add_argument("rating", type=int, choices=(-1, 0, 1))
+    p_rate.add_argument("--db", default=None)
+
     ns = ap.parse_args(argv)
-    {"tools": cmd_tools, "begin": cmd_begin, "call": cmd_call, "finish": cmd_finish, "export": cmd_export}[ns.cmd](ns)
+    {"tools": cmd_tools, "begin": cmd_begin, "call": cmd_call, "finish": cmd_finish, "export": cmd_export, "rate": cmd_rate}[ns.cmd](ns)
 
 
 if __name__ == "__main__":
