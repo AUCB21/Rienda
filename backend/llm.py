@@ -72,6 +72,12 @@ def fail(e):
     return ProviderError(verbatim(e), e.status_code)
 
 
+def reraise(e):  # inside an except block: an API status error becomes a ProviderError, anything else propagates as it was
+    if _openai_exc(e, "APIStatusError"):
+        raise fail(e) from None
+    raise
+
+
 START_RATIO = 1 / 3.5  # tokens per char before a model's first call has been measured
 RATIO = {}  # (provider, model id) -> tokens per char: LAN and OpenAI can share an id with different tokenizers; recalibrated from usage.prompt_tokens after every call
 
@@ -274,9 +280,7 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped, c=None, chars=No
         if not done:  # Gemini can end the stream with no finish_reason: a cut reply, not a finished one
             raise ProviderError("the provider ended the reply before finishing")
     except Exception as e:  # 400 context length, 429, 5xx...: the provider's own message, no retry
-        if _openai_exc(e, "APIStatusError"):
-            raise fail(e) from None
-        raise
+        reraise(e)
 
 
 async def complete(cl, a, msgs, usage=None, **kw):  # one plain reply (summaries, Test): text; Local with thinking off. usage: a dict filled with prompt and completion tokens when the server reports them
@@ -288,9 +292,7 @@ async def complete(cl, a, msgs, usage=None, **kw):  # one plain reply (summaries
         if usage is not None and r.usage:
             usage.update(prompt=r.usage.prompt_tokens, completion=r.usage.completion_tokens)
     except Exception as e:
-        if _openai_exc(e, "APIStatusError"):
-            raise fail(e) from None
-        raise
+        reraise(e)
     return text
 
 
