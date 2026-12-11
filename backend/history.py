@@ -108,7 +108,7 @@ def sources():  # the pages fetch_page read, across chats, newest read first: {u
     return [{"url": r[0], "chats": r[1], "last": r[2]} for r in rows]
 
 
-def _insert(chat, question, answer, trace, stats, msgs, ord=None, web=None, outcome=None):  # web=None: computed from msgs; outcome: "done" or "forced" (turns saved before it was stored have none)
+def _insert(chat, question, answer, trace, stats, msgs, web=None, outcome=None):  # web=None: computed from msgs; outcome: "done" or "forced" (turns saved before it was stored have none)
     msgs = msgs or []
     calls = [c["function"] for m in msgs for c in m.get("tool_calls") or []]
     tools = "\n".join(
@@ -121,8 +121,8 @@ def _insert(chat, question, answer, trace, stats, msgs, ord=None, web=None, outc
     with DB_LOCK, db() as c:
         tid = c.execute(  # -> the new turn's id
             "INSERT INTO turns(chat, ord, question, answer, tools, data, web, created) VALUES "
-            "(?, coalesce(?, (SELECT max(ord) + 1 FROM turns WHERE chat = ?), 1), ?, ?, ?, ?, ?, ?)",
-            (chat, ord, chat, question, answer, tools, payload, is_web, now),
+            "(?, coalesce((SELECT max(ord) + 1 FROM turns WHERE chat = ?), 1), ?, ?, ?, ?, ?, ?)",
+            (chat, chat, question, answer, tools, payload, is_web, now),
         ).lastrowid
         if chat != "_memory" and isinstance(stats, dict) and stats:
             forced = stats.get("forced")
