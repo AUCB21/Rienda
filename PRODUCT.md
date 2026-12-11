@@ -21,7 +21,7 @@ one of three modes, one at a time, with no fallback between them (`settings.json
 
 The reference setup (owner, since 2026-12-10) is Qwen4-35B-A3B on Strata (`llama/run_qwen-35b.sh`, state in `strata/` at the repo root, 1 slot), on a 6 GB GTX 1660 Super. The earlier reference, text-only Qwen3.5-4B at up to 64K ctx on llama-server, is the one the benchmark and "Model servers" below measured. One model, one slot, one run per chat.
 SearXNG in Docker (`localhost:8888`, one shared `rienda-searxng` container) for web search; Playwright MCP
-(`@playwright/mcp@0.0.86`, pinned, spawned per run: the cached `cli.js` run with node when present, else `npx -y`; flags `--headless --isolated --blocked-origins <this app's 127.0.0.1/localhost origins on the app port and 5199> --allow-unrestricted-file-access --output-dir %TEMP%/agent-playwright`) for the browser. Windows only (Git Bash, `taskkill`).
+(`@playwright/mcp@0.0.86`, pinned, spawned per run: the cached `cli.js` run with node when present, else `npx -y`; flags `--headless --isolated --blocked-origins <this app's 127.0.0.1/localhost origins on the app port and 5199> --allow-unrestricted-file-access --output-dir %TEMP%/agent-playwright`) for the browser. Windows only (Git Bash, optionally PowerShell or cmd for `run_command`, `taskkill`).
 
 ## Users
 
@@ -205,7 +205,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 | `list_dir`, `read_file` | none; `read_file` of a secret-looking name asks once/deny (`list_dir` does not ask) |
 | `search`, `find_files`, `outline`, `web_search`, `fetch_page`, `read_page`, `recall` | none (`fetch_page`: http(s) only) |
 | `write_file`, `edit_file`, `delete_file` | once/always/deny unless the project is in `permissions.json`; checkpoint first (a failed checkpoint refuses the call; a new folder has nothing to snapshot); a write that changes nothing is an error. No approval and no checkpoint for the chat's temp folder or `<project>/.rienda/out` |
-| `run_command`, `command_output`, `stop_command` | once/always/everywhere/trust/deny unless an allowed prefix matches; `run_command` also checkpoints the project before its first run in a run (not in a no-project chat) |
+| `run_command`, `command_output`, `stop_command` | once/always/everywhere/trust/deny unless an allowed prefix matches; `run_command` takes an optional `shell` (`bash` default, `powershell`, `cmd`; the `check:` line is always bash): for powershell and cmd no saved prefix applies and none is offered, each run asks (once/trust/deny) unless the project is trusted; `run_command` also checkpoints the project before its first run in a run (not in a no-project chat) |
 | Playwright `browser_*` | none, except the tools listed in Settings > Permissions > Tools that always ask (default `browser_run_code_unsafe` and `browser_file_upload`: once/deny, every time). Only six are offered to the model unless Settings > Agent limits > All browser tools is on (`BROWSER_TOOLS`: navigate, snapshot, click, type, evaluate, console_messages); the other tools cost about 800 schema tokens per cache miss |
 
 - `etc/permissions.json`: project path (posix, absolute) → `{allow: [command prefixes], trust?, meta?}`. The `"*"` key holds

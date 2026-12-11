@@ -1,4 +1,4 @@
-import asyncio, itertools, re, shutil, subprocess, tempfile, time
+import asyncio, itertools, os, re, shutil, subprocess, tempfile, time
 from datetime import datetime
 from pathlib import Path
 import config as C, lifetime
@@ -7,7 +7,7 @@ from . import guard
 from .checkpoint import checkpoint_once
 
 NET = re.compile(
-    r"\b(curl|wget|iwr|Invoke-WebRequest)\b", re.I
+    r"\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod|Net\.WebClient|DownloadString|DownloadFile)\b", re.I
 )  # ponytail: the obvious fetchers only; a script that downloads isn't seen
 SHELL_OPS = re.compile(
     r"[;&|<>`\n\r]|\$\("
@@ -46,8 +46,21 @@ def _direct_argv(command):  # safe direct .exe argv skipping bash.exe (~35ms MSY
     return [exe, *argv[1:]] if exe else None
 
 
+def _argv(command, shell):  # what Popen takes. bash: today's; cmd is ONE command-line string, a list's \" escapes mean nothing to it
+    if shell == "bash":
+        return _direct_argv(command) or [C.BASH, "-c", command]  # the direct fast path is bash-only: `ls`/`sort` under cmd must not become Git's usr/bin ones
+    if shell == "powershell":
+        return [shutil.which("pwsh") or "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + command]
+    assert shell == "cmd", f"shell must be bash, powershell or cmd: {shell!r}"
+    return f'cmd.exe /d /s /c "chcp 65001>nul & {command}"'
+
+
+def _env(shell):  # SHELL_ENV puts Git's usr/bin first on PATH: only bash wants that
+    return C.SHELL_ENV if shell == "bash" else C.SHELL_ENV | {"PATH": os.environ["PATH"]}
+
+
 async def command_ok(
-    tool, command, cwd, emit
+    tool, command, cwd, emit, shell="bash"
 ):  # -> the folder to run in, or None if denied. Free if an allowed prefix of its project matches
     d = local_path(cwd)
     assert d.is_dir(), f"not a folder: {cwd}"
@@ -58,6 +71,8 @@ async def command_ok(
     if trust and not RUN.get()["web"]:
         return d
     allowed = perms.get(project, {"allow": []})["allow"] + perms.get("*", {"allow": []})["allow"]  # "*": prefixes for every project
+    if shell != "bash":  # saved prefixes are bash's: powershell/cmd ask every time (the trust above still frees them)
+        allowed, chained = [], True  # chained: no prefix option either
     if chained or not any(command == a or command.startswith(a + " ") for a in allowed):
         words = command.split()  # prefix = "npm test", "python app.py"; never a flag ("python -c", "bash -c", "rm -rf" would allow anything)
         prefix = (
@@ -65,7 +80,7 @@ async def command_ok(
         )
         choice = await guard.approve(
             emit,
-            f"{tool}{'' if scratch else ' in ' + d.as_posix()}\n{command}"  # a no-project chat's folder is no place to name: the page already says No project
+            f"{tool}{'' if shell == 'bash' else ' (' + shell + ')'}{'' if scratch else ' in ' + d.as_posix()}\n{command}"  # a no-project chat's folder is no place to name: the page already says No project
             + ("\ntrust is paused: this chat has web content" if trust else ""),
             {
                 "once": "Allow once",
@@ -89,36 +104,37 @@ async def command_ok(
 
 
 @guard.tool(
-    "Run a bash command in your workspace by default (e.g. python app.py, npm test). Returns exit code and output.",
+    "Run a command in your workspace (e.g. python app.py, npm test). Bash by default (discard output to /dev/null, not nul); shell=powershell or cmd for Windows commands. Returns exit code and output.",
     {
         "command": guard.STR,
         "cwd": {"type": "string", "description": guard.WS_PATH},
         "background": {"type": "boolean", "description": "true for commands that keep running (npm run dev): returns an id and the first output"},
+        "shell": {"type": "string", "enum": ["bash", "powershell", "cmd"], "description": "default bash"},
     },
     ["command"],
 )
-async def run_command(command, cwd=None, emit=None, background=False):
+async def run_command(command, cwd=None, emit=None, background=False, shell="bash"):
     cwd = cwd or workdir().as_posix()
-    if (d := await command_ok("run_command", command, cwd, emit)) is None:
+    if (d := await command_ok("run_command", command, cwd, emit, shell)) is None:
         return guard.DENIED
     await checkpoint_once(project_of(d), emit)
     RUN.get()["web"] |= bool(
         NET.search(command)
     )  # its output is web content too: the next commands ask again
     if not background:
-        return await asyncio.to_thread(shell, command, d)
+        return await asyncio.to_thread(execute, command, d, shell)
     sid = str(
         next(SERVER_IDS)
     )  # background: output goes to a temp log file, read with command_output
     log = Path(tempfile.gettempdir()) / f"agent-server-{sid}.log"
     with log.open("wb") as f:  # the child keeps its own handle
         proc, job = lifetime.spawn(
-            _direct_argv(command) or [C.BASH, "-c", command],
+            _argv(command, shell),
             cwd=d,
             stdin=subprocess.DEVNULL,
             stdout=f,
             stderr=subprocess.STDOUT,
-            env=C.SHELL_ENV,
+            env=_env(shell),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
     SERVERS[sid] = {"proc": proc, "job": job, "log": log, "command": command, "cwd": d.as_posix()}
@@ -166,16 +182,16 @@ def stop_command(id):
     return f"background command {id} stopped"
 
 
-def shell(
-    command, cwd
+def execute(
+    command, cwd, shell="bash"
 ):  # ponytail: stopping the run doesn't kill a running command; C.CMD_TIMEOUT bounds it
     p, job = lifetime.spawn(
-        _direct_argv(command) or [C.BASH, "-c", command],
+        _argv(command, shell),
         cwd=cwd,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        env=C.SHELL_ENV,
+        env=_env(shell),
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
     try:
@@ -211,7 +227,7 @@ async def check(project, files, emit):  # runs the project's check once, after a
         return None
     if (d := await command_ok("check", cmd, project, emit)) is None:  # same approvals as run_command
         return f"CHECK {cmd}: denied"
-    head, _, out = (await asyncio.to_thread(shell, cmd, d)).partition("\n")
+    head, _, out = (await asyncio.to_thread(execute, cmd, d)).partition("\n")
     C.save_json(C.CHECKS, C.read_json(C.CHECKS) | {d.as_posix(): {"cmd": cmd, "ok": head == "exit code 0", "head": head[:200], "at": datetime.now().isoformat(timespec="seconds")}})  # the project page shows the newest
     if head == "exit code 0":
         return f"CHECK {cmd}: exit 0"
