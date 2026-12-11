@@ -13,6 +13,9 @@ export function useGet<T>(url: string): [T | undefined, string] {  // [data, err
 export const toast = (msg: string) => dispatchEvent(new CustomEvent("msg", { detail: msg }));  // a line in the footer (App listens)
 export const post = (url: string, body = {}) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(json);
+// the chat menus' Fork (opens the copy) and Rename (an unchanged title is not posted, so the default title does not get frozen in as a custom one)
+export const forkChat = (id: string, refresh: () => unknown, open: (id: string) => void) => post("/api/chat/fork", { id }).then(async r => { await refresh(); open(r.chat); });
+export const renameChat = (id: string, title: string, v: string | null, refresh: () => unknown) => { const t = v?.trim(); if (t !== undefined && t !== title) post("/api/chat/meta", { id, title: t }).then(refresh); };
 
 export const pickModel = (id: string) => post("/api/settings", { agent: { model: id } });  // LAN and Remote: the selected model is a setting of the mode
 

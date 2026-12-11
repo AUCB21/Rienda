@@ -1,6 +1,6 @@
 import { Button, IconButton, IconSwap, RenameInput, SwapText, leave, tip, useStable, vt } from "./ui";
 import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { addProject, base, get, post, toast, Queued, SearchHit, Status } from "./api";
+import { addProject, base, forkChat, get, post, renameChat, toast, Queued, SearchHit, Status } from "./api";
 import Dialog, { Check, Chevron, Folder, Logo, Moon, More, Plus, Search, Sidebar as SidebarIcon, Gear, Sun, Trash, X } from "./Dialog";
 
 type Chat = Status["chats"][0];
@@ -225,14 +225,8 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
   const kept = delIds.filter(id => running.has(id)).length;
   const menuChat = menu && s.chats.find(c => c.id === menu.id);
   const patch = (body: Record<string, unknown>) => post("/api/chat/meta", body).then(() => refresh());
-  const fork = (id: string) => post("/api/chat/fork", { id }).then(async r => { await refresh(); onOpen(r.chat); });
   const open = (c: Chat) => { if (c.unread) patch({ id: c.id, unread: false }); onOpen(c.id); };
-  // an unchanged title is not posted, so the default title does not get frozen in as a custom one
-  const rename = (c: Chat, v: string | null) => {
-    setRenaming(null);
-    const t = v?.trim();
-    if (t !== undefined && t !== c.title) patch({ id: c.id, title: t });
-  };
+  const rename = (c: Chat, v: string | null) => { setRenaming(null); renameChat(c.id, c.title, v, refresh); };
   const openMenu = useStable((id: string, x: number, y: number) => setMenu(m => m?.id === id && m.x === x && m.y === y ? null : { id, x, y }));
   const onOpenRow = useStable(open), onRenameRow = useStable(rename), closeMenu = useStable(() => setMenu(null));  // closeMenu: a fixed onClose, so the menu's listeners are added once, not on every poll
   const toggleFold = (k: string) => {
@@ -321,7 +315,7 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
       {menuChat && menu && <ChatMenu key={menu.id} c={menuChat} x={menu.x} y={menu.y} canDelete={!!menuChat.count}
         canMove={menuChat.id !== liveChat} running={menuChat.id === liveChat} project={projectOf(menuChat.id)} projects={projs}
         onClose={closeMenu} onMeta={b => patch({ id: menuChat.id, ...b })} onRename={() => setRenaming(menuChat.id)}
-        onFork={() => fork(menuChat.id)} onDelete={() => onDelete(menuChat.id)} />}
+        onFork={() => forkChat(menuChat.id, refresh, onOpen)} onDelete={() => onDelete(menuChat.id)} />}
 
       <div className="side-foot">
         <button className="ri" aria-current={settingsOpen ? "page" : undefined} aria-label="Settings" {...tip(icons ? "Settings" : undefined)} onClick={onSettings}><Gear /><span className="nav-l hc">Settings</span></button>

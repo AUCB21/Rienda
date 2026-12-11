@@ -3,7 +3,7 @@ import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
-import { addProject, ago, base, dur, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, pickModel, post, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import { addProject, ago, base, dur, forkChat, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, pickModel, post, renameChat, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
@@ -247,12 +247,8 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
   // the header's ⋯ menu (Rename, Fork, Clear): the sidebar row menu's actions on the open chat
   const menuRef = useRef<HTMLDivElement>(null), [armed, setArmed] = useState(false), [renaming, setRenaming] = useState(false);
   const curChat = s.chats.find(c => c.id === chat), title = curChat?.title, saved = title != null, canClear = !!pairs.length && !running;
-  const rename = (v: string | null) => {  // an unchanged title is not posted, so the default title does not get frozen in as a custom one
-    setRenaming(false);
-    const t = v?.trim();
-    if (t !== undefined && t !== title) post("/api/chat/meta", { id: chat, title: t }).then(refresh);
-  };
-  const fork = () => post("/api/chat/fork", { id: chat }).then(async r => { await refresh(); onOpen(r.chat); });
+  const rename = (v: string | null) => { setRenaming(false); renameChat(chat, title!, v, refresh); };
+  const fork = () => forkChat(chat, refresh, onOpen);
   const go = (f: () => void) => () => { menuRef.current!.hidePopover(); f(); };
   const [modelOpen, setModelOpen] = useState(false), modelRef = useRef<HTMLDivElement>(null), modeRef = useRef<HTMLButtonElement>(null);  // the composer picker's model menu (all modes)
   // the menu is a popover="auto" opened by the chip (popovertarget): outside click and Escape close it natively and focus returns to the chip; opening focuses the current project (or "No project")
