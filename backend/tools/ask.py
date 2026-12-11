@@ -24,8 +24,8 @@ async def ask_question(question, options=None, emit=None):
     opts = {o: o for o in clean}
     fut = asyncio.get_running_loop().create_future()
     guard.PENDING[key := str(id(fut))] = fut, None  # None = accept any non-empty reply (preset choice or free text)
-    emit({"type": "confirm", "id": key, "question": True, "text": q, "options": opts})
     try:
+        emit({"type": "confirm", "id": key, "question": True, "text": q, "options": opts})
         reply = await fut
     finally:
         guard.PENDING.pop(key, None)
