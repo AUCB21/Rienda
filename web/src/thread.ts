@@ -28,6 +28,7 @@ for (const [names, row] of [
   ["delete_file", ["deleted", "deleting", "a file", "N files"]],
   ["recall", ["searched", "searching", "memory", "memory N times"]],
   ["remember", ["saved", "saving", "a memory", "N memories"]],
+  ["ask_question", ["asked", "asking", "a question", "N questions"]],
 ] as [string, string[]][]) for (const n of names.split(" ")) SAY[n] = row;
 const OTHER = ["used", "using", "another tool", "N other tools"];  // MCP and anything unregistered
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -67,6 +68,7 @@ export function label(it: Item, live = false): Label {
       case "command_output": return q(V + " output of", g("id"), true);
       case "stop_command": return q(V, g("id"), true);
       case "remember": return q(V, "a memory");
+      case "ask_question": return q(V, `"${g("question")}"`);
       case "delegate": return q(live ? "delegating" : "delegated", `"${g("task")}"`);
       default: if (name.startsWith("browser_")) return q(V + " the browser:", name.slice(8)); throw new Error(name);
     }
