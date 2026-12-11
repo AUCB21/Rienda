@@ -283,7 +283,6 @@
   .tree { flex:none; width:clamp(9rem,34%,15rem); overflow:auto; padding:var(--s-2) var(--s-1) var(--s-2) 0 }  /* no rule beside the card: the card's own edge is the divider, and a row's wash is a pill with air on both sides */
   .tree ul { margin:0; padding:0; list-style:none }
   .tree .ri { width:100%; padding-left:calc(var(--pad-row) + var(--s-3) * var(--lvl)) }
-  .tree .file-n { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .tree-note { margin:0; padding:var(--s-1) var(--s-3) var(--s-1) calc(var(--pad-row) + var(--s-3) * var(--lvl)) }
   .fp { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; container-type:inline-size }
   @container (width < 20rem) { .fp .hbar .path { flex:none; width:0; overflow:hidden; margin-right:auto } }  /* the tree took the room: the head keeps its controls and the tab names the file (the path is still the head's label and tooltip) */

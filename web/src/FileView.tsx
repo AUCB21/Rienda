@@ -4,14 +4,14 @@ import { esc, hlLines } from "./highlight";
 import { Button, useStable } from "./ui";
 import { parsePatch, type Row } from "./patch.ts";
 
-export const IMG = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i;  // shown as <img>: their text is never read
+const IMG = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i;  // shown as <img>: their text is never read
 export const needsText = (name: string) => !IMG.test(name) && !/\.html?$/i.test(name);  // html runs in an iframe from its url
 export const isMd = (name: string) => /\.md$/i.test(name);
 export const LINE_CAP = 5000;  // lines drawn; the rest is one click away in the default app
 const countLines = (text: string) => { let n = 1, i = -1; while ((i = text.indexOf("\n", i + 1)) >= 0) n++; return text.charCodeAt(text.length - 1) === 10 ? n - 1 : n; };
 
 // one numbered line of code (kind add/del: a diff line; hit: a search match, cur the one in view; hot: the line the "+" is on, onAdd its click); html is hlLines() output, so every piece of the file went through esc(). memo: a hover moves `hot` and only two of thousands of rows draw again
-export const Line = memo(({ n, html, kind, hit, hot, onAdd }: { n: number | ""; html: string; kind?: "add" | "del"; hit?: "hit" | "cur"; hot?: boolean; onAdd?: (n: number) => void }) =>
+const Line = memo(({ n, html, kind, hit, hot, onAdd }: { n: number | ""; html: string; kind?: "add" | "del"; hit?: "hit" | "cur"; hot?: boolean; onAdd?: (n: number) => void }) =>
   <div className={"diff-line" + (kind ? " " + kind : "") + (hit ? " is-" + hit : "") + (hot ? " is-hot" : "")} data-n={n}>
     <span className="diff-num">{n}</span>
     {hot && onAdd && typeof n === "number" && <button type="button" className="line-add" tabIndex={-1} aria-label={"Comment on line " + n} onClick={() => onAdd(n)}>+</button>}
@@ -32,7 +32,7 @@ function CommentForm({ line, onSubmit, onDone }: { line: number; onSubmit: (comm
 
 // hits: the indexes (0-based) of the lines a search matched; cur: the one in view, scrolled to when it changes
 // onComment: given, a "+" shows on the line the pointer is over (or the arrow keys chose; Enter opens the box) and a comment box opens under it
-export function CodeLines({ name, text, hits, cur, onComment }: { name: string; text: string; hits?: number[]; cur?: number; onComment?: (line: number, expect: string, comment: string) => Promise<unknown> }) {
+function CodeLines({ name, text, hits, cur, onComment }: { name: string; text: string; hits?: number[]; cur?: number; onComment?: (line: number, expect: string, comment: string) => Promise<unknown> }) {
   const ref = useRef<HTMLDivElement>(null), hotRef = useRef<number | null>(null), kbHot = useRef(false);
   const [hot, setHot] = useState<number | null>(null), [at, setAt] = useState<number | null>(null); hotRef.current = hot;  // 0-based: the line the "+" is on, the line whose box is open
   const lines = useMemo(() => { const l = text.split(/\r?\n/); if (l[l.length - 1] === "") l.pop(); return l; }, [text]);  // a closing newline is not a line
@@ -70,7 +70,7 @@ const DiffRows = ({ rows }: { rows: Row[] }) => <>{rows.map((r, i) => r.kind ===
   : <Line key={i} n={r.n} html={esc(r.text)} kind={r.kind === "ctx" ? undefined : r.kind} />)}</>;
 
 // a unified patch in the pane; total: the file's line count, for the fold after the last hunk
-export function DiffLines({ patch, total }: { patch: string; total: number }) {
+function DiffLines({ patch, total }: { patch: string; total: number }) {
   const rows = useMemo(() => parsePatch(patch, total), [patch, total]);
   return <div className="lines"><DiffRows rows={rows.slice(0, LINE_CAP)} />{rows.length > LINE_CAP && <p className="muted lines-more">Showing the first {LINE_CAP} of {rows.length} rows of the diff. Open the file with the default app to see the rest.</p>}</div>;
 }

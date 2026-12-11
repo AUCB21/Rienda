@@ -149,7 +149,7 @@ export const touched = (items: Item[]) => {
 
 // A forced answer (cap, failure score, Answer now) ends with "Verified:" and "Not verified:" lists (backend/referee.py asks for them: Referee.force).
 // The card shows them in two columns: the answer text before and after them stays prose, and no heading means no card.
-export type Ending = { head: string; verified: string[]; notVerified: string[]; tail: string };
+type Ending = { head: string; verified: string[]; notVerified: string[]; tail: string };
 
 const HEAD = /^[\s#>*_]*(not verified|verified)[\s*_]*:[\s*_]*(.*)$/i;
 const ITEM = /^\s*(?:[-*•]|\d+[.)])\s+(.*\S)\s*$/;
@@ -175,7 +175,7 @@ export function parseEnding(text: string): Ending | null {
 }
 
 // the forced reason, from the turn's items ("answered after cap of 128 tool calls reached: ..." or the note before it)
-export const forcedReason = (items: { text?: string }[]) =>
+const forcedReason = (items: { text?: string }[]) =>
   items.map(i => /cap of \d+ tool calls reached|too many tool calls failed|answer requested/.exec(i.text ?? "")?.[0]).find(Boolean);
 
 // a write's checkpoint line (a "nar" item): one Undo per project
