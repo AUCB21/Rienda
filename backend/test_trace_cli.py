@@ -79,6 +79,14 @@ with tempfile.TemporaryDirectory() as td:
         assert row["messages"][-1] == {"role": "assistant", "content": "Done editing."}
         assert len(row["messages"]) == 7  # system + user + 4 tool msgs + final assistant
         assert len(row["tools"]) == len(tools)
+        # 5. --db writes to a completely separate SQLite DB without touching default C.DB
+        alt_db = tmp / "gemini_trace.db"
+        beg2 = json.loads(run_cli("begin", "--task", "Alt DB task", "--project", str(proj), "--model", "gemini-4-neon", "--db", str(alt_db), "--trust"))
+        trace_cli.main(["call", beg2["session"], "read_file", "--args", json.dumps({"path": "hello.txt"}), "--thought", "read in alt db"])
+        fin2 = json.loads(run_cli("finish", beg2["session"], "--answer", "Saved in alt db."))
+        assert Path(fin2["db"]).resolve() == alt_db.resolve() and alt_db.is_file()
+        exp2 = json.loads(run_cli("export", "--db", str(alt_db), "--out", str(tmp / "alt.jsonl")))
+        assert exp2["exported"] == 1
         print("ok")
     finally:
         if history.conn is not None:

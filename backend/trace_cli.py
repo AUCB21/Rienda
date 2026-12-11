@@ -2,10 +2,10 @@
 
 usage:
   .venv/Scripts/python backend/trace_cli.py tools
-  .venv/Scripts/python backend/trace_cli.py begin --task "..." [--project PATH] [--chat ID] [--model NAME] [--trust]
+  .venv/Scripts/python backend/trace_cli.py begin --task "..." [--project PATH] [--chat ID] [--model NAME] [--db PATH] [--trust]
   .venv/Scripts/python backend/trace_cli.py call SESSION TOOL [--args JSON | --args-file PATH] [--thought TEXT] [--narration TEXT]
   .venv/Scripts/python backend/trace_cli.py finish SESSION (--answer TEXT | --answer-file PATH) [--thought TEXT] [--outcome done|forced]
-  .venv/Scripts/python backend/trace_cli.py export [--out PATH] [--model SUBSTR] [--min-rating N]
+  .venv/Scripts/python backend/trace_cli.py export [--db PATH] [--out PATH] [--model SUBSTR] [--min-rating N]
 """
 
 import argparse, asyncio, json, secrets, sys, time
@@ -18,6 +18,17 @@ import dispatch, history, loop
 from tools import TOOLS, guard
 
 SESSIONS = C.ETC / "trace_sessions"
+
+
+def _use_db(db_path):
+    if not db_path:
+        return
+    target = Path(db_path).resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if history.conn is not None and Path(C.DB).resolve() != target:
+        history.conn.close()
+        history.conn = None
+    C.DB = target
 
 
 def _session_path(sid):
@@ -47,6 +58,7 @@ def cmd_tools(_args):
 
 
 def cmd_begin(args):
+    _use_db(args.db)
     project = str(Path(args.project).resolve()) if args.project else None
     assert project is None or Path(project).is_dir(), f"no such project folder: {args.project}"
     chat = args.chat or _next_chat()
@@ -57,6 +69,7 @@ def cmd_begin(args):
         "project": project,
         "task": args.task,
         "model": args.model,
+        "db": str(Path(args.db).resolve()) if args.db else None,
         "trust": bool(args.trust),
         "started": time.time(),
         "step": 0,
@@ -66,7 +79,7 @@ def cmd_begin(args):
         "trace": [],
     }
     _save(sid, data)
-    print(json.dumps({"session": sid, "chat": chat, "project": project, "model": args.model}, ensure_ascii=False))
+    print(json.dumps({"session": sid, "chat": chat, "project": project, "model": args.model, "db": data["db"] or str(C.DB)}, ensure_ascii=False))
 
 
 async def _run_call(data, tool_name, tool_args, thought, narration):
@@ -144,6 +157,7 @@ async def _run_call(data, tool_name, tool_args, thought, narration):
 
 def cmd_call(args):
     data = _load(args.session)
+    _use_db(data.get("db"))
     if args.args_file:
         raw = Path(args.args_file).read_text("utf-8")
     else:
@@ -159,6 +173,7 @@ def cmd_call(args):
 
 def cmd_finish(args):
     data = _load(args.session)
+    _use_db(data.get("db"))
     answer = Path(args.answer_file).read_text("utf-8") if args.answer_file else args.answer
     assert answer is not None, "provide --answer or --answer-file"
     if args.thought:
@@ -185,10 +200,11 @@ def cmd_finish(args):
         history.set_meta(chat, project=data["project"])
     history.index_new()
     _session_path(args.session).unlink(missing_ok=True)
-    print(json.dumps({"chat": chat, "turn": turn_id, "steps": data["step"], "model": data["model"]}, ensure_ascii=False))
+    print(json.dumps({"chat": chat, "turn": turn_id, "steps": data["step"], "model": data["model"], "db": data.get("db") or str(C.DB)}, ensure_ascii=False))
 
 
 def cmd_export(args):
+    _use_db(args.db)
     with history.DB_LOCK:
         rows = history.db().execute(
             "SELECT id, chat, ord, question, answer, data, rating, created FROM turns "
@@ -245,6 +261,7 @@ def main(argv=None):
     p_begin.add_argument("--project", default=None)
     p_begin.add_argument("--chat", default=None)
     p_begin.add_argument("--model", default="gemini-4-neon")
+    p_begin.add_argument("--db", default=None)
     p_begin.add_argument("--trust", action="store_true")
 
     p_call = sub.add_parser("call")
@@ -263,6 +280,7 @@ def main(argv=None):
     p_fin.add_argument("--outcome", default="done", choices=("done", "forced"))
 
     p_exp = sub.add_parser("export")
+    p_exp.add_argument("--db", default=None)
     p_exp.add_argument("--out", default=None)
     p_exp.add_argument("--model", default=None)
     p_exp.add_argument("--min-rating", type=int, default=None)
