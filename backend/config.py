@@ -55,7 +55,8 @@ SHELL_ENV = {
     **os.environ,
     "PATH": str(Path(BASH).parent) + os.pathsep + os.environ["PATH"],
 }  # Git Bash's ls, grep, sleep...
-PWSH_ENV = SHELL_ENV | {"PATH": os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep) if "\\git\\usr\\" not in p.lower()), "PYTHONUTF8": "1"}  # no Git usr/bin: MSYS tools can create files Windows can't handle (nul); Python children print UTF-8, not cp1252
+PYTHON = Path(sys._base_executable).parent  # the interpreter Rienda runs on: `python`/`pip` in commands, a real file and not the WindowsApps alias
+PWSH_ENV = SHELL_ENV | {"PATH": os.pathsep.join([str(PYTHON), str(PYTHON / "Scripts"), *(p for p in os.environ["PATH"].split(os.pathsep) if "\\git\\usr\\" not in p.lower() and "\\microsoft\\windowsapps" not in p.lower())]), "PYTHONUTF8": "1"}  # no Git usr/bin: MSYS tools can create files Windows can't handle (nul); no WindowsApps: a packaged-app alias starts outside the job, so stop/exit would not kill it; Python children print UTF-8, not cp1252
 CONFIRM = {
     "browser_run_code_unsafe",
     "browser_file_upload",
