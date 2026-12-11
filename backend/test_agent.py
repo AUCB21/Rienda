@@ -2273,9 +2273,10 @@ def emb_open(req, **kw):
 services.urlopen = emb_open
 answers[:] = [URLError(ConnectionRefusedError(10061, "refused")), io.BytesIO(b'{"data": [{"embedding": [0.5]}]}')]
 assert services.embed(["t"], "search_query") == [[0.5]] and ups == [1] and not answers
-answers[:] = [urllib.error.HTTPError(config.EMBED_URL, 500, "x", {}, io.BytesIO(b"boom"))]
-try: services.embed(["t"], "search_query"); raise SystemExit("embedder error not raised")
-except OSError: pass
-assert ups == [1]
+for err in (urllib.error.HTTPError(config.EMBED_URL, 500, "x", {}, io.BytesIO(b"boom")), TimeoutError("timed out")):  # an answering server's error; a busy one (timeout)
+    answers[:] = [err]
+    try: services.embed(["t"], "search_query"); raise SystemExit(f"embedder error not raised: {err!r}")
+    except OSError: pass
+    assert ups == [1], err
 services.embed_up, services.urlopen = eu, eo
 print("ok")
