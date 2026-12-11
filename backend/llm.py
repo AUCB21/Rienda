@@ -296,7 +296,6 @@ async def complete(cl, a, msgs, usage=None, **kw):  # one plain reply (summaries
 
 DRAFT_KEYS = {"write_file": "content", "edit_file": "new"}  # the argument shown live while the model writes it
 _STR_BODY = re.compile(r'(?:[^"\\]+|\\u[0-9a-fA-F]{4}|\\["\\/bfnrt])*')
-_KEY_RES = {}
 _HEX_CHARS = frozenset("0123456789abcdefABCDEF")
 _JSON_END_CHARS = frozenset('}]"0123456789el \t\r\n')
 
@@ -320,10 +319,7 @@ def _trim_partial_escape(s):  # strip an incomplete trailing \ or \uXXX (only wh
 
 
 def partial_str(args, key):  # a string value from still-streaming JSON arguments, up to its last complete char; None until the value starts
-    pat = _KEY_RES.get(key)
-    if pat is None:
-        pat = _KEY_RES[key] = re.compile(rf'"{re.escape(key)}"\s*:\s*"')
-    if not (m := pat.search(args)):
+    if not (m := re.search(rf'"{re.escape(key)}"\s*:\s*"', args)):
         return None
     start = m.end()
     trimmed = _trim_partial_escape(args)
