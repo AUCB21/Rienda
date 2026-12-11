@@ -1,6 +1,5 @@
 import fnmatch, itertools, os, re, time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from config import clip, local_path
 from . import guard
 
@@ -31,8 +30,8 @@ def walk_files(root, skip=frozenset(), prune=PRUNE):  # (relative posix path, fu
                 yield pre + f, os.path.join(d, f)
 
 
-def _walk_entries(root, glob, skip=frozenset()):  # walk_files narrowed to files whose name or relative path matches glob
-    for rel, full in walk_files(root, skip):
+def _walk_entries(root, glob):  # walk_files narrowed to files whose name or relative path matches glob
+    for rel, full in walk_files(root):
         if fnmatch.fnmatch(rel.rpartition("/")[2], glob) or fnmatch.fnmatch(rel, glob):
             yield rel, full
 
