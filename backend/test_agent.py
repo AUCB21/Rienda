@@ -1085,7 +1085,9 @@ def dcall(name, args, text="ran", choice="once"):  # -> (Outcome, the session's 
     def note(e):
         got.append(e)
         if e["type"] == "confirm": tools.guard.PENDING[e["id"]][0].set_result(choice)
-    return asyncio.run(dispatch.Dispatcher(note, dispatch.Browser({}, 8000, s=sess)).call(name, args, 1)), sess.calls, got
+    real_sess, dispatch.session = dispatch.session, lambda: contextlib.nullcontext(sess)  # the lazy browser opens its session on the first browser call, as a run's does
+    try: return asyncio.run(dispatch.Dispatcher(note, dispatch.Browser({}, 8000, lazy=True)).call(name, args, 1)), sess.calls, got
+    finally: dispatch.session = real_sess
 # Browser.__aenter__ closes the MCP session when listing its tools fails or is cancelled (Stop)
 real_session, closed = dispatch.session, []
 class FakeCm:  # a class, not a generator: an unclosed generator is finalized by the loop and would hide the leak
