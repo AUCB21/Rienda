@@ -13,7 +13,7 @@ const open = () => { let c!: ReadableStreamDefaultController<Uint8Array>; const 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
 function setup(replies: (url: string, body: any) => Response | Promise<Response> | Error, extra: Partial<Deps> = {}) {
-  const calls: { url: string; body: any }[] = [], posts: [string, any][] = [], dones: [string, Pair][] = [], notes: string[] = [], frames: (() => void)[] = [], ticks: (() => void)[] = [];
+  const calls: { url: string; body: any }[] = [], posts: [string, any][] = [], dones: [string, Pair][] = [], notes: string[] = [], frames: (() => void)[] = [];
   let refreshed = 0, now = 0, wrote = 0, open = "c";
   const session = createRunSession({
     fetch: async (url, init) => { const body = JSON.parse(String(init?.body)); calls.push({ url: String(url), body }); const r = await replies(String(url), body); if (r instanceof Error) throw r; return r; },
@@ -22,7 +22,7 @@ function setup(replies: (url: string, body: any) => Response | Promise<Response>
     chat: () => open, think: () => true, projectOf: id => id === "c" ? "/p" : null,
     onDone: (c, p) => dones.push([c, p]), onWrote: () => wrote++, refresh: () => refreshed++, clear: async () => {}, ...extra,
   });
-  return { session, calls, posts, dones, notes, frames, ticks, get refreshed() { return refreshed; }, get wrote() { return wrote; }, setNow: (n: number) => now = n, setOpen: (c: string) => open = c };
+  return { session, calls, posts, dones, notes, frames, get refreshed() { return refreshed; }, get wrote() { return wrote; }, setNow: (n: number) => now = n, setOpen: (c: string) => open = c };
 }
 
 test("a run reaches done: the pair goes to onDone, live clears, the line says how long", async () => {
@@ -169,18 +169,16 @@ test("get() is the same object until something changes, and events batch into on
   gate.end(); await p;
 });
 
-test("the ticker writes the working line, a note takes its place, unnote blanks only its own", async () => {
+test("a note takes the line during a run, unnote blanks only its own", async () => {
   const gate = open(), t = setup(() => gate.res);
   const p = t.session.ask("q", "c");
   await tick();
   gate.send([{ type: "stats", model: "m", prompt_tps: 2, gen_tps: 3 }]); await tick();
-  t.setNow(5000);
   t.session.note("clear failed: x");
   assert.equal(t.session.get().slot?.kind, "note");
   t.session.unnote("other"); assert.equal(t.session.get().slot?.text, "clear failed: x");
   t.session.unnote("clear failed: x"); assert.equal(t.session.get().slot, null);
   gate.end(); await p;
-  assert.equal(t.ticks.length, 0);  // the ticker stops with the run
 });
 
 test("a diff event tells the file lists to read again", async () => {
