@@ -5,6 +5,8 @@ from config import RUN, local_path, project_of
 from .search import PRUNE
 
 KEEP = 20  # checkpoints kept per project
+RESERVED = "CON PRN AUX NUL CONIN$ CONOUT$".split() + [f"{n}{i}" for n in ("COM", "LPT") for i in range(1, 10)]
+EXCLUDES = [f":(exclude,glob,icase)**/{n}{e}" for n in RESERVED for e in ("", ".*")]  # git on Windows refuses these names ("invalid path 'nul'"): a stray one (bash `2>nul`) would fail every checkpoint
 _DIFF_SPLIT = re.compile(r"^(?=diff --git )", re.M)
 
 
@@ -72,7 +74,7 @@ def checkpoint(
     try:
         if own:
             shutil.copyfile(idx, index)  # a warm index: git doesn't rehash every file
-        git(project, "add", "-A", index=index)
+        git(project, "add", "-A", "--", ".", *EXCLUDES, index=index)
         commit = git(
             project,
             "-c",
@@ -127,7 +129,7 @@ def listing(project):  # the project's checkpoints, newest first: {ref, at (loca
             idx = Path(project) / ".git/index" if (Path(project) / ".git").exists() else snap_repo(project) / "index"
             if idx.is_file():
                 shutil.copyfile(idx, tmp / "index")
-            git(project, "add", "-A", index=tmp / "index")
+            git(project, "add", "-A", "--", ".", *EXCLUDES, index=tmp / "index")
             stats[refs[0][0]] = git(project, "-c", "core.quotepath=off", "diff", "--no-renames", "--numstat", "--cached", refs[0][0], index=tmp / "index").splitlines()
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
