@@ -12,7 +12,6 @@ const LIMITS: Spec[] = [
   ["search_budget", star("Searches per run"), "Web searches allowed in one run. 0 turns it off.", 0, undefined, 1],
   ["search_unread", star("Searches without reading"), "Web searches in a row before the agent must read a page. 0 turns it off.", 0, undefined, 1],
   ["result_chars", star("Tool result size (chars)"), "Longer tool results are cut with a marker. The model reads roughly 400 characters a second. 0 turns it off.", 0, undefined, 1000],
-  ["past_result_chars", star("Old tool result size (chars)"), "What a finished turn keeps of each tool result. 0 keeps them whole.", 0, undefined, 500],
   ["page_chars", star("Page text size (chars)"), "Page text the browser gives the model per visit. 0 turns it off.", 0, undefined, 1000],
   ["subagents", "Subagents", "Up to 3 at once. 0 turns it off.", 0, 3, 1],
 ];

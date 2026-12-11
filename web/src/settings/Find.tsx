@@ -33,7 +33,6 @@ export const INDEX: [page: string, title: string, desc: string, only?: Mode][] =
   ["limits", "Searches per run", "Web searches allowed in one run."],
   ["limits", "Searches without reading", "Web searches in a row before the agent must read a page."],
   ["limits", "Tool result size (chars)", "Longer tool results are cut with a marker."],
-  ["limits", "Old tool result size (chars)", "What a finished turn keeps of each tool result."],
   ["limits", "Page text size (chars)", "Page text the browser gives the model per visit."],
   ["limits", "All browser tools", "Give the model every browser tool, not only the few it needs."],
   ["limits", "Verified ending", "A forced final answer ends with Verified and Not verified lists."],

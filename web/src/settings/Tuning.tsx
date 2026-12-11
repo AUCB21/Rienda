@@ -9,7 +9,6 @@ const TIPS: [id: string, name: string, text: string][] = [
   ["search_budget", "Searches per run: 8", "In our usage data 12 of 25 searching turns went over 8, and the most was 28. Engines rate-limit a run that keeps searching."],
   ["search_unread", "Searches without reading: 3", "Three searches in a row without opening a page: the agent is told to read one first. Snippets are not research."],
   ["result_chars", "Tool result size: 24,000", "Each result costs about 60 seconds of prompt reading on a 6 GB card at full size. Raise it only with a long context and a fast GPU."],
-  ["past_result_chars", "Old tool result size: 2,000", "A finished turn keeps this much of each result, so later turns start with a small prompt. 0 keeps everything."],
   ["page_chars", "Page text size: 8,000", "About 2,000 tokens a page, so 3 to 4 pages fit the Q8 context."],
   ["all_browser_tools", "All browser tools: off", "Each tool adds its schema to every prompt. Turn it on for a model with room to spare."],
   ["verified_ending", "Verified ending: on", "Costs a few tokens at the end of a forced answer and shows what was checked."],
