@@ -707,7 +707,7 @@ for n in ("a", "b"):
         pass
 assert not list((base / "broken").glob("*.txt"))
 assert config.is_web("web_search") and tools.TOOLS["web_search"].schema["function"]["parameters"]["required"] == ["query"]
-assert sorted(tools.TOOLS) == sorted(["list_dir", "outline", "read_file", "find_files", "search", "run_command", "command_output", "stop_command", "web_search", "fetch_page", "read_page", "remember", "recall", "delete_file", "write_file", "edit_file", "delegate"]), list(tools.TOOLS)
+assert sorted(tools.TOOLS) == sorted(["list_dir", "outline", "read_file", "find_files", "search", "run_command", "command_output", "stop_command", "web_search", "fetch_page", "read_page", "remember", "recall", "delete_file", "write_file", "edit_file", "delegate", "ask_question"]), list(tools.TOOLS)
 t = lambda r: {"role": r, "content": "x"}
 tc = {"role": "assistant", "content": None, "tool_calls": [{"id": "1", "type": "function", "function": {"name": "f", "arguments": "{}"}}]}
 assert loop.compaction_span([t("system"), t("user"), t("assistant")], 2, 6) is None  # short convo: nothing to compact
