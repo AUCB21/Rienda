@@ -1909,14 +1909,14 @@ assert [llm.kind(e) for e in (URLError("refused"), TimeoutError(), ValueError("x
 async def fail_events(chat):
     return "".join([c.decode() if isinstance(c, bytes) else c async for c in (await main.api_run(task="f", think=False, chat=chat, project=None)).body_iterator])
 def boom_run(*a, **kw): raise RuntimeError("loop broke")
-lan_url = config.ENV.pop("LAN_URL")  # every failed run gets its ledger row: one that fails before any model call (no LAN_URL), one whose loop raises a plain error
-for chat in ("rlurl", "rlboom"):
-    real_run, loop.run = loop.run, (boom_run if chat == "rlboom" else loop.run)
+for chat, own in [("rlurl", None), ("rlboom", "loop broke")]:  # every failed run gets its ledger row, with its kind: one that fails before any model call (no LAN_URL), one whose loop raises a plain error
+    lan_url = None if own else config.ENV.pop("LAN_URL")
+    real_run, loop.run = loop.run, (boom_run if own else loop.run)
     try: out = asyncio.run(fail_events(chat))
-    finally: loop.run = real_run
-    rows = [(r["outcome"], bool(r["detail"]), r["turn"]) for r in main.api_runs() if r["chat"] == chat]
-    assert '"type": "error"' in out and rows == [("error", True, None)] and history.turns(chat) == [], (out, rows)
-config.ENV["LAN_URL"] = lan_url
+    finally: loop.run = real_run; lan_url and config.ENV.update(LAN_URL=lan_url)
+    rows = [r for r in main.api_runs() if r["chat"] == chat]
+    assert '"type": "error"' in out and '"kind": ' in out and [(r["outcome"], r["turn"]) for r in rows] == [("error", None)] and rows[0]["detail"] and rows[0]["kind"] is not None and history.turns(chat) == [], (out, rows)
+    assert not own or own in rows[0]["detail"], rows  # the loop's own failure, not a missing setting
 async def stop_run():  # Stop: the task is cancelled while run() works
     async def slow(*a, **kw): await asyncio.sleep(60)
     real, loop.run = loop.run, slow  # the loop owns run(): api_run picks up the fake there
