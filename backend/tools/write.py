@@ -124,13 +124,11 @@ async def delete_file(path, emit):  # same guards as write_any; a project delete
     return f"deleted {p.as_posix()}"
 
 
-async def _write_path(p, path, content, emit, append=False, old_text=None, exists=None):
+async def _write_path(p, path, content, emit, append=False, old_text=None, *, exists):
     g = await _guard_path(p, path, emit, "write_file", f" ({len(content)} chars)")
     if g is None:
         return guard.DENIED
     p, _ = g
-    if exists is None:
-        exists = p.is_file()
     old = old_text if old_text is not None else (p.read_bytes().decode("utf-8", "replace") if exists else "")
     added = len(content.splitlines()) if append else 0
     if append:
@@ -180,13 +178,13 @@ async def edit_file(path, old, new, emit):  # all guards and approvals are write
     p = local_path(path)
     raw = p.read_bytes().decode("utf-8")  # the model saw \n (read_file): match on that, write the file's own endings back
     crlf = "\r\n" in raw
-    text = raw.replace("\r\n", "\n") if crlf else raw
+    text = raw.replace("\r\n", "\n")
     idx = text.find(old)
     assert idx != -1, f"old not found in {path} (0 occurrences): read the file again and copy the text exactly"
     if text.find(old, idx + 1) != -1:  # overlapping matches count too ("aa" in "aaa")
         n = sum(text.startswith(old, i) for i in range(len(text)))
         raise AssertionError(f"old occurs {n} times in {path}, it must occur exactly once: add surrounding lines to make it unique")
-    new_lf = new.replace("\r\n", "\n") if "\r\n" in new else new
+    new_lf = new.replace("\r\n", "\n")
     text = text[:idx] + new_lf + text[idx + len(old) :]
     r = await _write_path(p, path, text.replace("\n", "\r\n") if crlf else text, emit, old_text=raw, exists=True)
     return (
