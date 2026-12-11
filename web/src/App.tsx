@@ -289,20 +289,20 @@ export default function App() {
   const armed = useRef(0);  // typed /clear: the first Enter arms it (timer id), a second within 3 s clears; any edit disarms
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };
+  const unqueue = (id: string) => setQueue(session.get().queue.filter(q => q.chat !== id));  // setQueue takes an array, not an updater; read now: a question queued during an await stays
+  const forget = (id: string) => { setDrafts(({ [id]: _, ...d }) => d); pend.current.delete(id); };  // a chat that is gone or cleared: its draft and pending project go
   const del = async (id: string) => {
-    setQueue(session.get().queue.filter(q => q.chat !== id));  // first: the run's "stopped" arrives before this returns, and the session's ask then starts the next queued question
+    unqueue(id);  // first: the run's "stopped" arrives before this returns, and the session's ask then starts the next queued question
     await post("/api/chat/delete", { id });
-    setDrafts(({ [id]: _, ...d }) => d);
-    pend.current.delete(id);
+    forget(id);
     return id === chat ? openChat(null) : refresh();
   };
   const delAll = async (ids: string[], kept: number) => {  // sequential, stops at the first failure; one refresh (or one reset of the open chat) at the end
     let d = 0, err = "";
     for (const id of ids) {
-      setQueue(session.get().queue.filter(q => q.chat !== id));
+      unqueue(id);
       try { await post("/api/chat/delete", { id }); } catch (e) { err = (e as Error).message; break; }
-      setDrafts(({ [id]: _, ...r }) => r);
-      pend.current.delete(id);
+      forget(id);
       d++;
     }
     if (err) toast("delete failed: " + err);
@@ -313,9 +313,8 @@ export default function App() {
     const p = projectOf(id);
     const err = await post("/api/clear", { chat: id }).then(() => "", (e: Error) => e.message);
     if (err) return session.note("clear failed: " + err);
-    setQueue(session.get().queue.filter(q => q.chat !== id));  // setQueue takes an array, not an updater; read now: a question queued during the await stays
-    setDrafts(({ [id]: _, ...d }) => d);
-    pend.current.delete(id);
+    unqueue(id);
+    forget(id);
     id === L.current.chat ? openChat(null, p) : refresh();
   };
   const clearChat = useStable(clear);  // for the run session, which is built once
