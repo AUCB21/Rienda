@@ -149,7 +149,7 @@ const sameOtherDrafts = (a: Record<string, string>, b: Record<string, string>, c
   return true;
 };
 
-const runIds = (p: Props) => (p.s.active ?? []).map(a => a.chat).join();  // s.active is a new array every poll: compare its ids
+const runIds = (p: Props) => p.s.active.map(a => a.chat).join();  // s.active is a new array every poll: compare its ids
 const sameSidebarProps = (a: Props, b: Props) =>
   a.s.chats === b.s.chats && a.s.projects === b.s.projects && a.s.health === b.s.health &&
   a.chat === b.chat && a.liveChat === b.liveChat && a.queue === b.queue &&
@@ -221,7 +221,7 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
   const [delAll, setDelAll] = useState<{ key: string | null } | null>(null);  // the "Delete all chats" confirm: the group it was opened from
   const delGroup = delAll && groups.find(g => g.key === delAll.key);
   const delIds = delGroup ? delGroup.cs.filter(c => savedSet.has(c.id)).map(c => c.id) : [];
-  const running = new Set([...(s.active ?? []).map(a => a.chat), ...(liveChat ? [liveChat] : [])]);  // running chats are kept
+  const running = new Set([...s.active.map(a => a.chat), ...(liveChat ? [liveChat] : [])]);  // running chats are kept
   const kept = delIds.filter(id => running.has(id)).length;
   const menuChat = menu && s.chats.find(c => c.id === menu.id);
   const patch = (body: Record<string, unknown>) => post("/api/chat/meta", body).then(() => refresh());

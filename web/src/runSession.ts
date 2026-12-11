@@ -97,7 +97,7 @@ export function createRunSession(d: Deps) {
     ask,
     streaming: (chat: string) => streams.has(chat),
     // the status poll's active runs: attach to one, the open chat's first, and only while none is consumed here (the next poll takes the rest)
-    attach: (active: { chat: string; task: string }[] = []) => {
+    attach: (active: { chat: string; task: string }[]) => {
       if (state.running) return;
       const free = active.filter(a => !streams.has(a.chat)), a = free.find(a => a.chat === d.chat()) ?? free[0];
       if (a) ask(a.task, a.chat, true);
