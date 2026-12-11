@@ -30,7 +30,7 @@ def _parser(lang):
     return p
 
 
-def symbols(node, depth=0, data=None):
+def symbols(node, depth, data):
     indent = "  " * depth
     for c in node.children:
         ct = c.type
@@ -46,13 +46,9 @@ def symbols(node, depth=0, data=None):
                 continue
         if kind:
             ps = (v or c).child_by_field_name("parameters")
-            if data is not None:
-                sig = " ".join(data[ps.start_byte : ps.end_byte].decode().split()) if ps else ""
-                nm = c.child_by_field_name("name")
-                name = data[nm.start_byte : nm.end_byte].decode()
-            else:
-                sig = " ".join(ps.text.decode().split()) if ps else ""
-                name = c.child_by_field_name("name").text.decode()
+            sig = " ".join(data[ps.start_byte : ps.end_byte].decode().split()) if ps else ""
+            nm = c.child_by_field_name("name")
+            name = data[nm.start_byte : nm.end_byte].decode()
             yield f"{indent}{c.start_point.row + 1}: {kind} {name}{sig}"
             if kind == "class":
                 yield from symbols(c.child_by_field_name("body"), depth + 1, data)
