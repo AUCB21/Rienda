@@ -1051,6 +1051,20 @@ config.save_perms(perms0)
 for choice in ("deny", "once"):
     [a] = appr(decide("browser_run_code_unsafe", {"code": "1"}, choice))
     assert (a["choice"], a["label"], a["step"]) == (choice, {"deny": "Deny", "once": "Allow"}[choice], 1)
+# ask_question: offered to the run; the run waits on the question until /api/confirm brings a reply (a preset option or free text), which the model reads as the tool result
+def ask_run(args, reply):
+    ctl["answer_now"], streams[:], plan[:], lasts[:] = False, [], [Stream([chunk([NS(index=0, id="c0", function=NS(name="ask_question", arguments=json.dumps(args)))])]), Stream([chunk(text="final")])], []
+    got = []
+    def em(e):
+        got.append(e)
+        if e["type"] == "confirm": asyncio.get_running_loop().create_task(main.api_confirm(id=e["id"], choice=reply))
+    answer, trace, *_ = asyncio.run(loop.run("q", emit=em, control=ctl, log=lambda s: None, chat="cx"))
+    return answer, got, trace
+for args, reply in [({"question": "Which DB?", "options": ["pg", "sqlite"]}, "pg"), ({"question": "Which DB?", "options": ["pg", "sqlite"]}, "mysql, please"), ({"question": "Which DB?"}, "pg")]:
+    answer, got, trace = ask_run(args, reply)
+    [q] = [e for e in got if e["type"] == "confirm"]
+    assert answer == "final" and "ask_question" in offered[-2] and q.get("question") and q["text"] == "Which DB?" and set(q["options"]) == set(args.get("options", ())), q
+    assert lasts[-1]["role"] == "tool" and reply in lasts[-1]["content"] and any(e["type"] == "approval" and e["choice"] == reply for e in trace) and not tools.guard.PENDING, lasts[-1]
 def mcp_err(self, name, args): raise dispatch.MCPError(-32001, "timed out")
 Session.call_tool = mcp_err  # an MCP protocol error is the model's tool result, not the end of the run
 [r] = [e for e in decide("browser_run_code_unsafe", {"code": "1"}, "once") if e["type"] == "tool"]
@@ -1168,10 +1182,11 @@ ctl["answer_now"], ctl["inject"] = False, []
 assert asyncio.run(asyncio.wait_for(loop.run("q", emit=sem, control=ctl, log=lambda s: None), 15))[0] == "final"
 (o1, o2, o3), [sub1] = [x for x in seen if not x[0]], [x for x in seen if x[0]]
 assert sub1[2] == {"role": "user", "content": "find X"} and {"web_search", "read_file"} <= sub1[1]
-assert not {n for n in sub1[1] if n.startswith("browser_")} | ({"write_file", "edit_file", "delete_file", "run_command", "read_page", "remember", "delegate"} & sub1[1])
+assert not {n for n in sub1[1] if n.startswith("browser_")} | ({"write_file", "edit_file", "delete_file", "run_command", "read_page", "remember", "delegate", "ask_question"} & sub1[1])
 assert o3[2] == {"role": "user", "content": "[subagent 1 report]\nfound X"} and any(e.get("text") == "waiting for 1 subagents" for e in sev)
 llm.AsyncOpenAI = Client
-assert {"write_file", "run_command"} <= {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1, True)} and not {"write_file", "delegate", "read_page"} & {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1)}
+assert {"write_file", "run_command"} <= {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1, True)} and not {"write_file", "delegate", "read_page", "ask_question"} & {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1)}
+assert "ask_question" not in {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1, True)} and "ask_question" in {t["function"]["name"] for t in loop.tool_list(config.cfg())}  # a subagent never asks the user; the run does
 (base / "w.txt").write_text("a")
 wd = dispatch.Dispatcher(lambda e: None, dispatch.Browser({}, 0), [base / "w.txt"])  # a worker: its own files only
 o = asyncio.run(wd.call("write_file", {"path": "other.txt", "content": "x"}, 1))
@@ -1467,6 +1482,18 @@ async def confirm_api():  # /api/confirm refuses an unknown id and a choice that
     await main.api_confirm(id=got[0]["id"], choice="once")
     assert await t == "once" and got[1] == {"type": "approval", "id": got[0]["id"], "text": "t", "choice": "once", "label": "Allow", "at": got[1]["at"]} and not tools.guard.PENDING
 asyncio.run(confirm_api())
+async def ask_api():  # a question: /api/confirm takes any non-empty reply, an option or free text (an approval stays strict, above); the question waits until then
+    for reply in ("b", "something else"):
+        got = []
+        t = asyncio.create_task(tools.ask.ask_question("Which?", ["a", "b"], emit=got.append))
+        await asyncio.sleep(0)
+        assert got[0]["type"] == "confirm" and got[0].get("question") and not t.done()
+        for i, c in [("nope", "a"), (got[0]["id"], "  ")]:  # an unknown id; a blank reply
+            try: await main.api_confirm(id=i, choice=c); raise SystemExit(f"bad reply not caught: {c!r}")
+            except AssertionError: pass
+        await main.api_confirm(id=got[0]["id"], choice=reply)
+        assert await t == reply and got[-1]["type"] == "approval" and got[-1]["choice"] == reply and not tools.guard.PENDING
+asyncio.run(ask_api())
 p = (base / "demo").as_posix(); Path(p).mkdir()  # a listed project, not writable until granted
 assert {"path": p, "writable": False, "trusted": False} in main.status()["projects"]
 for n in ("a.md", ".env", "node_modules/x.js"): (Path(p) / n).parent.mkdir(exist_ok=True); (Path(p) / n).write_text("x")
