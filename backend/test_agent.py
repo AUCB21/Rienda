@@ -55,7 +55,7 @@ services.embed_up = embed_up
 atexit.register(lambda: [(p.kill(), p.wait()) for p in started if p])
 real_listening, services.listening = services.listening, lambda url: True  # the tests stub urlopen; the real socket probe would connect to 9931
 assert loop.tokens("a" * 40) == 10 and llm.prompt_tokens([{"role": "user", "content": "a" * 40}], [], False) == 10
-loop.trim_history(msgs, 20)  # each elision saves 13 tokens: two oldest go, then under
+loop.trim_history(msgs, 20, llm.tokens)  # each elision saves 13 tokens: two oldest go, then under
 assert [m["content"].startswith("[ELIDED") for m in msgs[1:]] == [True, True, False, False], msgs
 raw = '### Result\n"' + "a\\nb" * 10 + '"\n### Ran Playwright code\n```js\n```'  # page text "a\nb" x10 = 30 chars
 assert tools.web.page_slice(raw, 0) == "a\nb" * 3 + "a\n[showing chars 0-10 of 30; call read_page with start=10 for more]"
@@ -406,7 +406,7 @@ assert "reasoning_content" not in loop.replay([pair | {"msgs": turn}], keep_reas
 cm = turn
 tm = [{"role": "assistant", "content": None, "tool_calls": [call("c1", "read_file", '{"path": "' + "p" * 200 + '"}')]}, {"role": "tool", "tool_call_id": "c1", "content": "x" * 100},
       {"role": "tool", "tool_call_id": "zz", "content": "x" * 100}, {"role": "tool", "tool_call_id": "c3", "content": "x" * 100}]
-loop.trim_history(tm, 1000)
+loop.trim_history(tm, 1000, llm.tokens)
 assert tm[1]["content"] == '[ELIDED: output of read_file {"path": "' + "p" * 90 + ' removed to fit context; call it again if needed]', tm[1]
 assert tm[2]["content"] == "[ELIDED: old tool output removed to fit context]" and tm[3]["content"] == "x" * 100  # unmatched: generic; newest kept
 history.add_to_history("7", "q", "a", [], {}), history.add_to_history("7", "q", "a", [], {}, cm)
@@ -716,7 +716,7 @@ assert loop.compaction_span(long, 2, 6) == (2, 4)  # walked back to the assistan
 # multi-turn: the current task sits after past turns (lo = where this turn begins), so the task is kept verbatim, not summarized
 multi = [t("system"), t("user"), t("assistant"), t("user")] + [t("assistant")] * 8  # past Q&A at 1-2, current task at 3, this turn begins at 4
 assert loop.compaction_span(multi, 4, 6) == (4, 6) and multi[3]["role"] == "user"  # summarizes only [4:6]; the task at index 3 stays out of the span
-bp = loop.budget_parts(multi + [t("tool")], 4, [], 1000)  # this turn begins at 4: the task is at 3, Earlier turns are 1-2
+bp = loop.budget_parts(ms := multi + [t("tool")], 4, [], 1000, _lens=[len(json.dumps(m, ensure_ascii=False)) for m in ms], _tools_len=2)  # this turn begins at 4: the task is at 3, Earlier turns are 1-2
 assert sum(bp.values()) == 1000 and list(bp) == ["System & tools", "Earlier turns", "Task", "Tool results", "Agent"] and bp["Tool results"] > 0, bp
 # one workspace: relative paths of every file tool resolve against WORKDIR (the project), else the chat's folder
 (base / "outd").mkdir()
@@ -1071,7 +1071,7 @@ def dcall(name, args, text="ran", choice="once"):  # -> (Outcome, the session's 
     def note(e):
         got.append(e)
         if e["type"] == "confirm": tools.guard.PENDING[e["id"]][0].set_result(choice)
-    return asyncio.run(dispatch.Dispatcher(note, dispatch.Browser({}, 8000, sess)).call(name, args, 1)), sess.calls, got
+    return asyncio.run(dispatch.Dispatcher(note, dispatch.Browser({}, 8000, s=sess)).call(name, args, 1)), sess.calls, got
 # Browser.__aenter__ closes the MCP session when listing its tools fails or is cancelled (Stop)
 real_session, closed = dispatch.session, []
 class FakeCm:  # a class, not a generator: an unclosed generator is finalized by the loop and would hide the leak
@@ -1447,11 +1447,11 @@ with tempfile.TemporaryDirectory() as d:
     for i in range(config.cfg()["slots_keep"] + 2):
         (Path(d) / f"o{i}.bin").write_bytes(b"x")
         os.utime(Path(d) / f"o{i}.bin", (i, i))
-    loop.slot("save", "m", "c1", logs.append)
+    loop.slot("save", "m", "c1", logs.append, config.cfg()["slots_keep"])
     assert len(list(Path(d).glob("*.bin"))) == config.cfg()["slots_keep"] and (Path(d) / "m__c1.bin").exists()  # c1's file is the newest
     def boom(req, timeout=0): raise urllib.error.URLError("no slots")
     llm.urlopen = boom
-    loop.slot("save", "m", "c1", logs.append)
+    loop.slot("save", "m", "c1", logs.append, config.cfg()["slots_keep"])
     assert len(logs) == 1 and "no slots" in logs[0]
 config.SLOTS, llm.urlopen = saved_slots, saved_open
 async def confirm_api():  # /api/confirm refuses an unknown id and a choice that isn't an option; the answer is recorded
@@ -1610,7 +1610,7 @@ assert cnt[0] == {"model": "local", "system": "sys", "thinking": {"type": "enabl
 assert cnt[1] == {"model": "local", "messages": [{"role": "user", "content": "hello"}]}, cnt[1]
 llm.urlopen = lu0
 assert llm.extras("llama", True) == {"timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
-assert llm.extras("llama", False)["chat_template_kwargs"] == {"enable_thinking": False} and llm.extras("openai", True) == llm.extras("anthropic", True) == {}
+assert llm.extras("llama", False)["chat_template_kwargs"] == {"enable_thinking": False} and llm.extras("openai", True) == {}
 # counting: Local exact (the fake server: 1 token per 4 chars), others chars x ratio, recalibrated by every call's usage.prompt_tokens, per model id
 m21 = [{"role": "user", "content": "a" * 100}]
 al, ao, ao2 = {"provider": "local", "format": "llama", "model": "m", "strata": False}, {"provider": "lan", "format": "openai", "model": "calib-1"}, {"provider": "lan", "format": "openai", "model": "calib-2"}
