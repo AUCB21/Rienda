@@ -70,12 +70,6 @@ async def _guard_path(p, path, emit, label, extra=""):
     return p, free
 
 
-async def guard_local(
-    path, emit, label, extra=""
-):  # shared gate for write/delete: resolves path, checks safety, asks for project access if needed
-    return await _guard_path(local_path(path), path, emit, label, extra)
-
-
 # a line comment's syntax by file type: (before, after). A type that is not here has no comment to write (json, a binary, plain text)
 COMMENTS = {
     **dict.fromkeys("js jsx mjs cjs ts tsx java c h cpp hpp cs go rs swift kt scala php scss dart".split(), ("// ", "")),
