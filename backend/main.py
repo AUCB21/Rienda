@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import config as C
-import history, lifetime, services
+import history, lifetime, runs, services
 from config import cfg, load_perms, local_path, memory_facts, project_of, save_memory, save_perms, save_settings
 from history import compact_chat, delete_chat, select_chat, turns
 from services import health, script_for, searxng_health, searxng_stop, searxng_up, start_model, stop_model
@@ -55,7 +55,6 @@ def status():
         else None
     )
     perms = C.read_json(C.PERMS)
-    runs_mod = sys.modules.get("runs")
     shell_mod = sys.modules.get("tools.shell")
     return {
         "models": scripts,
@@ -67,9 +66,9 @@ def status():
         "provider": None if mode == "local" else "lan" if mode == "lan" else next((m["provider"] for m in c["models"] if m["id"] == c["model"]), None),
         "searxng": searx,
         "chat": history.CHAT,
-        "active": runs_mod.active() if runs_mod else [],
+        "active": runs.active(),
         "gpu": dict(services.GPU),
-        "shots": runs_mod.shots() if runs_mod else {},
+        "shots": runs.shots(),
         "roots": {"out": C.TMP.as_posix()},
         "chats": history.chats(),
         "servers": [
@@ -341,7 +340,7 @@ def api_search(q: str):
 
 @app.get("/api/shot")
 def api_shot(chat: str):
-    d = import_module("runs").SHOTS.get(chat)
+    d = runs.SHOTS.get(chat)
     assert d and d["img"], "no screenshot yet"  # the UI only requests it after status reports a shot for the chat
     return Response(d["img"], media_type=d["mime"])
 
@@ -379,8 +378,7 @@ def api_chat(id: str | None = Body(embed=True)):
 
 def forget(chat):  # its turns, its saved prompt cache (loop.slot) and its last shot
     delete_chat(chat)
-    if runs_mod := sys.modules.get("runs"):
-        runs_mod.SHOTS.pop(chat, None)
+    runs.SHOTS.pop(chat, None)
     if loop_mod := sys.modules.get("loop"):  # chat ids are reused: a new chat must not continue a deleted one's messages
         loop_mod.HOT.pop(chat, None)
     for f in C.SLOTS.glob(f"*__{chat}.bin"): f.unlink()
@@ -403,8 +401,7 @@ def sweep_chat_dirs():  # startup: folders of chats that no longer exist (the ap
 @app.post("/api/chat/delete")
 async def api_chat_delete(id: str = Body(embed=True)):  # a running chat is stopped first: a live run would save a turn or a ledger row and bring the chat back
     assert history._exists(id), f"unknown chat {id!r}"
-    runs_mod = import_module("runs")
-    while runs_mod.busy(id): await runs_mod.stop(id)  # stop wakes a tick after the run ends: an api_run in that tick starts a new one
+    while runs.busy(id): await runs.stop(id)  # stop wakes a tick after the run ends: an api_run in that tick starts a new one
     forget(id)  # no await since the last busy check
     return {"ok": True}
 
@@ -412,7 +409,7 @@ async def api_chat_delete(id: str = Body(embed=True)):  # a running chat is stop
 @app.post("/api/chat/meta")
 def api_chat_meta(id: str = Body(), pinned: bool | None = Body(None), title: str | None = Body(None), unread: bool | None = Body(None),
                   archived: bool | None = Body(None), project: str | None = Body(None)):  # the sidebar's per-chat menu and the composer's project chip; only the fields sent change
-    assert project is None or not import_module("runs").busy(id), "chat is running; stop it first"  # the run's workdir is fixed; pin, rename, unread and archive are fine meanwhile
+    assert project is None or not runs.busy(id), "chat is running; stop it first"  # the run's workdir is fixed; pin, rename, unread and archive are fine meanwhile
     history.set_meta(id, **{k: v for k, v in dict(pinned=pinned, title=title, unread=unread, archived=archived, project=project).items() if v is not None})
     return {"ok": True}
 
@@ -448,7 +445,7 @@ def api_chat_fork(id: str = Body(embed=True)):  # allowed during a run: it copie
 
 @app.post("/api/clear")
 def api_clear(chat: str = Body(embed=True)):
-    assert not import_module("runs").busy(chat), "chat is running; stop it first"
+    assert not runs.busy(chat), "chat is running; stop it first"
     forget(chat)
     if history.CHAT == chat:
         select_chat(None)
@@ -475,15 +472,14 @@ def api_checkpoints(project: str):  # the project page: its checkpoints (newest 
 
 @app.post("/api/undo")
 def api_undo(project: str = Body(embed=True), ref: str = Body(embed=True), chat: str | None = Body(None, embed=True)):  # the Undo button under a checkpoint line (chat: that chat must not run) and Restore on the project page (no chat: no run at all, any of them may be writing here)
-    runs_mod = import_module("runs")
-    assert chat is None or not runs_mod.busy(chat), "chat is running; stop it first"
-    assert chat is not None or not runs_mod.busy(), "a run is active; stop it first"
+    assert chat is None or not runs.busy(chat), "chat is running; stop it first"
+    assert chat is not None or not runs.busy(), "a run is active; stop it first"
     return {"ok": True, "text": import_module("tools.checkpoint").undo(project, ref)}
 
 
 @app.post("/api/comment")
 def api_comment(project: str = Body(embed=True), path: str = Body(embed=True), line: int = Body(embed=True), expect: str = Body(embed=True), comment: str = Body(embed=True), chat: str = Body(embed=True)):  # the file pane's "+" on a line: a comment appended to that line. A project needs write access already (granted by a run's approval; this never grants it) and is snapshotted first, so Undo restores the file; a chat folder is free
-    assert not import_module("runs").busy(chat), "chat is running; stop it first"
+    assert not runs.busy(chat), "chat is running; stop it first"
     p = Path(path).resolve()
     root = workspace(project, chat)
     assert p.is_relative_to(root), f"not a file of the workspace: {path!r}"
@@ -524,8 +520,7 @@ async def api_run(
     chat: str = Body(embed=True),
     project: str | None = Body(None, embed=True),
 ):
-    runs_mod = import_module("runs")
-    if runs_mod.busy(chat):  # already running: the page attaches instead
+    if runs.busy(chat):  # already running: the page attaches instead
         return JSONResponse({"active": True}, status_code=409)
 
     t0 = time.monotonic()  # a failed or stopped run's ledger row keeps how long it ran
@@ -540,16 +535,16 @@ async def api_run(
                 task,
                 think,
                 past,
-                lambda e: runs_mod.emit(chat, e),
+                lambda e: runs.emit(chat, e),
                 project,
                 chat=chat,
-                live=runs_mod.live(chat),
+                live=runs.live(chat),
                 control=r.control,
             )
             turn = history._insert(chat, task, answer, trace, stats, msgs, outcome="forced" if stats["forced"] else "done")
             if first and project:  # the project sticks to the chat from its first turn
                 history.set_meta(chat, project=project)
-            runs_mod.finish(
+            runs.finish(
                 chat,
                 {
                     "type": "done",
@@ -574,19 +569,18 @@ async def api_run(
                 msg += " — can't reach the model server; is it running (and finished loading)?"
             print(f"= ERROR: {msg}", file=sys.stderr)
             k = llm_mod.kind(e)
-            runs_mod.finish(chat, {"type": "error", "error": msg, "kind": k})  # the page hears it first: a failing ledger write must not hold the error back
+            runs.finish(chat, {"type": "error", "error": msg, "kind": k})  # the page hears it first: a failing ledger write must not hold the error back
             history.run_failed(chat, task, "error", msg, round(time.monotonic() - t0), k)
 
-    s = runs_mod.start(chat, task, work, lambda: history.run_failed(chat, task, "stopped", "", round(time.monotonic() - t0)), project)
+    s = runs.start(chat, task, work, lambda: history.run_failed(chat, task, "stopped", "", round(time.monotonic() - t0)), project)
     return StreamingResponse(s, media_type="text/event-stream")
 
 
 @app.post("/api/attach")
 async def api_attach(chat: str = Body(embed=True)):
-    runs_mod = import_module("runs")
-    if not runs_mod.busy(chat):
+    if not runs.busy(chat):
         return Response(media_type="text/event-stream")  # no active run: the page falls back to the saved history
-    return StreamingResponse(runs_mod.stream(chat, True), media_type="text/event-stream")
+    return StreamingResponse(runs.stream(chat, True), media_type="text/event-stream")
 
 
 @app.post("/api/steer")
@@ -595,7 +589,7 @@ async def api_steer(  # async: mutates the control dict on the event-loop thread
     message: str | None = Body(None, embed=True),
     answer_now: bool = Body(False, embed=True),
 ):
-    if not import_module("runs").steer(chat, message, answer_now):
+    if not runs.steer(chat, message, answer_now):
         return {"ok": False, "error": "no active run for this chat"}
     return {"ok": True}
 
@@ -603,7 +597,7 @@ async def api_steer(  # async: mutates the control dict on the event-loop thread
 @app.post("/api/compact")
 async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summarize older turns, keep the last 2 verbatim
     keep = 2
-    if import_module("runs").busy(chat):
+    if runs.busy(chat):
         return {"ok": False, "error": "a run is active; stop it first"}
     past = turns(chat)
     if len(past) <= keep + 1:
@@ -724,7 +718,7 @@ def api_test(what: str = Body(embed=True)):  # Settings' Test buttons: a one-lin
         return {"text": f"{len(data['results'])} results in {ms} ms" + (f"; failing: {down}" if down else "")}
     local = C.cfg()["mode"] == "local"
     assert not local or health() == "ready", "Model server isn't running: start a model first"
-    assert not import_module("runs").busy(), "busy with a run: try again when it finishes"
+    assert not runs.busy(), "busy with a run: try again when it finishes"
     if not local:
         return {"text": asyncio.run(test_model())}
     with urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5) as resp:
@@ -797,7 +791,7 @@ def api_keys(name: str = Body(embed=True), value: str = Body(embed=True)):  # se
 
 @app.post("/api/cancel")
 async def api_cancel(chat: str = Body(embed=True)):  # async: Task.cancel must run on the event loop thread. Closing run()'s contexts aborts the llama-server stream
-    return {"cancelled": import_module("runs").cancel(chat)}
+    return {"cancelled": runs.cancel(chat)}
 
 
 def life(msg):  # lifecycle line in etc/agent.log: when this process started, was asked to quit, stopped serving
@@ -806,8 +800,7 @@ def life(msg):  # lifecycle line in etc/agent.log: when this process started, wa
 
 @app.post("/api/quit")
 def api_quit():  # run.sh calls this when the app window closes: uvicorn's Ctrl+C path; the process ending kills what it started (lifetime.py)
-    runs_mod = sys.modules.get("runs")
-    life(f"quit requested, {len(runs_mod.RUNS) if runs_mod else 0} run(s) active")
+    life(f"quit requested, {len(runs.RUNS)} run(s) active")
     signal.raise_signal(signal.SIGINT)
     return {"ok": True}
 
