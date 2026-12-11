@@ -65,7 +65,7 @@ export const nearStop = (g?: Signals) => !!g && g.fail_limit > 0 && g.fails >= g
 export type Live = { chat: string; task: string; items: Item[]; budget?: Budget; signals?: Signals };
 export type Queued = { chat: string; text: string };
 export type Mode = "local" | "lan" | "remote";
-export const PROVIDER = { gemini: { name: "Gemini", key: "GEMINI_API_KEY", live: true }, anthropic: { name: "Anthropic", key: "ANTHROPIC_API_KEY", live: false }, openai: { name: "OpenAI", key: "OPENAI_API_KEY", live: false } } as const;  // Remote's providers; live: has an adapter yet
+export const PROVIDER = { gemini: { name: "Gemini", key: "GEMINI_API_KEY", live: true }, openai: { name: "OpenAI", key: "OPENAI_API_KEY", live: false } } as const;  // Remote's providers; live: has an adapter yet
 // /api/models: Local lists the scripts in status; LAN {id, context|null} from the server; Remote {id, provider, context, key_missing}. error: the server refused (URL not set, unreachable...)
 type ModelEntry = { id: string; context?: number | null; provider?: keyof typeof PROVIDER; key_missing?: boolean };
 export type ModelList = { mode: Mode; model: string | null; models: ModelEntry[]; error?: string };

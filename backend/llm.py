@@ -39,7 +39,6 @@ def is_connection_error(e):  # the model server is down or still loading (an HTT
 
 PROVIDERS = {  # provider -> base URL, request format, key name in ENV. url None: read per use (lan: ENV LAN_URL, local: C.LLM_URL); key None: no key
     "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai/", "format": "openai", "key": "GEMINI_API_KEY"},
-    "anthropic": {"url": "https://api.anthropic.com/v1", "format": "anthropic", "key": "ANTHROPIC_API_KEY"},
     "openai": {"url": "https://api.openai.com/v1", "format": "openai", "key": "OPENAI_API_KEY"},
     "lan": {"url": None, "format": "openai", "key": "LAN_API_KEY"},  # the key is optional
     "local": {"url": None, "format": "llama", "key": None},
@@ -170,7 +169,6 @@ def known(c, ready):  # active() with no provider call: "context" is None when i
 
 def endpoint(provider):  # where and how to call a provider: format, URL, key ("none" for a keyless LAN server). A missing key or URL fails naming it
     p = PROVIDERS[provider]
-    assert p["format"] != "anthropic", "the anthropic format isn't implemented yet: pick a gemini or openai model"
     url = C.ENV.get("LAN_URL") if provider == "lan" else p["url"]
     assert url, "LAN_URL is not set: add the server's URL in Settings › Providers"
     key = C.ENV.get(p["key"], "")

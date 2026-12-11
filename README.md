@@ -131,7 +131,7 @@ Enter the server URL in **Settings → Providers**, in the form `http://192.168.
 
 ### Remote
 
-Create a key in [Google AI Studio](https://aistudio.google.com/) and paste it in **Settings → Providers**. Only Gemini is implemented; Anthropic and OpenAI models fail with an error.
+Create a key in [Google AI Studio](https://aistudio.google.com/) and paste it in **Settings → Providers**. Only Gemini is implemented; OpenAI models fail with an error.
 
 > [!NOTE]
 > On Gemini's free tier, Google may use prompts and responses to improve its products, and human reviewers may read them.

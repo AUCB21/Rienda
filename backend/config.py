@@ -31,7 +31,7 @@ SEARX_FLAG = ETC / "searxng.started"  # written when Rienda starts SearXNG: life
 LOG = ETC / "llama.log"  # output of the model server started from the UI
 DB = ETC / "agent.db"  # chats: SQLite, see history.py
 ENV_FILE = Path(os.environ["APPDATA"]) / "Rienda" / ".env"  # API keys and the LAN URL: outside every workspace, so no file tool reaches it
-KEYS = ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "LAN_URL", "LAN_API_KEY")
+KEYS = ("GEMINI_API_KEY", "OPENAI_API_KEY", "LAN_URL", "LAN_API_KEY")
 ENV = {}  # ENV_FILE parsed (load_env). Never copied into os.environ: SHELL_ENV hands that to every command
 PROJECTS = ETC / "projects.json"  # ["C:/x/app", ...]: the folders the user added (add_project); list_dir/read_file read anything inside them, and they can be written
 PERMS = (
@@ -108,7 +108,7 @@ EMBED_CHARS = 6000  # input cut, well inside the window even for dense text (800
 
 MODES = ("local", "lan", "remote")  # one at a time: settings.json = shared keys + "mode" + one dict of MODE_KEYS per mode
 SAMPLING = ("temperature", "temperature_think", "top_p", "top_p_think")  # a number, or None = not sent (the provider's default); Remote's default. Local never sends them (llm.stream)
-REMOTE_PROVIDERS = ("gemini", "anthropic", "openai")  # llm.PROVIDERS minus lan and local: what a Remote model entry may name
+REMOTE_PROVIDERS = ("gemini", "openai")  # llm.PROVIDERS minus lan and local: what a Remote model entry may name
 GEMINI = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen")  # Remote's default list; input window 1,048,576 on all three (aistudio.google.com/docs/models, 2026-11-27)
 LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remote): 0 = off; all_browser_tools and verified_ending are on/off
     "tokens_per_call": (512, 0),  # tool-call cap per task = n_ctx // this (64K ctx: 128, 128K: 256); stops loops. Not told to the model, so it doesn't stop early

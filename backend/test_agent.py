@@ -1500,12 +1500,12 @@ for u in [config.ENV_FILE.as_uri(), (base / "p/.env").as_uri(), (base / "p/.env.
     assert dispatch.file_outside(u).startswith("ERROR"), u  # the browser refuses it outside the projects and a secret-looking name inside
 assert dispatch.file_outside((base / "p/a.html").as_uri()) is None
 s = main.api_settings()
-assert s["keys"] == {"GEMINI_API_KEY": True, "ANTHROPIC_API_KEY": False, "OPENAI_API_KEY": True, "LAN_URL": False, "LAN_API_KEY": False} and not any(v in json.dumps(s) for v in ("secret-g", "secret-o"))
+assert s["keys"] == {"GEMINI_API_KEY": True, "OPENAI_API_KEY": True, "LAN_URL": False, "LAN_API_KEY": False} and not any(v in json.dumps(s) for v in ("secret-g", "secret-o"))
 assert main.api_keys(name="GEMINI_API_KEY", value="new-g") == {"GEMINI_API_KEY": True}  # replaced where it was
 assert config.ENV_FILE.read_text().splitlines() == ["# keys", "GEMINI_API_KEY=new-g", "OPENAI_API_KEY=secret-o"]
 assert main.api_keys(name="LAN_API_KEY", value="k") == {"LAN_API_KEY": True} and config.ENV_FILE.read_text().splitlines()[-1] == "LAN_API_KEY=k"  # added at the end
 assert main.api_keys(name="OPENAI_API_KEY", value="") == {"OPENAI_API_KEY": False} and "OPENAI_API_KEY" not in config.ENV  # removed
-assert main.api_keys(name="ANTHROPIC_API_KEY", value="") == {"ANTHROPIC_API_KEY": False}  # removing what isn't there is fine
+assert main.api_keys(name="LAN_URL", value="") == {"LAN_URL": False}  # removing what isn't there is fine
 assert config.ENV_FILE.read_text().splitlines() == ["# keys", "GEMINI_API_KEY=new-g", "LAN_API_KEY=k"] and dict(os.environ) == env_before
 refuses(lambda: main.api_keys(name="PATH", value="x"), "unknown key")
 refuses(lambda: main.api_keys(name="LAN_URL", value="a\nGEMINI_API_KEY=b"), "one line")
@@ -1540,9 +1540,9 @@ home = Path(__file__).resolve().parent.parent.as_posix()
 assert probe() == [f"{home}/etc", f"{home}/etc/agent.db", f"{home}/etc/settings.json", f"{home}/etc/permissions.json", f"{home}/etc/llama.log", "8000"]
 # 2.1 llm.py: the providers table, the active model of each mode and its errors, extras, counting and calibration, the settings of models and sampling
 import math
-assert {k: (p["format"], p["key"]) for k, p in llm.PROVIDERS.items()} == {"gemini": ("openai", "GEMINI_API_KEY"), "anthropic": ("anthropic", "ANTHROPIC_API_KEY"), "openai": ("openai", "OPENAI_API_KEY"), "lan": ("openai", "LAN_API_KEY"), "local": ("llama", None)}
-assert [llm.PROVIDERS[k]["url"] for k in ("gemini", "anthropic", "openai")] == ["https://generativelanguage.googleapis.com/v1beta/openai/", "https://api.anthropic.com/v1", "https://api.openai.com/v1"]
-assert config.REMOTE_PROVIDERS == ("gemini", "anthropic", "openai") and set(config.REMOTE_PROVIDERS) <= set(llm.PROVIDERS) and set(llm.PROVIDERS) - set(config.REMOTE_PROVIDERS) == {"lan", "local"}
+assert {k: (p["format"], p["key"]) for k, p in llm.PROVIDERS.items()} == {"gemini": ("openai", "GEMINI_API_KEY"), "openai": ("openai", "OPENAI_API_KEY"), "lan": ("openai", "LAN_API_KEY"), "local": ("llama", None)}
+assert [llm.PROVIDERS[k]["url"] for k in ("gemini", "openai")] == ["https://generativelanguage.googleapis.com/v1beta/openai/", "https://api.openai.com/v1"]
+assert config.REMOTE_PROVIDERS == ("gemini", "openai") and set(config.REMOTE_PROVIDERS) <= set(llm.PROVIDERS) and set(llm.PROVIDERS) - set(config.REMOTE_PROVIDERS) == {"lan", "local"}
 env_saved, settings_saved = dict(config.ENV), config.SETTINGS
 config.SETTINGS = tmpd / "s21.json"
 config.ENV.clear()
@@ -1580,13 +1580,11 @@ for ans, msg in [(urllib.error.HTTPError("u", 403, "x", {}, io.BytesIO(b"permiss
     except (AssertionError, llm.ProviderError) as e: assert msg in str(e) and "g1" not in str(e), str(e)
     else: raise SystemExit(f"no error for {ans}")
 assert ("gemini", "gemini-y") not in llm.WINDOWS  # a failure isn't cached
-for p in ("anthropic", "openai"): refuses(lambda: llm.window(p, "m"), f"no context-window source for {p} yet")
+for p in ("openai",): refuses(lambda: llm.window(p, "m"), f"no context-window source for {p} yet")
 config.ENV.pop("GEMINI_API_KEY"); llm.WINDOWS.clear()
 refuses(lambda: llm.window("gemini", "gemini-3.8-flash"), "GEMINI_API_KEY is not set")
 config.ENV["GEMINI_API_KEY"] = "g1"
-config.save_settings({"model": "claude-x", "models": [{"id": "claude-x", "provider": "anthropic"}, {"id": "gpt-x", "provider": "openai"}]})
-refuses(llm.active, "the anthropic format isn't implemented yet")
-config.save_settings({"model": "gpt-x"})
+config.save_settings({"model": "gpt-x", "models": [{"id": "gpt-x", "provider": "openai"}]})
 refuses(llm.active, "OPENAI_API_KEY is not set")
 config.ENV["OPENAI_API_KEY"] = "o1"
 refuses(llm.active, "no context-window source for openai yet")
@@ -1675,7 +1673,7 @@ for bad, msg in [({"models": "x"}, "must be a list"), ({"models": ["a"]}, "each 
                  ({"mode": "remote", "models": [{"id": "a", "provider": "cloud"}]}, "provider of a must be one of"), ({"mode": "remote", "model": "x", "temperature": "bad"}, "must be a number or null")]:
     refuses(lambda: config.save_settings(bad), msg)
     assert config.read_json(config.SETTINGS) == before, bad  # nothing half-saved
-config.save_settings({"mode": "remote", "models": [{"id": "c", "provider": "anthropic"}, {"id": "d", "provider": "openai"}]})
+config.save_settings({"mode": "remote", "models": [{"id": "c", "provider": "gemini"}, {"id": "d", "provider": "openai"}]})
 assert [m["id"] for m in config.cfg()["models"]] == ["c", "d"]
 config.ENV.clear(); config.ENV.update(env_saved); config.SETTINGS = settings_saved
 # 2.2 the loop on llm.py: a full task in LAN mode against a fake OpenAI-format server (stdlib http.server in a thread, port 0)
@@ -1853,8 +1851,6 @@ assert services.health() == "not set up"  # no GEMINI_API_KEY
 config.ENV["GEMINI_API_KEY"] = "g-secret"
 st = main.status()
 assert (st["mode"], st["health"], st["running"]) == ("remote", "ready", None) and not [u for u in calls if not u.startswith(config.SEARX)], calls  # only SearXNG was probed
-config.save_settings({"model": "claude-x", "models": [{"id": "claude-x", "provider": "anthropic"}]})
-assert services.health() == "not set up"  # a format that isn't built yet
 config.ENV.pop("GEMINI_API_KEY")
 services.urlopen, llm.urlopen, main.urlopen, llm.AsyncOpenAI = saved_open
 seen.append(json.dumps(st))
@@ -2090,7 +2086,7 @@ f = main.api_models_fetch(provider="gemini")
 assert f == {"provider": "gemini", "ids": ["gemini-3.8-flash", "gemini-x"]} and FakeOpenAI.gets == [("/v1/models", "Bearer g-secret")] and config.read_json(config.SETTINGS) == before  # bare ids; settings untouched
 llm.PROVIDERS["gemini"]["url"] = real_gemini
 refuses(lambda: main.api_models_fetch(provider="lan"), "provider must be one of")
-refuses(lambda: main.api_models_fetch(provider="anthropic"), "isn't implemented")
+refuses(lambda: main.api_models_fetch(provider="anthropic"), "provider must be one of")
 refuses(lambda: main.api_models_fetch(provider="openai"), "OPENAI_API_KEY is not set")
 seen.append(json.dumps([m, f, main.api_models()]))
 assert not any(KEY in x or "g-secret" in x for x in seen), "a key leaked"
