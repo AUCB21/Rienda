@@ -355,6 +355,9 @@ async def run(
             msgs.append(m)
             msg_lens.append(_msg_len(m))
 
+        async def measure():
+            return await asyncio.to_thread(llm.count, a, msgs, step_tools, think) if local else llm.estimate(a, sum(msg_lens) + tools_len)
+
         start = len(msgs)  # where this turn's own messages begin
         while True:
             while control["inject"]:  # messages the user sent mid-run via /api/steer
@@ -369,23 +372,15 @@ async def run(
                 emit(e := {"type": "tool", "text": f"{why}, asking for a final answer"})
                 trace.append(e)
                 add_msg({"role": "user", "content": ask})
-            if local:
-                n = await asyncio.to_thread(llm.count, a, msgs, step_tools, think)
-            else:
-                n = llm.estimate(a, sum(msg_lens) + tools_len)
+            n = await measure()
             if n > limit:
-                if local:
-                    await asyncio.to_thread(trim_history, msgs, n - limit, lambda t: llm.text_tokens(a, t))
-                    msg_lens[:] = [_msg_len(m) for m in msgs]
-                    n = await asyncio.to_thread(llm.count, a, msgs, step_tools, think)
-                else:
-                    trim_history(msgs, n - limit, lambda t: llm.text_tokens(a, t))
-                    msg_lens[:] = [_msg_len(m) for m in msgs]
-                    n = llm.estimate(a, sum(msg_lens) + tools_len)
+                await asyncio.to_thread(trim_history, msgs, n - limit, lambda t: llm.text_tokens(a, t))
+                msg_lens[:] = [_msg_len(m) for m in msgs]
+                n = await measure()
             if n > limit:
                 msgs[:] = await compact_context(cl, a, msgs, emit, start, answer_tokens)
                 msg_lens[:] = [_msg_len(m) for m in msgs]
-                n = await asyncio.to_thread(llm.count, a, msgs, step_tools, think) if local else llm.estimate(a, sum(msg_lens) + tools_len)
+                n = await measure()
             assert n <= limit, f"prompt is {n} tokens, over the {limit}-token limit (n_ctx {n_ctx}) even after eliding old tool results and compacting"
             emit(budget := {"type": "budget", "n": n, "limit": limit, "n_ctx": n_ctx, "exact": local, "parts": budget_parts(msgs, start, step_tools, n, _lens=msg_lens, _tools_len=tools_len)})  # n/limit: how close to auto-compact; the last one is saved with the turn's stats
             emit({"type": "step"})
