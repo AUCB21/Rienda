@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { get, openOS, post, readText, Status } from "./api";
-import { CopyBtn, More, OpenOut, Sidebar, X } from "./Dialog";
+import { get, openOS, post, Status } from "./api";
+import { More, Sidebar, X } from "./Dialog";
 import { DiffNums, IconButton, items, Menu, Switch } from "./ui";
-import { FileBody, LINE_CAP, isMd, needsText } from "./FileView";
+import { FileActions, FileBody, LINE_CAP, PathTitle, isMd, needsText, useFileText } from "./FileView";
 
 export type PaneTab = { name: string; url: string };  // name: the path shown (relative to the project); url: where it is served
 
@@ -14,9 +14,7 @@ const diskPath = (url: string, roots: Status["roots"]) => {
 
 // a file open in the right column. It reads its text again whenever rev changes (the chat's file list is refetched on a run's start, end and each write), so it follows what the agent edits
 export default memo(function FilePane({ name, url, rev, roots, project, chat, tree, onTree, canComment, onWrote }: PaneTab & { rev: unknown; roots: Status["roots"]; project: string | null; chat: string; tree: boolean; onTree: Dispatch<SetStateAction<boolean>>; canComment: boolean; onWrote: () => void }) {
-  const [text, setText] = useState<string | null>();  // undefined: loading
-  const [seen, setSeen] = useState({ rev, ver: 0 });
-  if (seen.rev !== rev) setSeen({ rev, ver: seen.ver + 1 });
+  const { text, ver } = useFileText(name, url, rev);
   const [find, setFind] = useState<string | null>(null), [at, setAt] = useState(0);  // find: the search text (null: the bar is closed); at: which match is in view
   const disk = diskPath(url, roots);
   const [diff, setDiff] = useState(false), [d, setD] = useState<{ adds?: number; dels?: number; patch?: string } | string>();  // diff: showing the chat's changes to this file; d: undefined while loading, {} when there are none, a string when the request failed
@@ -27,13 +25,8 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
     get("/api/diff", { project, chat, path: disk }).then(r => on && setD(r), e => on && setD(String(e.message ?? e)));
     return () => { on = false; };
   }, [diff, project, chat, disk, rev]);
-  useEffect(() => {
-    let on = true;  // a slower reply for a tab switched away from must not land here
-    if (needsText(name)) readText(url).then(t => on && setText(t), () => on && setText(null));
-    return () => { on = false; };
-  }, [name, url, rev]);
   const shown = url.startsWith(`/out/${chat}/`) ? name.slice(chat.length + 1) : name;  // a no-project chat's file: no chat folder in front
-  const dir = shown.slice(0, shown.lastIndexOf("/") + 1), file = shown.slice(dir.length);
+  const file = shown.slice(shown.lastIndexOf("/") + 1);
   const canFind = text != null && needsText(name) && !diff && !isMd(name);  // only the numbered lines are searched (a rendered page is the browser's Ctrl+F)
   const lowerLines = useMemo(() => find != null && canFind ? text!.split(/\r?\n/, LINE_CAP).map(l => l.toLowerCase()) : null, [text, find != null && canFind]);
   const hits = useMemo(() => {
@@ -50,10 +43,9 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
   return <section className="code fp" aria-label={name}>
     <div className="hbar">
       <IconButton label="File tree" aria-expanded={tree} aria-controls="pane-tree" onClick={() => onTree(t => !t)}><Sidebar /></IconButton>
-      <h2 className="path" title={shown}><bdi><span className="path-dir">{dir}</span>{file}</bdi></h2>
+      <PathTitle path={shown} as="h2" />
       {project && needsText(name) && <label className="sw-l"><Switch checked={diff} onChange={on => { setDiff(on); setD(undefined); }} />Diff</label>}
-      {text != null && <CopyBtn text={text} label="Copy file" />}
-      <IconButton label="Open with the default app" onClick={() => openOS(url)}><OpenOut /></IconButton>
+      <FileActions text={text} url={url} />
       <IconButton label="File actions" className="fp-more" popoverTarget="fp-menu" aria-haspopup="menu"><More /></IconButton>
       <Menu ref={menu} id="fp-menu" anchor="--fp-more" label="File actions" onToggle={e => { if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
         <a role="menuitem" className="ri" href={url} download={file} onClick={() => menu.current!.hidePopover()}><span>Download</span></a>
@@ -76,6 +68,6 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
       {d === undefined ? <span className="muted">Loading changes</span> : typeof d === "string" ? <span className="diff-del">{d}</span>
         : d.patch ? <><span className="muted">Changes since this chat started</span><DiffNums adds={d.adds} dels={d.dels} /></> : <span className="muted">This chat has not changed this file</span>}
     </div>}
-    <FileBody name={name} url={url} text={text} ver={seen.ver} onComment={canComment && !diff && !isMd(name) ? onComment : undefined} patch={diff && typeof d === "object" && d.patch ? d.patch : undefined} hits={find != null && canFind ? hits : undefined} cur={hits.length ? hits[cur] : undefined} />
+    <FileBody name={name} url={url} text={text} ver={ver} onComment={canComment && !diff && !isMd(name) ? onComment : undefined} patch={diff && typeof d === "object" && d.patch ? d.patch : undefined} hits={find != null && canFind ? hits : undefined} cur={hits.length ? hits[cur] : undefined} />
   </section>;
 });

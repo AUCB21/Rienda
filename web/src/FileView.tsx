@@ -1,7 +1,9 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Md } from "./md";
 import { esc, hlLines } from "./highlight";
-import { Button, useStable } from "./ui";
+import { openOS, readText } from "./api";
+import { CopyBtn, OpenOut } from "./Dialog";
+import { Button, IconButton, useStable } from "./ui";
 import { parsePatch, type Row } from "./patch.ts";
 
 const IMG = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i;  // shown as <img>: their text is never read
@@ -90,3 +92,26 @@ export function FileBody({ name, url, text, ver = 0, hits, cur, patch, onComment
       : <CodeLines name={name} text={text} hits={hits} cur={cur} onComment={onComment} />}
   </div>;
 }
+
+// a file's text, read again whenever rev changes (the chat's file list is refetched on each write), so a view follows what a run writes. text: undefined while loading, null if unreadable; ver: bumped per rev, to reload an iframe
+export function useFileText(name: string, url: string, rev: unknown) {
+  const [text, setText] = useState<string | null>();
+  const [seen, setSeen] = useState({ rev, ver: 0 });
+  if (seen.rev !== rev) setSeen({ rev, ver: seen.ver + 1 });
+  useEffect(() => {
+    let on = true;  // a slower reply for a file switched away from must not land here
+    if (needsText(name)) readText(url).then(t => on && setText(t), () => on && setText(null));
+    return () => { on = false; };
+  }, [name, url, rev]);
+  return { text, ver: seen.ver };
+}
+
+// the header's path (the folder muted) and its Copy / Open buttons
+export function PathTitle({ path, as: H }: { path: string; as: "h1" | "h2" }) {
+  const dir = path.slice(0, path.lastIndexOf("/") + 1);
+  return <H className="path" title={path}><bdi><span className="path-dir">{dir}</span>{path.slice(dir.length)}</bdi></H>;
+}
+export const FileActions = ({ text, url }: { text?: string | null; url: string }) => <>
+  {text != null && <CopyBtn text={text} label="Copy file" />}
+  <IconButton label="Open with the default app" onClick={() => openOS(url)}><OpenOut /></IconButton>
+</>;
