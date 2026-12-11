@@ -20,7 +20,7 @@ SECRET = re.compile(
     r"|AIza[0-9A-Za-z_\-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:bearer)\s+[A-Za-z0-9._\-]{20,}"
     r"|(?i:(?:password|passwd|secret|api_?key|token)[\"']?\s*[:=]\s*[\"']?)(?=[^\s\"',;\\]*\d)[^\s\"',;\\]{8,})"
 )
-BOOKKEEPING = {"mcp__ccd_turn__update_plan", "mcp__ccd_turn__wrap_up", "advisor", "ToolSearch", "Skill"}  # harness calls Qwen has no match for: traced, not counted as steps
+BOOKKEEPING = {"mcp__ccd_turn__update_plan", "mcp__ccd_turn__wrap_up", "advisor", "ToolSearch", "Skill", "SubagentHandback"}  # harness calls Qwen has no match for: traced, not counted as steps
 CHECK = re.compile(r"\b(test|pytest|tsc|lint|build|vitest|jest|cargo check|go vet)\b")
 
 
@@ -34,7 +34,10 @@ def text_of(content):
     return "\n".join(b.get("text", "") if b.get("type") == "text" else f"[{b.get('type')}]" for b in content or [])
 
 
-def turns_of(records):  # a turn starts at a human prompt or an app event (task notification, subagent hand-back); tool results stay in it
+def turns_of(records, sub=False):  # a turn starts at a human prompt or an app event (task notification, subagent hand-back); tool results stay in it
+    if sub:  # a subagent's transcript is one turn: its brief, then its run
+        recs = [r for r in records if r.get("type") in ("user", "assistant") and not r.get("isMeta")]
+        return [{"start": recs[0], "recs": recs[1:]}] if recs else []
     turns = []
     for r in records:
         if r.get("isSidechain") or r.get("isMeta") or r.get("type") not in ("user", "assistant"):
@@ -87,6 +90,8 @@ def build(turn):
                     if b["name"] in ("Bash", "PowerShell") and CHECK.search(inp.get("command", "")):
                         item["check"] = inp["command"]
                     answer = ""  # the answer is the text after the last tool call
+                    if b["name"] == "SubagentHandback":  # a subagent's report is this call's input
+                        answer = next((v for v in inp.values() if isinstance(v, str)), "")
         else:
             for b in m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]:
                 if b.get("type") == "tool_result":
@@ -113,7 +118,7 @@ def build(turn):
     model = next((r["message"].get("model") for r in turn["recs"] if r["type"] == "assistant"), None) or "claude"
     origin = (s.get("origin") or {}).get("kind") or s.get("turnOrigin")
     tags = sorted({Path(f).suffix.lstrip(".").lower() for f in files if Path(f).suffix})
-    claude = {"session": s["sessionId"], "turn": s["uuid"], "origin": origin, "cwd": s.get("cwd"), "branch": s.get("gitBranch"),
+    claude = {"session": s["sessionId"] + (f"/{s['agentId']}" if s.get("isSidechain") else ""), "agent": s.get("agentId"), "turn": s["uuid"], "origin": origin, "cwd": s.get("cwd"), "branch": s.get("gitBranch"),
               "tokens": {"in": tok_in, "out": tok_out}, "checks": checks, "tags": tags, "files": sorted(files)}
     stats = {"model": model, "forced": None, "seconds": secs, "budget": {"n": ctx, "exact": True}, "claude": claude}
     outcome = "done" if stop in ("end_turn", None) else "stopped"
@@ -130,10 +135,12 @@ def chat_for(session):  # one chat per Claude Code session; None for a new one
 def import_file(path, live_cwd=None):
     records = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
     added = []
-    turns = turns_of(records)
-    sid = turns[0]["start"]["sessionId"] if turns else None
+    sub = Path(path).parent.name == "subagents"
+    turns = turns_of(records, sub)
+    s0 = turns[0]["start"] if turns else {}
+    sid = s0.get("sessionId", "") + (f"/{s0['agentId']}" if sub else "")
     done = {r[0] for r in history.db().execute("SELECT json_extract(data, '$.stats.claude.turn') FROM turns WHERE json_extract(data, '$.stats.claude.session') = ?", (sid,))}
-    if not live_cwd and time.time() - os.path.getmtime(path) < 600:  # a backfill of a running session leaves its open turn to the Stop hook
+    if not live_cwd and not sub and time.time() - os.path.getmtime(path) < 600:  # a backfill of a running session leaves its open turn to the Stop hook
         turns = turns[:-1]
     for turn in turns:
         s = turn["start"]
@@ -141,7 +148,7 @@ def import_file(path, live_cwd=None):
             continue
         q, a, trace, stats, msgs, outcome = build(turn)
         cwd = s.get("cwd") or live_cwd
-        chat = chat_for(s["sessionId"])
+        chat = chat_for(sid)
         new = not history.turns(chat)
         if live_cwd and turn is turns[-1] and git(cwd, "rev-parse", "--git-dir"):  # live hook, last turn only: the repo is in its end state
             head = (git(cwd, "rev-parse", "HEAD") or "").strip()
@@ -183,8 +190,9 @@ def main(argv):
         for f in argv:
             print(f, len(locked(lambda: import_file(f))))
         return
-    hook = json.load(sys.stdin)
-    locked(lambda: import_file(hook["transcript_path"], live_cwd=hook.get("cwd")))
+    hook = json.load(sys.stdin)  # SubagentStop also gives agent_transcript_path: that run is the one to import
+    path = hook.get("agent_transcript_path") or hook["transcript_path"]
+    locked(lambda: import_file(path, live_cwd=None if hook.get("agent_transcript_path") else hook.get("cwd")))
 
 
 if __name__ == "__main__":
