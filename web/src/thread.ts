@@ -121,9 +121,9 @@ export function blocks(items: Item[], running: boolean): Block[] {
   return out;
 }
 
-// a saved turn's items. Old entries have a "reasoning" string instead of a trace; the backend saves narration (text before a tool call) as "content", which a live run calls "nar"
+// a saved turn's items. The backend saves narration (text before a tool call) as "content", which a live run calls "nar"
 export const turnItems = (p: Pair): Item[] =>
-  (p.trace ?? (p.reasoning ? [{ type: "reasoning", text: p.reasoning }] : [])).map(it => it.type === "content" ? { ...it, type: "nar" } : it);
+  p.trace.map(it => it.type === "content" ? { ...it, type: "nar" } : it);
 
 // the sites a turn read: its successful fetch_page / browser_navigate calls, one link per hostname
 const readUrl = (t: Item) => t.type === "tool" && !/^(ERROR|skipped)|### Error/.test(t.out ?? "") ? /^(?:fetch_page|browser_navigate) .*?"url":\s*"(https?:[^"]+)"/s.exec(t.text)?.[1] : undefined;
