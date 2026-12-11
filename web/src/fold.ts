@@ -40,7 +40,7 @@ export function createFoldDraft(chat: string, task: string) {
           break;
         }
         case "confirm": {
-          const i = push({ type: "confirm", id: e.id, text: e.text, options: e.options });
+          const i = push({ type: "confirm", id: e.id, text: e.text, options: e.options, ...e.question ? { question: true } : {} });
           if (!confirmIdx.has(e.id)) confirmIdx.set(e.id, i);
           break;
         }
