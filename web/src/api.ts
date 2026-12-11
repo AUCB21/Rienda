@@ -17,7 +17,6 @@ export const post = (url: string, body = {}) =>
 export const forkChat = (id: string, refresh: () => unknown, open: (id: string) => void) => post("/api/chat/fork", { id }).then(async r => { await refresh(); open(r.chat); });
 export const renameChat = (id: string, title: string, v: string | null, refresh: () => unknown) => { const t = v?.trim(); if (t !== undefined && t !== title) post("/api/chat/meta", { id, title: t }).then(refresh); };
 
-export const pickModel = (id: string) => post("/api/settings", { agent: { model: id } });  // LAN and Remote: the selected model is a setting of the mode
 
 // one step of a run: tool call, thinking, narration/content, approval card, ...
 export type Kind = "" | "quota" | "overloaded" | "key" | "model" | "network";  // what an error asks of the user, from the HTTP status (llm.kind)
@@ -86,9 +85,8 @@ export const spillMsg = (s: Status) => `${(s.gpu.model_ram! / 1024).toFixed(1)} 
 // the folder dialog; the chosen folder joins the projects (null: cancelled or refused, the footer says why)
 export const addProject = (refresh: () => unknown) => post("/api/project/add").then(async r => { await refresh(); return r.path as string | null; }, (e: Error) => { toast("add project failed: " + e.message); return null; });
 // open a served file or web link with the OS default app; a refusal shows in the footer
-export const openOS = (url: string) => post("/api/open", { url }).catch((e: Error) => toast("open failed: " + e.message));
+export const openOS = (url: string, reveal?: boolean) => post("/api/open", { url, reveal }).catch((e: Error) => toast("open failed: " + e.message));
 // the same file or folder shown in Explorer (selected) instead of opened
-export const revealOS = (url: string) => post("/api/open", { url, reveal: true }).catch((e: Error) => toast("open failed: " + e.message));
 // a served file's text; null when it is over 2 MB, binary (a NUL in its first 8 KB) or refused. no-cache: a file the agent just changed is read again, not taken from the browser's copy
 const UTF8 = new TextDecoder();
 export async function readText(url: string): Promise<string | null> {

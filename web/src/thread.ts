@@ -74,7 +74,6 @@ export function label(it: Item, live = false): Label {
 }
 
 const stat = (diffs: Item[]) => diffs.map(i => patchStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
-const changes = (n: number) => `${n} file change${n === 1 ? "" : "s"}`;
 
 // what Chat draws, in order; key is unique among its siblings
 export type Block =
@@ -113,7 +112,7 @@ export function blocks(items: Item[], running: boolean): Block[] {
       const tools = fold.flatMap(b => b.kind === "call" && isStep(b.it) ? [b.it] : []), diffs = fold.flatMap(b => b.kind === "call" && b.diff ? [b.diff] : []);
       const n = fold.filter(b => b.kind === "think").length, [adds, dels] = stat(diffs);
       out.push({ kind: "fold", key: "f" + fold[0].key, adds, dels, blocks: fold,
-        head: summary(tools) || (diffs.length ? changes(diffs.length) : `Thought ${n === 1 ? "once" : n + " times"}`) }, ...units.slice(s + k, e));
+        head: summary(tools) || (diffs.length ? `${diffs.length} file change${diffs.length === 1 ? "" : "s"}` : `Thought ${n === 1 ? "once" : n + " times"}`) }, ...units.slice(s + k, e));
     }
     s = e;
   }

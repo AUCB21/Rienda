@@ -3,7 +3,7 @@ import { CSSProperties, Fragment, memo, ReactNode, useCallback, useEffect, useId
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
-import { addProject, ago, base, dur, forkChat, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, pickModel, post, renameChat, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import { addProject, ago, base, dur, forkChat, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, post, renameChat, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
@@ -256,7 +256,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
   useEffect(() => { if (running) { pickRef.current!.hidePopover(); modelRef.current?.hidePopover(); menuRef.current?.hidePopover(); } }, [running]);  // a run starts: Clear is gone and the pickers close
   const pickModelId = async (id: string) => {
     modelRef.current!.hidePopover();
-    try { await pickModel(id); } catch (e) { toast("model switch failed: " + (e as Error).message); }
+    try { await post("/api/settings", { agent: { model: id } }); } catch (e) { toast("model switch failed: " + (e as Error).message); }  // LAN and Remote: the selected model is a setting of the mode
     onSaved();
   };
   // stable between renders (only a changed file list makes a new one) so the memoized Md of saved answers skips SSE and keystroke renders

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { get, openOS, post, readText, revealOS, Status } from "./api";
+import { get, openOS, post, readText, Status } from "./api";
 import { CopyBtn, More, OpenOut, Sidebar, X } from "./Dialog";
 import { DiffNums, IconButton, items, Menu, Switch } from "./ui";
 import { FileBody, LINE_CAP, isMd, needsText } from "./FileView";
@@ -59,7 +59,7 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
         <a role="menuitem" className="ri" href={url} download={file} onClick={() => menu.current!.hidePopover()}><span>Download</span></a>
         <button type="button" role="menuitem" className="ri" onClick={go(() => navigator.clipboard.writeText(diskPath(url, roots)))}><span>Copy path</span></button>
         {canFind && <button type="button" role="menuitem" className="ri" onClick={go(() => { setFind(f => f ?? ""); setAt(0); })}><span>Search</span></button>}
-        <button type="button" role="menuitem" className="ri" onClick={go(() => revealOS(url))}><span>Show in File Explorer</span></button>
+        <button type="button" role="menuitem" className="ri" onClick={go(() => openOS(url, true))}><span>Show in File Explorer</span></button>
       </Menu>
     </div>
     {find != null && canFind && <div className="hbar fp-find">

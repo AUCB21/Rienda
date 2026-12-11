@@ -1,9 +1,34 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { base, get, localUrl, openOS, post, Status, when } from "./api";
-import { closePage } from "./route";
-import Page from "./Page";
+import { ArrowLeft, Sidebar as SidebarIcon } from "./Dialog";
+import { closePage, restoreFocus } from "./route";
 import { Grant, provText, Row, Sec } from "./settings/ui";
-import { Button, DiffNums } from "./ui";
+import { Button, DiffNums, IconButton } from "./ui";
+
+// a full page that replaces the chat column (#project/<name>), the frame Settings has: Back to chat and Esc leave it (Esc not from a field, dialog, menu or drawer),
+// focus moves to the title on open and returns to where it was on close. Settings keeps its own header: its nav and Find sit in it
+function Page({ title, onSide, sideOpen, children }: { title: string; onSide: () => void; sideOpen: boolean; children: ReactNode }) {
+  const h1 = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const was = document.activeElement as HTMLElement;
+    h1.current!.focus();
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !(e.target as Element).closest("input,textarea,select") && !document.querySelector("dialog[open],.menu:popover-open,.scrim:not([hidden])")) closePage();
+    };
+    addEventListener("keydown", esc);
+    return () => { removeEventListener("keydown", esc); restoreFocus(was); };
+  }, []);
+  return (
+    <main className="main spage">
+      <header className="top">
+        <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><SidebarIcon /></IconButton>
+        <Button icon={ArrowLeft} size="s" onClick={() => closePage()}>Back to chat</Button>
+        <h1 ref={h1} tabIndex={-1} className="page-title">{title}</h1>
+      </header>
+      <div className="sbody"><div className="spane"><div className="spane-in">{children}</div></div></div>
+    </main>
+  );
+}
 
 type Checkpoint = { ref: string; at: string; chat: string | null; title: string; files: string[]; n: number; adds: number; dels: number };
 type Check = { cmd: string | null; last: { ok: boolean; head: string; at: string } | null };
