@@ -242,7 +242,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
   const missing = !!project && !s.projects.some(p => p.path === project), gone = "Not in your projects anymore. Pick another from this menu."; // status lists only the folders that exist
-  const pickRef = useRef<HTMLDivElement>(null), chipRef = useRef<HTMLButtonElement>(null);
+  const pickRef = useRef<HTMLDivElement>(null);
   const launch = useLaunch(s, refresh);
   // the header's ⋯ menu (Rename, Fork, Clear): the sidebar row menu's actions on the open chat
   const menuRef = useRef<HTMLDivElement>(null), [armed, setArmed] = useState(false), [renaming, setRenaming] = useState(false);
@@ -446,7 +446,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
               <input className="sr" type="file" multiple aria-label="Attach files"
                 onChange={e => { const files = [...e.target.files!]; e.target.value = ""; upload(files); }} />
             </label>
-            <button ref={chipRef} className="proj-chip picker picker-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={missing ? gone : project ?? undefined}
+            <button className="proj-chip picker picker-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={missing ? gone : project ?? undefined}
               aria-label={`Working folder: ${project ?? "No project"}${missing ? " (missing)" : ""}. Change project`} popoverTarget="folder-menu"><Folder className="ic-s" />
               <span className={"proj-chip-name" + (missing ? " tone-warn" : "")}>{project ? base(project) : "No project"}{missing && " (missing)"}</span><Chevron className="chev" /></button>
             <Menu ref={pickRef} id="folder-menu" anchor="--proj" minWidth="14rem" label="Project"

@@ -69,10 +69,10 @@ export default function Palette({ s, files, refresh, onChat, onFile, onClose }: 
     return capped;
   }, [term, scope, actions, chats, rows, projects, fl]);
   const sel = Math.min(i, found.length - 1);
-  const pick = (r: Row) => { chosen.current = r.run; return true; };
+  const pick = (r: Row) => { chosen.current = r.run; close(); };
   const key = (e: KeyboardEvent, close: () => void) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (found.length) setI((sel + (e.key === "ArrowDown" ? 1 : found.length - 1)) % found.length); }
-    else if (e.key === "Enter" && found[sel]) { e.preventDefault(); pick(found[sel].r) && close(); }
+    else if (e.key === "Enter" && found[sel]) { e.preventDefault(); pick(found[sel].r); }
   };
   return <Dialog label="Command palette" className="small" onClose={() => onClose(chosen.current)}>{close => <div className="mbody">
     <div className="sfind"><Search className="ic-s" />
@@ -81,7 +81,7 @@ export default function Palette({ s, files, refresh, onChat, onFile, onClose }: 
     <div id="pal-list" role="listbox" aria-label="Results" className="find-results">
       {found.length ? found.map(({ r, at }, k) => <div key={r.group + r.label + k} role="presentation">
         {(k === 0 || found[k - 1].r.group !== r.group) && <div className="muted" role="presentation">{r.group}</div>}
-        <div id={"pal-" + k} role="option" aria-selected={k === sel} className="ri" onMouseDown={e => e.preventDefault()} onClick={() => pick(r) && close()}>
+        <div id={"pal-" + k} role="option" aria-selected={k === sel} className="ri" onMouseDown={e => e.preventDefault()} onClick={() => pick(r)}>
           {r.icon && <r.icon />}<span className="chat-title">{marked(r.label, at)}</span>{r.meta && <span className="chat-meta muted">{r.meta}</span>}</div>
       </div>) : <div className="muted" role="status">Nothing matches</div>}
     </div>

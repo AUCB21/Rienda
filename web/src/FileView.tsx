@@ -8,7 +8,7 @@ export const IMG = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i;  // shown as <im
 export const needsText = (name: string) => !IMG.test(name) && !/\.html?$/i.test(name);  // html runs in an iframe from its url
 export const isMd = (name: string) => /\.md$/i.test(name);
 export const LINE_CAP = 5000;  // lines drawn; the rest is one click away in the default app
-const countLines = (text: string) => { if (!text) return 0; let n = 1, i = -1; while ((i = text.indexOf("\n", i + 1)) >= 0) n++; return text.charCodeAt(text.length - 1) === 10 ? n - 1 : n; };
+const countLines = (text: string) => { let n = 1, i = -1; while ((i = text.indexOf("\n", i + 1)) >= 0) n++; return text.charCodeAt(text.length - 1) === 10 ? n - 1 : n; };
 
 // one numbered line of code (kind add/del: a diff line; hit: a search match, cur the one in view; hot: the line the "+" is on, onAdd its click); html is hlLines() output, so every piece of the file went through esc(). memo: a hover moves `hot` and only two of thousands of rows draw again
 export const Line = memo(({ n, html, kind, hit, hot, onAdd }: { n: number | ""; html: string; kind?: "add" | "del"; hit?: "hit" | "cur"; hot?: boolean; onAdd?: (n: number) => void }) =>
