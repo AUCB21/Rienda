@@ -88,18 +88,18 @@ with tempfile.TemporaryDirectory() as td:
         exp2 = json.loads(run_cli("export", "--db", str(alt_db), "--out", str(tmp / "alt.jsonl")))
         assert exp2["exported"] == 1
         # 6. ask_question via --reply on a 2nd turn in the same chat + multi-turn export (grouped vs --per-turn)
-        beg3 = json.loads(run_cli("begin", "--task", "Follow-up choice", "--project", str(proj), "--chat", chat, "--model", "gemini-4-neon", "--trust"))
+        beg3 = json.loads(run_cli("begin", "--task", "Follow-up choice", "--project", str(proj), "--chat", chat, "--model", "gemini-4-neon", "--db", str(tmp / "agent.db"), "--trust"))
         trace_cli.main(["call", beg3["session"], "ask_question", "--args", json.dumps({"question": "Which file?", "options": ["a.py", "b.py"]}), "--reply", "Use a.py", "--thought", "need user choice"])
         fin3 = json.loads(run_cli("finish", beg3["session"], "--answer", "Using a.py."))
         t2_msgs = history.turns(chat)[1]["msgs"]
         assert t2_msgs[0]["reasoning_content"] == "need user choice" and t2_msgs[0]["tool_calls"][0]["function"]["name"] == "ask_question" and t2_msgs[1]["content"] == "Use a.py"
         mt_jsonl = tmp / "multi.jsonl"
-        exp_mt = json.loads(run_cli("export", "--out", str(mt_jsonl), "--model", "gemini-4-neon"))
+        exp_mt = json.loads(run_cli("export", "--db", str(tmp / "agent.db"), "--out", str(mt_jsonl), "--model", "gemini-4-neon"))
         assert exp_mt["exported"] == 1
         mt_row = json.loads(mt_jsonl.read_text("utf-8").strip())
         assert len(mt_row["metadata"]["turn_ids"]) == 2 and mt_row["messages"][-1] == {"role": "assistant", "content": "Using a.py."}
         assert [m["content"] for m in mt_row["messages"] if m["role"] == "user"] == ["Inspect and edit hello", "Follow-up choice"]
-        exp_pt = json.loads(run_cli("export", "--out", str(tmp / "per_turn.jsonl"), "--model", "gemini-4-neon", "--per-turn"))
+        exp_pt = json.loads(run_cli("export", "--db", str(tmp / "agent.db"), "--out", str(tmp / "per_turn.jsonl"), "--model", "gemini-4-neon", "--per-turn"))
         assert exp_pt["exported"] == 2
         print("ok")
     finally:
