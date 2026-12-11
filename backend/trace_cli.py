@@ -1,0 +1,275 @@
+"""CLI bridge for external agents to drive Rienda's own tools and record lossless traces in agent.db.
+
+usage:
+  .venv/Scripts/python backend/trace_cli.py tools
+  .venv/Scripts/python backend/trace_cli.py begin --task "..." [--project PATH] [--chat ID] [--model NAME] [--trust]
+  .venv/Scripts/python backend/trace_cli.py call SESSION TOOL [--args JSON | --args-file PATH] [--thought TEXT] [--narration TEXT]
+  .venv/Scripts/python backend/trace_cli.py finish SESSION (--answer TEXT | --answer-file PATH) [--thought TEXT] [--outcome done|forced]
+  .venv/Scripts/python backend/trace_cli.py export [--out PATH] [--model SUBSTR] [--min-rating N]
+"""
+
+import argparse, asyncio, json, secrets, sys, time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import config as C
+import dispatch, history, loop
+from tools import TOOLS, guard
+
+SESSIONS = C.ETC / "trace_sessions"
+
+
+def _session_path(sid):
+    return SESSIONS / f"{sid}.json"
+
+
+def _load(sid):
+    p = _session_path(sid)
+    assert p.is_file(), f"unknown session: {sid}"
+    return json.loads(p.read_text("utf-8"))
+
+
+def _save(sid, data):
+    SESSIONS.mkdir(parents=True, exist_ok=True)
+    _session_path(sid).write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
+
+
+def _next_chat():
+    with history.DB_LOCK:
+        top = history.db().execute("SELECT coalesce(max(CAST(chat AS INTEGER)), 0) FROM turns").fetchone()[0]
+    return str(top + 1)
+
+
+def cmd_tools(_args):
+    out = [f.schema for f in TOOLS.values()]
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_begin(args):
+    project = str(Path(args.project).resolve()) if args.project else None
+    assert project is None or Path(project).is_dir(), f"no such project folder: {args.project}"
+    chat = args.chat or _next_chat()
+    sid = secrets.token_hex(6)
+    data = {
+        "id": sid,
+        "chat": chat,
+        "project": project,
+        "task": args.task,
+        "model": args.model,
+        "trust": bool(args.trust),
+        "started": time.time(),
+        "step": 0,
+        "web": False,
+        "checkpointed": [],
+        "msgs": [],
+        "trace": [],
+    }
+    _save(sid, data)
+    print(json.dumps({"session": sid, "chat": chat, "project": project, "model": args.model}, ensure_ascii=False))
+
+
+async def _run_call(data, tool_name, tool_args, thought, narration):
+    chat = data["chat"]
+    project = data["project"]
+    if not project:
+        C.chat_dir(chat).mkdir(parents=True, exist_ok=True)
+    C.WORKDIR.set(Path(project).resolve() if project else C.chat_dir(chat))
+
+    past = history.turns(chat)
+    title = (history.chat_title(chat) if past else None) or data["task"]
+    live = dispatch.new_live()
+    run_state = {
+        "web": bool(data["web"]) or C.tainted(past),
+        "checkpointed": set(data["checkpointed"]),
+        "chat": chat,
+        "title": title[:80],
+        "subs": {},
+        "control": {"inject": [], "answer_now": False},
+        "think": True,
+        "project": project,
+        "live": live,
+    }
+    C.RUN.set(run_state)
+
+    step = data["step"] + 1
+    call_id = f"cli_{data['id']}_{step}"
+    args_json = json.dumps(tool_args, ensure_ascii=False)
+    trace = data["trace"]
+
+    if thought:
+        trace.append({"type": "reasoning", "text": thought})
+    if narration:
+        trace.append({"type": "content", "text": narration})
+
+    item = {"type": "tool", "step": step, "text": f"{tool_name} {args_json[:200]}"}
+    trace.append(item)
+
+    def note(e):
+        if e["type"] == "confirm":
+            if data["trust"]:
+                fut, opts = guard.PENDING[e["id"]]
+                choice = "once" if "once" in opts else next(iter(opts))
+                if not fut.done():
+                    fut.set_result(choice)
+            else:
+                fut, _ = guard.PENDING[e["id"]]
+                if not fut.done():
+                    fut.set_result("deny")
+            return
+        trace.append(e)
+
+    page_chars = C.cfg()["page_chars"]
+    confirm_tools = () if data["trust"] else C.cfg()["confirm_tools"]
+    async with dispatch.Browser(live, page_chars, lazy=True) as browser:
+        dispatcher = dispatch.Dispatcher(note, browser, confirm_tools=confirm_tools)
+        outcome = await dispatcher.call(tool_name, tool_args, step)
+
+    item["out"] = outcome.text if len(outcome.text) <= loop.TRACE_CHARS else outcome.text[: loop.TRACE_CHARS] + f"\n[{len(outcome.text) - loop.TRACE_CHARS} more chars]"
+
+    asst_msg = {
+        "role": "assistant",
+        "content": narration or None,
+        "tool_calls": [{"id": call_id, "type": "function", "function": {"name": tool_name, "arguments": args_json}}],
+    }
+    if thought:
+        asst_msg["reasoning_content"] = thought
+    data["msgs"].append(asst_msg)
+    data["msgs"].append({"role": "tool", "tool_call_id": call_id, "content": outcome.text})
+    data["step"] = step
+    data["web"] = bool(run_state["web"]) or C.is_web(tool_name)
+    data["checkpointed"] = sorted(run_state["checkpointed"])
+    return outcome
+
+
+def cmd_call(args):
+    data = _load(args.session)
+    if args.args_file:
+        raw = Path(args.args_file).read_text("utf-8")
+    else:
+        raw = args.args or "{}"
+    tool_args = json.loads(raw)
+    assert isinstance(tool_args, dict), "tool arguments must be a JSON object"
+    outcome = asyncio.run(_run_call(data, args.tool, tool_args, args.thought, args.narration))
+    _save(args.session, data)
+    sys.stdout.buffer.write((outcome.text + "\n").encode("utf-8", errors="replace"))
+    if not outcome.ok:
+        sys.exit(2)
+
+
+def cmd_finish(args):
+    data = _load(args.session)
+    answer = Path(args.answer_file).read_text("utf-8") if args.answer_file else args.answer
+    assert answer is not None, "provide --answer or --answer-file"
+    if args.thought:
+        data["trace"].append({"type": "reasoning", "text": args.thought})
+    chat = data["chat"]
+    first = not history.turns(chat)
+    stats = {
+        "model": data["model"],
+        "forced": None if args.outcome == "done" else args.outcome,
+        "seconds": round(time.time() - data["started"]),
+        "budget": {"n": None, "exact": False},
+    }
+    turn_id = history._insert(
+        chat,
+        data["task"],
+        answer,
+        data["trace"],
+        stats,
+        data["msgs"],
+        web=int(bool(data["web"])),
+        outcome=args.outcome,
+    )
+    if first and data["project"]:
+        history.set_meta(chat, project=data["project"])
+    history.index_new()
+    _session_path(args.session).unlink(missing_ok=True)
+    print(json.dumps({"chat": chat, "turn": turn_id, "steps": data["step"], "model": data["model"]}, ensure_ascii=False))
+
+
+def cmd_export(args):
+    with history.DB_LOCK:
+        rows = history.db().execute(
+            "SELECT id, chat, ord, question, answer, data, rating, created FROM turns "
+            "WHERE chat != '_memory' AND NOT compacted ORDER BY CAST(chat AS INTEGER), ord"
+        ).fetchall()
+    meta = {}
+    with history.DB_LOCK:
+        for ch, d in history.db().execute("SELECT chat, data FROM chat_meta"):
+            meta[ch] = json.loads(d)
+    tool_schemas = [f.schema for f in TOOLS.values()]
+    records = []
+    for tid, chat, _ord, q, a, raw, rating, created in rows:
+        d = json.loads(raw)
+        if d.get("fork") or not d.get("stats"):
+            continue
+        model = d["stats"].get("model") or ""
+        if args.model and args.model.lower() not in model.lower():
+            continue
+        if args.min_rating is not None and (rating or 0) < args.min_rating:
+            continue
+        project = meta.get(chat, {}).get("project")
+        msgs = [{"role": "system", "content": loop.system_prompt(project)}, {"role": "user", "content": q}]
+        msgs.extend(d.get("msgs") or [])
+        msgs.append({"role": "assistant", "content": a})
+        records.append({
+            "messages": msgs,
+            "tools": tool_schemas,
+            "metadata": {
+                "turn_id": tid,
+                "chat": chat,
+                "project": project,
+                "model": model,
+                "rating": rating or 0,
+                "outcome": d.get("outcome"),
+                "created": created,
+            },
+        })
+    lines = "\n".join(json.dumps(r, ensure_ascii=False) for r in records) + ("\n" if records else "")
+    if args.out:
+        Path(args.out).write_text(lines, "utf-8")
+        print(json.dumps({"exported": len(records), "out": str(Path(args.out).resolve())}))
+    else:
+        sys.stdout.buffer.write(lines.encode("utf-8"))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="trace_cli")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("tools")
+
+    p_begin = sub.add_parser("begin")
+    p_begin.add_argument("--task", required=True)
+    p_begin.add_argument("--project", default=None)
+    p_begin.add_argument("--chat", default=None)
+    p_begin.add_argument("--model", default="gemini-4-neon")
+    p_begin.add_argument("--trust", action="store_true")
+
+    p_call = sub.add_parser("call")
+    p_call.add_argument("session")
+    p_call.add_argument("tool")
+    p_call.add_argument("--args", default="{}")
+    p_call.add_argument("--args-file", default=None)
+    p_call.add_argument("--thought", default=None)
+    p_call.add_argument("--narration", default=None)
+
+    p_fin = sub.add_parser("finish")
+    p_fin.add_argument("session")
+    p_fin.add_argument("--answer", default=None)
+    p_fin.add_argument("--answer-file", default=None)
+    p_fin.add_argument("--thought", default=None)
+    p_fin.add_argument("--outcome", default="done", choices=("done", "forced"))
+
+    p_exp = sub.add_parser("export")
+    p_exp.add_argument("--out", default=None)
+    p_exp.add_argument("--model", default=None)
+    p_exp.add_argument("--min-rating", type=int, default=None)
+
+    ns = ap.parse_args(argv)
+    {"tools": cmd_tools, "begin": cmd_begin, "call": cmd_call, "finish": cmd_finish, "export": cmd_export}[ns.cmd](ns)
+
+
+if __name__ == "__main__":
+    main()
