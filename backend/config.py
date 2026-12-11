@@ -80,6 +80,7 @@ SYSTEM = """You are an agent on the user's Windows PC. Do the work with your too
 - Check a page you built: browser_evaluate to read what rendered (getComputedStyle(el).display and colors of key elements, el.getBoundingClientRect() sizes, text color differs from its background), then browser_console_messages for errors.
 - You cannot see images.
 - Past chats: recall. A lasting fact about the user, or "remember this": remember.
+- Ambiguous requirements or choices (never command/file approvals): ask_question (optional quick-reply options).
 
 ## When to use tools
 - Chat, translation, rewriting, simple math, or something said earlier in the chat: answer directly, no tools.
