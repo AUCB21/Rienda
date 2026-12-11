@@ -522,8 +522,8 @@ async def api_run(
 
     async def work(r):
         llm_mod = import_module("llm")
-        run_fn = globals().get("run") or import_module("loop").run
         try:
+            run_fn = globals().get("run") or import_module("loop").run  # inside: a failed loop import gets its run_failed row too
             past = turns(chat)
             first = not past
             answer, trace, stats, msgs = await run_fn(
