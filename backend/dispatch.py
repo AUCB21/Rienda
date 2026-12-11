@@ -119,8 +119,8 @@ async def cached_schemas():  # for a caller with no session of its own (/api/bud
 class Browser:
     """The agent's Playwright browser: its session (as an async context manager), schemas, and what a call to it returns."""
 
-    def __init__(self, live, page_chars, s=None, lazy=False):  # live: the dict the latest screenshot goes into; lazy: spawn only on first browser call
-        self.live, self.page_chars, self.s, self.lazy = live, page_chars, s, lazy
+    def __init__(self, live, page_chars, lazy=False):  # live: the dict the latest screenshot goes into; lazy: spawn only on first browser call
+        self.live, self.page_chars, self.s, self.lazy = live, page_chars, None, lazy
         self._cm = None
 
     @property
