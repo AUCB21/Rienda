@@ -4,13 +4,12 @@ import type { Ev, Item, Kind, Live, Pair, Queued } from "./api.ts";
 import { dur } from "./api.ts";
 import { createFoldDraft, type FoldDraft } from "./fold.ts";
 
-// the ONE line under the thread: the newest message wins. note: anything App says; done is only announced, working is the ticker
-export type Slot = { kind: "note" | "working" | "done" | "error" | "stopped" | "lost"; text: string; cause?: Kind };
+// the ONE line under the thread: the newest message wins. note: anything App says; done is only announced
+export type Slot = { kind: "note" | "done" | "error" | "stopped" | "lost"; text: string; cause?: Kind };
 export type RunState = { live: Live | null; running: boolean; queue: Queued[]; slot: Slot | null };
 export type Deps = {
   fetch: typeof fetch; post: (url: string, body: object) => Promise<unknown>; notify: (pre: string, body: string) => void; now: () => number;
   frame: (f: () => void) => () => void;  // returns its cancel
-  every: (f: () => void, ms: number) => () => void;
   chat: () => string; think: () => boolean; projectOf: (id: string) => string | null;
   onDone: (chat: string, pair: Pair) => void;  // the saved answer: App appends it when that chat is open
   onWrote: () => void;  // a write happened: the file lists read again
@@ -40,7 +39,6 @@ export function createRunSession(d: Deps) {
     set({ running: true });
     flush();
     const t0 = d.now(), secs = () => Math.round((d.now() - t0) / 1000);
-    const stopTick = d.every(() => set({ slot: slot("working", `working… ${dur(secs())}${draft.st}`) }), 1000);
     const handle = (e: Ev) => {
       draft.apply(e);
       switch (e.type) {
@@ -80,7 +78,6 @@ export function createRunSession(d: Deps) {
     } catch (err) {
       set({ slot: slot("lost", "connection lost: " + err + ". Check that the server is running, then Retry") });
     } finally {
-      stopTick();
       streams.delete(forChat);
       if (cancelFrame) flush();  // a lost connection: show what arrived
       if (resume && !draft.got) { cur = null; set({ live: null }); }  // nothing to attach to: the run already finished and saved

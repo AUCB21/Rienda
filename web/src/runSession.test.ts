@@ -19,7 +19,6 @@ function setup(replies: (url: string, body: any) => Response | Promise<Response>
     fetch: async (url, init) => { const body = JSON.parse(String(init?.body)); calls.push({ url: String(url), body }); const r = await replies(String(url), body); if (r instanceof Error) throw r; return r; },
     post: async (u, b) => { posts.push([u, b]); return {}; }, notify: (pre, b) => notes.push(pre + b), now: () => now,
     frame: f => { frames.push(f); return () => { const i = frames.indexOf(f); if (i >= 0) frames.splice(i, 1); }; },
-    every: f => { ticks.push(f); return () => { ticks.splice(ticks.indexOf(f), 1); }; },
     chat: () => open, think: () => true, projectOf: id => id === "c" ? "/p" : null,
     onDone: (c, p) => dones.push([c, p]), onWrote: () => wrote++, refresh: () => refreshed++, clear: async () => {}, ...extra,
   });
@@ -175,8 +174,7 @@ test("the ticker writes the working line, a note takes its place, unnote blanks 
   const p = t.session.ask("q", "c");
   await tick();
   gate.send([{ type: "stats", model: "m", prompt_tps: 2, gen_tps: 3 }]); await tick();
-  t.setNow(5000); t.ticks[0]();
-  assert.deepEqual(t.session.get().slot, { kind: "working", text: "working… 5s · m · prompt 2 t/s · gen 3 t/s" });
+  t.setNow(5000);
   t.session.note("clear failed: x");
   assert.equal(t.session.get().slot?.kind, "note");
   t.session.unnote("other"); assert.equal(t.session.get().slot?.text, "clear failed: x");

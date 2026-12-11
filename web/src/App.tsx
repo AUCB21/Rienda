@@ -93,8 +93,6 @@ export default function App() {
   const [session] = useState(() => createRunSession({
     fetch: (...a) => fetch(...a), post, notify, now: Date.now,
     frame: f => { const h = requestAnimationFrame(f); return () => cancelAnimationFrame(h); },
-    // Chat discards slot.kind === "working" (the thread shows live run state directly), so skip the 1 Hz ticker to avoid pointless full-App re-renders.
-    every: () => () => {},
     chat: () => L.current.chat, think: () => L.current.think, projectOf: id => L.current.projectOf(id),
     onDone: (c, p) => { if (c === L.current.chat) flushSync(() => setPairs(ps => [...ps, p])); },  // flushSync: the pair commits before the session's live: null (sync priority)
     onWrote: () => onWrote(), refresh: () => refresh(), clear: id => clearChat(id),

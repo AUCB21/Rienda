@@ -234,7 +234,7 @@ const sameChatProps = (a: Props, b: Props) =>
   a.onSide === b.onSide && a.onRail === b.onRail;
 
 export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
-  const local = s.mode === "local", note = slot?.kind === "working" ? null : slot;  // the ticker is not a note: the run on screen shows its own state
+  const local = s.mode === "local";
   const scratch = s.roots.out + "/" + chat + "/";  // a no-project chat's own folder: paths inside it show relative
   const link = useCallback((l: string) => linkLine(l, s, onFile, scratch), [s.roots, s.projects, onFile, scratch]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
   const liveBlocks = useMemo(() => live ? blocks(live.items, running) : null, [live?.items, running]);
@@ -406,7 +406,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
           </div>)}
 
           {busy && <div className="reply-note" role="status"><span className="spin" aria-hidden />{busy}</div>}
-          {!running && !live && !busy && note && note.kind !== "done" && <div className={"reply-note" + (note.kind === "error" ? " tone-bad" : "")}>{note.text}{note.kind === "error" && <Cause kind={note.cause} />}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
+          {!running && !live && !busy && slot && slot.kind !== "done" && <div className={"reply-note" + (slot.kind === "error" ? " tone-bad" : "")}>{slot.text}{slot.kind === "error" && <Cause kind={slot.cause} />}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
         </div>
       </div>
 
@@ -415,7 +415,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
           onClick={() => { stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }}>{/* instant: a smooth scroll aims at the old bottom and drifts back up while text streams in */}
           <ArrowDown />{unseen && <span className="jump-dot" aria-hidden />}
         </IconButton>
-        <span className="sr" role="status">{running ? "Working…" : note?.text}</span>  {/* announces transitions only, not the per-second ticker */}
+        <span className="sr" role="status">{running ? "Working…" : slot?.text}</span>  {/* announces transitions only */}
         <div className="box">
           <div className="pop" id="composer-pop" role="listbox" aria-label={snap.current.at ? "Files" : "Commands"} data-open={popOpen || undefined}>
             <div className="menu-t" aria-hidden>{snap.current.at ? "Files" : "Commands"}</div>
