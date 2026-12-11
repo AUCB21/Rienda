@@ -157,11 +157,13 @@ def first_msgs(project, past, c=None, keep_reasoning=True):  # what a run starts
 NO_RUN = frozenset(("run_command", "stop_command", "command_output"))  # a research subagent only reads
 
 
-def offered(n, f, lim, sub, worker):  # does this local tool reach the model? A subagent has no browser session, never nests, never remembers; a research one never writes or runs
+def offered(n, f, lim, sub, worker):  # does this local tool reach the model? A subagent has no browser session, never nests, never remembers or asks the user; a research one never writes or runs
     if n == "delegate":
         return not sub and lim["subagents"] > 0
     if n == "remember":
         return not sub and lim["generate_memory"]
+    if n == "ask_question":
+        return not sub
     return not sub or (n != "read_page" and (worker or not (f.writes or n in NO_RUN)))
 
 
