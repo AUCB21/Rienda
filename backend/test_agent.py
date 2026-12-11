@@ -1638,8 +1638,8 @@ assert cnt[0] == {"model": "local", "system": "sys", "thinking": {"type": "enabl
     {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "res"}]}]}, cnt[0]
 assert cnt[1] == {"model": "local", "messages": [{"role": "user", "content": "hello"}]}, cnt[1]
 llm.urlopen = lu0
-assert llm.extras("llama", True) == {"timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
-assert llm.extras("llama", False)["chat_template_kwargs"] == {"enable_thinking": False} and llm.extras("openai", True) == {}
+assert llm.extras(True) == {"timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
+assert llm.extras(False)["chat_template_kwargs"] == {"enable_thinking": False}
 # counting: Local exact (the fake server: 1 token per 4 chars), others chars x ratio, recalibrated by every call's usage.prompt_tokens, per model id
 m21 = [{"role": "user", "content": "a" * 100}]
 al, ao, ao2 = {"provider": "local", "format": "llama", "model": "m", "strata": False}, {"provider": "lan", "format": "openai", "model": "calib-1"}, {"provider": "lan", "format": "openai", "model": "calib-2"}
@@ -1673,12 +1673,7 @@ except llm.ProviderError as e: assert "ended the reply before finishing" in str(
 config.save_settings({"mode": "local"})
 fk = Fake21([chunk(text="x")])
 asyncio.run(deltas(fk, {"provider": "local", "format": "llama", "model": "m"}, m21, [{"type": "function"}], True, 99, True))  # Local keeps tools with tool_choice none, and the llama fields
-assert fk.kw[0]["tools"] == [{"type": "function"}] and fk.kw[0]["tool_choice"] == "none" and fk.kw[0]["model"] == "local" and fk.kw[0]["extra_body"] == llm.extras("llama", True) and "stream_options" not in fk.kw[0] and not {"temperature", "top_p"} & set(fk.kw[0])  # Local sends no sampling: the server's own
-config.save_settings({"mode": "lan", "temperature_think": 0.5, "top_p_think": 0.95})
-fk = Fake21([chunk(text="x")])
-asyncio.run(deltas(fk, {"provider": "lan", "format": "llama", "model": "m"}, m21, [{"type": "function"}], True, 99, True))  # LAN llama-server keeps its sampling and top_k / min_p
-assert (fk.kw[0]["temperature"], fk.kw[0]["top_p"]) == (0.5, 0.95) and fk.kw[0]["extra_body"] == llm.extras("llama", True) | {"top_k": 20, "min_p": 0.0}, fk.kw[0]
-config.save_settings({"mode": "local"})
+assert fk.kw[0]["tools"] == [{"type": "function"}] and fk.kw[0]["tool_choice"] == "none" and fk.kw[0]["model"] == "local" and fk.kw[0]["extra_body"] == llm.extras(True) and "stream_options" not in fk.kw[0] and not {"temperature", "top_p"} & set(fk.kw[0])  # Local sends no sampling: the server's own
 # settings: models and the selected model per mode, sampling a number or null
 config.SETTINGS = tmpd / "s21b.json"
 config.save_settings({"mode": "remote"})

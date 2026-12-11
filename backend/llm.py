@@ -195,12 +195,12 @@ def models_request(url, key):  # GET {url}/models, the key as a Bearer token whe
     return Request(url.rstrip("/") + "/models", headers={"Authorization": f"Bearer {key}"} if key and key != "none" else {})
 
 
-def extras(fmt, think):  # request fields only llama-server knows
+def extras(think):  # request fields only llama-server knows
     return {
         "timings_per_token": True,  # live timings in every chunk, not only the last
         "return_progress": True,  # a prompt_progress object while it is still reading the prompt
         "chat_template_kwargs": {"enable_thinking": think},
-    } if fmt == "llama" else {}
+    }
 
 
 def size(msgs, tools):  # characters of a request: what the estimate counts and the ratio is calibrated on
@@ -231,7 +231,7 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped, c=None, chars=No
     llama, local = a["format"] == "llama", a["provider"] == "local"
     kw = {"model": model_id(a), "messages": msgs, "stream": True, "max_tokens": max_tokens}
     if llama:  # a capped turn keeps the tools: they sit in the template's system block, dropping them re-reads the whole context
-        kw |= {"tools": tools, "tool_choice": "none" if capped else "auto", "extra_body": extras(a["format"], think) | ({} if local else {"top_k": 20, "min_p": 0.0})}
+        kw |= {"tools": tools, "tool_choice": "none" if capped else "auto", "extra_body": extras(think)}
     else:  # tool_choice isn't universal (Ollama): a capped turn is just sent without tools
         kw |= {"stream_options": {"include_usage": True}} | ({} if capped else {"tools": tools})
     if not local:  # Local sends no sampling: the launcher's server picks it (Strata: the model card's, per Think)
