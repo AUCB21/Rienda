@@ -639,7 +639,11 @@ async def api_confirm(
     pending = import_module("tools.guard").PENDING
     assert id in pending, "this approval is no longer pending"
     fut, options = pending[id]
-    assert choice in options, f"choice must be one of {list(options)}"
+    if options is None:  # ask_question accepts any non-empty reply
+        choice = choice.strip()
+        assert choice, "reply must not be empty"
+    else:
+        assert choice in options, f"choice must be one of {list(options)}"
     fut.set_result(choice)
     return {"ok": True}
 
