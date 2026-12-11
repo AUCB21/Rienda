@@ -1,4 +1,4 @@
-import json, threading
+import contextlib, json, sqlite3
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -6,34 +6,22 @@ import config as C
 from config import text_slice
 from . import guard
 
-_FTS_TLS = threading.local()
 
-
-def _fts_rank(doc, query):  # thread-local reusable in-memory FTS5 index; re-uses index when querying the same doc again
+def _fts_rank(doc, query):  # the doc's ~600-char chunks ranked against the query in a throwaway in-memory FTS5 table
     head, text = doc.split("\n\n", 1)
-    if getattr(_FTS_TLS, "doc", None) == doc:
-        cs = _FTS_TLS.cs
-    else:
-        cs = [""]  # paragraphs packed into ~600-char chunks; a longer paragraph is its own chunk
-        for p in text.split("\n\n"):
-            if cs[-1] and len(cs[-1]) + len(p) > 600:
-                cs.append(p)
-            else:
-                cs[-1] = f"{cs[-1]}\n\n{p}".strip()
-        _FTS_TLS.doc, _FTS_TLS.cs = doc, cs
-        if len(cs) > 4:
-            db = getattr(_FTS_TLS, "db", None)
-            if db is None:
-                import sqlite3
-                db = _FTS_TLS.db = sqlite3.connect(":memory:")
-                db.execute("CREATE VIRTUAL TABLE c USING fts5(t, tokenize='porter')")
-            else:
-                db.execute("DELETE FROM c")
-            db.executemany("INSERT INTO c(rowid, t) VALUES (?, ?)", enumerate(cs))
+    cs = [""]  # paragraphs packed into ~600-char chunks; a longer paragraph is its own chunk
+    for p in text.split("\n\n"):
+        if cs[-1] and len(cs[-1]) + len(p) > 600:
+            cs.append(p)
+        else:
+            cs[-1] = f"{cs[-1]}\n\n{p}".strip()
     if len(cs) <= 4:
         return f"{head}\n\n" + "\n\n".join(cs)
-    terms = " OR ".join('"' + t.replace('"', '""') + '"' for t in query.split())
-    ids = [r[0] for r in _FTS_TLS.db.execute("SELECT rowid FROM c WHERE c MATCH ? ORDER BY bm25(c) LIMIT 4", (terms,))]
+    with contextlib.closing(sqlite3.connect(":memory:")) as db:
+        db.execute("CREATE VIRTUAL TABLE c USING fts5(t, tokenize='porter')")
+        db.executemany("INSERT INTO c(rowid, t) VALUES (?, ?)", enumerate(cs))
+        terms = " OR ".join('"' + t.replace('"', '""') + '"' for t in query.split())
+        ids = [r[0] for r in db.execute("SELECT rowid FROM c WHERE c MATCH ? ORDER BY bm25(c) LIMIT 4", (terms,))]
     ids += [i for i in range(len(cs)) if i not in ids][: 4 - len(ids)]  # fewer than 4 matches: the earliest chunks fill up
     more = len(cs) - len(ids)
     return f"{head}\n\n" + "\n\n".join(cs[i] for i in sorted(ids)) + (f"\n[{more} more chunks: call fetch_page with full=true for the whole text]" if more else "")
