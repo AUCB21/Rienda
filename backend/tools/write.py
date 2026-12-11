@@ -1,4 +1,4 @@
-import difflib, os
+import difflib
 from pathlib import Path
 import config as C
 from config import clip, grant, load_perms, local_path, memory_facts, project_of
@@ -23,11 +23,11 @@ def remember(fact):
     return "remembered"
 
 
-def writable_file(p, delete=False):  # the checks every write of a workspace file shares (the agent's, and the UI's inline comment)
+def writable_file(p):  # the checks every write of a workspace file shares (the agent's, and the UI's inline comment)
     # Windows drops trailing dots/spaces and reads "x::$DATA" as x: such names would slip past the checks below
     project = project_of(p)
     rel = p.relative_to(Path(project).parent).parts  # <project>/.rienda holds Rienda's state (snapshots, .gitignore); only its out/ is the agent's
-    assert all(":" not in s and s == s.rstrip(". ") and (delete or not os.path.isreserved(s)) for s in rel), f"not a plain file name: {p.as_posix()}"  # nul, aux.py...: Windows maps them to devices (delete may remove a stray one)
+    assert all(":" not in s and s == s.rstrip(". ") for s in rel), f"not a plain file name: {p.as_posix()}"
     assert not (rel[1:2] == (".rienda",) and rel[2:3] != ("out",)), f"{p.as_posix()} is Rienda's state and can only be changed by Rienda"
     # the agent may edit the project (its UI in web/, etc.) but never its own code, control files, state or runtime
     assert p not in (
@@ -44,8 +44,8 @@ def writable_file(p, delete=False):  # the checks every write of a workspace fil
     return project
 
 
-async def _guard_path(p, path, emit, label, extra="", delete=False):
-    project = writable_file(p, delete)
+async def _guard_path(p, path, emit, label, extra=""):
+    project = writable_file(p)
     in_tmp = p.is_relative_to(C.TMP)
     free = in_tmp or (p.is_relative_to(o := Path(project) / ".rienda/out") and p != o and Path(project).is_dir())  # this run's chat folder, or a project's .rienda/out: not an edit, ignored, outside undo
     if free and not in_tmp:
@@ -119,13 +119,12 @@ def _unified_diff(old, content, label):
 )
 async def delete_file(path, emit):  # same guards as write_any; a project delete is checkpointed (undoable)
     p = local_path(path)
-    q = Path("\\\\?\\" + str(p.absolute())) if os.path.isreserved(p.name) else p  # \\?\ skips the device mapping: a stray `nul` made by bash `2>nul` can go
-    assert q.is_file(), f"not an existing file (a directory or missing path can't be deleted): {path!r}"  # before any ask
-    g = await _guard_path(p, path, emit, "delete_file", delete=True)  # a stray reserved name may go, never be written
+    assert p.is_file(), f"not an existing file (a directory or missing path can't be deleted): {path!r}"  # before any ask
+    g = await _guard_path(p, path, emit, "delete_file")
     if g is None:
         return guard.DENIED
     p, _ = g
-    q.unlink()
+    p.unlink()
     if emit:
         emit({"type": "diff", "text": f"deleted {p.as_posix()}"})
     return f"deleted {p.as_posix()}"

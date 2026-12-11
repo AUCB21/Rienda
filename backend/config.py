@@ -25,6 +25,8 @@ HOME = (
 ETC = Path(os.environ.get("RIENDA_ETC") or HOME / "etc")  # runtime data: db, logs, settings, permissions (gitignored, created on first use)
 TMP = Path(tempfile.gettempdir()).resolve() / ("Rienda" if not os.environ.get("RIENDA_ETC") else f"Rienda-{PORT}")  # a dev instance gets its own: its chat ids and sweep must never reach the app's; a no-project run works in TMP/<chat id>, removed with the chat (main.forget) or at startup if orphaned
 BASH = r"C:\Program Files\Git\usr\bin\bash.exe"  # Git Bash; a plain "bash" resolves to WSL on Windows
+PWSH = r"C:\Program Files\PowerShell\7\pwsh.exe"  # the shell of run_command and the check: line
+assert Path(PWSH).exists(), f"PowerShell 7 missing: winget install Microsoft.PowerShell ({PWSH})"
 SEARX_FLAG = ETC / "searxng.started"  # written when Rienda starts SearXNG: lifetime's waiter stops the container only if it is there
 LOG = ETC / "llama.log"  # output of the model server started from the UI
 DB = ETC / "agent.db"  # chats: SQLite, see history.py
@@ -53,6 +55,7 @@ SHELL_ENV = {
     **os.environ,
     "PATH": str(Path(BASH).parent) + os.pathsep + os.environ["PATH"],
 }  # Git Bash's ls, grep, sleep...
+PWSH_ENV = SHELL_ENV | {"PATH": os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep) if "\\git\\usr\\" not in p.lower()), "PYTHONUTF8": "1"}  # no Git usr/bin: MSYS tools can create files Windows can't handle (nul); Python children print UTF-8, not cp1252
 CONFIRM = {
     "browser_run_code_unsafe",
     "browser_file_upload",
