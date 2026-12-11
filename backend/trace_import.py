@@ -187,12 +187,13 @@ def import_file(path, live_cwd=None):
 def locked(fn):  # async Stop hooks overlap: one import at a time, or two runs insert the same turn
     import msvcrt
     with open(C.DB.with_suffix(".import.lock"), "a+b") as f:
-        while True:
+        for n in range(6):  # LK_LOCK retries for ~10 s, then raises: give up after ~1 min
             try:
-                msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)  # LK_LOCK retries for ~10 s, then raises
+                msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
                 break
             except OSError:
-                pass
+                if n == 5:
+                    raise
         try:
             return fn()
         finally:
