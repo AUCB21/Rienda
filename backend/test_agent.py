@@ -109,10 +109,6 @@ try:
     raise SystemExit("unknown chat not caught")
 except AssertionError:
     pass
-items = []
-for k, t in [("reasoning", "a"), ("reasoning", "b"), ("content", "c"), ("reasoning", "d")]:
-    llm.add(items, k, t)
-assert items == [{"type": "reasoning", "text": "ab"}, {"type": "content", "text": "c"}, {"type": "reasoning", "text": "d"}]
 sh = [base / "a.sh", base / "b.sh", base / "c.sh"]  # -m matched by file name; quotes, backslashes and -hf handled
 for f, text in zip(sh, ['llama-server -m "C:/m/Qwen-Q6.gguf" -c 1\n', "llama-server -hf org/x:Q4\n", "llama-server --port 1 -m C:\\m\\other.gguf\n"]):
     f.write_text(text)

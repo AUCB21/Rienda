@@ -332,13 +332,6 @@ def partial_str(args, key):  # a string value from still-streaming JSON argument
         return json.loads(f'"{body}"', strict=False) if "\\" in body else body  # strict=False: raw newlines a model may emit
 
 
-def add(items, kind, text):  # consecutive deltas of one kind within a model call merge into one item
-    if items and items[-1]["type"] == kind:
-        items[-1]["text"] += text
-    else:
-        items.append({"type": kind, "text": text})
-
-
 def is_json(raw):  # arguments that already parse as JSON
     if not raw:
         return False
