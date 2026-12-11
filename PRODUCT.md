@@ -554,6 +554,7 @@ Every process Rienda starts stops when Rienda ends, by any route (clean exit, Ct
 ## Planned (not built)
 
 - **Auto-recall**: inject top matches into the prompt automatically. Parked: `recall` covers it for now.
+- **Subagent trace persistence**: save `delegate()` subagent `msgs`, `trace`, and `stats` to `agent.db` instead of discarding them after returning the text report (needed for full distillation trajectories when `subagents > 0`).
 - Skipped on purpose: Postgres, settings/permissions in the DB.
 
 ## Working on it
