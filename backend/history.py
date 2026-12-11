@@ -368,6 +368,10 @@ def select_chat(
         return {"chat": CHAT, "pairs": turns(CHAT)}
 
 
+def _hit(r):  # a recall hit from a (chat, id, question, snippet, created, web, rating) row
+    return {"chat": r[0], "turn": r[1], "question": r[2], "snippet": r[3], "created": r[4], "web": bool(r[5]), "rating": r[6]}
+
+
 def search(query, limit=20):  # every term quoted, so FTS5 syntax in user/model text can't raise; terms are ANDed
     terms = query.split()
     assert terms, "empty search query"
@@ -378,7 +382,7 @@ def search(query, limit=20):  # every term quoted, so FTS5 syntax in user/model 
             "FROM turns_fts JOIN turns t ON t.id = turns_fts.rowid WHERE turns_fts MATCH ? ORDER BY bm25(turns_fts) LIMIT ?",
             (match, limit),
         ).fetchall()
-    return [{"chat": r[0], "turn": r[1], "question": r[2], "snippet": r[3], "created": r[4], "web": bool(r[5]), "rating": r[6]} for r in rows]
+    return [_hit(r) for r in rows]
 
 
 def index_memory(notes):  # sync memory notes into turns as chat='_memory' so FTS and vectors pick them up; diff-based to preserve vectors and use one transaction
@@ -424,7 +428,7 @@ def hybrid(query, limit=20):  # recall: keyword hits (search) and meaning hits (
             "WHERE v.distance < ? ORDER BY v.distance",
             (ser_vec, limit, MAX_DISTANCE),
         ).fetchall()
-    near = [{"chat": r[0], "turn": r[1], "question": r[2], "snippet": r[3], "created": r[4], "web": bool(r[5]), "rating": r[6]} for r in rows]
+    near = [_hit(r) for r in rows]
     score, hit = {}, {}
     for hits in (near, search(query, limit)):  # keyword hits last: their snippet (matched terms marked) wins
         for rank, h in enumerate(hits):
