@@ -1909,6 +1909,17 @@ assert [(r["outcome"], r["detail"], r["turn"], r["model"], r["title"]) for r in 
 assert '"kind": "quota"' in out and er[0]["kind"] == "quota"  # the event and the ledger row carry the kind, taken from the HTTP status
 assert [llm.kind(llm.ProviderError("m", c)) for c in (429, 503, 529, 401, 403, 404, 400, 500, None)] == ["quota", "overloaded", "overloaded", "key", "key", "model", "", "", ""]
 assert [llm.kind(e) for e in (URLError("refused"), TimeoutError(), ValueError("x"), AssertionError("x"))] == ["network", "network", "", ""]  # connection and timeout; anything else says nothing
+async def fail_events(chat):
+    return "".join([c.decode() if isinstance(c, bytes) else c async for c in (await main.api_run(task="f", think=False, chat=chat, project=None)).body_iterator])
+def boom_run(*a, **kw): raise RuntimeError("loop broke")
+lan_url = config.ENV.pop("LAN_URL")  # every failed run gets its ledger row: one that fails before any model call (no LAN_URL), one whose loop raises a plain error
+for chat in ("rlurl", "rlboom"):
+    real_run, loop.run = loop.run, (boom_run if chat == "rlboom" else loop.run)
+    try: out = asyncio.run(fail_events(chat))
+    finally: loop.run = real_run
+    rows = [(r["outcome"], bool(r["detail"]), r["turn"]) for r in main.api_runs() if r["chat"] == chat]
+    assert '"type": "error"' in out and rows == [("error", True, None)] and history.turns(chat) == [], (out, rows)
+config.ENV["LAN_URL"] = lan_url
 async def stop_run():  # Stop: the task is cancelled while run() works
     async def slow(*a, **kw): await asyncio.sleep(60)
     real, loop.run = loop.run, slow  # the loop owns run(): api_run picks up the fake there
