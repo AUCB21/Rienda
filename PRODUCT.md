@@ -114,6 +114,7 @@ stay there (`out/` is gone since v1.6.27; chat files live in `%TEMP%\Rienda\<cha
 | `services.py` | SearXNG start/stop, llama-server start/stop (with the Start guard), embedding server, GPU sampler (`GPU`, see "GPU and spill") |
 | `tools/__init__.py` | Imports all tool modules; exports `TOOLS` dict |
 | `tools/guard.py` | `@guard.tool(desc, props, required)` decorator, approval flow, `TOOLS` registry |
+| `tools/ask.py` | `ask_question(question, options?)`: pauses the run via `guard.PENDING` for a preset choice or free-text reply |
 | `tools/recall.py` | `recall(query)`: hybrid search of past chats, web-taint propagation |
 | `tools/read.py` | `list_dir`, `read_file` (char offset or line range), `outline` (tree-sitter symbols) |
 | `tools/write.py` | `remember`, `write_file` (`append`), `edit_file`, `delete_file`, write sandbox, `add_comment` (the file pane's inline comment) |
@@ -202,6 +203,7 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
 |---|---|
 | `remember` | none (hidden when memory generation is off, and from subagents) |
 | `delegate` | none; offered only when the `subagents` setting is above 0 and never to a subagent (see "Subagents") |
+| `ask_question` | pauses for the user's reply (preset quick-reply options or free text) via `/api/confirm`; never offered to subagents |
 | `list_dir`, `read_file` | none; `read_file` of a secret-looking name asks once/deny (`list_dir` does not ask) |
 | `search`, `find_files`, `outline`, `web_search`, `fetch_page`, `read_page`, `recall` | none (`fetch_page`: http(s) only) |
 | `write_file`, `edit_file`, `delete_file` | once/always/deny unless the project is in `permissions.json`; checkpoint first (a failed checkpoint refuses the call; a new folder has nothing to snapshot); a write that changes nothing is an error. No approval and no checkpoint for the chat's temp folder or `<project>/.rienda/out` |
