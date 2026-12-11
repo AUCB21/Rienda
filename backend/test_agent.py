@@ -2205,7 +2205,7 @@ for bad in [lambda: config.project_of(ext / "nope"), lambda: config.local_path(e
     try: bad(); raise SystemExit("outside the projects not refused")
     except AssertionError: pass
 config.save_perms({app_: {"allow": []}})
-u = main.file_url(ext / "app/f.txt"); assert u == "/local/" + app_[0] + app_[2:] + "/f.txt" and u.startswith("/local/" + ext.as_posix()[0] + "/")
+u = "/local/" + app_[0] + app_[2:] + "/f.txt"  # /local/<drive letter without the colon>/...; Files and the tree spell it the same, an open tab is matched by it
 assert Path(main.local_file(u.removeprefix("/local/")).path) == ext / "app/f.txt"
 assert [x["url"] for x in main.api_files(app_)] == [u] and [e.get("url") for e in main.api_tree(app_)] == [None, u]  # the .env is not listed
 for bad in [lambda: main.local_file(str(ext / "app/.env").replace(":", "", 1)), lambda: main.local_file(base.as_posix()[0] + base.as_posix()[2:] + "/sub/r.md"), lambda: main.local_file("x")]:
