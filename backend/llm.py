@@ -236,7 +236,7 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped, c=None, chars=No
             async for ch in s:
                 pp = getattr(ch, "prompt_progress", None)
                 if pp is not None:  # a progress-only chunk carries no choices
-                    tot = (pp.get("total") or pp.get("n_prompt_tokens")) if isinstance(pp, dict) else None
+                    tot = pp.get("total") if isinstance(pp, dict) else None
                     yield {"progress": {"total": tot, "processed": pp.get("processed", 0)}} if tot else {}
                     continue
                 d = {"timings": tg} if llama and (tg := getattr(ch, "timings", None)) else {}  # a LAN llama-server sends them too: its usage is what counts there
