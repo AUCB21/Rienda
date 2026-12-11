@@ -112,21 +112,7 @@ _OWN_BYTES = frozenset(o.encode("latin-1") for o in OWN)
 _CSP_HEADER = (b"content-security-policy", b"sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads")
 
 
-async def same_origin(request, call_next):  # CSRF: any page in the browser can POST here (no-cors); a body-less one stops the model or quits the app
-    o = request.headers.get("origin")
-    if request.method != "GET" and o is not None and o not in OWN:  # a sandboxed page sends "null"; curl and run.sh send none
-        return JSONResponse({"error": f"cross-origin {request.method} refused from {o}"}, status_code=403)
-    return await call_next(request)
-
-
-async def sandbox_files(request, call_next):  # agent-made pages open in a tab: an opaque origin, so their scripts can't call /api
-    r = await call_next(request)
-    if request.url.path.startswith(("/out/", "/local/")):
-        r.headers["Content-Security-Policy"] = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads"
-    return r
-
-
-class _SecurityMiddleware:  # pure ASGI: combines same_origin + sandbox_files without BaseHTTPMiddleware's per-request task groups
+class _SecurityMiddleware:  # pure ASGI, no BaseHTTPMiddleware per-request task groups. CSRF: any page in the browser can POST here (no-cors), a body-less one stops the model or quits the app; a sandboxed page sends origin "null", curl and run.sh none. Agent-made pages open in a tab: a CSP sandbox gives them an opaque origin, so their scripts can't call /api
     def __init__(self, asgi_app):
         self.app = asgi_app
 

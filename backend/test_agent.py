@@ -877,8 +877,14 @@ try:
 except AssertionError:
     pass
 runs.RUNS.pop("busy2")
-req = lambda p: type("Q", (), {"url": type("U", (), {"path": p})()})()  # agent-made files are sandboxed, the app itself is not
-hdr = lambda p: asyncio.run(main.sandbox_files(req(p), lambda r: asyncio.sleep(0, main.Response()))).headers.get("Content-Security-Policy", "")
+def asgi(path, method="GET", origin=None):  # one request through the live middleware: (did the app run, status, headers)
+    ran, sent = [], []
+    async def inner(scope, receive, send): ran.append(1); await send({"type": "http.response.start", "status": 200, "headers": []})
+    async def rcv(): return {"type": "http.request"}
+    async def snd(m): sent.append(m)
+    asyncio.run(main._SecurityMiddleware(inner)({"type": "http", "method": method, "path": path, "headers": [(b"origin", origin.encode())] if origin else []}, rcv, snd))
+    return bool(ran), sent[0]["status"], {k.decode(): v.decode() for k, v in sent[0]["headers"]}
+hdr = lambda p: asgi(p)[2].get("content-security-policy", "")  # agent-made files are sandboxed, the app itself is not
 assert hdr("/out/a.html").startswith("sandbox") and "allow-same-origin" not in hdr("/local/p/a.html") and hdr("/") == hdr("/api/status") == ""
 # chat menu: meta merges, "" / False unset, bad keys or types refused; fork copies turns under a new id; delete drops the meta
 history.add_to_history("m1", "menu question", "menu answer", [], {})
@@ -951,11 +957,9 @@ history.CHAT = chat0
 r = asyncio.run(main.refused(None, AssertionError("nope")))
 assert main.app.exception_handlers[AssertionError] is main.refused and r.status_code == 400 and json.loads(r.body) == {"error": "nope"}
 # a POST from another origin (or a sandboxed page's "null") is refused before any route runs; the app's own origin and none at all pass
-from starlette.requests import Request
-async def nxt(_): return "ran"
 for o, ok in [("https://evil.example", False), ("null", False), (f"http://127.0.0.1:{config.PORT}", True), (None, True)]:
-    rq = Request({"type": "http", "method": "POST", "path": "/api/stop", "headers": [(b"origin", o.encode())] if o else []})
-    assert (asyncio.run(main.same_origin(rq, nxt)) == "ran") == ok, o
+    ran, status, _ = asgi("/api/stop", "POST", o)
+    assert ran == ok and status == (200 if ok else 403), o
 # clearing an unsaved chat (no turns, maybe cache rows) works; deleting an unknown chat is refused
 history.cache_put("unsaved", "web_search", "k", "cached")
 assert main.api_clear(chat="unsaved")["ok"] and history.cached("unsaved", "web_search", "k") is None
