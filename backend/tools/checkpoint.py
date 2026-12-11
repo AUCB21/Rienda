@@ -1,4 +1,4 @@
-import asyncio, json, re, shutil, subprocess, tempfile, time
+import asyncio, contextlib, json, re, shutil, subprocess, tempfile, time
 from pathlib import Path
 import config as C
 from config import RUN, local_path, project_of
@@ -6,6 +6,15 @@ from .search import PRUNE
 
 KEEP = 20  # checkpoints kept per project
 _DIFF_SPLIT = re.compile(r"^(?=diff --git )", re.M)
+
+
+@contextlib.contextmanager
+def _scratch():  # a temp folder for a private git index, removed after
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        yield tmp
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def snap_repo(project):  # a git-less project's snapshot repo: inside its .rienda/, which ignores itself
@@ -60,10 +69,9 @@ def checkpoint(
     p = Path(project)
     has_git = (p / ".git").exists()
     own = has_git and (idx := p / ".git/index").is_file()
-    tmp = Path(tempfile.mkdtemp()) if has_git else None
-    index = tmp / "index" if tmp is not None else None  # a .rienda/checkpoints repo has an index of its own to reuse
     C.rienda_dir(project)  # its .gitignore first: git add must never take .rienda along
-    try:
+    with _scratch() as tmp:
+        index = tmp / "index" if has_git else None  # a .rienda/checkpoints repo has an index of its own to reuse
         if own:
             shutil.copyfile(idx, index)  # a warm index: git doesn't rehash every file
         git(project, "add", "-A", index=index)
@@ -83,9 +91,6 @@ def checkpoint(
             git(project, "update-ref", "--stdin", "-z", input="".join(f"delete {r}\0\0" for r, _ in old))
             git(project, "gc", "--auto", "--quiet")  # the pruned checkpoints' objects
         return f"checkpoint refs/agent/{ts} in {project} (undo: python backend/main.py undo {project} refs/agent/{ts})"
-    finally:
-        if tmp is not None:
-            shutil.rmtree(tmp, ignore_errors=True)
 
 
 def undo(
@@ -95,8 +100,7 @@ def undo(
     assert ref is None or ref.startswith("refs/agent/"), f"not a checkpoint: {ref!r}"
     ref = ref or next((r for r, _ in _refs(project, desc=True)), "")
     assert ref, f"no checkpoint in {project}"
-    tmp = Path(tempfile.mkdtemp())
-    try:
+    with _scratch() as tmp:
         git(project, "read-tree", ref, index=tmp / "index")
         git(
             project, "clean", "-fd", index=tmp / "index"
@@ -104,8 +108,6 @@ def undo(
         git(
             project, "checkout-index", "-a", "-f", index=tmp / "index"
         )  # (git restore fails on a checkpoint of an empty folder)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     return f"{project} restored to {ref}"
 
 
@@ -116,15 +118,12 @@ def listing(project):  # the project's checkpoints, newest first: {ref, at (loca
     refs = [l.split(" ", 2) for l in git(project, "for-each-ref", "--sort=-refname", "--format=%(objectname) %(refname) %(contents:subject)", "refs/agent").splitlines()]
     stats = {oid: [] for oid, _, _ in refs}
     if refs:
-        tmp = Path(tempfile.mkdtemp())
-        try:  # the newest: until the working tree, through a copy of the index git already has, so only changed files are hashed
+        with _scratch() as tmp:  # the newest: until the working tree, through a copy of the index git already has, so only changed files are hashed
             idx = Path(project) / ".git/index" if (Path(project) / ".git").exists() else snap_repo(project) / "index"
             if idx.is_file():
                 shutil.copyfile(idx, tmp / "index")
             git(project, "add", "-A", index=tmp / "index")
             stats[refs[0][0]] = git(project, "-c", "core.quotepath=off", "diff", "--no-renames", "--numstat", "--cached", refs[0][0], index=tmp / "index").splitlines()
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
     older = {refs[i - 1][0]: refs[i][0] for i in range(1, len(refs))}  # each older one: until the next, all pairs in one diff-tree ("<newer> <older>" diffs older to newer; it prints the newer id, then its numstat, nothing for no change)
     if older:
         for l in git(project, "-c", "core.quotepath=off", "diff-tree", "--stdin", "--no-renames", "--numstat", "-r", input="".join(f"{a} {b}\n" for a, b in older.items())).splitlines():
@@ -166,13 +165,10 @@ def changes(
     ref = ref or next((r for r, _ in _refs(project, desc=True)), "")
     if not ref or not rels:
         return {}
-    tmp = Path(tempfile.mkdtemp())
-    try:
+    with _scratch() as tmp:
         i = tmp / "index"
         git(project, "update-index", "--add", "--remove", "--", *rels, index=i)  # an empty index plus these files as they are now (new ones too, gone ones not): against the checkpoint, the rest of it is out of the pathspec; add -A errors on a path in neither
         raw = git(project, "-c", "core.quotepath=off", "diff", "--cached", "--no-renames", "--numstat", "-p", ref, "--", *rels, index=i, strip=False)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     stats, _, patch = raw.partition("\n\ndiff --git ")  # numstat lines, a blank line, the patch
     stats = stats.splitlines() if raw else []
     parts = _DIFF_SPLIT.split("diff --git " + patch)[1:] if raw else []  # same order as numstat; only headers start a line with it (content lines start with " ", + or -)
