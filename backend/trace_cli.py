@@ -3,7 +3,7 @@
 usage:
   .venv/Scripts/python backend/trace_cli.py tools
   .venv/Scripts/python backend/trace_cli.py begin --task "..." [--project PATH] [--chat ID] --model NAME [--db PATH] [--trust]
-  .venv/Scripts/python backend/trace_cli.py call SESSION TOOL [--args JSON | --args-file PATH] [--thought TEXT] [--narration TEXT]
+  .venv/Scripts/python backend/trace_cli.py call SESSION TOOL [--args JSON | --args-file PATH] [--thought TEXT] [--narration TEXT] [--reply TEXT | --reply-file PATH]
   .venv/Scripts/python backend/trace_cli.py finish SESSION (--answer TEXT | --answer-file PATH) [--thought TEXT] [--outcome done|forced]
   .venv/Scripts/python backend/trace_cli.py export [--db PATH] [--out PATH] [--model SUBSTR] [--min-rating N]   (claude rows only with --model claude)
   .venv/Scripts/python backend/trace_cli.py rate TURN -1|0|1 [--db PATH]
@@ -77,7 +77,7 @@ def cmd_begin(args):
     print(json.dumps({"session": sid, "chat": chat, "project": project, "model": args.model, "db": data["db"] or str(C.DB)}, ensure_ascii=False))
 
 
-async def _run_call(data, tool_name, tool_args, thought, narration):
+async def _run_call(data, tool_name, tool_args, thought, narration, reply=None):
     chat = data["chat"]
     project = data["project"]
     if not project:
@@ -115,15 +115,16 @@ async def _run_call(data, tool_name, tool_args, thought, narration):
 
     def note(e):
         if e["type"] == "confirm":
-            if data["trust"]:
-                fut, opts = guard.PENDING[e["id"]]
-                choice = "once" if "once" in opts else next(iter(opts))
+            fut, opts = guard.PENDING[e["id"]]
+            if e.get("question"):
+                ans = (reply if reply is not None else (input(f"\n[ask_question] {e['text']}\nReply: ") if sys.stdin.isatty() else "")).strip()
+                assert ans, "pass --reply or --reply-file when calling ask_question"
                 if not fut.done():
-                    fut.set_result(choice)
-            else:
-                fut, _ = guard.PENDING[e["id"]]
-                if not fut.done():
-                    fut.set_result("deny")
+                    fut.set_result(ans)
+                return
+            choice = ("once" if "once" in opts else next(iter(opts))) if data["trust"] else "deny"
+            if not fut.done():
+                fut.set_result(choice)
             return
         trace.append(e)
 
@@ -159,7 +160,8 @@ def cmd_call(args):
         raw = args.args or "{}"
     tool_args = json.loads(raw)
     assert isinstance(tool_args, dict), "tool arguments must be a JSON object"
-    outcome = asyncio.run(_run_call(data, args.tool, tool_args, args.thought, args.narration))
+    reply = Path(args.reply_file).read_text("utf-8") if args.reply_file else args.reply
+    outcome = asyncio.run(_run_call(data, args.tool, tool_args, args.thought, args.narration, reply=reply))
     _save(args.session, data)
     sys.stdout.buffer.write((outcome.text + "\n").encode("utf-8", errors="replace"))
     if not outcome.ok:
@@ -274,6 +276,8 @@ def main(argv=None):
     p_call.add_argument("--args-file", default=None)
     p_call.add_argument("--thought", default=None)
     p_call.add_argument("--narration", default=None)
+    p_call.add_argument("--reply", default=None)
+    p_call.add_argument("--reply-file", default=None)
 
     p_fin = sub.add_parser("finish")
     p_fin.add_argument("session")
