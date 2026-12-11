@@ -1884,13 +1884,13 @@ assert [llm.kind(llm.ProviderError("m", c)) for c in (429, 503, 529, 401, 403, 4
 assert [llm.kind(e) for e in (URLError("refused"), TimeoutError(), ValueError("x"), AssertionError("x"))] == ["network", "network", "", ""]  # connection and timeout; anything else says nothing
 async def stop_run():  # Stop: the task is cancelled while run() works
     async def slow(*a, **kw): await asyncio.sleep(60)
-    real, main.run = main.run, slow
+    real, loop.run = loop.run, slow  # the loop owns run(): api_run picks up the fake there
     try:
         r = await main.api_run(task="stop me", think=False, chat="stp1", project=None)
         await asyncio.sleep(0.05)
         await main.api_cancel(chat="stp1")
         return "".join([c.decode() if isinstance(c, bytes) else c async for c in r.body_iterator])
-    finally: main.run = real
+    finally: loop.run = real
 assert '"type": "stopped"' in asyncio.run(stop_run())
 assert [(r["outcome"], r["detail"], r["title"], r["turn"]) for r in main.api_runs() if r["chat"] == "stp1"] == [("stopped", "", "stop me", None)] and history.turns("stp1") == []
 assert history.clip("x" * 80) == "x" * 80 and history.clip("word " * 30) == ("word " * 30)[:80] + "…"  # a long title ends in an ellipsis, a short one is whole
@@ -1927,7 +1927,7 @@ async def fake_run(slow):
 async def drain(r): return "".join([c.decode() if isinstance(c, bytes) else c async for c in r.body_iterator])
 async def delete_running():  # Delete on a running chat stops it first; nothing the run does comes back
     saved_slots, config.SLOTS = config.SLOTS, Path(tempfile.mkdtemp())
-    real, main.run = main.run, await fake_run(True)
+    real, loop.run = loop.run, await fake_run(True)
     try:
         history.add_to_history("dl1", "old", "a", [], {})
         slotf = config.SLOTS / "m__dl1.bin"; slotf.write_text("x")
@@ -1939,7 +1939,7 @@ async def delete_running():  # Delete on a running chat stops it first; nothing 
         assert history.turns("dl1") == [] and not [r for r in main.api_runs() if r["chat"] == "dl1"] and "dl1" not in [c["id"] for c in history.chats()]
         assert not slotf.exists() and "dl1" not in runs.SHOTS and not runs.busy("dl1")
         # a run that finishes on its own, then Delete at once: the saved turn goes, nothing is added back
-        main.run = await fake_run(False)
+        loop.run = await fake_run(False)
         history.add_to_history("dl2", "old", "a", [], {})
         r = await main.api_run(task="new", think=False, chat="dl2", project=None)
         while runs.busy("dl2"): await asyncio.sleep(0)
@@ -1951,7 +1951,7 @@ async def delete_running():  # Delete on a running chat stops it first; nothing 
         await asyncio.wait_for(runs.stop("dl3"), 2)
         assert '"type": "stopped"' in await drain(r) and [x["outcome"] for x in main.api_runs() if x["chat"] == "dl3"] == ["stopped"] and not runs.busy()
         history.delete_chat("dl3")
-    finally: main.run, config.SLOTS = real, saved_slots
+    finally: loop.run, config.SLOTS = real, saved_slots
 asyncio.run(delete_running())
 async def run_edges():
     async def sleeper(r): await asyncio.sleep(60)
