@@ -35,16 +35,25 @@ def searx(query):  # one SearXNG JSON query (also the Settings page's search tes
         raise AssertionError(f"SearXNG not reachable at {C.SEARX} - is the container running? ({e})")
 
 
+def _cache_get(tool, key):  # this chat's stored result; None with no chat (a run outside one) or no hit
+    if (chat := C.RUN.get()["chat"]) is not None:
+        from history import cached
+        return cached(chat, tool, key)
+
+
+def _cache_put(tool, key, result):
+    if (chat := C.RUN.get()["chat"]) is not None:
+        from history import cache_put
+        cache_put(chat, tool, key, result)
+
+
 @guard.tool(
     "Search the web. Returns the top results as title, URL and snippet: open the good ones with fetch_page.", {"query": guard.STR}, ["query"], web=True
 )
 def web_search(query):
     assert query.strip(), "empty query"
-    chat = C.RUN.get()["chat"]
-    if chat is not None:
-        from history import cached
-        if (hit := cached(chat, "web_search", query)) is not None:
-            return hit
+    if (hit := _cache_get("web_search", query)) is not None:
+        return hit
     data = searx(query)
     assert "results" in data, f"SearXNG answered without results: {str(data)[:200]}"
     hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in data["results"]][: C.cfg()["search_results"]]
@@ -56,9 +65,7 @@ def web_search(query):
         else "no results from SearXNG: try a shorter query with fewer quoted phrases"
     )
     out = "\n".join(f"{i}. {t}\n   {u}\n   {s}" for i, (t, u, s) in enumerate(hits, 1))
-    if chat is not None:
-        from history import cache_put
-        cache_put(chat, "web_search", query, out)
+    _cache_put("web_search", query, out)
     return out
 
 
@@ -75,12 +82,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 def fetch_page(url, query, full=False, start=0):
     assert url.startswith(("http://", "https://")), f"not an http(s) URL: {url!r}"
     assert query.strip(), "empty query"
-    chat = C.RUN.get()["chat"]
-    if chat is not None:
-        from history import cached, cache_put
-        doc = cached(chat, "fetch_page", url)
-    else:
-        doc = None
+    doc = _cache_get("fetch_page", url)
     if doc is None:
         try:
             html = urlopen(Request(url, headers={"User-Agent": UA}), timeout=15).read(5_000_000)
@@ -90,8 +92,7 @@ def fetch_page(url, query, full=False, start=0):
         text = trafilatura.extract(html, output_format="markdown")
         assert text and len(text) >= 300, "no readable text (JS-rendered or blocked): use browser_navigate"
         doc = f"{url}\n\n{text}"  # the markdown starts with the page's own heading: no separate title
-        if chat is not None:
-            cache_put(chat, "fetch_page", url, doc)
+        _cache_put("fetch_page", url, doc)
     if full:
         return text_slice(doc, start, "fetch_page")
     return _fts_rank(doc, query)
