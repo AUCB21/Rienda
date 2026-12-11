@@ -71,10 +71,6 @@ def _outline_bytes(lang, data):
     return out
 
 
-def outline_file(p):
-    return _outline_bytes(LANG[p.suffix], p.read_bytes())
-
-
 def _outline_path(item):
     rel, path, lang = item
     with open(path, "rb") as fh:
@@ -91,7 +87,7 @@ def outline(path):
     p = local_path(path)
     if p.is_file():
         assert p.suffix in LANG, f"outline supports {' '.join(LANG)}, not {p.suffix or p.name!r}"
-        return clip(outline_file(p) or "no symbols")
+        return clip(_outline_bytes(LANG[p.suffix], p.read_bytes()) or "no symbols")
     assert p.is_dir(), f"not a folder: {path!r}"
     items = []
     for rel, full in _walk_entries(p, "*"):

@@ -101,10 +101,6 @@ def add_comment(path, line, expect, comment, before=None):  # the UI's "+" on a 
     return text
 
 
-def _unified_diff(old, content, label):
-    return "\n".join(difflib.unified_diff(old.splitlines(), content.splitlines(), "before", label, n=2, lineterm=""))
-
-
 @guard.tool(
     "Delete a single file in your workspace (not a directory). Deleting in a project asks first and is undoable via the checkpoint; .rienda/out is not.",
     {"path": {"type": "string", "description": guard.WS_PATH}},
@@ -136,7 +132,7 @@ async def _write_path(p, path, content, emit, append=False, old_text=None, *, ex
         content, encoding="utf-8", newline=""
     )  # as given: no \n -> \r\n, code stays LF (edit_file restores a CRLF file's endings)
     if emit and old != content:  # what changed, for the page
-        emit({"type": "diff", "text": clip(_unified_diff(old, content, p.as_posix()))})
+        emit({"type": "diff", "text": clip("\n".join(difflib.unified_diff(old.splitlines(), content.splitlines(), "before", p.as_posix(), n=2, lineterm="")))})
     if append:
         return f"appended {added} lines: {p.as_posix()} now has {len(content.splitlines())} lines"
     return f"wrote {len(content)} chars to {p.as_posix()}"
