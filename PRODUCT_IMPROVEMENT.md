@@ -15,12 +15,7 @@ Each feature is a fixed flow that Rienda orchestrates. The small model does one 
 1. **Diffs and commits.** Rienda collects the `git diff`; the model summarizes it and proposes a commit message.
 2. **Questions about your repo or docs.** Uses the per-project index of the planned RAG and answers by citing files (e.g. "where is login validated?").
 3. **Keep going without tokens.** Rienda reads the plan or handoff the large agent left behind and moves small tasks forward: tests, docstrings, renames.
-4. **Rienda Study** (already listed under Planned in `PRODUCT.md`):
-   - Flashcards and multiple choice that cite the source page.
-   - Spaced repetition on what you got wrong.
-   - Open questions with grading.
-   - An "explain it simply" mode.
-   - Concept maps and timelines generated as Mermaid and rendered by Rienda.
+4. **Rienda Study** (already listed under Planned in `PRODUCT.md`): flashcards and multiple choice that cite the source page. More in "Rienda Study: possible additions" below.
 
 ## Rienda Study: possible additions
 
