@@ -21,3 +21,12 @@ Each feature is a fixed flow that Rienda orchestrates. The small model does one 
    - Open questions with grading.
    - An "explain it simply" mode.
    - Concept maps and timelines generated as Mermaid and rendered by Rienda.
+
+## Rienda Study: possible additions
+
+Ideas to evaluate, not specs.
+
+1. **Spaced repetition.** Rienda asks again about missed items on the right days.
+2. **Open questions with correction.** The user answers in their own words and the local model corrects the answer.
+3. **"Explain it simply" mode.** The model restates a passage in plain terms.
+4. **Concept maps and timelines.** The small model writes them as Mermaid and Rienda renders them. No free-form drawings: small models can't do them.
