@@ -558,6 +558,7 @@ Every process Rienda starts stops when Rienda ends, by any route (clean exit, Ct
 
 - **Auto-recall**: inject top matches into the prompt automatically. Parked: `recall` covers it for now.
 - **Subagent trace persistence**: save `delegate()` subagent `msgs`, `trace`, and `stats` to `agent.db` instead of discarding them after returning the text report (needed for full distillation trajectories when `subagents > 0`).
+- **Rienda Study** (future idea): a study feature inspired by NotebookLM. The local agent reads a file the user uploads and offers ways to study it, such as exam flashcards and multiple choice. It gets its own interface and route in Rienda (e.g. `/study`) and reuses the llama-server and model Rienda already runs for agentic tasks. For ingestion, consider small PDF-extraction models that keep reading order and the source page. Long documents would go through the planned RAG in parts.
 - Skipped on purpose: Postgres, settings/permissions in the DB.
 
 ## Working on it
