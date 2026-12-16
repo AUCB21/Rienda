@@ -164,7 +164,9 @@ is an exhaustive `switch`; an unknown type throws, a `result`/`draft` for a miss
   llama-server's `/apply-template` and counted with `/tokenize` (`llm.prompt_tokens`, ~80 ms at 52K tokens; matches the
   server's own `prompt_tokens`). A Strata server (`/props` `build_info` starts with "Strata") has neither: it is counted
   through `POST /v1/messages/count_tokens` (v1.6.28; the same count for a text on its own). Limit: `n_ctx − answer_tokens` (setting, default 6144, left for the reply).
-- Over the limit: the oldest tool results are elided first (never the newest), each counted exactly. Still over: the
+- Over the limit: the oldest tool results are elided first (never the newest), each counted exactly, until the prompt is
+  at most 3/4 of the limit (one trim rewrites the prompt's middle, so the server re-reads it; trimming only to the limit
+  re-read the whole prompt on every step near the cap: ~24 min a step at 126K on Strata, 2026-12-16). Still over the limit: the
   older middle of the turn is summarized by the model (the last 6 messages stay). Still over: the run fails loudly.
   Manual: `/api/compact` (reports before/after tokens, exact in Local).
 - Follow-up turns: a chat's own run continues from the exact message list of its previous run (reasoning and uncut tool results included, `loop.HOT`) when the saved turn count, the project and the model are unchanged and that run's last prompt (`budget.n`) was at most 3/4 of `n_ctx − answer_tokens`; otherwise the replay of the saved turns (`first_msgs`, stripping `reasoning_content` outside Local). Kept in memory for the newest `slots_keep` chats only (a restart starts cold). A forced answer (tool-call cap, failure score, Answer now) only ends that run: the next turn continues like after any other answer (owner, 2026-12-10). Deleting or clearing a chat drops it. Saved history keeps full tool calls, tool results, and reasoning verbatim. Subagents never use it.

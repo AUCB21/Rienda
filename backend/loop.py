@@ -380,7 +380,7 @@ async def run(
                 add_msg({"role": "user", "content": ask})
             n = await measure()
             if n > limit:
-                await asyncio.to_thread(trim_history, msgs, n - limit, lambda t: llm.text_tokens(a, t))
+                await asyncio.to_thread(trim_history, msgs, n - limit * 3 // 4, lambda t: llm.text_tokens(a, t))  # down to 3/4, not just under: a trim rewrites the prompt's middle (the server re-reads it all), so leave room for many steps
                 msg_lens[:] = [_msg_len(m) for m in msgs]
                 n = await measure()
             if n > limit:
