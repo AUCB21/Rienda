@@ -20,7 +20,7 @@ ui:
   default_locale: "en"
 
 engines:                    # on top of the defaults (brave, duckduckgo, google cse, wikipedia): one suspended engine mustn't take search down
-  - name: bing              # answered from here on 2026-11-17; google, qwant, privacywall, seznam, gmx, yep didn't
-    disabled: false
-  - name: yahoo
+  - name: bing              # off 2026-12-16: long technical queries got navigational junk ("Download Chromium") ranked first
+    disabled: true
+  - name: yahoo             # answered from here on 2026-11-17; google, qwant, privacywall, seznam, gmx, yep didn't
     disabled: false
