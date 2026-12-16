@@ -178,13 +178,14 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
   const hitMap = useMemo(() => { if (!hits.length) return EMPTY_HITS; const m = new Map<string, SearchHit>(); for (const h of hits) if (!m.has(h.chat)) m.set(h.chat, h); return m; }, [hits]);
   const qCount = useMemo(() => { if (!queue.length) return EMPTY_COUNTS; const m = new Map<string, number>(); for (const x of queue) m.set(x.chat, (m.get(x.chat) ?? 0) + 1); return m; }, [queue]);
   const foldedSet = useMemo(() => folded.length ? new Set(folded) : EMPTY_SET, [folded]);
-  // unsaved chats (no answer yet) aren't on the server's list: show the open one and a running one, so a run you switched away from stays reachable
+  const running = useMemo(() => new Set([...s.active.map(a => a.chat), ...(liveChat ? [liveChat] : [])]), [s.active, liveChat]);  // running chats: kept on delete-all, first in their project, a pulsing LED
+  // unsaved chats (no answer yet) aren't on the server's list: show the open one and every running one (also a run started elsewhere: another window, a script), so a run stays reachable
   const rows: Chat[] = useMemo(() => {
     const unsaved: Chat[] = [];
     if (chat && !savedSet.has(chat)) unsaved.push({ id: chat, title: "New chat", count: 0 });
-    if (liveChat && liveChat !== chat && !savedSet.has(liveChat)) unsaved.push({ id: liveChat, title: "New chat", count: 0 });
+    for (const id of running) if (id !== chat && !savedSet.has(id)) unsaved.push({ id, title: s.active.find(a => a.chat === id)?.task.slice(0, 80) || "New chat", count: 0 });
     return unsaved.length ? [...unsaved, ...s.chats] : s.chats;
-  }, [chat, liveChat, savedSet, s.chats]);
+  }, [chat, running, savedSet, s.chats, s.active]);
   const ql = q.toLowerCase();
   const { groups, archived, shownCount, projs } = useMemo(() => {
     const projSet = new Set(s.projects.map(p => p.path));
@@ -213,15 +214,14 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
     if (hasNull) groupOrder.push(null);
     const gs: { key: string | null; cs: Chat[] }[] = [];
     for (let i = 0; i < groupOrder.length; i++) {
-      const k = groupOrder[i], cs = byGroup.get(k) ?? [];
+      const k = groupOrder[i], cs = (byGroup.get(k) ?? []).sort((a, b) => +running.has(b.id) - +running.has(a.id));  // running first; sort is stable, so the rest keep their order
       if (!ql || cs.length) gs.push({ key: k, cs });
     }
     return { groups: gs, archived: arch, shownCount: count, projs: [...projSet] };
-  }, [rows, s.projects, projectOf, ql, hitMap]);
+  }, [rows, s.projects, projectOf, ql, hitMap, running]);
   const [delAll, setDelAll] = useState<{ key: string | null } | null>(null);  // the "Delete all chats" confirm: the group it was opened from
   const delGroup = delAll && groups.find(g => g.key === delAll.key);
   const delIds = delGroup ? delGroup.cs.filter(c => savedSet.has(c.id)).map(c => c.id) : [];
-  const running = new Set([...s.active.map(a => a.chat), ...(liveChat ? [liveChat] : [])]);  // running chats are kept
   const kept = delIds.filter(id => running.has(id)).length;
   const menuChat = menu && s.chats.find(c => c.id === menu.id);
   const patch = (body: Record<string, unknown>) => post("/api/chat/meta", body).then(() => refresh());
@@ -235,7 +235,7 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
     setFolded(f);
   };
   const rowOf = (c: Chat) => {
-    const nq = qCount.get(c.id) ?? 0, answering = c.id === liveChat;
+    const nq = qCount.get(c.id) ?? 0, answering = running.has(c.id);
     const draft = c.id !== chat && drafts[c.id]?.trim();
     const meta = [c.pinned && "pinned", answering && "answering", nq > 0 && `${nq} queued`, draft && "draft"].filter(Boolean).join(" · ");
     const h = q ? hitMap.get(c.id) : undefined;  // a content match shows where it matched; the search marks it with [ ]
@@ -285,16 +285,18 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
         const open = fixed || !foldedSet.has(k);
         let hasPinned = false;
         for (let i = 0; i < cs.length; i++) if (cs[i].pinned) { hasPinned = true; break; }
-        const ordered = hasPinned ? [...cs.filter(c => c.pinned), ...cs.filter(c => !c.pinned)] : cs;  // pinned rows lead their group
+        const ordered = hasPinned ? [...cs.filter(c => running.has(c.id)), ...cs.filter(c => c.pinned && !running.has(c.id)), ...cs.filter(c => !c.pinned && !running.has(c.id))] : cs;  // running rows lead their group, then pinned ones
+        const live = open ? [] : ordered.filter(c => running.has(c.id));  // a folded group still shows its running chats under its name
         return <div key={k} className={"sec hc pg" + (open ? " is-open" : "")}>
           <div className="pg-h">
             <button className="ri pg-t" aria-expanded={open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={fixed ? undefined : () => toggleFold(k)}>
-              <span className="pg-n">{name}</span>{!fixed && <Chevron className="chev" />}
+              <span className="pg-n">{name}</span>{cs.some(c => running.has(c.id)) && <i className="pg-live" role="img" aria-label="a chat is running" />}{!fixed && <Chevron className="chev" />}
             </button>
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
             {!q && cs.some(c => savedSet.has(c.id)) && <IconButton label={key ? `Delete all chats in ${name}` : "Delete all chats without a project"} className="pg-del" tone="danger" onClick={() => setDelAll({ key })}><Trash className="ic-s" /></IconButton>}
           </div>
-          <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{ordered.map(rowOf)}</div></div></div>
+          {live.length > 0 && <div className="list pg-list">{live.map(rowOf)}</div>}
+          <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{(live.length ? ordered.filter(c => !running.has(c.id)) : ordered).map(rowOf)}</div></div></div>
         </div>;
       })}
       {!shownCount && <p className="empty">{q ? <>No chat mentions <b>{q}</b>. Titles and messages were both searched.</> : "No chats yet"}</p>}
