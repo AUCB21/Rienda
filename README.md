@@ -277,7 +277,6 @@ git pull
 
 ## Documentation
 
-- [`PRODUCT.md`](PRODUCT.md): architecture, tools, API and benchmarks.
 - [`DESIGN.md`](DESIGN.md): the UI design system.
 - [`web/README.md`](web/README.md): frontend development.
 

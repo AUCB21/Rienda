@@ -1,7 +1,7 @@
 import { P, Sec } from "./ui";
 
 const gb = (mb: number) => (mb / 1024).toFixed(1);
-// the measured fits (PRODUCT.md, Model servers) and the suggested value of each limit (config.LIMITS and the usage data behind them)
+// the measured fits and the suggested value of each limit (config.LIMITS and the usage data behind them)
 const FITS = [["Qwen3.5-4B Q6_K", "64K", "4813 of 5138 MiB"], ["Qwen3.5-4B Q8_0", "24K", "4904 of 5138 MiB"]];
 const TIPS: [id: string, name: string, text: string][] = [
   ["tokens_per_call", "Context tokens per tool call: 512", "A 64K context allows 128 tool calls, 24K allows 48. Lower it to stop loops sooner; 0 removes the cap."],
