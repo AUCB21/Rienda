@@ -48,7 +48,8 @@ def _cache_put(tool, key, result):
 
 
 @guard.tool(
-    "Search the web. Returns the top results as title, URL and snippet: open the good ones with fetch_page.", {"query": guard.STR}, ["query"], web=True
+    "Search the web. Returns the top results as title, URL and snippet: open the good ones with fetch_page.",
+    {"query": {"type": "string", "description": "3-6 keywords, no quoted sentences"}}, ["query"], web=True
 )
 def web_search(query):
     assert query.strip(), "empty query"
