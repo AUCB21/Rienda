@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Item, Pair } from "./api.ts";
-import { blocks, checkpoints, hostsOf, label, parseEnding, summary, touched, turn, turnItems, type Block } from "./thread.ts";
+import { blocks, chatFiles, checkpoints, hostsOf, label, parseEnding, resolvePath, scanChatFiles, summary, touched, turn, turnItems, type Block } from "./thread.ts";
 
 const diff = "--- before\n+++ C:/x/a.py\n@@ -1,1 +1,2 @@\n a\n+b";
 const cp = "checkpoint refs/agent/abc in C:/x (undo: git ...)";
@@ -144,4 +144,35 @@ test("checkpoints come from nar lines", () => {
 test("touched sums a file's diffs", () => {
   const f = touched([{ type: "diff", text: diff }, { type: "diff", text: diff }, { type: "deleted", text: "x" }]);
   assert.deepEqual([...f], [["C:/x/a.py", { adds: 2, dels: 0, gone: false }]]);
+});
+
+test("chatFiles tracks one chat's reads, outlines, edits and deletes, newest first", () => {
+  assert.equal(resolvePath("C:\\x\\", "./sub/../b.py"), "C:/x/b.py");
+  assert.equal(resolvePath("C:/x", "D:\\other\\c.ts"), "D:/other/c.ts");
+  const items: Item[] = [
+    { type: "tool", text: `read_file {"path": "b.py"}`, out: "print(1)", step: 1 },
+    { type: "tool", text: `read_file {"path": "missing.py"}`, out: "ERROR: no such file", step: 2 },
+    { type: "tool", text: `read_file {"path": ".env"}`, out: "The user denied this call. Don't retry it: continue another way or answer.", step: 3 },
+    { type: "tool", text: `outline {"path": "src"}`, out: "src/app.ts\n1: function f()", step: 4 },  // folder outline: not a file
+    { type: "tool", text: `outline {"path": "src/app.ts"}`, out: "1: function f()", step: 5 },
+    { type: "tool", text: `read_file {"path": "a.py"}`, out: "a", step: 6 },
+    { type: "diff", text: "--- before\n+++ C:/x/A.py\n@@ -1,1 +1,2 @@\n a\n+b" },  // merges case-insensitively with a.py
+  ];
+  const got = chatFiles(items, "C:/x");
+  assert.deepEqual(got.map(f => ({ path: f.path, adds: f.adds, dels: f.dels, gone: f.gone, edited: f.edited, n: f.diffs.length })), [
+    { path: "C:/x/A.py", adds: 1, dels: 0, gone: false, edited: true, n: 1 },
+    { path: "C:/x/src/app.ts", adds: 0, dels: 0, gone: false, edited: false, n: 0 },
+    { path: "C:/x/b.py", adds: 0, dels: 0, gone: false, edited: false, n: 0 },
+  ]);
+  // live seed: a later read moves b.py to the top; a delete marks A.py gone and drops old patches
+  const live: Item[] = [
+    { type: "diff", text: "deleted C:/x/A.py" },
+    { type: "tool", text: `read_file {"path": "b.py"}`, out: "print(1)", step: 7 },
+  ];
+  const merged = [...scanChatFiles(live, "C:/x", scanChatFiles(items, "C:/x")).values()].reverse();
+  assert.deepEqual(merged, chatFiles([...items, ...live], "C:/x"));
+  assert.equal(merged[0].path, "C:/x/b.py");
+  assert.ok(merged[1].path === "C:/x/A.py" && merged[1].gone && merged[1].diffs.length === 0);
+  // another chat in the same project starts empty
+  assert.deepEqual(chatFiles([], "C:/x"), []);
 });

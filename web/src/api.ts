@@ -20,7 +20,7 @@ export const renameChat = (id: string, title: string, v: string | null, refresh:
 
 // one step of a run: tool call, thinking, narration/content, approval card, ...
 export type Kind = "" | "quota" | "overloaded" | "key" | "model" | "network";  // what an error asks of the user, from the HTTP status (llm.kind)
-export type Item = { type: string; text: string; kind?: Kind; question?: boolean; out?: string; open?: boolean; id?: string; options?: Record<string, string>; chosen?: string; step?: number; choice?: string; label?: string; at?: string; draft?: string };  // draft: live text of a write_file/edit_file call still being written
+export type Item = { type: string; text: string; kind?: Kind; error?: boolean; question?: boolean; out?: string; open?: boolean; id?: string; options?: Record<string, string>; chosen?: string; step?: number; choice?: string; label?: string; at?: string; draft?: string };  // draft: live text of a write_file/edit_file call still being written
 // one SSE event of a run: backend/config.py EVENTS lists the same names (emit refuses any other)
 export type Ev =
   | { type: "meta"; model: string; n_ctx: number; steps: number | null }

@@ -82,11 +82,12 @@ export default memo(function RunTab({ s, chat, think, pairs, live, project, onFi
     {!!files.size && <section className="panel">
       <div className="hbar"><File />Files touched</div>
       <div className="files">{[...files].map(([p, f]) => {
-        const r = !f.gone && rootUrl(p, s);
+        const r = f.gone ? undefined : rootUrl(p, s);
+        const openName = r && (project && p.toLowerCase().startsWith(project.toLowerCase() + "/") ? p.slice(project.length + 1) : r[0]);
         return <div key={p} className="frow">
-          {r ? <button className="ri mono file" title={p} onClick={() => onFile(...r)}><File /><span className="file-n">{base(p)}</span></button>
+          {r ? <button className="ri mono file" title={p} onClick={() => onFile(openName!, r[1])}><File /><span className="file-n">{base(p)}</span></button>
             : <span className="ri mono file" title={p}><File /><span className="file-n">{base(p)}</span></span>}
-          {f.gone ? <span className="diff-del">deleted</span> : <DiffNums adds={f.adds} dels={f.dels} />}
+          {f.gone ? <span className="diff-del">deleted</span> : (f.adds || f.dels) ? <DiffNums adds={f.adds} dels={f.dels} /> : <span className="muted">edited</span>}
         </div>;
       })}</div>
     </section>}

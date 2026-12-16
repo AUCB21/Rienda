@@ -149,6 +149,77 @@ export const touched = (items: Item[]) => {
   return files;
 };
 
+// every file the agent read, outlined, wrote, edited or deleted in one chat (most recent activity last in the map, reversed by chatFiles)
+export type ChatFile = { path: string; adds: number; dels: number; gone: boolean; edited: boolean; diffs: string[] };
+
+const okCall = (t: Item) => !t.error && t.out != null && !/^(?:ERROR\b|skipped\b|The user denied this call\.)|### Error/.test(t.out);
+
+function argStr(args: string, key: string): string | undefined {
+  try {
+    const v = JSON.parse(args || "{}")[key];
+    if (typeof v === "string") return v;
+  } catch { /* saved calls are cut at ~200 chars */ }
+  const m = new RegExp(`"${key}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(args);
+  if (m) try { return JSON.parse(m[1]); } catch { /* malformed */ }
+  return undefined;
+}
+
+export function resolvePath(workspace: string, raw: string): string {
+  const ws = workspace.replace(/\\/g, "/").replace(/\/+$/, "");
+  const r = raw.trim().replace(/\\/g, "/");
+  if (!r) return "";
+  const full = /^[A-Za-z]:(?:\/|$)/.test(r) || r.startsWith("/") ? r : (ws ? ws + "/" + r : r);
+  const lead = full.startsWith("/") ? "/" : "";
+  const out: string[] = [];
+  for (const seg of full.split("/")) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") { if (out.length > (/^[A-Za-z]:$/.test(out[0]) ? 1 : 0)) out.pop(); }
+    else out.push(seg);
+  }
+  return lead + out.join("/");
+}
+
+export function scanChatFiles(items: Item[], workspace: string, seed?: ReadonlyMap<string, ChatFile>): Map<string, ChatFile> {
+  const ws = workspace.replace(/\\/g, "/").replace(/\/+$/, ""), wsLow = ws.toLowerCase();
+  const files = new Map<string, ChatFile>(seed);
+  const keep = (raw: string) => { const p = resolvePath(ws, raw); return p && p.toLowerCase() !== wsLow ? p : ""; };
+  for (const it of items) {
+    if (it.type === "diff") {
+      const p = keep(patchPath(it.text));
+      if (!p) continue;
+      const k = p.toLowerCase(), prev = files.get(k), gone = isDelete(it.text), [a, d] = gone ? [0, 0] : patchStat(it.text);
+      files.delete(k);
+      files.set(k, { path: p, adds: (prev?.adds ?? 0) + a, dels: (prev?.dels ?? 0) + d, gone, edited: true, diffs: gone ? [] : [...(prev?.diffs ?? []), it.text] });
+    } else if (it.type === "tool" && okCall(it)) {
+      const [name, args] = split(it.text);
+      if (name === "read_file" || name === "Read") {
+        const p = keep(argStr(args, "path") ?? argStr(args, "file_path") ?? "");
+        if (!p) continue;
+        const k = p.toLowerCase(), prev = files.get(k);
+        files.delete(k);
+        files.set(k, prev ?? { path: p, adds: 0, dels: 0, gone: false, edited: false, diffs: [] });
+      } else if (name === "outline") {
+        const raw = argStr(args, "path") ?? "";
+        if (!/\.(?:py|tsx?|jsx?)$/i.test(raw) || !/^(?:\s*\d+:|no symbols$)/.test(it.out!)) continue;
+        const p = keep(raw);
+        if (!p) continue;
+        const k = p.toLowerCase(), prev = files.get(k);
+        files.delete(k);
+        files.set(k, prev ?? { path: p, adds: 0, dels: 0, gone: false, edited: false, diffs: [] });
+      } else if (name === "Write" || name === "Edit" || name === "MultiEdit") {
+        const p = keep(argStr(args, "file_path") ?? argStr(args, "path") ?? "");
+        if (!p) continue;
+        const k = p.toLowerCase(), prev = files.get(k);
+        files.delete(k);
+        files.set(k, prev ? { ...prev, path: p, gone: false, edited: true } : { path: p, adds: 0, dels: 0, gone: false, edited: true, diffs: [] });
+      }
+    }
+  }
+  return files;
+}
+
+export const chatFiles = (items: Item[], workspace: string): ChatFile[] => [...scanChatFiles(items, workspace).values()].reverse();
+
 // A forced answer (cap, failure score, Answer now) ends with "Verified:" and "Not verified:" lists (backend/referee.py asks for them: Referee.force).
 // The card shows them in two columns: the answer text before and after them stays prose, and no heading means no card.
 type Ending = { head: string; verified: string[]; notVerified: string[]; tail: string };

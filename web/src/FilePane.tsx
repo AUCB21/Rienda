@@ -25,7 +25,7 @@ export default memo(function FilePane({ name, url, rev, roots, project, chat, tr
     get("/api/diff", { project, chat, path: disk }).then(r => on && setD(r), e => on && setD(String(e.message ?? e)));
     return () => { on = false; };
   }, [diff, project, chat, disk, rev]);
-  const shown = url.startsWith(`/out/${chat}/`) ? name.slice(chat.length + 1) : name;  // a no-project chat's file: no chat folder in front
+  const shown = url.startsWith(`/out/${chat}/`) && name.startsWith(chat + "/") ? name.slice(chat.length + 1) : name;  // a no-project chat's file: no chat folder in front
   const file = shown.slice(shown.lastIndexOf("/") + 1);
   const canFind = text != null && needsText(name) && !diff && !isMd(name);  // only the numbered lines are searched (a rendered page is the browser's Ctrl+F)
   const lowerLines = useMemo(() => find != null && canFind ? text!.split(/\r?\n/, LINE_CAP).map(l => l.toLowerCase()) : null, [text, find != null && canFind]);

@@ -71,10 +71,9 @@ export default function App() {
   const [collapsed, setCollapsed] = useState<boolean>(() => NARROW.matches || pref());
   const [rail, setRail] = useState(false);  // activity drawer (narrow windows)
   const [railOff, setRailOff] = useState(() => localStorage.getItem("rail") === "off");  // the wide-screen rail choice, remembered
-  const [ptabs, setPtabs] = useState<PaneTab[]>([]), [ptab, setPtab] = useState("");  // files open in the right column and the one shown ("" = the activity cards)
+  const [panes, setPanes] = useState<Record<string, { project: string | null; tabs: PaneTab[]; tab: string }>>({});  // files open in the right column and the one shown ("" = the activity cards), per chat
   const narrow = useMq(NARROW), phone = useMq(PHONE);
   const railHidden = !narrow && railOff;
-  const paneOn = !railHidden && !narrow && ptabs.some(t => t.url === ptab);  // a file is showing: the column is the wide pane
   const [sideW, setSideW] = useState<number | null>(() => saved("sideW", 14));  // rem; null = the CSS default
   const [railW, setRailW] = useState<number | null>(() => saved("railW", 16));
   const [paneW, setPaneW] = useState<number | null>(() => saved("paneW", 20, 0.6));
@@ -88,6 +87,9 @@ export default function App() {
   const projectOf = useCallback((id: string) => chats?.find(c => c.id === id)?.project ?? pend.current.get(id) ?? active?.find(a => a.chat === id)?.project ?? null, [chats, active, projRev]);
   const [files, setFiles] = useState<FileItem[]>([]), [wrote, setWrote] = useState(0);  // the chat's workspace: its project folder, or out/; wrote: bumped by each write a run reports, so the list refetches mid-run
   const project = projectOf(chat);
+  const chatPane = panes[chat]?.project === project ? panes[chat] : undefined;
+  const ptabs = chatPane?.tabs ?? NONE, ptab = chatPane?.tab ?? "";
+  const paneOn = !railHidden && !narrow && ptabs.some(t => t.url === ptab);  // a file is showing: the column is the wide pane
   const L = useRef({ chat, think, projectOf });  // latest values for the run session, which outlives the render that started a run
   L.current = { chat, think, projectOf };
   const [session] = useState(() => createRunSession({
@@ -284,7 +286,7 @@ export default function App() {
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };
   const unqueue = (id: string) => setQueue(session.get().queue.filter(q => q.chat !== id));  // setQueue takes an array, not an updater; read now: a question queued during an await stays
-  const forget = (id: string) => { setDrafts(({ [id]: _, ...d }) => d); pend.current.delete(id); };  // a chat that is gone or cleared: its draft and pending project go
+  const forget = (id: string) => { setDrafts(({ [id]: _, ...d }) => d); setPanes(({ [id]: _, ...p }) => p); pend.current.delete(id); };  // a chat that is gone or cleared: its draft, open tabs and pending project go
   const del = async (id: string) => {
     unqueue(id);  // first: the run's "stopped" arrives before this returns, and the session's ask then starts the next queued question
     await post("/api/chat/delete", { id });
@@ -315,18 +317,25 @@ export default function App() {
   const choose = useStable((it: Item, v: string) => session.choose(it, v));
   // text only for small non-binary files (content-type is unreliable: .ts maps to video/mp2t); images and html render from the url
   // the one way to a file view (Files tab, Run tab, chat links, Ctrl+K): a wide window opens (or shows) a tab in the right column, which un-collapses without touching the remembered rail choice; a narrow one has no room for it and keeps the dialog
+  const setPtab = useStable((tab: string) => setPanes(p => p[chat]?.project === project ? { ...p, [chat]: { ...p[chat], tab } } : p));
   const openFile = useStable(async (name: string, url: string) => {
     if (narrow) return setPreview({ name, url });
-    setPtabs(t => t.some(x => x.url === url) ? t : [...t, { name, url }]);
-    setPtab(url); setRailOff(false);
+    setPanes(p => {
+      const cur = p[chat]?.project === project ? p[chat].tabs : NONE;
+      return { ...p, [chat]: { project, tabs: cur.some(x => x.url === url) ? cur : [...cur, { name, url }], tab: url } };
+    });
+    setRailOff(false);
   });
   const wroteT = useRef(0);
   const onWrote = useStable(() => { clearTimeout(wroteT.current); wroteT.current = window.setTimeout(() => setWrote(w => w + 1), 1000); });  // a run's writes and the file pane's comments: the Files tab, the tree and the open tabs read again once, 1 s after the last
-  useEffect(() => { setPtabs(NONE); setPtab(""); setRailOff(localStorage.getItem("rail") === "off"); }, [project]);  // another project: its files are not these tabs' (the tree, Diff and the + would act on the wrong project)
+  useEffect(() => { setRailOff(ptabs.length ? false : localStorage.getItem("rail") === "off"); }, [chat, project]);  // another chat or project: show its own open tabs, or restore the remembered rail state
   const closeTab = useStable((url: string) => {
     const i = ptabs.findIndex(t => t.url === url), rest = ptabs.filter(t => t.url !== url);
-    setPtabs(rest);
-    if (ptab === url) setPtab(rest[Math.max(0, i - 1)]?.url ?? "");  // the tab to the left, else the one that slid into its place
+    const nextTab = ptab === url ? (rest[Math.max(0, i - 1)]?.url ?? "") : ptab;
+    setPanes(p => {
+      if (!rest.length) { const { [chat]: _, ...r } = p; return r; }
+      return { ...p, [chat]: { project, tabs: rest, tab: nextTab } };
+    });
     if (!rest.length) setRailOff(localStorage.getItem("rail") === "off");  // the last file closed: the rail is as the user left it
   });
 

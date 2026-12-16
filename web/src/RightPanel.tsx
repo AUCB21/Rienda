@@ -1,10 +1,11 @@
 import { Button, DiffNums, IconButton, Tabs, useSlidingPill } from "./ui";
-import { lazy, memo, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { base, FileItem, get, Live, openOS, Pair, post, spillMsg, Status, searxState, useLaunch } from "./api";
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { base, FileItem, get, Live, openOS, Pair, post, rootUrl, spillMsg, Status, searxState, useLaunch } from "./api";
 import { LaunchBtn } from "./settings/ui";
 import { esc } from "./highlight";
 import { DiffView } from "./Chat";
 import RunTab from "./RunTab";
+import { scanChatFiles, turnItems } from "./thread";
 import type { PaneTab } from "./FilePane";
 import Dialog, { Bolt, Chevron, File, Globe, Lock, OpenOut, Terminal, Trash, X } from "./Dialog";
 
@@ -44,6 +45,7 @@ const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="tone-ba
 const TABS = ["Run", "Files", "Machine"] as const;
 const TAB_ITEMS = TABS.map(t => [t, t] as const);
 const gb = (mb: number) => (mb / 1024).toFixed(1);
+const SECRET = /^(?:\.env.*|.*\.(?:pem|key|pfx|p12|kdbx)|id_(?:rsa|dsa|ecdsa|ed25519).*|\.(?:npmrc|pypirc|netrc|git-credentials)|.*(?:secret|credential).*)$/i;
 
 export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onTab, onClose, s, chat, think, files, pairs, live, project, onFile, refresh, onWrote }: { open: boolean; hidden: boolean; idle: boolean; tabs: PaneTab[]; fileTab: string; onTab: (url: string) => void; onClose: (url: string) => void; s: Status; chat: string; think: boolean; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void; onWrote: () => void }) {
   const [tab, setTab] = useState<typeof TABS[number]>(() => TABS.find(t => t === localStorage.getItem("railTab")) ?? "Run");
@@ -55,6 +57,23 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
   useEffect(() => { localStorage.tree = tree ? "on" : "off"; }, [tree]);
   const [zoom, setZoom] = useState(false), [size, setSize] = useState(""), [shown, setShown] = useState<string>();  // shown: the file whose changes are open
   const [seenDiffs, setSeenDiffs] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => { setShown(undefined); setSeenDiffs(new Set()); setZoom(false); }, [chat]);
+  const ws = project ?? (s.roots.out + "/" + chat);
+  const savedActivity = useMemo(() => scanChatFiles(pairs.flatMap(turnItems), ws), [pairs, ws]);
+  const rawActivity = useMemo(() => [...(live?.items.length ? scanChatFiles(live.items, ws, savedActivity) : savedActivity).values()].reverse(), [savedActivity, live?.items, ws]);
+  const byPath = useMemo(() => new Map(files.map(f => [f.path.toLowerCase(), f])), [files]);
+  const activity = useMemo(() => {
+    const wsLow = ws.toLowerCase() + "/", projLow = project ? project.toLowerCase() + "/" : "";
+    return rawActivity.map(cf => {
+      const key = cf.path.toLowerCase(), hit = byPath.get(key), path = hit?.path ?? cf.path;
+      const r = rootUrl(path, s);
+      const name = hit ? hit.name : path.toLowerCase().startsWith(wsLow) ? path.slice(wsLow.length) : r ? r[0] : path;
+      const url = !cf.gone ? (hit ? hit.url : (!SECRET.test(base(path)) ? r?.[1] : undefined)) : undefined;
+      const openName = hit ? hit.name : projLow && path.toLowerCase().startsWith(projLow) ? path.slice(projLow.length) : r?.[0] ?? name;
+      return { ...cf, key, path, name, openName, url };
+    });
+  }, [rawActivity, byPath, ws, project, s.roots, s.projects]);
+  const [totAdds, totDels] = useMemo(() => activity.reduce(([a, d], f) => [a + f.adds, d + f.dels], [0, 0]), [activity]);
   const term = useRef<HTMLPreElement>(null), next = useRef(0);
   // model terminal: fetch only the bytes added to llama.log since last poll; follows the bottom unless you scrolled up
   useEffect(() => {
@@ -146,30 +165,32 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
 
       <div {...panel("Files")}>
       <section className="panel">
-        <div className="hbar"><File />Recent files</div>
+        <div className="hbar"><File />Files in this chat{!!activity.length && <span className="push-end">{activity.length}</span>}{(totAdds > 0 || totDels > 0) && <DiffNums adds={totAdds} dels={totDels} />}</div>
         <div className="files">
-          {files.slice(0, 10).map(f => {
-            const o = shown === f.path;
-            return <div key={f.path} className={o ? "is-open" : ""}>
+          {activity.map(f => {
+            const hasDiff = f.diffs.length > 0, o = hasDiff && shown === f.key;
+            const label = <><File /><span className="file-n">{base(f.name)}{f.name.includes("/") && <span className="file-d"> {f.name.slice(0, f.name.lastIndexOf("/"))}</span>}</span></>;
+            return <div key={f.key} className={o ? "is-open" : ""}>
               <div className="frow">
-                <button className="ri mono file" title={f.name} onClick={() => onFile(f.name, f.url)}><File /><span className="file-n">{base(f.name)}{f.name.includes("/") && <span className="file-d"> {f.name.slice(0, f.name.lastIndexOf("/"))}</span>}</span></button>
-                <IconButton label={`Open ${f.name} with the default app`} onClick={() => openOS(f.url)}><OpenOut className="ic-s" /></IconButton>
-                {f.diff != null && <>
-                  <DiffNums adds={f.adds} dels={f.dels} />
-                  <IconButton label={`Show changes in ${f.name}`} aria-expanded={o} onClick={() => { if (!o && !seenDiffs.has(f.path)) setSeenDiffs(s => new Set(s).add(f.path)); setShown(o ? undefined : f.path); }}><Chevron className="chev" /></IconButton>
-                </>}
+                {f.url ? <button className="ri mono file" title={f.path} onClick={() => onFile(f.openName, f.url!)}>{label}</button>
+                  : <span className="ri mono file" title={f.path}>{label}</span>}
+                {f.gone ? <span className="diff-del">deleted</span>
+                  : f.edited ? ((f.adds || f.dels) ? <DiffNums adds={f.adds} dels={f.dels} /> : <span className="muted">edited</span>)
+                  : <span className="muted">read</span>}
+                {f.url && <IconButton label={`Open ${f.name} with the default app`} onClick={() => openOS(f.url!)}><OpenOut className="ic-s" /></IconButton>}
+                {hasDiff && <IconButton label={`Show changes in ${f.name}`} aria-expanded={o} onClick={() => { if (!o && !seenDiffs.has(f.key)) setSeenDiffs(s => new Set(s).add(f.key)); setShown(o ? undefined : f.key); }}><Chevron className="chev" /></IconButton>}
               </div>
-              {f.diff != null && <div className="acc"><div className="acc-in" inert={!o}>{(o || seenDiffs.has(f.path)) && <DiffView text={f.diff} path={f.name} />}</div></div>}
+              {hasDiff && <div className="acc"><div className="acc-in" inert={!o}>{(o || seenDiffs.has(f.key)) && f.diffs.map((d, i) => <DiffView key={i} text={d} path={f.name} />)}</div></div>}
             </div>;
           })}
-          {!files.length && <p className="empty">No files in this folder yet.</p>}
+          {!activity.length && <p className="empty">No file activity in this chat yet.</p>}
         </div>
       </section>
       </div>
       </div>
       {!!tabs.length && <div className="pane-body" hidden={!cur}>
         <Suspense fallback={null}>
-          {tree && <FileTree key={project ?? ""} project={project ?? ""} rev={files} current={fileTab} onFile={onFile} />}
+          {tree && <FileTree key={chat + ":" + (project ?? "")} project={project ?? ""} rev={files} current={fileTab} onFile={onFile} />}
           {cur && <FilePane key={cur.url} {...cur} rev={files} roots={s.roots} project={project} chat={chat} tree={tree} onTree={setTree} canComment={project == null || s.projects.some(p => p.path === project && p.writable)} onWrote={onWrote} />}
         </Suspense>
       </div>}
