@@ -16,7 +16,8 @@ const MODES: [Mode, string, string][] = [
   ["lan", "LAN", "A server on your network (llama-server, Ollama, vLLM or LM Studio). Its URL is set in Providers."],
   ["remote", "Remote", "A cloud provider. Code and files you send leave this PC."],
 ];
-const keyMissing = (p: P, provider?: string) => !p.d.keys[PROVIDER[provider as keyof typeof PROVIDER].key];
+const known = (provider?: string) => PROVIDER[provider as keyof typeof PROVIDER] as (typeof PROVIDER)[keyof typeof PROVIDER] | undefined;  // a provider the backend added at runtime (the bench's nvidia) isn't in this table
+const keyMissing = (p: P, provider?: string) => { const k = known(provider); return !!k && !p.d.keys[k.key]; };
 
 function ModeSwitch({ p }: { p: P }) {
   const [ask, setAsk] = useState(false);  // the data-use note before the first switch to Remote
@@ -121,7 +122,7 @@ function Remote({ p }: { p: P }) {
       <Head cols={["Model", "Provider", "Context window", ""]} />
       <div role="radiogroup" aria-label="Model">
         {a.models.map(m => <Pick key={m.id} p={p} id={m.id}>
-          <Cell label="Provider"><span className="muted">{PROVIDER[m.provider as keyof typeof PROVIDER].name}</span>{keyMissing(p, m.provider) && <SLink to="providers">Key missing</SLink>}</Cell>
+          <Cell label="Provider"><span className="muted">{known(m.provider)?.name ?? m.provider}</span>{keyMissing(p, m.provider) && <SLink to="providers">Key missing</SLink>}</Cell>
           <Cell label="Context window" empty={win.get(m.id) == null}>{win.get(m.id) != null && <span className="muted">{win.get(m.id)!.toLocaleString()} tokens</span>}</Cell>
           <div className="model-cell model-act"><IconButton label={"Remove " + m.id} title="Remove" tone="danger" onClick={() => p.save("add", put(a.models.filter(x => x.id !== m.id), a.model === m.id ? { model: "" } : {}))}><X className="ic-s" /></IconButton></div>
         </Pick>)}
