@@ -61,6 +61,7 @@ def status():
         "gpu": dict(services.GPU),
         "shots": runs.shots(),
         "roots": {"out": C.TMP.as_posix()},
+        "secret": import_module("tools.guard").SECRET.pattern,  # the UI matches file names with the same rule (case-insensitive, whole name)
         "chats": history.chats(),
         "servers": [
             {

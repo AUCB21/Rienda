@@ -45,7 +45,6 @@ const paint = (l: string) => / E |error|failed/i.test(l) ? `<span class="tone-ba
 const TABS = ["Run", "Files", "Machine"] as const;
 const TAB_ITEMS = TABS.map(t => [t, t] as const);
 const gb = (mb: number) => (mb / 1024).toFixed(1);
-const SECRET = /^(?:\.env.*|.*\.(?:pem|key|pfx|p12|kdbx)|id_(?:rsa|dsa|ecdsa|ed25519).*|\.(?:npmrc|pypirc|netrc|git-credentials)|.*(?:secret|credential).*)$/i;
 
 export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onTab, onClose, s, chat, think, files, pairs, live, project, onFile, refresh, onWrote }: { open: boolean; hidden: boolean; idle: boolean; tabs: PaneTab[]; fileTab: string; onTab: (url: string) => void; onClose: (url: string) => void; s: Status; chat: string; think: boolean; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void; onWrote: () => void }) {
   const [tab, setTab] = useState<typeof TABS[number]>(() => TABS.find(t => t === localStorage.getItem("railTab")) ?? "Run");
@@ -61,6 +60,7 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
   const ws = project ?? (s.roots.out + "/" + chat);
   const savedActivity = useMemo(() => scanChatFiles(pairs.flatMap(turnItems), ws), [pairs, ws]);
   const rawActivity = useMemo(() => [...(live?.items.length ? scanChatFiles(live.items, ws, savedActivity) : savedActivity).values()].reverse(), [savedActivity, live?.items, ws]);
+  const secret = useMemo(() => new RegExp(`^(?:${s.secret})$`, "i"), [s.secret]);
   const byPath = useMemo(() => new Map(files.map(f => [f.path.toLowerCase(), f])), [files]);
   const activity = useMemo(() => {
     const wsLow = ws.toLowerCase() + "/", projLow = project ? project.toLowerCase() + "/" : "";
@@ -68,11 +68,11 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
       const key = cf.path.toLowerCase(), hit = byPath.get(key), path = hit?.path ?? cf.path;
       const r = rootUrl(path, s);
       const name = hit ? hit.name : path.toLowerCase().startsWith(wsLow) ? path.slice(wsLow.length) : r ? r[0] : path;
-      const url = !cf.gone ? (hit ? hit.url : (!SECRET.test(base(path)) ? r?.[1] : undefined)) : undefined;
+      const url = !cf.gone ? (hit ? hit.url : (!secret.test(base(path)) ? r?.[1] : undefined)) : undefined;
       const openName = hit ? hit.name : projLow && path.toLowerCase().startsWith(projLow) ? path.slice(projLow.length) : r?.[0] ?? name;
       return { ...cf, key, path, name, openName, url };
     });
-  }, [rawActivity, byPath, ws, project, s.roots, s.projects]);
+  }, [rawActivity, byPath, ws, project, s.roots, s.projects, secret]);
   const [totAdds, totDels] = useMemo(() => activity.reduce(([a, d], f) => [a + f.adds, d + f.dels], [0, 0]), [activity]);
   const term = useRef<HTMLPreElement>(null), next = useRef(0);
   // model terminal: fetch only the bytes added to llama.log since last poll; follows the bottom unless you scrolled up

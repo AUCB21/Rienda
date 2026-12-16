@@ -78,6 +78,7 @@ export type Status = {
   servers: { id: string; command: string; cwd: string; running: boolean }[];
   projects: { path: string; writable: boolean; trusted: boolean }[];
   roots: { out: string };
+  secret: string;  // tools/guard.py SECRET: a file name it matches whole (case-insensitive) is never served
   active: { chat: string; task: string; project: string | null }[];
   gpu: { util: number | null; vram_used: number | null; vram_total: number | null; model_vram: number | null; model_ram: number | null; spill: boolean; error: string | null };  // MiB / MB; the model_* are null while no llama-server runs
 };
