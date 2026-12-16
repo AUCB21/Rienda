@@ -1,6 +1,6 @@
 import "./chat.css";
 import { CSSProperties, FormEvent, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
+import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, SidebarRight, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
 import { addProject, ago, base, dur, forkChat, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, post, renameChat, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
@@ -380,13 +380,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
         <IconButton label="Menu" className="top-menu" aria-expanded={sideOpen} onClick={onSide}><Sidebar /></IconButton>
         <div className="top-t">
           {renaming ? <RenameInput title={title!} onDone={rename} /> : <h1 className="page-title">{title ?? "New chat"}</h1>}
-          <div className="sub muted"><Folder className="ic-s" /> <span className={missing ? "tone-warn" : undefined} title={missing ? gone : project ?? undefined}>{project ? project + (missing ? " (missing)" : "") : "No project"}</span> {curChat?.web && <button type="button" className="pill" popoverTarget="web-menu" aria-haspopup="menu" style={{ anchorName: "--web" } as CSSProperties}>Web content in this chat</button>}</div>
-          {curChat?.web && (
-            <Menu id="web-menu" anchor="--web" label="Web content" minWidth="16rem">
-              <div className="menu-t">This chat has read the web, so trust is paused: commands ask before they run, even in a trusted project.</div>
-              <button type="button" role="menuitem" className="ri" onClick={() => { document.getElementById("web-menu")!.hidePopover(); openSettings("permissions"); }}><span>Trust settings</span></button>
-            </Menu>
-          )}
+          <div className="sub muted"><Folder className="ic-s" /> <span className={missing ? "tone-warn" : undefined} title={missing ? gone : project ?? undefined}>{project ? project + (missing ? " (missing)" : "") : "No project"}</span></div>
         </div>
         {(saved || canClear) && <IconButton label="Chat actions" className="top-more" popoverTarget="more-menu" aria-haspopup="menu"><More /></IconButton>}
         <Menu ref={menuRef} id="more-menu" anchor="--more" label="Chat actions"
@@ -397,7 +391,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
           {canClear && <button type="button" role="menuitem" className="ri danger" title="Delete every turn of this chat and start a new one" onClick={() => armed ? go(onClear)() : setArmed(true)}>
             <SwapText text={armed ? "Click again to clear" : "Clear chat"} /></button>}
         </Menu>
-        <IconButton label="Activity" className="top-act" aria-expanded={railOpen} aria-controls="rail" onClick={onRail}><Terminal /></IconButton>
+        <IconButton label="Activity" className="top-act" aria-expanded={railOpen} aria-controls="rail" onClick={onRail}><SidebarRight /></IconButton>
       </header>
 
       <div className="msgs" ref={conv} onScroll={onScroll} {...userScroll}>

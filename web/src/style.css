@@ -42,7 +42,7 @@
   /* faded scroll edges: a scroll-driven animation grows the mask's fade size from 0 at the start edge, and shrinks it to 0 at the end edge, so a fade only shows on a side with more content (none when it doesn't scroll). Not on the chat thread */
   @property --fade-s { syntax:"<length>"; inherits:false; initial-value:0px }
   @property --fade-e { syntax:"<length>"; inherits:false; initial-value:0px }
-  @keyframes fade-y { 0% { --fade-s:0px; --fade-e:24px } 10%, 90% { --fade-s:24px; --fade-e:24px } 100% { --fade-s:24px; --fade-e:0px } }
+  @keyframes fade-y { 0% { --fade-s:0px; --fade-e:36px } 10%, 90% { --fade-s:24px; --fade-e:36px } 100% { --fade-s:24px; --fade-e:0px } }
   @keyframes fade-x { 0% { --fade-s:0px; --fade-e:16px } 10%, 90% { --fade-s:16px; --fade-e:16px } 100% { --fade-s:16px; --fade-e:0px } }
   @keyframes swt-out { to { opacity:0 } }
   /* light: the same tokens on the pale end of the ramp; --panel sits below --bg on purpose (sidebars under the canvas); fills and the -t text colors darken instead of lighten so they read on white */
@@ -224,7 +224,7 @@
   .sec > .acc { display:grid; grid-template-rows:1fr; transition:grid-template-rows var(--rel) }
   .sec:not(.is-open) > .acc { grid-template-rows:0fr }
   /* project groups: a small muted header (name, then its chevron) with its chats flush under it; the + shows on hover or focus */
-  .pg-h { position:relative; display:flex; align-items:center; gap:.125rem; margin-top:var(--s-2) }
+  .pg-h { position:relative; display:flex; align-items:center; gap:.125rem; margin-top:var(--s-2); border-radius:var(--r-md); transition:background-color var(--d-hover) var(--eo) }
   .pg-t::after { content:''; position:absolute; inset:0; border-radius:var(--r-md) }  /* the whole row toggles, the + (above it) and the chevron included */
   .pg-t { position:static; flex:0 1 auto; width:auto; min-width:0; min-height:var(--h-s); color:var(--t-3); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans) }  /* static: the ::after sizes to .pg-h */
   .pg-n { min-width:0; overflow:hidden; text-overflow:ellipsis; line-height:var(--lh-row) }
@@ -263,7 +263,7 @@
   .model-name { flex:1; min-width:0; font:var(--fw-m) var(--fs-xs)/var(--lh-row) var(--mono); color:var(--t-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color var(--d-hover) var(--eo) }
   .is-running .model-name { color:var(--t-hi) }
   .side-dot { display:grid; place-items:center; height:var(--h-m) }
-  .side-mid { flex:1; min-height:0; width:calc(100% + 2 * var(--pad-row)); margin-inline:calc(var(--pad-row) * -1); padding-inline:var(--pad-row); display:flex; flex-direction:column; gap:.125rem; overflow-x:hidden; overflow-y:auto }  /* only the chat list scrolls; the brand, nav and footer stay put */
+  .side-mid { flex:1; min-height:0; width:calc(100% + 2 * var(--pad-row)); margin-inline:calc(var(--pad-row) * -1); padding:0 var(--pad-row) var(--s-4); display:flex; flex-direction:column; gap:.125rem; overflow-x:hidden; overflow-y:auto }  /* only the chat list scrolls; the brand, nav and footer stay put */
   .side-foot { display:flex; align-items:center; gap:var(--s-1); width:100%; padding-top:var(--s-3) }
   .side.collapsed .side-foot { flex-direction:column }
   .side .list { gap:.125rem }
@@ -565,7 +565,7 @@
   :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:var(--accent-s); color:var(--t-hi) }
   :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true]))::after { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; background:var(--accent-t); pointer-events:none }  /* the bar is a pseudo-element, so the row's own background is the tint (text contrast reads against it) */
   .frow:has([aria-expanded=true]) .file { color:var(--t-hi) }
-  @media (hover: hover) { .pg-h:hover .pg-t { color:var(--t-hi) } .pg-h:hover .pg-n { text-decoration:underline; text-underline-offset:3px } }  /* a project row hovers as a text link: brighter and underlined, no fill */
+  @media (hover: hover) { .pg-h:hover { background:var(--hover) } .pg-h:hover .pg-t, .pg-h:hover .chev { color:var(--t-hi) } }  /* project rows share the rounded --hover pill wash of .ri rows */
   @media (hover: none) { :is(.pg-new, .pg-del) { opacity:1 } }
   @media (hover: hover) { .label:hover { color:var(--t-2) } }
   /* touch (T5): every hit area is 44. Controls grow their real height (rows, buttons, tabs, fields; R-D10); the switch keeps its 36x20 look and gets a 44 hit area from ::before */

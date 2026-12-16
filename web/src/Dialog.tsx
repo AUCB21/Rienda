@@ -10,6 +10,7 @@ const icon = (...d: string[]) => Object.assign(({ className = "" }: { className?
 export const X = icon("M18 6l-12 12", "M6 6l12 12");
 export const Plus = icon("M12 5l0 14", "M5 12l14 0");
 export const Sidebar = icon("M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z", "M9 4l0 16");
+export const SidebarRight = icon("M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z", "M15 4l0 16");
 export const Search = icon("M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0", "M21 21l-6 -6");
 export const Folder = icon("M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2");
 export const Check = icon("M5 12l5 5l10 -10");
