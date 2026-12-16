@@ -1,4 +1,5 @@
 fastapi
+jsonschema
 mcp
 openai
 sqlite-vec==0.1.9

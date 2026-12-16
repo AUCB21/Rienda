@@ -573,7 +573,4 @@ Every process Rienda starts stops when Rienda ends, by any route (clean exit, Ct
 - Gemini sends Gemma's thinking as content flagged `extra_content.google.thought`, wrapped in `<thought>`…`</thought>`; it now shows as thinking. A stream that ends with no finish_reason is an error line in the chat, and the turn isn't saved.
 
 Open items:
-- `/api/status` takes ~2 s while the model is stopped (a closed local port costs the whole probe timeout on Windows);
-  a lower timeout risks reading a busy model as stopped.
-- Importing trafilatura prints a harmless urllib3 "SOCKS support" DependencyWarning at startup.
-- Watch whether brave / google cse / duckduckgo recover in SearXNG; test others with `/search?q=...&format=json&engines=<name>`.
+- Watch whether brave / duckduckgo recover in SearXNG (bing is off since v1.6.180: navigational junk on long queries); test others with `/search?q=...&format=json&engines=<name>`.

@@ -1,4 +1,4 @@
-import contextlib, json, sqlite3
+import contextlib, json, sqlite3, warnings
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -89,7 +89,9 @@ def fetch_page(url, query, full=False, start=0):
             html = urlopen(Request(url, headers={"User-Agent": UA}), timeout=15).read(5_000_000)
         except OSError as e:  # URLError, HTTPError and timeouts
             raise AssertionError(f"cannot fetch {url} ({e})")
-        import trafilatura
+        with warnings.catch_warnings():  # urllib3's optional SOCKS support warns on import; we never use a proxy
+            warnings.simplefilter("ignore")
+            import trafilatura
         text = trafilatura.extract(html, output_format="markdown")
         assert text and len(text) >= 300, "no readable text (JS-rendered or blocked): use browser_navigate"
         doc = f"{url}\n\n{text}"  # the markdown starts with the page's own heading: no separate title
