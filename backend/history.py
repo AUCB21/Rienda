@@ -359,11 +359,11 @@ def next_chat():  # the id a new chat gets: one past the highest saved
 
 
 def select_chat(
-    chat_id,
-):  # None = new chat; an empty chat isn't saved until its first answer
+    chat_id, live=False,
+):  # None = new chat; an empty chat isn't saved until its first answer; live: it's running its first answer, so it can be opened to watch
     global CHAT
     with DB_LOCK:
-        assert chat_id is None or _exists(chat_id), f"unknown chat {chat_id!r}"
+        assert chat_id is None or live or _exists(chat_id), f"unknown chat {chat_id!r}"
         CHAT = chat_id or next_chat()
         return {"chat": CHAT, "pairs": turns(CHAT)}
 

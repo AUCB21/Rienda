@@ -356,7 +356,7 @@ def api_log(
 
 @app.post("/api/chat")
 def api_chat(id: str | None = Body(embed=True)):
-    return select_chat(id)
+    return select_chat(id, live=bool(id) and runs.busy(id))
 
 
 def forget(chat):  # its turns, its saved prompt cache (loop.slot) and its last shot
