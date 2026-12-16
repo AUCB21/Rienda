@@ -32,3 +32,6 @@ HANDOFF.md
 docs/
 # benchmark harness: local only (you run it against your own model)
 bench/
+# product ideas and local tool state: local only
+PRODUCT_IMPROVEMENT.md
+.jury/
