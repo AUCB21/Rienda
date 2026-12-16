@@ -41,7 +41,7 @@ export function createFoldDraft(chat: string, task: string) {
         }
         case "confirm": {
           const i = push({ type: "confirm", id: e.id, text: e.text, options: e.options, ...e.question ? { question: true } : {} });
-          if (!confirmIdx.has(e.id)) confirmIdx.set(e.id, i);
+          confirmIdx.set(e.id, i);  // latest wins: the backend's ids are str(id(fut)), which Python reuses once a decided card's future is freed (FINDINGS R17)
           break;
         }
         case "approval": { const i = confirmIdx.get(e.id); if (i !== undefined) own(i).chosen = e.label; break; }
