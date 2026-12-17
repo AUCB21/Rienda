@@ -43,6 +43,7 @@ type Stats = { model: string; prompt_tps: number | null; gen_tps: number; second
 export type Pair = { id?: number; question: string; answer: string; rating?: number; trace: Item[]; stats?: Stats; created?: string | null };  // id: the turn, for /api/rate; created: ISO UTC, null on old rows
 export type SearchHit = { chat: string; snippet: string };  // /api/search
 export const base = (p: string) => p.split(/[\\/]/).pop()!;  // last path segment
+export const modelName = (p: string) => p.split(/[\\/]/).slice(-2, -1)[0] ?? p;  // a launcher strata/modelos/<model>/start.sh is named by its folder
 // an absolute path under a served root -> [its name relative to the root, its URL]
 // a path shown without the no-project chat folder it is in ("index.html", not "C:/…/Temp/Rienda/31/index.html")
 export const tidy = (p: string, scratch: string) => p.startsWith(scratch) ? p.slice(scratch.length) : p;

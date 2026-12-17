@@ -97,33 +97,26 @@ Only one mode is active at a time. Select it in **Settings → Model**.
 
 ### Local
 
-Local mode runs llama.cpp from the `llama/` folder, which git ignores.
+Local mode runs chat models with [Strata](https://github.com/Niko1221/Strata) from the `strata/` folder, which git ignores. Each model has its own folder: adding or removing a model is adding or removing that folder.
 
 ```text
-llama/
-├── llama-server.exe, *.dll     llama.cpp release files
-├── run_qwen4b.sh               a launcher script
-├── models/                     GGUF model files
-└── slots/                      saved prompt caches (created automatically)
+strata/
+├── control/                    the Strata engine (its Python and server)
+├── home/                       Strata's state and logs
+└── modelos/
+    ├── <model>/                one folder per model
+    │   ├── <model>.gguf        the weights
+    │   ├── pack/               what Strata precomputes from the GGUF
+    │   ├── config.json         paths, context and GPU flags
+    │   └── start.sh            the launcher Rienda lists and runs
+    └── _compartido/            files several models share (PLE table, mmproj, expert profile)
 ```
 
-1. Download the Windows **CUDA 12** build from the [llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases) (`llama-<build>-bin-win-cuda-12.x-x64.zip`) and the matching `cudart-llama-bin-win-cuda-12.x-x64.zip`. Extract both directly into `llama/`. For AMD or Intel GPUs, use the Vulkan build instead.
-2. Save this launcher as `llama/run_qwen4b.sh`. It downloads the model (about 4 GB) on first start:
-
-   ```bash
-   #!/usr/bin/env bash
-   set -euo pipefail
-   cd "$(dirname "$0")"
-   exec ./llama-server.exe -hf unsloth/Qwen3.5-4B-GGUF:Q8_0 \
-     --fit off -ngl 99 -c 24576 -np 1 --port 9931 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --jinja \
-     --spec-type ngram-simple --slot-save-path "$(cygpath -m "$PWD/slots")" "$@"
-   ```
-
+1. Install Strata into `strata/` (its `control/` and `home/` folders).
+2. Put each model in `strata/modelos/<model>/` with its GGUF, `pack/` (`control/tools/iq_pack.py`), `config.json` and `start.sh`.
 3. Start it from **Settings → Model**, or from the model picker in the message box.
 
-See [Model launchers](#model-launchers) to use another model or tune the context size.
-
-A launcher may also start [Strata](https://github.com/Niko1221/Strata) instead of `llama-server`, listening on port 9931. Rienda counts its tokens exactly; Strata keeps no saved prompt cache.
+See [Model launchers](#model-launchers) for what a `start.sh` must do.
 
 ### LAN
 
@@ -138,7 +131,7 @@ Create a key in [Google AI Studio](https://aistudio.google.com/) and paste it in
 
 ### Optional components
 
-**Memory embedder (recommended).** Indexes past chats on the CPU. It starts on first use once the model file is present, and reuses `llama/llama-server.exe` from the Local setup:
+**Memory embedder (recommended).** Indexes past chats on the CPU. It starts on first use once the model file is present. It runs llama.cpp from `llama/`: extract the Windows llama.cpp release into `llama/bin/` (`llama-server.exe` and its DLLs), then get the model:
 
 ```bash
 curl -L -o llama/models/embeddinggemma-2-Q8_0.gguf \
@@ -214,58 +207,21 @@ flowchart LR
 
 ### Model launchers
 
-Every `llama/*.sh` file appears in **Settings → Model** as a model you can start. A launcher runs `llama-server.exe` on port 9931, and only one runs at a time. Point it at a model with `-m models/<file>.gguf` or download one with `-hf <repo>:<quant>`.
+Every `strata/modelos/<model>/start.sh` appears in **Settings → Model** under its folder's name, as a model you can start. Only one runs at a time. A launcher must:
 
-| Flag | Purpose |
-|---|---|
-| `--port 9931` | Sets the port Rienda expects. Required |
-| `-np 1` | Serves one request at a time. Required |
-| `--jinja` | Applies the model's chat template, needed for tool calls. Required |
-| `-ngl 99` | Keeps every layer on the GPU |
-| `-c` | Sets the context size in tokens. Rienda adapts to it |
-| `-fa on --cache-type-k q8_0 --cache-type-v q8_0` | Halves the KV cache memory |
-| `--spec-type ngram-simple` | Speeds up file edits by 55 to 60 percent with identical output; new code is 3 to 5 percent slower |
-| `--slot-save-path` | Saves each chat's prompt cache, so long chats resume in about a second |
-
-**Sizing the context.** If the context does not fit in VRAM, Windows moves part of it to system RAM and generation slows sharply. To check the fit, start the launcher once by hand and read the projection:
-
-```bash
-cd /c/Projects/Rienda/llama
-./run_qwen4b.sh --fit on -lv 4 2>&1 | grep projected
-```
-
-Stop it with Ctrl+C once the line appears. Leave a few hundred MiB free. On a 6 GB card, Qwen3.5-4B Q6_K fits at 64K and Q8_0 at 24K. The **Machine** tab in the right panel warns when the model spills into system RAM.
-
-## Configuration and data
-
-| Path | Contents |
-|---|---|
-| `etc/agent.db` | Chats, runs and the memory index |
-| `etc/settings.json` | Settings changed in the UI |
-| `etc/permissions.json` | Saved approvals |
-| `etc/memory.md` | Facts remembered across chats, editable |
-| `etc/*.log` | Logs for the backend, model server and embedder |
-| `%APPDATA%\Rienda\.env` | API keys and the LAN URL |
-
-`etc/` is not tracked by git. Back it up to keep your chats and memory.
-
-| Port | Service |
-|---|---|
-| 8000 | Backend and UI |
-| 9931 | Local model server |
-| 9932 | Memory embedder |
-| 8888 | SearXNG |
+- serve on port 9931 (`--port 9931`);
+- keep a line with `-m <model>.gguf` (a comment is enough): Rienda matches it against the loaded model to tell which one is running.
 
 ## Troubleshooting
 
 | Problem | Solution |
 |---|---|
 | `agent didn't start` | Check `etc/agent.log` |
-| A launcher is not listed | It must be a `.sh` file directly inside `llama/` |
+| A model is not listed | It needs `strata/modelos/<model>/start.sh` |
 | The model starts, then stops | Check `etc/llama.log`; usually a wrong model path or a port in use |
 | Generation under 10 tokens/s | The context does not fit in VRAM; lower `-c` |
 | `CUDA error: misaligned address` | Run the GPU at stock clocks |
-| `./llama-server.exe: No such file` | Extract the llama.cpp zip directly into `llama/`, not a subfolder |
+| The embedder does not start | `llama/bin/llama-server.exe` and `llama/models/embeddinggemma-2-Q8_0.gguf` must exist |
 
 ## Updating
 

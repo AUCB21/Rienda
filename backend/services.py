@@ -57,12 +57,8 @@ def embed(texts, kind):  # kind: "search_query" (what recall looks for) or "sear
         return [d["embedding"] for d in json.load(r)["data"]]
 
 
-def MODEL_SCRIPTS():  # model launchers listed in the UI (re-scanned on each refresh)
-    try:
-        with os.scandir(C.LLAMA) as it:
-            return sorted(Path(e.path) for e in it if e.name.lower().endswith(".sh"))
-    except FileNotFoundError:
-        return []
+def MODEL_SCRIPTS():  # model launchers listed in the UI: strata/modelos/<model>/start.sh, one per model folder (re-scanned on each refresh)
+    return sorted((C.STRATA / "modelos").glob("*/start.sh"))
 
 
 PROC = None  # the Popen of that script: stop_model kills its tree

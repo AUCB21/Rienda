@@ -1,5 +1,5 @@
 import { ComponentType, KeyboardEvent, useMemo, useRef, useState } from "react";
-import { base, FileItem, searxState, Status, toast, useLaunch } from "./api";
+import { base, FileItem, modelName, searxState, Status, toast, useLaunch } from "./api";
 import Dialog, { Gear, Play, Plus, Search, Stop } from "./Dialog";
 import { openPage, projectHash, settingsTo } from "./route";
 import { INDEX } from "./settings/Find";
@@ -27,7 +27,7 @@ export default function Palette({ s, files, refresh, onChat, onFile, onClose }: 
   const local = s.mode === "local", model = s.models.includes(localStorage.lastModel) ? localStorage.lastModel : s.models[0];
   const actions = useMemo<Row[]>(() => [
     { group: "Actions", label: "New chat", icon: Plus, run: () => actRef.current.onChat(null) },
-    ...(local && s.health === "stopped" && model ? [{ group: "Actions", label: "Start " + base(model).replace(/^run_|\.sh$/g, ""), icon: Play, run: () => actRef.current.launch.start(model).then(fail("start")) }] : []),
+    ...(local && s.health === "stopped" && model ? [{ group: "Actions", label: "Start " + modelName(model), icon: Play, run: () => actRef.current.launch.start(model).then(fail("start")) }] : []),
     ...(local && s.health !== "stopped" ? [{ group: "Actions", label: "Stop model", icon: Stop, run: () => actRef.current.launch.stop().then(fail("stop")) }] : []),
     { group: "Actions", label: sx.busy ? "Search engine is " + sx.word : sx.label, icon: sx.up ? Stop : Play, run: () => actRef.current.sx.busy || actRef.current.sx.toggle().then(fail(actRef.current.sx.up ? "stop" : "start")) },
     { group: "Actions", label: "Open Settings", icon: Gear, run: () => settingsTo("general") },

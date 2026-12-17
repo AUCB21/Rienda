@@ -3,7 +3,7 @@ import { CSSProperties, FormEvent, Fragment, memo, ReactNode, useCallback, useEf
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, SidebarRight, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
-import { addProject, ago, base, dur, forkChat, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, post, renameChat, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import { addProject, ago, base, modelName, dur, forkChat, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, post, renameChat, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
@@ -370,7 +370,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
   const main = stopping ? "Stop (Esc)" : steer ? "Send to the running task (Enter). Esc stops" : noModel ? "Start a model to send the prompt" : elsewhere ? "Queue (Enter)" : "Send (Enter)";
   const start = (m: string) => { localStorage.lastModel = m; launch.start(m); };
   const modeLabel = [  // "Local · qwen4b", "LAN · model", "Remote · model": never the host or the provider; what isn't known yet is left out
-    ...s.mode === "local" ? ["Local", s.running ? s.running.split(/[\\/]/).pop()!.replace(/^run_|\.sh$/g, "") : "no model running"] : [s.mode === "lan" ? "LAN" : "Remote", s.model],
+    ...s.mode === "local" ? ["Local", s.running ? modelName(s.running) : "no model running"] : [s.mode === "lan" ? "LAN" : "Remote", s.model],
   ].filter(Boolean).join(" · ");
 
   return (
@@ -490,9 +490,9 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
                 {s.models.map(m => {
                   const on = m === s.running, busy = launch.pend === (on ? "stop" : "start:" + m);
                   return <button key={m} type="button" role="menuitem" className="ri" title={m} disabled={busy || (!on && (s.health !== "stopped" || !!launch.pend))} onClick={() => on ? launch.stop() : start(m)}>
-                    <span className="mono">{base(m)}</span><span className={on ? "cm-bad" : "cm-ok"}><SwapText text={busy ? (on ? "Stopping…" : "Starting…") : on ? "Stop" : "Start"} /></span></button>;
+                    <span className="mono">{modelName(m)}</span><span className={on ? "cm-bad" : "cm-ok"}><SwapText text={busy ? (on ? "Stopping…" : "Starting…") : on ? "Stop" : "Start"} /></span></button>;
                 })}
-                {!s.models.length && <p className="menu-t">No .sh launchers found in llama/</p>}
+                {!s.models.length && <p className="menu-t">No models in strata/modelos/</p>}
                 {launch.stray && <button type="button" role="menuitem" className="ri" disabled={launch.pend === "stop"} onClick={launch.stop}><span>Model not from this list</span><span className="cm-bad">Stop</span></button>}
                 {launch.err && <p className="menu-t tone-bad" role="alert">{launch.err}</p>}
               </> : ml?.mode !== s.mode ? <button type="button" role="menuitem" className="ri" disabled>Loading…</button> : ml.error ? <p className="menu-t">{ml.error.startsWith("LAN_URL is not set") ? "No server URL yet" : ml.error}</p>

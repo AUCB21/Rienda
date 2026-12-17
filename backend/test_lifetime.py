@@ -38,10 +38,10 @@ def driver(tmp):
 
 def main():
     tmp = Path(tempfile.mkdtemp())
-    (tmp / "llama").mkdir(), (tmp / "etc").mkdir(), (tmp / "bin").mkdir()
-    (tmp / "llama" / "run_fake.sh").write_text(f'exec "{Path(PY).as_posix()}" -c "{STANDIN}" model "{(tmp / "model.pid").as_posix()}"' + chr(10))
+    (tmp / "llama").mkdir(), (tmp / "etc").mkdir(), (tmp / "bin").mkdir(), (tmp / "strata" / "modelos" / "fake").mkdir(parents=True)
+    (tmp / "strata" / "modelos" / "fake" / "start.sh").write_text(f'exec "{Path(PY).as_posix()}" -c "{STANDIN}" model "{(tmp / "model.pid").as_posix()}"' + chr(10))
     (tmp / "bin" / "docker.bat").write_text(f'@echo off\necho %* >> "{tmp / "docker.log"}"\nif "%2"=="stop" (echo stub stop refused 1>&2& exit /b 1)\n')  # the stub: every call is recorded, none reaches Docker; its stop fails, so the waiter must log it
-    env = os.environ | {"RIENDA_ETC": str(tmp / "etc"), "LLAMA_DIR": str(tmp / "llama"), "LLM_URL": "http://127.0.0.1:19944/v1", "PATH": str(tmp / "bin") + os.pathsep + os.environ["PATH"]}
+    env = os.environ | {"RIENDA_ETC": str(tmp / "etc"), "LLAMA_DIR": str(tmp / "llama"), "STRATA_DIR": str(tmp / "strata"), "LLM_URL": "http://127.0.0.1:19944/v1", "PATH": str(tmp / "bin") + os.pathsep + os.environ["PATH"]}
     p = subprocess.Popen([PY, __file__, "driver", str(tmp)], env=env, stdout=subprocess.PIPE, text=True)
     try:
         check(p, tmp)

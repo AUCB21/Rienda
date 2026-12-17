@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { base, Mode, PROVIDER, post } from "../api";
+import { modelName, Mode, PROVIDER, post } from "../api";
 import Dialog, { Pencil, Plus, RefreshCw, RotateCcw, X } from "../Dialog";
 import { Button, IconButton, SwapText, Tabs } from "../ui";
 import { LaunchBtn, Num, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
@@ -151,14 +151,14 @@ export default function Model({ p }: { p: P }) {
     <Sec name="Mode"><ModeSwitch p={p} /></Sec>
     {a.mode === "local" && <Sec name="Running model">
       <Row title="Model" desc="Its launch script sets the context window.">
-        <span className={s.running ? "mono" : undefined} role="status">{s.running ? base(s.running) + (s.n_ctx ? ` · ${s.n_ctx.toLocaleString()} context` : "") : "None running"}</span></Row>
+        <span className={s.running ? "mono" : undefined} role="status">{s.running ? modelName(s.running) + (s.n_ctx ? ` · ${s.n_ctx.toLocaleString()} context` : "") : "None running"}</span></Row>
       {s.models.map(m => {
         const on = m === s.running, l = p.launch;
-        return <Row key={m} title={base(m)} desc={on ? (s.health === "ready" ? "Running" : "Loading…") : "Stopped"} err={l.errKey === (on ? "stop" : "start:" + m) ? l.err : undefined}>
-          {on ? <LaunchBtn label={"Stop " + base(m)} stop busy={l.pend === "stop"} onClick={l.stop} />
-            : <LaunchBtn label={"Start " + base(m)} busy={l.pend === "start:" + m} disabled={s.health !== "stopped" || !!l.pend} onClick={() => l.start(m)} />}</Row>;
+        return <Row key={m} title={modelName(m)} desc={on ? (s.health === "ready" ? "Running" : "Loading…") : "Stopped"} err={l.errKey === (on ? "stop" : "start:" + m) ? l.err : undefined}>
+          {on ? <LaunchBtn label={"Stop " + modelName(m)} stop busy={l.pend === "stop"} onClick={l.stop} />
+            : <LaunchBtn label={"Start " + modelName(m)} busy={l.pend === "start:" + m} disabled={s.health !== "stopped" || !!l.pend} onClick={() => l.start(m)} />}</Row>;
       })}
-      {!s.models.length && <p className="muted">No .sh launchers found in llama/.</p>}
+      {!s.models.length && <p className="muted">No models in strata/modelos/.</p>}
       {p.launch.stray && <Row title="Stop model" desc="A model is up that wasn't started from this list." err={p.launch.errKey === "stop" ? p.launch.err : undefined}>
         <LaunchBtn label="Stop model" stop busy={p.launch.pend === "stop"} onClick={p.launch.stop} /></Row>}
     </Sec>}
