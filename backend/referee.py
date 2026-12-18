@@ -7,6 +7,17 @@ from tools import TOOLS
 BROWSER_ACTIONS = frozenset(("browser_click", "browser_type", "browser_navigate"))  # change the page: after one that worked, looking again is no repeat
 BROWSER_LOOKS = frozenset(("browser_snapshot", "browser_console_messages", "browser_evaluate"))
 READ_URL_TOOLS = frozenset(("fetch_page", "browser_navigate"))
+RUNS = frozenset(("browser_navigate", "browser_click", "browser_type", "browser_evaluate"))  # the page runs the code
+EXEC = re.compile(r"\b(python3?|py|pytest|node|deno|bun|npm|npx|pnpm|yarn|uv|go|cargo|dotnet|java|php|ruby|curl|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b|\.(ps1|sh|py|js|mjs|ts)\b", re.I)
+LINT = re.compile(r"\b(tsc|eslint|ruff|flake8|pylint|mypy|pyright|prettier|black|isort|stylelint|biome|py_compile|compileall)\b|\b(node|deno) --check\b|--noEmit\b", re.I)
+DOCS = (".md", ".txt", ".rst")  # an edit to these needs no run
+BOUNCES = 2  # answers sent back per run for not running the code
+
+
+def executes(cmd):  # does this command run code? A part that only lints or type-checks does not
+    return any(EXEC.search(p) and not LINT.search(p) for p in re.split(r"&&|\|\||[;|\n]", cmd))
+
+
 URL = re.compile(r"https?://(?!localhost|127\.0\.0\.1)[^\s<>\"'`\]*]+")  # a link in an answer; not the local dev server, which is no source
 
 
@@ -44,6 +55,8 @@ class Referee:
         self.why = None  # what forced the answer, saved in stats
         self.read = read_urls(msgs)  # a set: compaction drops old messages
         self.rejected = None  # the answer sent back once for citing URLs not in the ledger
+        self.unrun = None  # why the code is not known to work: the last edited code file, or the last executing command that failed
+        self.bounces = 0  # answers sent back for it
 
     def number(self):  # the next call's step number
         self.calls += 1
@@ -92,6 +105,27 @@ class Referee:
             self.green |= bool(result)
             self.fails = max(self.fails - writes, 0)
         self.forced |= 0 < self.lim["fail_limit"] <= self.fails
+
+    def ran(self, name, args, o):  # after a call: did it run the code (clears unrun) or fail running it (sets it)?
+        args = args if isinstance(args, dict) else {}
+        if name in RUNS and o.ok:
+            self.unrun = None
+        elif name == "run_command" and not args.get("background") and executes(cmd := args.get("command", "")):
+            head = o.text.partition("\n")[0]
+            if head.startswith("exit code "):
+                self.unrun = None if head == "exit code 0" else f"`{cmd[:120]}` ended with {head} and nothing that ran the code worked after it"
+
+    def edited(self, paths, check=None, cmd=None):  # after a step's writes in the project (.rienda excluded) and its check
+        if code := [p for p in paths if p.suffix.lower() not in DOCS]:
+            self.unrun = f"you edited `{code[-1].name}` after the last run of the code that worked"
+        if check and check.endswith(": exit 0") and cmd and executes(cmd):
+            self.unrun = None
+
+    def unverified(self):  # a final answer: the user message that sends it back, or None to accept it
+        if not (self.lim["verified_ending"] and self.unrun) or self.capped or self.bounces >= BOUNCES:
+            return None
+        self.bounces += 1
+        return f"Not done yet: {self.unrun}. Run the code (its test, the script, or the page) and check the result shows it works; then answer. If you cannot run it, say so plainly in your answer."
 
     def learned(self, msgs):  # after a step: its assistant message and results extend the source ledger
         self.read |= read_urls(msgs)

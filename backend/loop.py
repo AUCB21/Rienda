@@ -414,6 +414,12 @@ async def run(
                     note({"type": "tool", "text": f"the answer cites URLs not read in this chat, asking again: {unread}"})
                     add_msg({"role": "user", "content": f"These URLs were not read in this chat: {unread}. Remove them or fetch them."})
                     continue
+                if back := ref.unverified():
+                    note({"type": "tool", "text": "the answer comes before a run of the edited code, asking again"})
+                    add_msg({"role": "user", "content": back})
+                    continue
+                if ref.unrun and lim["verified_ending"]:
+                    note({"type": "warn", "text": "answered without running the code after the last edit"})
                 if unread:
                     note({"type": "warn", "text": f"unverified source: {unread}"})
                 if ref.late:
@@ -463,6 +469,7 @@ async def run(
                     tail = "\n".join(args["content"].splitlines()[-15:])
                     out = f'CUT OFF at the {answer_tokens}-token output limit, but saved: {out}. Its last lines are:\n{tail}\nDo not re-read the file: its last lines are above. Continue exactly after the last line: write_file(path="{args["path"]}", append=true, content=<the rest>), at most about 400 lines per call.'
                 ref.scored(name, o)
+                ref.ran(name, args, o)
                 if o.wrote:
                     wrote.append((local_path(args["path"]), item, len(msgs)))  # the tool message below lands at len(msgs); scored after the step's check
                 result(item, out)  # the page puts it under the call with that step
@@ -476,5 +483,6 @@ async def run(
                 msgs[k]["content"] += "\n" + checked
                 msg_lens[k] = _msg_len(msgs[k])
                 result(item, msgs[k]["content"])
+            ref.edited([w[0] for w in hit], checked, hit and shell.check_command(WORKDIR.get()))
             ref.checked(checked, len(wrote))
             emit(ref.signals())
