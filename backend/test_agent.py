@@ -1213,24 +1213,48 @@ assert choices == ["auto", "auto"], choices
 notes.write_text("check: echo run >> n.txt; echo 'f.py:1 err'; exit 1\n")
 config.save_perms(perms0 | {ck: {"allow": [], "trust": True}})
 wr = lambda i, p: NS(index=i, id=f"c{i}", function=NS(name="write_file", arguments=json.dumps({"path": p, "content": "x"})))
-loop.TOOLS["write_file"] = fake_wf
-ctl["answer_now"], streams[:], plan[:], ev[:] = False, [], [Stream([chunk([wr(0, "f.py"), wr(1, "g.py"), wr(2, ".rienda/out/s.py"), wr(3, str(base / "other.py"))])]), Stream([chunk(text="final")])], []
+real_rc = loop.TOOLS["run_command"]
+def fake_rc(command, background=False): return f"exit code {rc_exit[0]}\nran {command}"
+fake_rc.__dict__.update(real_rc.__dict__)  # schema and kinds; rc_exit[0] is the exit code the fake reports
+rc_exit = [0]
+rc = lambda i, c="python f.py": NS(index=i, id=f"r{i}", function=NS(name="run_command", arguments=json.dumps({"command": c})))
+run0 = lambda: Stream([chunk([rc(0)])])  # a step that runs the edited code and works: the referee accepts the answer after it
+loop.TOOLS["write_file"], loop.TOOLS["run_command"] = fake_wf, fake_rc
+ctl["answer_now"], streams[:], plan[:], ev[:] = False, [], [Stream([chunk([wr(0, "f.py"), wr(1, "g.py"), wr(2, ".rienda/out/s.py"), wr(3, str(base / "other.py"))])]), run0(), Stream([chunk(text="final")])], []
 trace, hist = asyncio.run(loop.run("q", project=ck, emit=ev.append, control=ctl, log=lambda s: None))[1::2]
-loop.TOOLS["write_file"] = real_wf
-CK = "wrote\nCHECK echo run >> n.txt; echo 'f.py:1 err'; exit 1: exit code 1\nf.py:1 err"
-assert [m["content"] for m in hist if m["role"] == "tool"] == ["wrote", CK, "wrote", "wrote"] and (base / "ck/n.txt").read_bytes() == b"run\r\n"
-assert [e["text"] for e in ev if e["type"] == "result" and e["step"] == 2] == ["wrote", CK] and [i["out"] for i in trace if i["type"] == "tool"] == ["wrote", CK, "wrote", "wrote"]  # a .rienda/out write after g.py does not take the check note
+loop.TOOLS["write_file"], loop.TOOLS["run_command"] = real_wf, real_rc
+CK, RAN = "wrote\nCHECK echo run >> n.txt; echo 'f.py:1 err'; exit 1: exit code 1\nf.py:1 err", "exit code 0\nran python f.py"
+assert [m["content"] for m in hist if m["role"] == "tool"] == ["wrote", CK, "wrote", "wrote", RAN] and (base / "ck/n.txt").read_bytes() == b"run\r\n"
+assert [e["text"] for e in ev if e["type"] == "result" and e["step"] == 2] == ["wrote", CK] and [i["out"] for i in trace if i["type"] == "tool"] == ["wrote", CK, "wrote", "wrote", RAN]  # a .rienda/out write after g.py does not take the check note
 # a failing check makes its step's writes no progress (+1 per step, not -1 per edit): on a project whose check passed before the run, 6 steps of one good edit and a failing check force the answer; a passing check does not, nor a project already red before the run
 for check_cmd, was_ok, forced in [("exit 1", True, True), ("exit 0", True, False), ("exit 1", False, False)]:
     notes.write_text(f"check: {check_cmd}\n")
     config.save_json(config.CHECKS, {ck: {"cmd": check_cmd, "ok": was_ok, "head": "", "at": ""}})
-    loop.TOOLS["write_file"] = fake_wf
-    trace = script(*[Stream([chunk([wr(0, "f.py")])]) for _ in range(6)], Stream([chunk(text="final")]), project=ck)
-    loop.TOOLS["write_file"] = real_wf
-    assert choices == ["auto"] * 6 + ["none" if forced else "auto"] and any(e.get("text", "").startswith("too many tool calls failed") for e in ev) == forced, (check_cmd, choices)
-    flagged = ["answered after too many tool calls failed: claims may be unverified"] * forced  # the failure-forced answer is flagged in the page and the trace, and its prompt asks for the two lists
+    loop.TOOLS["write_file"], loop.TOOLS["run_command"] = fake_wf, fake_rc
+    trace = script(*[Stream([chunk([wr(0, "f.py")])]) for _ in range(6)], *[run0()][forced:], Stream([chunk(text="final")]), project=ck)  # not forced: f.py is run (exit 0) before the answer
+    loop.TOOLS["write_file"], loop.TOOLS["run_command"] = real_wf, real_rc
+    assert choices == ["auto"] * 6 + (["none"] if forced else ["auto", "auto"]) and any(e.get("text", "").startswith("too many tool calls failed") for e in ev) == forced, (check_cmd, choices)
+    # the failure-forced answer is flagged in the page and the trace, and its prompt asks for the two lists; forced, it has no tools to run f.py with: never sent back, flagged unrun too
+    flagged = ["answered without running the code after the last edit", "answered after too many tool calls failed: claims may be unverified"] * forced
     assert [e["text"] for e in ev if e["type"] == "warn"] == flagged == [i["text"] for i in trace if i["type"] == "warn"]
     assert not forced or ("Verified:" in lasts[-1]["content"] and "Not verified:" in lasts[-1]["content"])
+# "done" counts only after the edited code ran: edit + a run that exits 0 + "done" is accepted; edit + "done" (or a run that fails after it) is sent back twice, then saved with a warn
+notes.write_text("check: exit 0\n")  # a passing check that runs no code: it does not count as running f.py
+config.save_json(config.CHECKS, {ck: {"cmd": "exit 0", "ok": True, "head": "", "at": ""}})
+UNRUN, BACK = "answered without running the code after the last edit", "the answer comes before a run of the edited code, asking again"
+backs = lambda: [e for e in ev if e["type"] == "tool" and e["text"] == BACK]
+loop.TOOLS["write_file"], loop.TOOLS["run_command"] = fake_wf, fake_rc
+trace = script(Stream([chunk([wr(0, "f.py")])]), run0(), Stream([chunk(text="done")]), project=ck)  # case 1: accepted as is
+assert len(streams) == 3 and choices == ["auto"] * 3 and not backs() and not [e for e in ev if e["type"] == "warn"] and not [i for i in trace if i["type"] == "warn"], ev
+assert not any("Not done yet" in str(m.get("content")) for m in lasts)
+for exit_code, why in [(None, "you edited `f.py` after the last run of the code that worked"), (1, "`python f.py` ended with exit code 1 and nothing that ran the code worked after it")]:  # case 2: nothing ran after the edit, or the run failed
+    rc_exit[0] = exit_code or 0
+    trace = script(Stream([chunk([wr(0, "f.py")])]), *[run0()][exit_code is None:], *[Stream([chunk(text=f"done {i}")]) for i in range(3)], project=ck)
+    nb = len(streams) - 3  # the answers come after the edit (and the run)
+    assert len(backs()) == 2 and [lasts[k]["content"] for k in (nb + 1, nb + 2)] == [f"Not done yet: {why}. Run the code (its test, the script, or the page) and check the result shows it works; then answer. If you cannot run it, say so plainly in your answer."] * 2, (exit_code, lasts)
+    assert [e["text"] for e in ev if e["type"] == "warn"] == [UNRUN] == [i["text"] for i in trace if i["type"] == "warn"] and choices[-3:] == ["auto"] * 3, (exit_code, ev)  # the 3rd answer is saved, flagged
+rc_exit[0] = 0
+loop.TOOLS["write_file"], loop.TOOLS["run_command"] = real_wf, real_rc
 # a call cut off by the output cap, or with malformed JSON, is that call's ERROR; the run goes on
 bad = lambda args: NS(index=0, id="c0", function=NS(name="write_file", arguments=args))
 for args, finish, want in [('{"path": "x.html", "content": "<ht', "length", "cut off at the"), ('{"path": ', None, "not valid JSON")]:
@@ -1621,22 +1645,22 @@ assert (llm.endpoint("openai")["url"], llm.endpoint("openai")["key"]) == ("https
 llm.urlopen = lu
 config.save_settings({"mode": "local"})
 assert llm.active() == {"provider": "local", "format": "llama", "url": config.LLM_URL, "key": "none", "model": "m", "context": 65536, "strata": False}  # /props: the model path's stem and n_ctx
-lu0 = llm.urlopen  # Strata: no /tokenize, counts through /v1/messages/count_tokens (Anthropic format)
+lu0 = llm.urlopen  # Strata: no /tokenize, counts through /v1/chat/completions/count_tokens: the very body stream() sends (messages + wire()), no Anthropic translation
 cnt = []
 def strata_llm(req, **kw):
     u = getattr(req, "full_url", req)
     if u.endswith("/props"): return io.BytesIO(json.dumps({"model_path": "m.gguf", "default_generation_settings": {"n_ctx": 65536}, "build_info": "Strata 0.1.77"}).encode())
-    assert u.endswith("/v1/messages/count_tokens"), u
+    assert u.endswith("/v1/chat/completions/count_tokens"), u
     cnt.append(json.loads(req.data)); return io.BytesIO(b'{"input_tokens": 42}')
 llm.urlopen = strata_llm
 sa = llm.active()
 tcall = {"role": "assistant", "content": None, "tool_calls": [{"id": "t1", "type": "function", "function": {"name": "f", "arguments": '{"x": 1}'}}]}
 sm = [{"role": "system", "content": "sys"}, {"role": "user", "content": "q"}, tcall, {"role": "tool", "tool_call_id": "t1", "content": "res"}]
-assert sa["strata"] and llm.count(sa, sm, [{"type": "function", "function": {"name": "f", "description": "d", "parameters": {"type": "object"}}}], True) == 42 and llm.text_tokens(sa, "hello") == 42
-assert cnt[0] == {"model": "local", "system": "sys", "thinking": {"type": "enabled", "budget_tokens": 1024}, "tools": [{"name": "f", "description": "d", "input_schema": {"type": "object"}}], "messages": [
-    {"role": "user", "content": "q"}, {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "f", "input": {"x": 1}}]},
-    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "res"}]}]}, cnt[0]
-assert cnt[1] == {"model": "local", "messages": [{"role": "user", "content": "hello"}]}, cnt[1]
+stools = [{"type": "function", "function": {"name": "f", "description": "d", "parameters": {"type": "object"}}}]
+assert sa["strata"] and llm.count(sa, sm, stools, True) == 42 and llm.count(sa, sm, stools, True, True) == 42 and llm.text_tokens(sa, "hello") == 42
+body = {"model": "local", "messages": sm, "tools": stools, "timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
+assert cnt[0] == body | {"tool_choice": "auto"} and cnt[1] == body | {"tool_choice": "none"}, cnt[:2]  # a capped turn is counted with the tool_choice it is sent with
+assert cnt[2] == {"model": "local", "messages": [{"role": "user", "content": "hello"}]}, cnt[2]
 llm.urlopen = lu0
 assert llm.extras(True) == {"timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
 assert llm.extras(False)["chat_template_kwargs"] == {"enable_thinking": False}
