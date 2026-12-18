@@ -362,7 +362,7 @@ async def run(
             msg_lens.append(_msg_len(m))
 
         async def measure():
-            return await asyncio.to_thread(llm.count, a, msgs, step_tools, think) if local else llm.estimate(a, sum(msg_lens) + tools_len)
+            return await asyncio.to_thread(llm.count, a, msgs, step_tools, think, ref.capped) if local else llm.estimate(a, sum(msg_lens) + tools_len)
 
         start = len(msgs)  # where this turn's own messages begin
         while True:

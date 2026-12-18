@@ -94,27 +94,17 @@ def post(path, body, timeout=60):  # JSON POST to llama-server's root (not /v1),
 
 def tokens(text, strata=False):  # exact token count, special tokens parsed (Local)
     if strata:  # Strata has no /tokenize: its prompt counter, given the text as one user message
-        return post("/v1/messages/count_tokens", {"model": "local", "messages": [{"role": "user", "content": text}]})["input_tokens"]
+        return post("/v1/chat/completions/count_tokens", {"model": "local", "messages": [{"role": "user", "content": text}]})["input_tokens"]
     return len(post("/tokenize", {"content": text})["tokens"])
 
 
-def anthropic(msgs, tools, think):  # OpenAI-style messages -> Anthropic's body, which Strata renders with its own template
-    system, out = [], []
-    for m in msgs:
-        r, c = m["role"], m["content"]
-        if r == "system":
-            system.append(c)
-        elif r == "tool":
-            out.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": m["tool_call_id"], "content": c}]})
-        else:  # ponytail: reasoning_content is not sent, so a replayed thought is uncounted; upgrade: thinking blocks
-            calls = [{"type": "tool_use", "id": t["id"], "name": t["function"]["name"], "input": json.loads(t["function"]["arguments"])} for t in m.get("tool_calls", [])]
-            out.append({"role": r, "content": ([{"type": "text", "text": c}] if c else []) + calls if calls else c})
-    return {"model": "local", "system": "\n\n".join(system), "messages": out, "tools": [{"name": f["name"], "description": f["description"], "input_schema": f["parameters"]} for f in (t["function"] for t in tools)]} | ({"thinking": {"type": "enabled", "budget_tokens": 1024}} if think else {})
+def wire(tools, think, capped):  # Local's request fields besides model and messages: what stream() sends and prompt_tokens() counts
+    return {"tools": tools, "tool_choice": "none" if capped else "auto"} | extras(think)
 
 
-def prompt_tokens(msgs, tools, think, strata=False):  # exactly what the next model call sends: messages + tool schemas, rendered by the chat template (Local)
-    if strata:
-        return post("/v1/messages/count_tokens", anthropic(msgs, tools, think))["input_tokens"]
+def prompt_tokens(msgs, tools, think, strata=False, capped=False):  # exactly what the next model call sends: messages + tool schemas, rendered by the chat template (Local)
+    if strata:  # the very body stream() sends, counted by the engine itself: no second rendering of ours
+        return post("/v1/chat/completions/count_tokens", {"model": "local", "messages": msgs} | wire(tools, think, capped))["input_tokens"]
     return tokens(
         post("/apply-template", {"messages": msgs, "tools": tools, "chat_template_kwargs": {"enable_thinking": think}})["prompt"]
     )
@@ -211,8 +201,8 @@ def estimate(a, chars):
     return math.ceil(chars * RATIO.get((a["provider"], a["model"]), START_RATIO))
 
 
-def count(a, msgs, tools, think):  # tokens of the next request: exact on Local, else estimated
-    return prompt_tokens(msgs, tools, think, a["strata"]) if a["format"] == "llama" else estimate(a, size(msgs, tools))
+def count(a, msgs, tools, think, capped=False):  # tokens of the next request: exact on Local, else estimated
+    return prompt_tokens(msgs, tools, think, a["strata"], capped) if a["format"] == "llama" else estimate(a, size(msgs, tools))
 
 
 def text_tokens(a, text):
@@ -231,7 +221,8 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped, c=None, chars=No
     llama, local = a["format"] == "llama", a["provider"] == "local"
     kw = {"model": model_id(a), "messages": msgs, "stream": True, "max_tokens": max_tokens}
     if llama:  # a capped turn keeps the tools: they sit in the template's system block, dropping them re-reads the whole context
-        kw |= {"tools": tools, "tool_choice": "none" if capped else "auto", "extra_body": extras(think)}
+        w = wire(tools, think, capped)
+        kw |= {"tools": w.pop("tools"), "tool_choice": w.pop("tool_choice"), "extra_body": w}
     else:  # tool_choice isn't universal (Ollama): a capped turn is just sent without tools
         kw |= {"stream_options": {"include_usage": True}} | ({} if capped else {"tools": tools})
     if not local:  # Local sends no sampling: the launcher's server picks it (Strata: the model card's, per Think)
@@ -486,6 +477,9 @@ async def step(deltas, a, n, tm, used, emit, number, stop):
         await deltas.aclose()
         return Step(content, items, parts, shown, finish, True, None, show)
     if last_tg is not None:
+        if a.get("strata"):  # the count was the engine's, of this very body: the prompt it read must be that many tokens
+            read = last_tg.get("cache_n", 0) + last_tg["prompt_n"]
+            assert read == n, f"Strata read a {read}-token prompt, Rienda counted {n}: the count must be of the exact body sent"
         for k in tm:
             tm[k] += last_tg[k]  # llama-server's last chunk
     elif usage:  # the provider's count; tok/s from the wall time of the call (it includes reading the prompt and any queue). Local sends both: its timings win
