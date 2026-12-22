@@ -28,6 +28,8 @@ for (const [names, row] of [
   ["delete_file", ["deleted", "deleting", "a file", "N files"]],
   ["recall", ["searched", "searching", "memory", "memory N times"]],
   ["remember", ["saved", "saving", "a memory", "N memories"]],
+  ["spawn_subagent", ["started", "starting", "a subagent", "N subagents"]],
+  ["kill_subagent", ["stopped", "stopping", "a subagent", "N subagents"]],
   ["ask_question", ["asked", "asking", "a question", "N questions"]],
 ] as [string, string[]][]) for (const n of names.split(" ")) SAY[n] = row;
 const OTHER = ["used", "using", "another tool", "N other tools"];  // MCP and anything unregistered
