@@ -200,16 +200,20 @@ class Dispatcher:
         confirm = self._confirm if self._confirm is not None else C.cfg()["confirm_tools"]
         if name in confirm and await guard.approve(emit, f"{name}\n{json.dumps(args, indent=1, ensure_ascii=False)}", {"once": "Allow", "deny": "Deny"}) == "deny":
             return Outcome(guard.DENIED, False)
-        text = await (self.local(f, args, emit) if f else self.browser.run(name, args))
-        ok = not (text.startswith("ERROR") or text == guard.DENIED or (name.startswith("browser_") and "### Error" in text))  # Playwright reports its errors as results
+        if f:  # failed = the tool raised or the user denied it
+            text, ok = await self.local(f, args, emit)
+            ok = ok and (name == "read_file" or f.reads or not text.startswith("ERROR"))  # a file or page may itself start with ERROR
+        else:
+            text = await self.browser.run(name, args)
+            ok = not (text.startswith("ERROR") or "### Error" in text)  # Playwright reports its errors as results
         return Outcome(
             text,
             ok,
             wrote=getattr(f, "writes", False) and text.startswith(("wrote", "appended", "edited", "deleted")),
-            read=(getattr(f, "reads", False) or "### Page text" in text) and not text.startswith("ERROR"),
+            read=(getattr(f, "reads", False) or "### Page text" in text) and ok,
         )
 
-    async def local(self, f, args, emit):  # each tool bounds its own output (a clip here would cut read_file's paging hint)
+    async def local(self, f, args, emit):  # -> (text, ok). Each tool bounds its own output (a clip here would cut read_file's paging hint)
         sig = inspect.signature(f)
         kw = args
         if "emit" in sig.parameters or "session" in sig.parameters:  # tools that may ask the user get emit; read_page gets the browser's session
@@ -221,9 +225,10 @@ class Dispatcher:
         try:  # the model's arguments: required keys, no unknown ones, JSON types; an error raised inside the tool past this is ours and propagates
             jsonschema.validate(args, f.schema["function"]["parameters"] | {"additionalProperties": False})
         except jsonschema.ValidationError as e:
-            return f"ERROR: {e.message}"
+            return f"ERROR: {e.message}", False
         try:  # sync tools (a search over a big project) run in a thread: the page and Stop keep working
             assert self._files_set is None or not getattr(f, "writes", False) or C.local_path(args.get("path", "")) in self._files_set, f"you may only change these files: {', '.join(p.as_posix() for p in self.files)}"
-            return await (f(**kw) if inspect.iscoroutinefunction(f) else asyncio.to_thread(f, **kw))
+            text = await (f(**kw) if inspect.iscoroutinefunction(f) else asyncio.to_thread(f, **kw))
+            return text, text != guard.DENIED
         except (AssertionError, OSError, ValueError) as e:
-            return f"ERROR: {e}"
+            return f"ERROR: {e}", False
