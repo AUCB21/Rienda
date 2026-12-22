@@ -297,10 +297,10 @@ def existing_chats():  # all chat ids with any turn (including compacted); used 
         return {r[0] for r in db().execute("SELECT DISTINCT chat FROM turns")}
 
 
-def expired_chats():  # not used for C.EXPIRE_DAYS and not pinned
+def expired_chats():  # no message for C.EXPIRE_DAYS (a stopped or failed run's counts too) and not pinned
     with DB_LOCK:
         return [r[0] for r in db().execute(
-            "SELECT t.chat FROM turns t LEFT JOIN chat_meta m ON m.chat = t.chat WHERE t.chat != '_memory' AND NOT coalesce(json_extract(m.data, '$.pinned'), 0) "
+            "SELECT t.chat FROM (SELECT chat, created FROM turns UNION ALL SELECT chat, created FROM failed_runs) t LEFT JOIN chat_meta m ON m.chat = t.chat WHERE t.chat != '_memory' AND NOT coalesce(json_extract(m.data, '$.pinned'), 0) "
             "GROUP BY t.chat HAVING max(max(julianday(t.created)), coalesce(julianday(json_extract(m.data, '$.forked')), 0)) < julianday('now', ?)", (f"-{C.EXPIRE_DAYS} days",))]
 
 
