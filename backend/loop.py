@@ -10,7 +10,7 @@ from llm import post, tokens
 from config import RUN, WORKDIR, cfg, local_path
 from referee import Referee
 from tools import TOOLS, guard, shell
-from config import is_web, tainted
+from config import is_web
 
 TRACE_CHARS = 4000  # of each tool result, shown under its call in the page and kept in the chat's trace
 # Context knobs. Prompt size is counted exactly by llama-server (/apply-template + /tokenize); the prompt may use n_ctx - cfg()['answer_tokens'].
@@ -334,7 +334,7 @@ async def run(
         ref = Referee(lim, n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None, msgs, bool(project) and shell.green(project))  # None = no cap on tool calls
         if not sub:  # a subagent shares its parent's (undo snapshots, web taint)
             title = (history.chat_title(chat) if chat is not None else None) or task  # grants record which chat made them
-            RUN.set({"web": tainted(past), "checkpointed": set(), "chat": chat, "title": title[:80], "subs": subs, "control": control, "think": think, "project": project, "live": live})
+            RUN.set({"web": history.web(chat), "checkpointed": set(), "chat": chat, "title": title[:80], "subs": subs, "control": control, "think": think, "project": project, "live": live})
         if not project:
             C.chat_dir(chat).mkdir(parents=True, exist_ok=True)
         WORKDIR.set(Path(project).resolve() if project else C.chat_dir(chat))

@@ -526,7 +526,7 @@ async def api_run(
                 live=runs.live(chat),
                 control=r.control,
             )
-            turn = history._insert(chat, task, answer, trace, stats, msgs, outcome="forced" if stats["forced"] else "done")
+            turn = history._insert(chat, task, answer, trace, stats, msgs, web=C.RUN.get()["web"], outcome="forced" if stats["forced"] else "done")  # web: what the run really read (curl, recall and subagents too), not guessed from tool names
             if first and project:  # the project sticks to the chat from its first turn
                 history.set_meta(chat, project=project)
             runs.finish(

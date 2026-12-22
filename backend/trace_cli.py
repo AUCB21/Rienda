@@ -88,7 +88,7 @@ async def _run_call(data, tool_name, tool_args, thought, narration, reply=None):
     title = (history.chat_title(chat) if past else None) or data["task"]
     live = dispatch.new_live()
     run_state = {
-        "web": bool(data["web"]) or C.tainted(past),
+        "web": bool(data["web"]) or history.web(chat),
         "checkpointed": set(data["checkpointed"]),
         "chat": chat,
         "title": title[:80],

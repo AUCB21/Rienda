@@ -141,6 +141,11 @@ def _insert(chat, question, answer, trace, stats, msgs, web=None, outcome=None):
         return tid
 
 
+def web(chat):  # the saved flag: some turn still in this chat's context read web content (a compacted turn's flag lives on in its summary)
+    with DB_LOCK:
+        return bool(db().execute("SELECT max(web) FROM turns WHERE chat = ? AND NOT compacted", (chat,)).fetchone()[0])
+
+
 def chat_title(chat):  # single-chat title lookup (matches chats() without scanning every chat)
     if not chat or chat == "_memory":
         return None
