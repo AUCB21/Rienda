@@ -70,6 +70,7 @@ def status():
                 "command": v["command"],
                 "cwd": v["cwd"],
                 "running": v["proc"].poll() is None,
+                "chat": v["chat"],
             }
             for k, v in (shell_mod.SERVERS.items() if shell_mod else ())
         ],
@@ -361,7 +362,13 @@ def api_chat(id: str | None = Body(embed=True)):
     return select_chat(id, live=bool(id) and runs.busy(id))
 
 
+def kill_servers(chat):  # what a chat's agents started dies on its Stop, when it is emptied or deleted, and when the model is turned off; closing Rienda is lifetime's job
+    if shell_mod := sys.modules.get("tools.shell"):
+        shell_mod.stop_chat(chat)
+
+
 def forget(chat):  # its turns, its saved prompt cache (loop.slot) and its last shot
+    kill_servers(chat)  # first: a process keeps its folder open
     delete_chat(chat)
     runs.SHOTS.pop(chat, None)
     if loop_mod := sys.modules.get("loop"):  # chat ids are reused: a new chat must not continue a deleted one's messages
@@ -487,8 +494,12 @@ def api_start(script: str = Body(embed=True)):
 
 
 @app.post("/api/stop")
-def api_stop():
-    return {"output": stop_model()}
+async def api_stop():
+    if C.cfg()["mode"] == "local":  # the agents ran on it
+        for chat in {*runs.RUNS, *(s["chat"] for s in getattr(sys.modules.get("tools.shell"), "SERVERS", {}).values())}:
+            await runs.stop(chat)
+            kill_servers(chat)
+    return {"output": await asyncio.to_thread(stop_model)}
 
 
 @app.post("/api/searxng/start")
@@ -562,7 +573,11 @@ async def api_run(
             runs.finish(chat, {"type": "error", "error": msg, "kind": k})  # the page hears it first: a failing ledger write must not hold the error back
             history.run_failed(chat, task, "error", msg, round(time.monotonic() - t0), k)
 
-    s = runs.start(chat, task, work, lambda: history.run_failed(chat, task, "stopped", "", round(time.monotonic() - t0)), project)
+    def stopped():  # once its subagents have ended too, so none starts anything after this
+        kill_servers(chat)
+        history.run_failed(chat, task, "stopped", "", round(time.monotonic() - t0))
+
+    s = runs.start(chat, task, work, stopped, project)
     return StreamingResponse(s, media_type="text/event-stream")
 
 
@@ -656,7 +671,7 @@ async def api_confirm(
 
 @app.post("/api/server/stop")
 def api_server_stop(id: str = Body(embed=True)):
-    return {"output": import_module("tools.shell").stop_command(id)}
+    return {"output": import_module("tools.shell").stop_server(id)}
 
 
 @app.get("/api/settings")

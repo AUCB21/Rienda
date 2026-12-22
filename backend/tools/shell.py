@@ -16,7 +16,7 @@ SERVERS, SERVER_IDS, SERVER_WARMUP = (
     {},
     itertools.count(1),
     6,
-)  # background commands: id -> {proc, log, command, cwd}; seconds of first output run_command(background) waits for
+)  # background commands: id -> {proc, job, log, command, cwd, chat}; seconds of first output run_command(background) waits for
 
 ARGV = [C.PWSH, "-NoProfile", "-NonInteractive", "-Command"]  # the one way a command is spawned (env=C.PWSH_ENV)
 PRELUDE = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $PSStyle.OutputRendering='PlainText'; "  # UTF-8 output, no ANSI colors in errors
@@ -91,13 +91,19 @@ async def run_command(command, cwd=None, emit=None, background=False):
     log = Path(tempfile.gettempdir()) / f"agent-server-{sid}.log"
     with log.open("wb") as f:  # the child keeps its own handle
         proc, job = _spawn(command, d, f)
-    SERVERS[sid] = {"proc": proc, "job": job, "log": log, "command": command, "cwd": d.as_posix()}
+    SERVERS[sid] = {"proc": proc, "job": job, "log": log, "command": command, "cwd": d.as_posix(), "chat": RUN.get()["chat"]}
     deadline = time.monotonic() + SERVER_WARMUP  # most dev servers print their URL or their error by then; stop waiting early if it already exited
     while (rem := deadline - time.monotonic()) > 0:
         if proc.poll() is not None:
             break
         await asyncio.sleep(min(0.05, rem))
     return f"background id {sid}\n" + command_output(sid)
+
+
+def _mine(id):  # a background command belongs to the chat that started it: its agent and subagents share it, other chats don't see it
+    ids = [k for k, s in SERVERS.items() if s["chat"] == RUN.get()["chat"]]
+    assert id in ids, f"no background command {id!r}; running: {ids}"
+    return SERVERS[id]
 
 
 def _read_tail(log, cap):  # read only the tail bytes of a large server log when capped
@@ -115,8 +121,7 @@ def _read_tail(log, cap):  # read only the tail bytes of a large server log when
 
 @guard.tool("Latest output of a background command, and whether it still runs.", {"id": guard.STR}, ["id"], poll=True)
 def command_output(id):
-    assert id in SERVERS, f"no background command {id!r}; running: {list(SERVERS)}"
-    s = SERVERS[id]
+    s = _mine(id)
     state = (
         "running"
         if s["proc"].poll() is None
@@ -131,9 +136,19 @@ def command_output(id):
 
 @guard.tool("Stop a background command and everything it started.", {"id": guard.STR}, ["id"])
 def stop_command(id):
-    assert id in SERVERS, f"no background command {id!r}; running: {list(SERVERS)}"
+    _mine(id)
+    return stop_server(id)
+
+
+def stop_server(id):  # the panel's Stop: any chat's
+    assert id in SERVERS, f"no background command {id!r}"
     lifetime.kill(SERVERS.pop(id)["job"])  # the job: node & co. too, even orphans
     return f"background command {id} stopped"
+
+
+def stop_chat(chat):  # everything this chat's agents left running
+    for id in [k for k, s in SERVERS.items() if s["chat"] == chat]:
+        stop_server(id)
 
 
 def _spawn(command, cwd, stdout):  # -> (process, job): stderr joins stdout
