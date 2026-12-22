@@ -405,15 +405,6 @@ def is_web(name):
     return getattr(TOOLS.get(name), "web", False)
 
 
-def tainted(past):
-    return any(
-        is_web(c["function"]["name"])
-        for qa in past
-        for m in qa.get("msgs", [])
-        for c in m.get("tool_calls", [])
-    )
-
-
 def clip(text):
     n, cap = len(text), cfg()["result_chars"]
     return (

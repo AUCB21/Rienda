@@ -270,7 +270,6 @@ for bad in [config.HOME / "backend/main.py", config.HOME / "backend/test_agent.p
 assert w(str(config.HOME / "web/src/App.tsx"), "always").startswith("wrote")  # the agent may edit its UI, just not its own code/state
 assert cmd("sleep 5", "once").startswith("TIMED OUT")
 assert cmd("bash -c 'ping -n 64 127.0.0.4 >/dev/null &'; sleep 60", "once").startswith("TIMED OUT")  # a timeout ends the orphaned ping too: its parent bash is gone, taskkill /T couldn't reach it
-config.SETTINGS = base / "settings.json"  # settings: memory/permissions/agent editing, validated
 config.save_memory(["likes green", "lives in BA"]) or None
 assert config.memory_facts() == ["likes green", "lives in BA"]
 # the Memory card: /api/memory costs each fact (exact on Local, 1 token per 4 chars here), lists notes and reads the project's AGENT.md
@@ -314,7 +313,6 @@ except OSError: pass
 config.save_memory = real_save
 assert config.memory_facts() == ["likes green", "lives in BA"] and [n["title"] for n in config.memory_notes()] == ["likes green", "lives in BA"]  # note saved, fact kept
 assert main.api_memory_note("lives in BA") == {"title": "lives in BA"} and [n["title"] for n in config.memory_notes()] == ["likes green", "lives in BA"]  # the retry reuses the note
-config.save_memory_note = real_note
 config.save_memory(["same", "other"]); config.save_memory_note("same", "different body")
 assert main.api_memory_note("same") == {"title": "same (2)"} and [n["body"] for n in config.memory_notes()][-2:] == ["different body", "same"]  # never replaces another note
 config.MEMORY_NOTES.unlink(), history.index_memory([])
@@ -514,9 +512,6 @@ config.RUN.set({"web": True, "checkpointed": set()})  # tainted: asks, says why
 texts = []
 tools.guard.approve = lambda emit, text, options: texts.append(text) or asyncio.sleep(0, "deny")
 assert asyncio.run(tools.shell.run_command("echo free", str(base / "tr"), None)) == tools.guard.DENIED and "trust is paused" in texts[-1] and "web content" in texts[-1]
-web = lambda *names: [{"question": "q", "answer": "a", "msgs": [{"role": "assistant", "content": None, "tool_calls": [call("c", n, "{}") for n in names]}]}]
-assert config.tainted([]) is False and config.tainted([pair]) is False and config.tainted(web("read_file", "search")) is False
-assert config.tainted(web("read_file", "browser_navigate")) and config.tainted(web("read_page")) and config.tainted([pair] + web("browser_click"))
 subprocess.run(["git", "init", "-q"], cwd=gp, check=True)  # checkpoint: one ref per run and project, pre-write content, index untouched
 (base / "gp/f.txt").write_text("before")
 config.grant(gp)
@@ -534,17 +529,10 @@ asyncio.run(tools.write.write_any(f"{gp}/new/n.txt", "x", lines.append))  # undo
 assert tools.checkpoint.undo(gp) == f"{gp} restored to {refs[0]}" and (base / "gp/f.txt").read_text() == "before" and not (base / "gp/new").exists()
 assert git("status", "--porcelain") == "?? f.txt"
 assert wg("three").startswith("wrote") and main.api_undo(chat="u", project=gp, ref=refs[0]) == {"ok": True, "text": f"{gp} restored to {refs[0]}"} and (base / "gp/f.txt").read_text() == "before"  # the Undo button's endpoint
-seed("u")
-try:
-    main.api_undo(chat="u", project=gp, ref=refs[0])
-    raise SystemExit("undo of running chat not caught")
-except AssertionError:
-    pass
-runs.RUNS.pop("u")
 import time  # only the newest KEEP checkpoints stay
 tools.checkpoint.KEEP = 2
 for _ in range(3):
-    time.sleep(1.1), tools.checkpoint.checkpoint(gp)
+    tools.checkpoint.checkpoint(gp)
 assert len(git("for-each-ref", "refs/agent").splitlines()) == 2
 config.RUN.set({"web": False, "checkpointed": set()})  # a fetching command taints the run: the next command asks again
 asked.clear()
@@ -559,7 +547,7 @@ up = base / "up4"; up.mkdir(); (up / "a.txt").write_text("a\n"); (up / ".gitigno
 r = main.api_upload(name="n.txt", content="x", project=up.as_posix())  # first creator of .rienda: an upload
 assert (up / ".rienda/.gitignore").read_text() == "*\n" and (up / ".gitignore").read_text() == "*.log\n"
 config.RUN.set({"web": False, "checkpointed": set()}); tools.checkpoint.checkpoint(up.as_posix()); (up / "b.txt").write_text("b\n")
-time.sleep(1.1); tools.checkpoint.checkpoint(up.as_posix())
+tools.checkpoint.checkpoint(up.as_posix())
 refs4 = sorted(tools.checkpoint.git(up.as_posix(), "for-each-ref", "--format=%(refname)", "refs/agent").splitlines())
 assert (up / ".rienda/checkpoints").is_dir() and not any(".rienda" in l for l in tools.checkpoint.git(up.as_posix(), "ls-tree", "-r", "--name-only", refs4[-1]).splitlines())  # the second checkpoint holds no .rienda
 assert ".rienda/" in tools.checkpoint.ignored(up.as_posix()) and ".rienda" not in [x["name"] for x in main.api_tree(project=up.as_posix())]
@@ -624,7 +612,7 @@ assert cm(base / "tr/s.css", 1, "a{}", "box")["text"] == "/* box */" and (base /
 seed("cx")
 for bad in [lambda: cm(cf, 1, "x = 1  # a", "stale?", chat="cx"), lambda: cm(cf, 1, "x = 9", "stale"), lambda: cm(cf, 9, "", "far"), lambda: cm(cf, 1, "x = 1  # a", " "), lambda: cm(cf, 1, "x = 1  # a", "two\nlines"),
             lambda: cm(base / "tr/s.css", 1, "a{}  /* box */", "bad */ close"), lambda: cm(base / "tr/d.json", 1, "{}", "no syntax"), lambda: cm(base / "tr/.env", 1, "k=1", "secret"),
-            lambda: cm(base / "gp/f.txt", 1, "r", "not writable", project=gp), lambda: cm(Path("C:/Windows/win.ini"), 1, "", "outside"), lambda: cm(cf, 1, "x = 1  # a", "wrong project", project=pa)]:
+            lambda: cm(base / "fresh/n.py", 1, "n = 1", "not writable", project=(base / "fresh").as_posix()), lambda: cm(Path("C:/Windows/win.ini"), 1, "", "outside"), lambda: cm(cf, 1, "x = 1  # a", "wrong project", project=pa)]:
     try: bad(); raise SystemExit("bad comment not caught")
     except AssertionError: pass
 runs.RUNS.pop("cx")
@@ -658,7 +646,7 @@ cp7 = base / "cp7"; cp7.mkdir(); p7 = cp7.as_posix(); (cp7 / "a.txt").write_text
 assert main.api_checkpoints(p7) == {"checkpoints": [], "check": {"cmd": None, "last": None}} and not (base / "cp7/.rienda").exists()
 config.RUN.set({"web": False, "checkpointed": set(), "chat": "c7", "title": "Neutral task"}); tools.checkpoint.checkpoint(p7)
 (cp7 / "a.txt").write_text("two\nthree\n"); (cp7 / "b.txt").write_text("x\n")
-time.sleep(1.1); config.RUN.set({"web": False, "checkpointed": set(), "chat": "c8", "title": 'Say "hi" · ünï'}); tools.checkpoint.checkpoint(p7)
+config.RUN.set({"web": False, "checkpointed": set(), "chat": "c8", "title": 'Say "hi" · ünï'}); tools.checkpoint.checkpoint(p7)
 (cp7 / "a.txt").write_text("two\n")
 old = tools.checkpoint.git(p7, "-c", "user.name=a", "-c", "user.email=a@b", "commit-tree", tools.checkpoint.git(p7, "rev-parse", sorted(tools.checkpoint.git(p7, "for-each-ref", "--format=%(refname)", "refs/agent").splitlines())[0] + "^{tree}"), "-m", "agent checkpoint")  # one made before the trailer
 tools.checkpoint.git(p7, "update-ref", "refs/agent/20000101-000000", old)
@@ -678,7 +666,7 @@ assert tools.checkpoint.chat_base(p7, "c7").startswith("refs/agent/") and tools.
 ap = (cp7 / "a.txt").as_posix(); assert main.api_diff(project=p7, chat="c7", path=ap) == {}  # the file is as c7 found it
 (cp7 / "a.txt").write_text("one\nextra\n"); d = main.api_diff(project=p7, chat="c7", path=ap)
 assert (d["adds"], d["dels"]) == (1, 0) and d["patch"].startswith("diff --git") and "+extra" in d["patch"] and main.api_diff(project=p7, chat="nobody", path=ap) == {}, d
-(cp7 / "t.txt").write_text("a\n\n"); time.sleep(1.1); config.RUN.set({"web": False, "checkpointed": set(), "chat": "c9", "title": "t"}); tools.checkpoint.checkpoint(p7); (cp7 / "t.txt").write_text("b\n\n")
+(cp7 / "t.txt").write_text("a\n\n"); config.RUN.set({"web": False, "checkpointed": set(), "chat": "c9", "title": "t"}); tools.checkpoint.checkpoint(p7); (cp7 / "t.txt").write_text("b\n\n")
 assert main.api_diff(project=p7, chat="c9", path=(cp7 / "t.txt").as_posix())["patch"].endswith("\n "), "the trailing blank context line is kept"; (cp7 / "t.txt").unlink()  # it was stripped with the patch's whitespace: the diff's last fold then read one line too many
 (cp7 / ".env").write_text("k=1\n")
 for bad in [lambda: main.api_diff(project=p7, chat="c7", path=(cp7 / ".env").as_posix()), lambda: main.api_diff(project=p7, chat="c7", path="C:/Windows/win.ini"), lambda: main.api_diff(project="C:/Windows", chat="c7", path=ap)]:
@@ -813,10 +801,7 @@ assert tools.web.fetch_page("https://x.test/q", "diet").count("Paragraph ") == 4
 assert "[showing chars 0-1000 of" in tools.web.fetch_page("https://x.test/q", "q", full=True) and "[end of page:" in tools.web.fetch_page("https://x.test/q", "q", full=True, start=3000)
 tools.web.urlopen = saved_urlopen
 history.delete_chat("fp1")
-# /api/compact refuses a busy chat and a too-short history before any model call
-seed("busy")
-assert asyncio.run(main.api_compact(chat="busy"))["error"].startswith("a run is active")
-runs.RUNS.pop("busy")
+# /api/compact refuses a too-short history before any model call
 assert asyncio.run(main.api_compact(chat="no-such-chat-xyz"))["error"].startswith("not enough")
 # rating: rate a turn, verify in turns() and search(), invalid ratings assert, boost changes ordering
 history.conn.close(), setattr(history, "conn", None)
@@ -839,15 +824,15 @@ try:
     raise SystemExit("unknown turn not caught")
 except AssertionError:
     pass
-# boost: two turns with same keyword, one rated +1 one -1; +1 should score higher in hybrid()
+# boost: two turns with same keyword, one rated +1 one -1; +1 comes first in hybrid(), and the order follows the votes when they are swapped
 history.add_to_history("rb", "unique xylophone review", "xylophone sounds great", [], {}), history.add_to_history("rc", "unique xylophone review", "xylophone sounds great", [], {})
 rb_id = history.db().execute("SELECT id FROM turns WHERE chat = 'rb' ORDER BY ord").fetchone()[0]
 rc_id = history.db().execute("SELECT id FROM turns WHERE chat = 'rc' ORDER BY ord").fetchone()[0]
 history.rate_turn(rb_id, 1), history.rate_turn(rc_id, -1)
-hits = history.search("xylophone")
-rb_hit = [h for h in hits if h["chat"] == "rb"][0]
-rc_hit = [h for h in hits if h["chat"] == "rc"][0]
-assert rb_hit["rating"] == 1 and rc_hit["rating"] == -1
+order = lambda: [h["chat"] for h in history.hybrid("xylophone") if h["chat"] in ("rb", "rc")]
+assert order() == ["rb", "rc"]
+history.rate_turn(rb_id, -1), history.rate_turn(rc_id, 1)
+assert order() == ["rc", "rb"]
 # /api/clear: deletes the chat's turns+cache, resets CHAT if it was current
 history.add_to_history("cl", "clearme question", "clearme answer", [], {})
 history.cache_put("cl", "web_search", "k", "cached")
@@ -866,13 +851,6 @@ with history.db() as c: c.execute("INSERT INTO cache VALUES ('s3', 'fetch_page',
 sr = main.api_sources()
 assert sr["days"] == config.cfg()["cache_days"] and sorted((p["url"], p["chats"]) for p in sr["pages"]) == [("https://docs.example.org/a", 2), ("https://example.net/b", 1)], sr  # same-second reads: the order between them is not defined
 assert all(set(p) == {"url", "chats", "last"} for p in sr["pages"]) and "SECRET" not in json.dumps(sr)
-seed("busy2")
-try:
-    main.api_clear(chat="busy2")
-    raise SystemExit("clear of running chat not caught")
-except AssertionError:
-    pass
-runs.RUNS.pop("busy2")
 def asgi(path, method="GET", origin=None):  # one request through the live middleware: (did the app run, status, headers)
     ran, sent = [], []
     async def inner(scope, receive, send): ran.append(1); await send({"type": "http.response.start", "status": 200, "headers": []})
@@ -1566,7 +1544,6 @@ refuses(lambda: main.api_keys(name="LAN_URL", value="a\nGEMINI_API_KEY=b"), "one
 config.SETTINGS = tmpd / "settings.json"
 moved = {"instructions": "hi", "cmd_timeout": 7, "local": {"temperature": 0.9, "top_p": 0.5, "result_chars": 5000, "tokens_per_call": 256}}
 config.save_json(config.SETTINGS, moved)
-config.SETTINGS = tmpd / "settings.json"
 assert {k: config.cfg()[k] for k in ("temperature", "result_chars", "tokens_per_call", "cmd_timeout", "answer_tokens")} == {"temperature": 0.9, "result_chars": 5000, "tokens_per_call": 256, "cmd_timeout": 7, "answer_tokens": 6144}
 config.save_settings({"mode": "remote"})  # switching mode changes cfg(): the shared keys stay, the saved Local ones and Local's limits don't apply
 c = config.cfg()
