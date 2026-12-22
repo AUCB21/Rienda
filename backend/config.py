@@ -251,7 +251,7 @@ def save_memory_note(title, body):
     assert title.strip() and body.strip(), "title and body must be non-empty"
     title = title.strip()
     notes = [n for n in memory_notes() if n["title"] != title]
-    notes.append({"title": title, "body": body.strip()})
+    notes.append({"title": title, "body": _NOTE_SPLIT.sub("### ", body.strip())})  # a "## " line would start another note
     _atomic_write(MEMORY_NOTES, "\n".join(f"## {n['title']}\n{n['body']}\n" for n in notes))
     import history
     history.index_memory(notes)
