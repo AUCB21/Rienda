@@ -72,7 +72,7 @@ export function label(it: Item, live = false): Label {
       case "remember": return q(V, "a memory");
       case "ask_question": return q(V, `"${g("question")}"`);
       case "kill_subagent": return q(live ? "stopping" : "stopped", "subagent " + a.id);
-      case "spawn_subagent": return q(live ? "delegating" : "delegated", `"${g("task")}"`);
+      case "spawn_subagent": return q(live ? "starting subagent" : "started subagent", `"${g("task")}"`);
       default: if (name.startsWith("browser_")) return q(V + " the browser:", name.slice(8)); throw new Error(name);
     }
   } catch { return { verb: "", obj: `${name}(${args})`, mono: true }; }
