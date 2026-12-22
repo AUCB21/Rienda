@@ -47,7 +47,7 @@ CHECKS = ETC / "checks.json"  # {"<project path>": {"cmd", "ok", "head", "at"}}:
 RUN = contextvars.ContextVar("run", default={"web": False, "checkpointed": set(), "chat": None, "title": ""})
 WORKDIR = contextvars.ContextVar("workdir", default=None)  # the run's one workspace: the selected project, else the chat's folder in TMP (None outside run(); tests set it)
 EVENTS = {"meta", "step", "reasoning", "content", "tool", "result", "progress", "draft", "stats", "signals", "budget", "confirm", "approval", "nar", "diff", "inject", "warn", "done", "error", "stopped"}  # SSE event types of a run: runs.emit refuses others; web/src/api.ts Ev is the same list with fields
-CMD_TIMEOUT = 120  # seconds per run_command
+CMD_TIMEOUT = 300  # seconds per run_command
 SETTINGS = (
     ETC / "settings.json"
 )  # agent settings edited in the page (keys of cfg()); missing keys = the defaults here
