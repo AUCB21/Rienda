@@ -1,9 +1,11 @@
-import asyncio, contextlib, json, re, shutil, subprocess, tempfile, time
+import asyncio, contextlib, json, re, shutil, subprocess, tempfile, threading
+from datetime import datetime, timedelta
 from pathlib import Path
 import config as C
 from config import RUN, local_path, project_of
 from .search import PRUNE
 
+LOCK = threading.Lock()  # one snapshot at a time: chats that share a project share its snapshot repo's index
 KEEP = 20  # checkpoints kept per project
 _DIFF_SPLIT = re.compile(r"^(?=diff --git )", re.M)
 
@@ -65,12 +67,11 @@ def git(
 def checkpoint(
     project,
 ):  # snapshot of the working tree as refs/agent/<ts>, without touching branch, HEAD or index. -> the trace line
-    ts = time.strftime("%Y%m%d-%H%M%S")
     p = Path(project)
     has_git = (p / ".git").exists()
     own = has_git and (idx := p / ".git/index").is_file()
     C.rienda_dir(project)  # its .gitignore first: git add must never take .rienda along
-    with _scratch() as tmp:
+    with LOCK, _scratch() as tmp:
         index = tmp / "index" if has_git else None  # a .rienda/checkpoints repo has an index of its own to reuse
         if own:
             shutil.copyfile(idx, index)  # a warm index: git doesn't rehash every file
@@ -86,6 +87,9 @@ def checkpoint(
             "-m",
             "agent checkpoint " + json.dumps({"chat": RUN.get().get("chat"), "title": RUN.get().get("title", "")}),  # the JSON trailer: which chat made it; listing() reads it back
         )
+        t, taken = datetime.now(), {r for r, _ in _refs(project)}
+        while f"refs/agent/{(ts := t.strftime('%Y%m%d-%H%M%S'))}" in taken:  # another one in this second: the next free name, so neither overwrites the other
+            t += timedelta(seconds=1)
         git(project, "update-ref", f"refs/agent/{ts}", commit)
         if old := _refs(project, desc=True)[KEEP:]:
             git(project, "update-ref", "--stdin", "-z", input="".join(f"delete {r}\0\0" for r, _ in old))
