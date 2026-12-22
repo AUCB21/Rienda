@@ -342,8 +342,8 @@ async def run(
 
         def note(
             e,
-        ):  # what a tool shows while it works (checkpoint, diff, the user's approval decision) stays in the trace; the open card doesn't
-            if e["type"] != "confirm":
+        ):  # what a tool shows while it works (checkpoint, diff, the user's approval decision) stays in the trace; the open card and live drafts don't
+            if e["type"] not in ("confirm", "draft"):
                 trace.append(e)
             emit(e)
 

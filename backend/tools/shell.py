@@ -1,4 +1,4 @@
-import asyncio, itertools, re, subprocess, tempfile, time
+import asyncio, codecs, itertools, re, subprocess, tempfile, threading, time
 from datetime import datetime
 from pathlib import Path
 import config as C, lifetime
@@ -82,7 +82,9 @@ async def run_command(command, cwd=None, emit=None, background=False):
         NET.search(command)
     )  # its output is web content too: the next commands ask again
     if not background:
-        return await asyncio.to_thread(shell, command, d)
+        ev_loop = asyncio.get_running_loop()
+        stream = (lambda text: ev_loop.call_soon_threadsafe(emit, {"type": "draft", "text": text})) if emit else None
+        return await asyncio.to_thread(shell, command, d, stream)
     sid = str(
         next(SERVER_IDS)
     )  # background: output goes to a temp log file, read with command_output
@@ -146,22 +148,77 @@ def _spawn(command, cwd, stdout):  # -> (process, job): stderr joins stdout
     )
 
 
+DRAFT_CHARS = 16_000  # live stream cap per draft event: enough tail for the UI without bloating SSE
+DRAFT_EVERY = 0.15    # seconds between live output updates
+
+
 def shell(
-    command, cwd
+    command, cwd, on_output=None
 ):  # ponytail: stopping the run doesn't kill a running command; C.CMD_TIMEOUT bounds it
     p, job = _spawn(command, cwd, subprocess.PIPE)
+    t = cfg()["cmd_timeout"]
+    if on_output is None:
+        try:
+            out, head = (
+                p.communicate(timeout=t)[0],
+                f"exit code {p.returncode}",
+            )
+        except (
+            subprocess.TimeoutExpired
+        ):  # the whole job dies: npm & co. spawn children that would keep the output pipe open
+            lifetime.kill(job)
+            out, head = p.communicate(timeout=5)[0], f"TIMED OUT after {t} s, killed"
+        else:
+            assert lifetime.K.CloseHandle(job), "CloseHandle failed"
+        return clip(f"{head}\n{out.decode('utf-8', 'replace')}".replace("\r\n", "\n"))  # pwsh and Windows tools end lines with CRLF
+
+    chunks, buf, last = [], [], 0.0
+    dec = codecs.getincrementaldecoder("utf-8")("replace")
+
+    def drain():
+        nonlocal last
+        try:
+            while data := p.stdout.read1(4096):
+                chunks.append(data)
+                if piece := dec.decode(data):
+                    buf.append(piece.replace("\r\n", "\n").replace("\r", "\n"))
+                    now = time.monotonic()
+                    if now - last >= DRAFT_EVERY:
+                        last = now
+                        text = "".join(buf)
+                        if len(text) > DRAFT_CHARS:
+                            text = text[-DRAFT_CHARS:]
+                            buf[:] = [text]
+                        on_output(text)
+            if tail := dec.decode(b"", final=True):
+                buf.append(tail.replace("\r\n", "\n").replace("\r", "\n"))
+            if buf:
+                text = "".join(buf)
+                on_output(text[-DRAFT_CHARS:] if len(text) > DRAFT_CHARS else text)
+        except OSError:
+            pass
+        finally:
+            try:
+                p.stdout.close()
+            except OSError:
+                pass
+
+    reader = threading.Thread(target=drain, daemon=True)
+    reader.start()
     try:
-        out, head = (
-            p.communicate(timeout=(t := cfg()["cmd_timeout"]))[0],
-            f"exit code {p.returncode}",
-        )
-    except (
-        subprocess.TimeoutExpired
-    ):  # the whole job dies: npm & co. spawn children that would keep the output pipe open
+        p.wait(timeout=t)
+        head = f"exit code {p.returncode}"
+    except subprocess.TimeoutExpired:
         lifetime.kill(job)
-        out, head = p.communicate(timeout=5)[0], f"TIMED OUT after {t} s, killed"
+        try:
+            p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        head = f"TIMED OUT after {t} s, killed"
     else:
         assert lifetime.K.CloseHandle(job), "CloseHandle failed"
+    reader.join(timeout=5)
+    out = b"".join(chunks)
     return clip(f"{head}\n{out.decode('utf-8', 'replace')}".replace("\r\n", "\n"))  # pwsh and Windows tools end lines with CRLF
 
 

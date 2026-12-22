@@ -75,6 +75,25 @@ export function label(it: Item, live = false): Label {
   } catch { return { verb: "", obj: `${name}(${args})`, mono: true }; }
 }
 
+// full command + optional cwd for a run_command call (shown inside the accordion both while running and after finishing)
+export function commandArgs(it: Item): { command: string; cwd?: string } | null {
+  if (it.type !== "tool") return null;
+  const [name, args] = split(it.text);
+  if (name !== "run_command") return null;
+  let a: Record<string, unknown> = {};
+  try { a = JSON.parse(args || "{}"); } catch { /* cut JSON fallback below */ }
+  const g = (k: string): string | undefined => {
+    if (typeof a[k] === "string") return a[k] as string;
+    const m = new RegExp(`"${k}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(args);
+    if (!m) return undefined;
+    try { return JSON.parse(m[1]); } catch { return undefined; }
+  };
+  const command = g("command");
+  if (!command) return null;
+  const cwd = g("cwd");
+  return cwd ? { command, cwd } : { command };
+}
+
 const stat = (diffs: Item[]) => diffs.map(i => patchStat(i.text)).reduce(([a, d], [x, y]) => [a + x, d + y], [0, 0]);
 
 // what Chat draws, in order; key is unique among its siblings

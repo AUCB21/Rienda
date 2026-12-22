@@ -7,7 +7,7 @@ import { addProject, ago, base, modelName, dur, forkChat, localUrl, nearStop, ro
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
-import { Block, blocks, label, turn } from "./thread.ts";
+import { Block, blocks, commandArgs, label, turn } from "./thread.ts";
 import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
 
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -134,6 +134,7 @@ const Call = memo(function Call({ b, link, scratch }: { b: Extract<Block, { kind
   const pre = useRef<HTMLPreElement>(null), up = useRef(false);  // up: the user scrolled the live draft away from its end
   useEffect(() => { if (pre.current && !up.current) pre.current.scrollTop = pre.current.scrollHeight; }, [it.draft]);
   const { verb, obj, mono, range } = useMemo(() => label(it, live), [it, live]);
+  const cmd = useMemo(() => commandArgs(it), [it]);
   const gone = !!diff && isDelete(diff.text);  // delete_file emits "deleted <path>", no hunks
   const path = useMemo(() => diff ? patchPath(diff.text) : "", [diff]);
   const [adds, dels] = useMemo(() => diff ? (gone ? [0, 0] : patchStat(diff.text)) : [0, 0], [diff, gone]);
@@ -149,6 +150,10 @@ const Call = memo(function Call({ b, link, scratch }: { b: Extract<Block, { kind
     {it.draft != null && it.out == null && <div className="step-b"><pre ref={pre} className="code io" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.draft}</pre></div>}
     <div className="acc"><div className="acc-in" inert={!o}>{ever && <div className="step-b">
       {thought && <div className="panel think-b">{thought.text}</div>}
+      {cmd && <>
+        <div className="io-label">Command{cmd.cwd && <span className="muted mono"> · {tidy(cmd.cwd, scratch)}</span>}</div>
+        <pre className="code io">{cmd.command}</pre>
+      </>}
       {gone ? <pre className="code io">{diff.text}</pre> : diff ? <DiffView text={diff.text} path={path} link={link} /> : it.out != null && <>
         <div className="io-label">Result</div>
         <pre className="code io">{outLines}</pre>
