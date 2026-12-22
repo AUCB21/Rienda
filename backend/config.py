@@ -122,7 +122,7 @@ LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remo
     "page_chars": (8000, 0),  # page text browser_navigate returns: ~2K tokens, so 3-4 pages fit the Q8 context
     "all_browser_tools": (False, True),  # False: only dispatch.BROWSER_TOOLS reach the model
     "verified_ending": (True, False),  # forced answers end with "Verified:" / "Not verified:" lists
-    "subagents": (0, 0),  # background helpers one run may have at once (max 3); 0 = none
+    "subagents": (0, 0),  # subagents one run may have at once in LAN and Remote (max 3), 0 = none; Local: its launcher's slots (llm.slots)
 }
 MODE_KEYS = {"model", "models", "temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens"} | LIMITS.keys()
 

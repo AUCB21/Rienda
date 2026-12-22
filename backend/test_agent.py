@@ -1165,7 +1165,7 @@ except AssertionError as e:
     assert "not a chat id" in str(e), e
 config.chat_dir = shim_chat_dir
 # subagents: spawn_subagent starts one (no browser/write/spawn tools); the orchestrator's answer waits for its report, which arrives as a user message
-config.save_settings({"subagents": 1})
+slots, llm.slots = llm.slots, lambda: 2  # Local: the server's slots decide, one is the main agent's
 gate, seen = asyncio.Event(), []
 class Gated(Stream):  # the subagent's reply waits until the orchestrator is waiting for it
     async def _gen(self):
@@ -1197,7 +1197,7 @@ asks = []
 wd.note = asks.append  # its own file passes the check and reaches the usual approval prompt (nobody answers: timeout)
 try: asyncio.run(asyncio.wait_for(wd.call("write_file", {"path": "w.txt", "content": "b"}, 1), 2)); raise SystemExit("no approval asked")
 except TimeoutError: assert asks and asks[0]["type"] == "confirm", asks
-config.save_settings({"subagents": 0})
+llm.slots = slots
 SNAP, CLICK = ("browser_snapshot", "{}"), ("browser_click", "{}")
 assert refusals(SNAP, CLICK, SNAP, CLICK, SNAP) == [False] * 5  # a page change makes looking again fresh
 assert refusals(SNAP, SNAP, SNAP) == [False, False, True] and refusals(CLICK, CLICK, CLICK) == [False, False, True]  # nothing in between: still a loop

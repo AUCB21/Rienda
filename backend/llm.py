@@ -125,6 +125,10 @@ def active(c=None):  # the mode's model, resolved once per run: provider, format
     return e | {"model": m["id"], "context": window(m["provider"], m["id"]) if remote else m["context"]}
 
 
+def slots():  # how many requests the running local model answers at once: its launcher's --parallel
+    return json.load(urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5)).get("total_slots", 1)
+
+
 WINDOWS = {}  # (provider, model id) -> context window read from the provider, kept for the process
 
 

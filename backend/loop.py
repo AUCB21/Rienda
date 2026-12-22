@@ -179,8 +179,10 @@ async def next_budget(chat, project, think, ready):  # the budget event the next
     await dispatch.cached_schemas()
     c = cfg()
     a = llm.known(c, ready)
-    msgs, tools = first_msgs(project, history.turns(chat), c), tool_list(c)
     exact = a["format"] == "llama" and ready
+    if c["mode"] == "local":
+        c["subagents"] = llm.slots() - 1 if ready else 0
+    msgs, tools = first_msgs(project, history.turns(chat), c), tool_list(c)
     msg_lens = [_msg_len(m) for m in msgs]
     tools_len = len(json.dumps(tools))
     if exact:
@@ -248,6 +250,7 @@ async def spawn_subagent(task, emit, files=()):
     s = RUN.get()
     cap = s["cap"]
     assert len(sub_tasks(s["chat"])) < cap, f"{cap} subagents are already running: wait for a report"
+    assert cfg()["mode"] != "local" or max(len(runs.RUNS), 1) + len(runs.SUBS) <= cap, "no free model slot: other chats are using them"
     paths = [local_path(f) for f in files]
     taken = [g for o in runs.SUBS.values() for g in o["files"]]
     for f in paths:
@@ -320,6 +323,8 @@ async def run(
     lim = cfg()  # per run: the limits (settings of the active mode)
     a = llm.active(lim)  # per run too: the provider, the model and its context window (Local: asks llama-server)
     local = a["format"] == "llama"  # slots, /props and exact counting are Local's
+    if local:
+        lim["subagents"] = llm.slots() - 1  # the launcher decides; one slot = the model never sees the subagent tools
     slots = local and not a["strata"]  # Strata has no slots
     n_ctx, model = a["context"], a["model"]
     answer_tokens = lim["answer_tokens"]  # the cap on one reply and the room kept free in n_ctx for it
