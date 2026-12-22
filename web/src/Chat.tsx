@@ -1,6 +1,7 @@
 import "./chat.css";
 import { CSSProperties, FormEvent, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, SidebarRight, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
+import { flushSync } from "react-dom";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
 import { addProject, ago, base, modelName, dur, forkChat, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, post, renameChat, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
@@ -337,12 +338,11 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
 
   // files: text files are saved in the workspace, the model reads them with read_file (drop and the paperclip share this)
   const upload = async (files: File[]) => {
-    let d = draft;
     for (const f of files) {
-      const r = await post("/api/upload", { name: f.name, content: await f.text(), project: project ?? "" });
-      d += `${d && "\n"}Attached file at ${r.path}; read it with read_file.`;
+      const r = await post("/api/upload", { name: f.name, content: await f.text(), project: project ?? "", chat });
+      const d = ta.current!.value;  // what is typed by now, not when the upload began
+      flushSync(() => onDraft(`${d}${d && "\n"}Attached file at ${r.path}; read it with read_file.`));
     }
-    onDraft(d);
   };
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);  // dragenter/dragleave fire for every child element; count them

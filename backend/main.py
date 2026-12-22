@@ -11,6 +11,7 @@ import asyncio, ctypes, functools, itertools, json, os, shutil, signal, subproce
 from ctypes import wintypes
 from importlib import import_module
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import urlopen
 from fastapi import Body, FastAPI, Query
@@ -611,14 +612,17 @@ async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summari
 
 
 @app.post("/api/upload")
-def api_upload(name: str = Body(embed=True), content: str = Body(embed=True), project: str = Body("", embed=True)):
+def api_upload(name: str = Body(embed=True), content: str = Body(embed=True), project: str = Body("", embed=True), chat: Annotated[str, Body(embed=True)] = ""):
     # text files only (the browser reads them as text); saved where the agent's read_file can reach them: the project's .rienda/out, or the chat's temp folder
-    root = workspace(project, history.CHAT)
+    root = workspace(project, chat or history.CHAT)
     if project:
         C.rienda_dir(root)
     p = root / ("attachments" if not project else ".rienda/out/attachments") / Path(name).name
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(content, encoding="utf-8")
+    data, first, n = content.encode("utf-8"), p, 2
+    while p.exists() and p.read_bytes() != data:  # another file with this name stays; the same file again is reused
+        p, n = first.with_name(f"{first.stem} ({n}){first.suffix}"), n + 1
+    p.write_bytes(data)
     return {"path": p.as_posix()}
 
 
