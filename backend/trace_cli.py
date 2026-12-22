@@ -126,7 +126,8 @@ async def _run_call(data, tool_name, tool_args, thought, narration, reply=None):
             if not fut.done():
                 fut.set_result(choice)
             return
-        trace.append(e)
+        if e["type"] != "draft":  # live output: the result has it whole
+            trace.append(e)
 
     page_chars = C.cfg()["page_chars"]
     confirm_tools = () if data["trust"] else C.cfg()["confirm_tools"]

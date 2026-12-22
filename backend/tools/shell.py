@@ -84,7 +84,7 @@ async def run_command(command, cwd=None, emit=None, background=False):
     if not background:
         ev_loop = asyncio.get_running_loop()
         stream = (lambda text: ev_loop.call_soon_threadsafe(emit, {"type": "draft", "text": text})) if emit else None
-        return await asyncio.to_thread(shell, command, d, stream)
+        return await run_shell(command, d, stream)
     sid = str(
         next(SERVER_IDS)
     )  # background: output goes to a temp log file, read with command_output
@@ -152,74 +152,49 @@ DRAFT_CHARS = 16_000  # live stream cap per draft event: enough tail for the UI 
 DRAFT_EVERY = 0.15    # seconds between live output updates
 
 
-def shell(
-    command, cwd, on_output=None
-):  # ponytail: stopping the run doesn't kill a running command; C.CMD_TIMEOUT bounds it
+def shell(command, cwd, on_output=None, stop=None):  # on_output: gets the live output's tail; stop: a threading.Event that kills the command
     p, job = _spawn(command, cwd, subprocess.PIPE)
     t = cfg()["cmd_timeout"]
-    if on_output is None:
-        try:
-            out, head = (
-                p.communicate(timeout=t)[0],
-                f"exit code {p.returncode}",
-            )
-        except (
-            subprocess.TimeoutExpired
-        ):  # the whole job dies: npm & co. spawn children that would keep the output pipe open
-            lifetime.kill(job)
-            out, head = p.communicate(timeout=5)[0], f"TIMED OUT after {t} s, killed"
-        else:
-            assert lifetime.K.CloseHandle(job), "CloseHandle failed"
-        return clip(f"{head}\n{out.decode('utf-8', 'replace')}".replace("\r\n", "\n"))  # pwsh and Windows tools end lines with CRLF
-
-    chunks, buf, last = [], [], 0.0
-    dec = codecs.getincrementaldecoder("utf-8")("replace")
+    stop = stop or threading.Event()
+    chunks = []
 
     def drain():
-        nonlocal last
-        try:
-            while data := p.stdout.read1(4096):
-                chunks.append(data)
-                if piece := dec.decode(data):
-                    buf.append(piece.replace("\r\n", "\n").replace("\r", "\n"))
-                    now = time.monotonic()
-                    if now - last >= DRAFT_EVERY:
-                        last = now
-                        text = "".join(buf)
-                        if len(text) > DRAFT_CHARS:
-                            text = text[-DRAFT_CHARS:]
-                            buf[:] = [text]
-                        on_output(text)
-            if tail := dec.decode(b"", final=True):
-                buf.append(tail.replace("\r\n", "\n").replace("\r", "\n"))
-            if buf:
-                text = "".join(buf)
-                on_output(text[-DRAFT_CHARS:] if len(text) > DRAFT_CHARS else text)
-        except OSError:
-            pass
-        finally:
-            try:
-                p.stdout.close()
-            except OSError:
-                pass
+        text, last = "", 0.0
+        dec = codecs.getincrementaldecoder("utf-8")("replace")
+        while data := p.stdout.read1(4096):
+            chunks.append(data)
+            if on_output:
+                text = (text + dec.decode(data)).replace("\r\n", "\n")[-DRAFT_CHARS:]
+                if (now := time.monotonic()) - last >= DRAFT_EVERY:
+                    last = now
+                    on_output(text)
+        if on_output and text:
+            on_output(text)
 
     reader = threading.Thread(target=drain, daemon=True)
     reader.start()
-    try:
-        p.wait(timeout=t)
-        head = f"exit code {p.returncode}"
-    except subprocess.TimeoutExpired:
-        lifetime.kill(job)
-        try:
-            p.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            pass
-        head = f"TIMED OUT after {t} s, killed"
+    deadline, head = time.monotonic() + t, None
+    while reader.is_alive() or p.poll() is None:  # over when nobody holds the output: a child left behind by the command counts
+        if stop.wait(0.05) or time.monotonic() > deadline:
+            lifetime.kill(job)  # the whole job dies: npm & co. spawn children that would keep the output pipe open
+            head = "stopped" if stop.is_set() else f"TIMED OUT after {t} s, killed"
+            reader.join(5)
+            break
     else:
         assert lifetime.K.CloseHandle(job), "CloseHandle failed"
-    reader.join(timeout=5)
     out = b"".join(chunks)
-    return clip(f"{head}\n{out.decode('utf-8', 'replace')}".replace("\r\n", "\n"))  # pwsh and Windows tools end lines with CRLF
+    return clip(f"{head or f'exit code {p.returncode}'}\n{out.decode('utf-8', 'replace')}".replace("\r\n", "\n"))  # pwsh and Windows tools end lines with CRLF
+
+
+async def run_shell(command, cwd, on_output=None):  # Stop kills the command and the run ends after it: no output can arrive later
+    stop = threading.Event()
+    work = asyncio.ensure_future(asyncio.to_thread(shell, command, cwd, on_output, stop))
+    try:
+        return await asyncio.shield(work)
+    except asyncio.CancelledError:
+        stop.set()
+        await work
+        raise
 
 
 CHECK = re.compile(r"^check:[ \t]*(\S.*?)\s*$", re.M)  # the line in a project's AGENT.md: check: npx tsc --noEmit
@@ -240,7 +215,7 @@ async def check(project, files, emit):  # runs the project's check once, after a
         return None
     if (d := await command_ok("check", cmd, project, emit)) is None:  # same approvals as run_command
         return f"CHECK {cmd}: denied"
-    head, _, out = (await asyncio.to_thread(shell, cmd, d)).partition("\n")
+    head, _, out = (await run_shell(cmd, d)).partition("\n")
     C.save_json(C.CHECKS, C.read_json(C.CHECKS) | {d.as_posix(): {"cmd": cmd, "ok": head == "exit code 0", "head": head[:200], "at": datetime.now().isoformat(timespec="seconds")}})  # the project page shows the newest
     if head == "exit code 0":
         return f"CHECK {cmd}: exit 0"
