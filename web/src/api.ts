@@ -24,7 +24,8 @@ export type Item = { type: string; text: string; kind?: Kind; error?: boolean; q
 // one SSE event of a run: backend/config.py EVENTS lists the same names (emit refuses any other)
 export type Ev =
   | { type: "meta"; model: string; n_ctx: number; steps: number | null }
-  | { type: "step" | "stopped" }
+  | { type: "step" }
+  | { type: "stopped"; unread?: string[] }  // unread: messages sent mid-run that the model never read
   | { type: "reasoning" | "content" | "nar" | "diff" | "inject" | "warn"; text: string }  // nar, diff, inject, warn are kept as trace Items
   | { type: "tool"; text: string; step?: number }  // a notice ("compacting context…") has no step
   | { type: "confirm"; id: string; text: string; options: Record<string, string>; question?: boolean }
@@ -35,8 +36,8 @@ export type Ev =
   | { type: "stats"; model: string; prompt_tps: number | null; gen_tps: number }  // prompt_tps: null outside Local
   | ({ type: "budget" } & Budget)
   | ({ type: "signals" } & Signals)
-  | { type: "error"; error: string; kind?: Kind }
-  | { type: "done"; turn: number; answer: string; trace: Item[]; chat: string; stats: Stats };
+  | { type: "error"; error: string; kind?: Kind; unread?: string[] }
+  | { type: "done"; turn: number; answer: string; trace: Item[]; chat: string; stats: Stats; unread?: string[] };
 // the prompt of one step against the auto-compact limit (n_ctx - answer tokens); parts: tokens by source, summing to n
 export type Budget = { n: number; limit: number; n_ctx: number; exact?: boolean; parts: Record<string, number> };  // exact: counted by llama-server; false: an estimate; old saved turns have none (exact)
 type Stats = { model: string; prompt_tps: number | null; gen_tps: number; seconds: number; budget?: Budget };  // the turn's last budget is saved with it

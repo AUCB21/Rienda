@@ -60,10 +60,10 @@ export default function App() {
   const [s, setS] = useState<Status>();
   const [chat, setChat] = useState("");
   const [pairs, setPairs] = useState<Pair[]>([]);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});  // unsent text per chat, the open chat's included
+  const [drafts, setDrafts] = useState<Record<string, string>>(() => JSON.parse(sessionStorage.getItem("drafts") ?? "{}"));  // unsent text per chat, the open chat's included; kept over a reload
   const [think, setThink] = useState(false);
   const [palette, setPalette] = useState(false);  // Ctrl+K
-  const [busy, setBusy] = useState<string | null>(null);  // /compact in progress: its status line
+  const [busy, setBusy] = useState<{ chat: string; text: string } | null>(null);  // /compact in progress: its chat (messages to it queue) and its status line
   const hash = useHash(), route = settingsRoute(hash), proj = projectRoute(hash), away = onPage(hash);  // #settings/<page> or #project/<name>: the page replaces the chat column
   const [tick, setTick] = useState(0);  // bumped when Settings saves: the model list and the LAN host are read again
   const [ml, setMl] = useState<ModelList>();  // the active mode's models outside Local (/api/models is a network call in LAN, so not on the 2 s poll)
@@ -90,17 +90,22 @@ export default function App() {
   const chatPane = panes[chat]?.project === project ? panes[chat] : undefined;
   const ptabs = chatPane?.tabs ?? NONE, ptab = chatPane?.tab ?? "";
   const paneOn = !railHidden && !narrow && ptabs.some(t => t.url === ptab);  // a file is showing: the column is the wide pane
-  const L = useRef({ chat, think, projectOf });  // latest values for the run session, which outlives the render that started a run
-  L.current = { chat, think, projectOf };
+  const L = useRef({ chat, think, projectOf, busy });  // latest values for the run session, which outlives the render that started a run
+  L.current = { chat, think, projectOf, busy };
   const [session] = useState(() => createRunSession({
     fetch: (...a) => fetch(...a), post, notify, now: Date.now,
     frame: f => { const h = requestAnimationFrame(f); return () => cancelAnimationFrame(h); },
     chat: () => L.current.chat, think: () => L.current.think, projectOf: id => L.current.projectOf(id),
     onDone: (c, p) => { if (c === L.current.chat) flushSync(() => setPairs(ps => [...ps, p])); },  // flushSync: the pair commits before the session's live: null (sync priority)
     onWrote: () => onWrote(), refresh: () => refresh(), clear: id => clearChat(id),
+    locked: id => L.current.busy?.chat === id,
+    restore: (id, text) => setDrafts(d => ({ ...d, [id]: d[id]?.trim() ? text + "\n" + d[id] : text })),
   }));
   const { live, running, queue, slot } = useSyncExternalStore(session.subscribe, session.get);
   const setQueue = session.setQueue;
+  useState(() => setQueue(JSON.parse(sessionStorage.getItem("queue") ?? "[]")));  // before the first save below
+  useEffect(() => sessionStorage.setItem("queue", JSON.stringify(queue)), [queue]);
+  useEffect(() => sessionStorage.setItem("drafts", JSON.stringify(drafts)), [drafts]);
   useEffect(() => {
     let live = true;  // a slower reply for the chat switched away from must not overwrite this one's list
     get("/api/files", { project: project ?? "" }).then(f => live && setFiles(f), (e: Error) => live && toast("files failed: " + e.message));
@@ -108,12 +113,13 @@ export default function App() {
   }, [chat, project, running, wrote, away]);  // away: a page (Restore on the project page) can have changed the files
 
   const order = useRef<string[]>([]), raw = useRef(""), lastS = useRef<Status | undefined>(undefined);  // raw: the last status response text; an unchanged poll skips JSON.parse, JSON.stringify and setState
+  const follow = (r: Status) => { session.attach(r.active); if (r.health === "ready") session.kick(); };  // a run survived a reload (or started in another window): re-attach; then the messages still waiting
   const refresh = useStable(async () => {
     const res = await fetch("/api/status");
     if (!res.ok) throw await httpError(res);
     const text = await res.text();
     if (text === raw.current && lastS.current) {
-      session.attach(lastS.current.active);
+      follow(lastS.current);
       return lastS.current;
     }
     const r = JSON.parse(text) as Status;
@@ -123,7 +129,7 @@ export default function App() {
     const n = share(lastS.current, r) as Status;
     lastS.current = n;
     ids.length === was.length && ids.some((id, i) => id !== was[i]) ? vt(() => setS(n), "vt-order") : setS(n);  // a reordered chat list glides (view transition, one name per row)
-    session.attach(r.active);  // a run survived a reload (or started in another window): re-attach
+    follow(r);
     return n;
   });
   // project: the pending one for a new chat (none by default); the server may hand back the id of a running unsaved chat, which keeps its own
@@ -344,6 +350,7 @@ export default function App() {
     if (here) return session.stop(chat);  // this chat's run; its handler then gets the "stopped" event
     const task = (text ?? drafts[chat] ?? "").trim();
     if (!task || (s?.health !== "ready" && task !== "/clear")) return;  // no model: no run (Enter lands here too)
+    if (busy?.chat === chat && task === "/compact") return;
     if (task === "/clear" && !armed.current) {
       const armMsg = "Press Enter again to clear this chat";
       armed.current = window.setTimeout(() => { disarm(); session.unnote(armMsg); }, 3000);  // blank only our own prompt
@@ -354,13 +361,13 @@ export default function App() {
     if (task === "/compact") {  // manual compaction: summarize older turns (all but the last 2), no run
       const k = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;
       const n = Math.max(pairs.length - 2, 0);
-      setBusy(`Compacting ${n} older turn${n === 1 ? "" : "s"}`); session.note("");
+      setBusy({ chat, text: `Compacting ${n} older turn${n === 1 ? "" : "s"}` }); session.note("");
       return post("/api/compact", { chat }).then(
         r => session.note(r.ok ? `compacted: ~${k(r.before)} → ~${k(r.after)} tokens` : r.error),
-        (e: Error) => session.note("compact failed: " + e.message)).finally(() => { setBusy(null); openChat(chat); });
+        (e: Error) => session.note("compact failed: " + e.message)).finally(() => { setBusy(null); if (L.current.chat === chat) openChat(chat); });
     }
     if (Notification.permission === "default") Notification.requestPermission();
-    if (running) return setQueue([...queue, { chat, text: task }]);  // this window follows another chat's run: start after it
+    if (running || busy?.chat === chat) return setQueue([...queue, { chat, text: task }]);  // this window follows another chat's run: start after it
     session.ask(task, chat);
   };
   // global shortcuts: Ctrl+K the command palette, / the sidebar search (outside a field), Ctrl+L composer, Esc in the composer stops the run (unless Esc belongs to a popup, menu or dialog)
@@ -422,10 +429,10 @@ export default function App() {
         {route && <Settings s={s} ml={ml} onSaved={onSavedStable} refresh={refresh} onTurn={openTurn} onSide={onSideStable} sideOpen={!collapsed} />}
         {proj != null && <Project path={proj} s={s} refresh={refresh} onNewIn={onNewInStable} onSide={onSideStable} sideOpen={!collapsed} />}
       </Suspense>
-      <Chat ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={running && !here} slot={running && !here ? null : slot} think={think} onThink={setThink}
+      <Chat ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={(running && !here) || busy?.chat === chat} slot={running && !here ? null : slot} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={onDraftStable} onSubmit={onSubmit} onEnter={onEnterStable} onAnswerNow={onAnswerNowStable} choose={choose}
           queue={chatQueue} onUnqueue={onUnqueueStable} onRetry={onRetryStable} onFile={openFile}
-          onClear={onClearStable} busy={busy}
+          onClear={onClearStable} busy={busy?.chat === chat ? busy.text : null}
           onUndo={onUndo}
           sideOpen={!collapsed} onSide={onSideStable} railOpen={narrow ? rail : !railOff} onRail={onRailStable} />
       <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}

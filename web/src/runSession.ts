@@ -15,6 +15,8 @@ export type Deps = {
   onWrote: () => void;  // a write happened: the file lists read again
   refresh: () => void;  // a run ended with nothing queued: re-read /api/status
   clear: (chat: string) => Promise<void>;  // a queued /clear reaching the front: clear that chat
+  locked?: (chat: string) => boolean;  // being compacted: its queued messages wait
+  restore?: (chat: string, text: string) => void;  // a message the server did not take: back to that chat's composer
 };
 
 export function createRunSession(d: Deps) {
@@ -37,10 +39,12 @@ export function createRunSession(d: Deps) {
     streams.add(forChat);
     const draft = cur = createFoldDraft(forChat, task);
     set({ running: true });
+    let held = false;  // the question did not start: the queue waits for the next status poll
     flush();
     const t0 = d.now(), secs = () => Math.round((d.now() - t0) / 1000);
     const handle = (e: Ev) => {
       draft.apply(e);
+      if ("unread" in e && e.unread) e.type === "done" ? set({ queue: [...e.unread.map(text => ({ chat: forChat, text })), ...state.queue] }) : d.restore?.(forChat, e.unread.join("\n"));
       switch (e.type) {
         case "confirm": d.notify("● ", (e.question ? "Question: " : "Approval waiting: ") + e.text.split("\n")[0]); break;
         case "diff": d.onWrote(); break;
@@ -59,7 +63,8 @@ export function createRunSession(d: Deps) {
       const go = (url: string) => d.fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ task, think: d.think(), chat: forChat, project: d.projectOf(forChat) || null }) });
       let res = await go(resume ? "/api/attach" : "/api/run");
-      if (res.status === 409) res = await go("/api/attach");  // this chat already has a live run
+      if (res.status === 423) { held = true; cur = null; return set({ live: null, queue: [{ chat: forChat, text: task }, ...state.queue] }); }  // being compacted
+      if (res.status === 409) { if (!resume) d.restore?.(forChat, task); res = await go("/api/attach"); }  // this chat already has a live run
       if (!res.ok) return handle({ type: "error", error: (await res.json()).error });  // e.g. 400 from a failed route assert
       const reader = res.body!.getReader(), dec = new TextDecoder();
       let buf = "";
@@ -76,17 +81,26 @@ export function createRunSession(d: Deps) {
       if (draft.got && !draft.out) set({ slot: slot("lost", "connection lost: the server closed the stream before the run finished. Check that it is running, then Retry") });  // e.g. the backend restarted mid-run
       if (!draft.got && !resume) handle({ type: "error", error: "the run ended without a response (see etc/agent.log)" });
     } catch (err) {
+      if (!draft.got && !resume && d.restore) { held = true; cur = null; set({ live: null }); d.restore(forChat, task); }
       set({ slot: slot("lost", "connection lost: " + err + ". Check that the server is running, then Retry") });
     } finally {
       streams.delete(forChat);
       if (cancelFrame) flush();  // a lost connection: show what arrived
       if (resume && !draft.got) { cur = null; set({ live: null }); }  // nothing to attach to: the run already finished and saved
-      for (let c; (c = state.queue[0])?.text === "/clear";) { set({ queue: state.queue.slice(1) }); await d.clear(c.chat); }  // a queued /clear is a command, never a question: it clears when its turn comes; running stays true meanwhile so a submit queues
-      const [q, ...rest] = state.queue;
-      set({ running: false, queue: q ? rest : state.queue });
-      q ? ask(q.text, q.chat) : d.refresh();
+      if (held) set({ running: false }); else await drain();
     }
   }
+
+  const next = () => state.queue.findIndex(q => !d.locked?.(q.chat));  // a chat being compacted keeps its messages waiting; the others go on
+  async function drain() {  // the next queued message; running is true on entry
+    for (let i = next(); ; i = next()) {
+      const q = state.queue[i], rest = state.queue.filter((_, j) => j !== i);
+      if (q?.text === "/clear") { set({ queue: rest }); await d.clear(q.chat); continue; }  // a queued /clear is a command, never a question: it clears when its turn comes; running stays true meanwhile, so a message sent then queues behind it
+      set({ running: false, queue: rest });
+      return q ? ask(q.text, q.chat) : d.refresh();
+    }
+  }
+  const failed = (e: Error) => set({ slot: slot("note", "not sent: " + e.message) });
 
   return {
     subscribe: (f: () => void) => (subs.add(f), () => { subs.delete(f); }),
@@ -103,11 +117,20 @@ export function createRunSession(d: Deps) {
     setQueue: (queue: Queued[]) => set({ queue }),
     note: (text: string) => set({ slot: text ? slot("note", text) : null }),
     unnote: (text: string) => { if (state.slot?.kind === "note" && state.slot.text === text) set({ slot: null }); },  // blank only our own message
-    stop: (chat: string) => { set({ queue: [] }); return d.post("/api/cancel", { chat }); },  // the run's handler then gets the "stopped" event
-    steer: (chat: string, message: string) => d.post("/api/steer", { chat, message }),
-    answerNow: (chat: string) => d.post("/api/steer", { chat, answer_now: true }),
+    kick: () => { if (!state.running && next() >= 0) { set({ running: true }); drain(); } },  // each status poll with the model ready: messages left by a reload or a compact go out
+    stop: (chat: string) => {  // its queued messages go back to the composer; other chats keep theirs
+      const mine = state.queue.filter(q => q.chat === chat && q.text !== "/clear").map(q => q.text);
+      set({ queue: state.queue.filter(q => q.chat !== chat) });
+      if (mine.length) d.restore?.(chat, mine.join("\n"));
+      return d.post("/api/cancel", { chat }).catch(failed);
+    },  // the run's handler then gets the "stopped" event
+    steer: (chat: string, message: string) => d.post("/api/steer", { chat, message }).then(
+      r => { if ((r as { ok?: boolean }).ok === false) ask(message, chat); },  // the run ended first: it is the next question
+      (e: Error) => { d.restore?.(chat, message); failed(e); }),
+    answerNow: (chat: string) => d.post("/api/steer", { chat, answer_now: true }).catch(failed),
     choose: (it: Item, v: string) => {  // a choice on an approval or question card
-      d.post("/api/confirm", { id: it.id, choice: v });
+      const c = cur;
+      d.post("/api/confirm", { id: it.id, choice: v }).catch((e: Error) => { failed(e); if (c && c === cur && it.id && c.choose(it.id, "")) flush(); });  // the card opens again
       if (state.live && cur && it.id && cur.choose(it.id, it.options?.[v] ?? v)) flush();
     },
   };

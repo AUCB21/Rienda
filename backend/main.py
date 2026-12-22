@@ -387,7 +387,9 @@ def sweep_chat_dirs():  # startup: folders of chats that no longer exist (the ap
 @app.post("/api/chat/delete")
 async def api_chat_delete(id: str = Body(embed=True)):  # a running chat is stopped first: a live run would save a turn or a ledger row and bring the chat back
     assert history._exists(id), f"unknown chat {id!r}"
-    while runs.busy(id): await runs.stop(id)  # stop wakes a tick after the run ends: an api_run in that tick starts a new one
+    while runs.busy(id):
+        assert id not in runs.LOCKS, "this chat is being compacted; wait for it to finish"
+        await runs.stop(id)  # stop wakes a tick after the run ends: an api_run in that tick starts a new one
     forget(id)  # no await since the last busy check
     return {"ok": True}
 
@@ -506,6 +508,8 @@ async def api_run(
     chat: str = Body(embed=True),
     project: str | None = Body(None, embed=True),
 ):
+    if chat in runs.LOCKS:  # the page queues the message
+        return JSONResponse({"error": "this chat is being compacted"}, status_code=423)
     if runs.busy(chat):  # already running: the page attaches instead
         return JSONResponse({"active": True}, status_code=409)
 
@@ -564,7 +568,7 @@ async def api_run(
 
 @app.post("/api/attach")
 async def api_attach(chat: str = Body(embed=True)):
-    if not runs.busy(chat):
+    if chat not in runs.RUNS:
         return Response(media_type="text/event-stream")  # no active run: the page falls back to the saved history
     return StreamingResponse(runs.stream(chat, True), media_type="text/event-stream")
 
@@ -585,6 +589,14 @@ async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summari
     keep = 2
     if runs.busy(chat):
         return {"ok": False, "error": "a run is active; stop it first"}
+    runs.LOCKS.add(chat)  # no await since the check: a turn saved meanwhile would be compacted without being in the summary
+    try:
+        return await _compact(chat, keep)
+    finally:
+        runs.LOCKS.remove(chat)
+
+
+async def _compact(chat, keep):
     past = turns(chat)
     if len(past) <= keep + 1:
         return {"ok": False, "error": "not enough history to compact"}

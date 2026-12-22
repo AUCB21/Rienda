@@ -7,6 +7,7 @@ TERMINAL = frozenset(("done", "error", "stopped"))
 _LATEST = frozenset(("progress", "stats", "signals", "draft"))
 _MERGE = frozenset(("reasoning", "content"))
 RUNS = {}  # chat id -> its Run, while it runs
+LOCKS = set()  # chats being compacted: busy, though no run is live
 SHOTS = {}  # chat id -> the live dict its runs' browser fills (dispatch.Browser); outlives the run, so the card keeps the last shot
 
 
@@ -16,6 +17,7 @@ class Run:
         self._log, self._latest_idx, self._dead, self.subs = [], {}, 0, set()  # _log + tombstoned _latest_idx: chronological O(1) replay buffer; subs: live queues
         self._pending_kind, self._pending_chunks = None, []
         self.control = {"inject": [], "answer_now": False}  # see steer()
+        self.steered = []  # the user's mid-run messages, to tell them from subagent reports in inject
         self.t = None  # the asyncio.Task (a strong ref: the run must finish and save even if the page disconnects)
         self.ended = asyncio.Event()  # set when the run's terminal handling is over, whatever the outcome
 
@@ -42,7 +44,7 @@ class Run:
 
 
 def busy(chat=None):  # chat None: any run
-    return bool(RUNS) if chat is None else chat in RUNS
+    return bool(RUNS or LOCKS) if chat is None else chat in RUNS or chat in LOCKS
 
 
 def live(chat):
@@ -86,8 +88,9 @@ def emit(chat, e):
 
 
 def finish(chat, e):  # subscribers hold their queue, so they still drain e after the pop
-    if chat in RUNS:
-        emit(chat, e)
+    if r := RUNS.get(chat):
+        unread = [m for m in r.control["inject"] if m in r.steered]  # sent too late for the model to read: the page keeps them
+        emit(chat, e | {"unread": unread} if unread else e)
         del RUNS[chat]
 
 
@@ -138,6 +141,7 @@ def steer(chat, message, answer_now):  # False: no run for this chat
     if not (r := RUNS.get(chat)):
         return False
     if message and message.strip():
+        r.steered.append(message.strip())
         r.control["inject"].append(message.strip())
     if answer_now:
         r.control["answer_now"] = True
