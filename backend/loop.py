@@ -1,11 +1,12 @@
 """One task: the model call loop, its tool dispatch and the working context."""
 
-import asyncio, contextlib, copy, datetime, json, os, re, sys, time
+import asyncio, contextlib, copy, datetime, itertools, json, os, re, sys, time
 from pathlib import Path
 import config as C
 import dispatch
 import history
 import llm
+import runs
 from llm import post, tokens
 from config import RUN, WORKDIR, cfg, local_path
 from referee import Referee
@@ -158,7 +159,7 @@ NO_RUN = frozenset(("run_command", "stop_command", "command_output"))  # a resea
 
 
 def offered(n, f, lim, sub, worker):  # does this local tool reach the model? A subagent has no browser session, never nests, never remembers or asks the user; a research one never writes or runs
-    if n == "delegate":
+    if n in ("spawn_subagent", "kill_subagent"):
         return not sub and lim["subagents"] > 0
     if n == "remember":
         return not sub and lim["generate_memory"]
@@ -225,39 +226,57 @@ async def compact_context(cl, a, msgs, emit, lo, answer_tokens=None):  # summari
 
 
 @contextlib.asynccontextmanager
-async def reaping():  # the subagents of a run end with it (answer, error or Stop)
-    subs = {}  # id -> its task
+async def reaping(chat):  # the subagents of a run end with it (answer, error or Stop)
     try:
-        yield subs
+        yield
     finally:
-        for t in subs.values():
+        for t in (ts := sub_tasks(chat)):
             t.cancel()
-        await asyncio.gather(*subs.values(), return_exceptions=True)
+        await asyncio.gather(*ts, return_exceptions=True)
+
+
+def sub_tasks(chat):
+    return [s["t"] for s in runs.SUBS.values() if s["chat"] == chat]
 
 
 @guard.tool(
-    "Run a subagent in the background with its own fresh context; returns at once and its report arrives later as a message. Without files it only reads and researches (web_search, fetch_page, files); with files it may edit only those, so give subagents disjoint files. It sees only `task`, so make it self-contained.",
-    {"task": guard.STR, "files": {"type": "array", "items": guard.STR, "description": "only files it must CHANGE; omit for reading and research"}},
+    "Run a subagent in the background with its own fresh context; returns at once and its report arrives later as a message. Without files it only reads and researches (web_search, fetch_page, files); with files it may change only those, and nobody else may until it ends. It sees only `task`, so make it self-contained.",
+    {"task": guard.STR, "files": {"type": "array", "items": guard.STR, "description": "files or folders it must CHANGE; omit for reading and research"}},
     ["task"],
 )
-async def delegate(task, emit, files=()):
+async def spawn_subagent(task, emit, files=()):
     s = RUN.get()
-    cap = cfg()["subagents"]
-    assert len(s["subs"]) < cap, f"{cap} subagents are already running: wait for a report"
+    cap = s["cap"]
+    assert len(sub_tasks(s["chat"])) < cap, f"{cap} subagents are already running: wait for a report"
     paths = [local_path(f) for f in files]
-    n = min(set(range(1, 4)) - s["subs"].keys())
+    taken = [g for o in runs.SUBS.values() for g in o["files"]]
+    for f in paths:
+        assert not any(f.is_relative_to(g) or g.is_relative_to(f) for g in taken), f"subagents share same file simultaneously: {f.as_posix()}"
+    n = next(i for i in itertools.count(1) if i not in runs.SUBS)
+    names = lambda ps: ", ".join(p.as_posix() for p in ps)
+    brief = task + (f"\n\nYou may only change: {names(paths)}" if paths else "") + (f"\n\nOther subagents are changing these, leave them alone: {names(taken)}" if taken else "")
     forward = lambda e: e["type"] in ("confirm", "approval") and emit(e)  # only the user's decisions reach the page: an approval nobody sees would hang the subagent
 
     async def go():
         try:
-            msg = f"[subagent {n} report]\n{(await run(task, s['think'], project=s['project'], chat=s['chat'], sub=n, files=paths or None, emit=forward, live=s['live']))[0][:8000]}"
-        except Exception as e:  # not Stop's cancel: that ends the whole run
+            msg = f"[subagent {n} report]\n{(await run(brief, s['think'], project=s['project'], chat=s['chat'], sub=n, files=paths or None, emit=forward, live=s['live']))[0][:8000]}"
+        except Exception as e:  # not a kill: that is a CancelledError
             msg = f"[subagent {n} failed: {e}]"
         s["control"]["inject"].append(msg)
-        del s["subs"][n]
 
-    s["subs"][n] = asyncio.create_task(go())
+    t = asyncio.create_task(go())
+    runs.SUBS[n] = {"chat": s["chat"], "task": task, "files": paths, "control": s["control"], "t": t}
+    t.add_done_callback(lambda _: runs.SUBS.pop(n))  # killed before its first step too
     return f"started subagent {n}. Do your own part now; when you answer, its report is awaited and shown to you first: never call tools just to wait."
+
+
+@guard.tool("Stop a subagent you started. Its work so far stays, it sends no report.", {"id": {"type": "integer"}}, ["id"])
+async def kill_subagent(id):
+    assert id in runs.SUBS and runs.SUBS[id]["chat"] == RUN.get()["chat"], f"no subagent {id}"
+    t = runs.SUBS[id]["t"]
+    runs.kill_sub(id)
+    await asyncio.wait([t])  # its files are free when this returns
+    return f"subagent {id} killed"
 
 
 def slot(action, model, chat, log, keep=None):  # llama-server's prompt cache <-> C.SLOTS, so a restart doesn't re-read the chat; a miss only costs speed
@@ -323,7 +342,7 @@ async def run(
     async with (
         llm.client(a) as cl,
         (contextlib.nullcontext(dispatch.Browser(live, 0)) if sub else dispatch.Browser(live, lim["page_chars"], lazy=bool(dispatch.MCP_TOOLS))) as browser,
-        reaping() as subs,
+        contextlib.nullcontext() if sub else reaping(chat),
     ):
         if chat and slots and not sub:
             await asyncio.to_thread(slot, "restore", model, chat, log)
@@ -334,7 +353,7 @@ async def run(
         ref = Referee(lim, n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None, msgs, bool(project) and shell.green(project))  # None = no cap on tool calls
         if not sub:  # a subagent shares its parent's (undo snapshots, web taint)
             title = (history.chat_title(chat) if chat is not None else None) or task  # grants record which chat made them
-            RUN.set({"web": history.web(chat), "checkpointed": set(), "chat": chat, "title": title[:80], "subs": subs, "control": control, "think": think, "project": project, "live": live})
+            RUN.set({"web": history.web(chat), "checkpointed": set(), "chat": chat, "title": title[:80], "cap": lim["subagents"], "control": control, "think": think, "project": project, "live": live})
         if not project:
             C.chat_dir(chat).mkdir(parents=True, exist_ok=True)
         WORKDIR.set(Path(project).resolve() if project else C.chat_dir(chat))
@@ -402,10 +421,11 @@ async def run(
             emit({"type": "stats", **stats()})
             asst_idx = len(msgs)
             add_msg(st.msg)
+            subs = [] if sub else sub_tasks(chat)
             if not parts and (subs or control["inject"]):  # a report is due, or came in during this step: read it before answering
                 if subs:
                     note({"type": "tool", "text": f"waiting for {len(subs)} subagents"})
-                    await asyncio.wait(subs.values())
+                    await asyncio.wait(subs)
                 continue
             if not parts:
                 trace += [i for i in items if i["type"] != "content"]  # the answer itself is returned, not traced

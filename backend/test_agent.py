@@ -707,7 +707,7 @@ for n in ("a", "b"):
         pass
 assert not list((base / "broken").glob("*.txt"))
 assert config.is_web("web_search") and tools.TOOLS["web_search"].schema["function"]["parameters"]["required"] == ["query"]
-assert sorted(tools.TOOLS) == sorted(["list_dir", "outline", "read_file", "find_files", "search", "run_command", "command_output", "stop_command", "web_search", "fetch_page", "read_page", "remember", "recall", "delete_file", "write_file", "edit_file", "delegate", "ask_question"]), list(tools.TOOLS)
+assert sorted(tools.TOOLS) == sorted(["list_dir", "outline", "read_file", "find_files", "search", "run_command", "command_output", "stop_command", "web_search", "fetch_page", "read_page", "remember", "recall", "delete_file", "write_file", "edit_file", "spawn_subagent", "kill_subagent", "ask_question"]), list(tools.TOOLS)
 t = lambda r: {"role": r, "content": "x"}
 tc = {"role": "assistant", "content": None, "tool_calls": [{"id": "1", "type": "function", "function": {"name": "f", "arguments": "{}"}}]}
 assert loop.compaction_span([t("system"), t("user"), t("assistant")], 2, 6) is None  # short convo: nothing to compact
@@ -1164,16 +1164,16 @@ try:
 except AssertionError as e:
     assert "not a chat id" in str(e), e
 config.chat_dir = shim_chat_dir
-# subagents: delegate starts one (no browser/write/delegate tools); the orchestrator's answer waits for its report, which arrives as a user message
+# subagents: spawn_subagent starts one (no browser/write/spawn tools); the orchestrator's answer waits for its report, which arrives as a user message
 config.save_settings({"subagents": 1})
 gate, seen = asyncio.Event(), []
 class Gated(Stream):  # the subagent's reply waits until the orchestrator is waiting for it
     async def _gen(self):
         await gate.wait()
         async for c in super()._gen(): yield c
-scripts = {0: [Stream([chunk([NS(index=0, id="d0", function=NS(name="delegate", arguments='{"task": "find X"}'))])]), Stream([chunk(text="soon")]), Stream([chunk(text="final")])], 1: [Gated([chunk(text="found X")])]}
+scripts = {0: [Stream([chunk([NS(index=0, id="d0", function=NS(name="spawn_subagent", arguments='{"task": "find X"}'))])]), Stream([chunk(text="soon")]), Stream([chunk(text="final")])], 1: [Gated([chunk(text="found X")])]}
 async def create_sub(**kw):
-    names = {t["function"]["name"] for t in kw["tools"]}; who = "delegate" in names  # only the orchestrator may delegate
+    names = {t["function"]["name"] for t in kw["tools"]}; who = "spawn_subagent" in names  # only the orchestrator may spawn
     seen.append((not who, names, dict(kw["messages"][-1]))); return scripts[not who].pop(0)
 class SubClient(Client):
     def __init__(self, **kw): self.chat = NS(completions=NS(create=create_sub))
@@ -1184,10 +1184,10 @@ ctl["answer_now"], ctl["inject"] = False, []
 assert asyncio.run(asyncio.wait_for(loop.run("q", emit=sem, control=ctl, log=lambda s: None), 15))[0] == "final"
 (o1, o2, o3), [sub1] = [x for x in seen if not x[0]], [x for x in seen if x[0]]
 assert sub1[2] == {"role": "user", "content": "find X"} and {"web_search", "read_file"} <= sub1[1]
-assert not {n for n in sub1[1] if n.startswith("browser_")} | ({"write_file", "edit_file", "delete_file", "run_command", "read_page", "remember", "delegate", "ask_question"} & sub1[1])
+assert not {n for n in sub1[1] if n.startswith("browser_")} | ({"write_file", "edit_file", "delete_file", "run_command", "read_page", "remember", "spawn_subagent", "ask_question"} & sub1[1])
 assert o3[2] == {"role": "user", "content": "[subagent 1 report]\nfound X"} and any(e.get("text") == "waiting for 1 subagents" for e in sev)
 llm.AsyncOpenAI = Client
-assert {"write_file", "run_command"} <= {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1, True)} and not {"write_file", "delegate", "read_page", "ask_question"} & {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1)}
+assert {"write_file", "run_command"} <= {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1, True)} and not {"write_file", "spawn_subagent", "read_page", "ask_question"} & {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1)}
 assert "ask_question" not in {t["function"]["name"] for t in loop.tool_list(config.cfg(), 1, True)} and "ask_question" in {t["function"]["name"] for t in loop.tool_list(config.cfg())}  # a subagent never asks the user; the run does
 (base / "w.txt").write_text("a")
 wd = dispatch.Dispatcher(lambda e: None, dispatch.Browser({}, 0), [base / "w.txt"])  # a worker: its own files only

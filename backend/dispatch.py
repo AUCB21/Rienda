@@ -8,6 +8,7 @@ from typing import NamedTuple
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 import config as C
+import runs
 from tools import TOOLS, guard
 
 # The agent's browser must not open this app's own page or API: from there it could approve itself (POST /api/settings).
@@ -182,12 +183,11 @@ class Browser:
 
 
 class Dispatcher:
-    """One run's tool calls. note: where a call's events go (the trace and the page). files: a worker subagent's allowed paths; None = no limit."""
+    """One run's tool calls. note: where a call's events go (the trace and the page). files: a worker subagent's own files and folders; None = all but the ones a subagent owns."""
 
     def __init__(self, note, browser, files=None, confirm_tools=None):
         self.note, self.browser = note, browser
         self.files = tuple(files) if files is not None else None
-        self._files_set = frozenset(self.files) if self.files is not None else None
         self._confirm = frozenset(confirm_tools) if confirm_tools is not None else None
 
     async def call(self, name, args, step):  # step: the call's number, put on its events so the page attaches them to it
@@ -227,7 +227,12 @@ class Dispatcher:
         except jsonschema.ValidationError as e:
             return f"ERROR: {e.message}", False
         try:  # sync tools (a search over a big project) run in a thread: the page and Stop keep working
-            assert self._files_set is None or not getattr(f, "writes", False) or C.local_path(args.get("path", "")) in self._files_set, f"you may only change these files: {', '.join(p.as_posix() for p in self.files)}"
+            if f.writes:
+                p, inside = C.local_path(args["path"]), lambda files: any(p.is_relative_to(g) for g in files)
+                if self.files is None:
+                    assert not (n := next((n for n, s in runs.SUBS.items() if inside(s["files"])), None)), f"subagent {n} is changing {p.as_posix()}: wait for its report"
+                else:
+                    assert inside(self.files), f"you may only change: {', '.join(g.as_posix() for g in self.files)}"
             text = await (f(**kw) if inspect.iscoroutinefunction(f) else asyncio.to_thread(f, **kw))
             return text, text != guard.DENIED
         except (AssertionError, OSError, ValueError) as e:

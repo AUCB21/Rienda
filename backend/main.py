@@ -74,6 +74,7 @@ def status():
             }
             for k, v in (shell_mod.SERVERS.items() if shell_mod else ())
         ],
+        "subagents": [{"id": n, "chat": s["chat"], "task": s["task"], "files": [p.as_posix() for p in s["files"]]} for n, s in list(runs.SUBS.items())],
         "projects": [
             {
                 "path": d,
@@ -672,6 +673,13 @@ async def api_confirm(
 @app.post("/api/server/stop")
 def api_server_stop(id: str = Body(embed=True)):
     return {"output": import_module("tools.shell").stop_server(id)}
+
+
+@app.post("/api/subagent/stop")
+async def api_subagent_stop(id: int = Body(embed=True)):  # async: Task.cancel must run on the event loop thread
+    runs.kill_sub(id)
+    runs.SUBS[id]["control"]["inject"].append(f"[subagent {id} stopped by the user]")
+    return {"ok": True}
 
 
 @app.get("/api/settings")

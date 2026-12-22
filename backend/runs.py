@@ -7,6 +7,7 @@ TERMINAL = frozenset(("done", "error", "stopped"))
 _LATEST = frozenset(("progress", "stats", "signals", "draft"))
 _MERGE = frozenset(("reasoning", "content"))
 RUNS = {}  # chat id -> its Run, while it runs
+SUBS = {}  # running subagents of every chat: id -> {chat, task, files (the paths only it may change), control (its parent's), t (its asyncio.Task)}
 LOCKS = set()  # chats being compacted: busy, though no run is live
 SHOTS = {}  # chat id -> the live dict its runs' browser fills (dispatch.Browser); outlives the run, so the card keeps the last shot
 
@@ -146,6 +147,11 @@ def steer(chat, message, answer_now):  # False: no run for this chat
     if answer_now:
         r.control["answer_now"] = True
     return True
+
+
+def kill_sub(n):  # its parent is told only when the user did it: see /api/subagent/stop
+    assert n in SUBS, f"no subagent {n}"
+    SUBS[n]["t"].cancel()
 
 
 def cancel(chat):  # Task.cancel must run on the event loop thread. False: the run finished as Stop was clicked
