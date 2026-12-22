@@ -1,6 +1,7 @@
 import contextlib, json, sqlite3, warnings
 from urllib.error import URLError
 from urllib.parse import urlencode
+from http.client import HTTPException
 from urllib.request import Request, urlopen
 import config as C
 from config import text_slice
@@ -87,7 +88,7 @@ def fetch_page(url, query, full=False, start=0):
     if doc is None:
         try:
             html = urlopen(Request(url, headers={"User-Agent": UA}), timeout=15).read(5_000_000)
-        except OSError as e:  # URLError, HTTPError and timeouts
+        except (OSError, HTTPException) as e:  # URLError, HTTPError and timeouts; HTTPException: a URL with a space, a broken reply
             raise AssertionError(f"cannot fetch {url} ({e})")
         with warnings.catch_warnings():  # urllib3's optional SOCKS support warns on import; we never use a proxy
             warnings.simplefilter("ignore")
