@@ -47,6 +47,7 @@ const TAB_ITEMS = TABS.map(t => [t, t] as const);
 const gb = (mb: number) => (mb / 1024).toFixed(1);
 
 export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onTab, onClose, s, chat, think, files, pairs, live, project, onFile, refresh, onWrote }: { open: boolean; hidden: boolean; idle: boolean; tabs: PaneTab[]; fileTab: string; onTab: (url: string) => void; onClose: (url: string) => void; s: Status; chat: string; think: boolean; files: FileItem[]; pairs: Pair[]; live: Live | null; project: string | null; onFile: (name: string, url: string) => void; refresh: () => void; onWrote: () => void }) {
+  const chatTitle = (id: string) => s.chats.find(c => c.id === id)?.title ?? "New chat";
   const [tab, setTab] = useState<typeof TABS[number]>(() => TABS.find(t => t === localStorage.getItem("railTab")) ?? "Run");
   const pick = (t: typeof TABS[number]) => { setTab(t); localStorage.setItem("railTab", t); };
   const panel = (t: typeof TABS[number]) => ({ role: "tabpanel", id: "rail-panel-" + t, "aria-labelledby": "rail-tab-" + t, className: "rail-panel", hidden: tab !== t });
@@ -149,14 +150,21 @@ export default memo(function RightPanel({ open, hidden, idle, tabs, fileTab, onT
         {!sh?.v && sh?.url && <p className="empty mono" style={{ overflowWrap: "anywhere" }}><a href={sh.url} target="_blank" rel="noopener noreferrer">{sh.url}</a></p>}
       </section>
 
-      {s.servers.length > 0 && <section className="panel">
-        <div className="hbar"><Bolt />Servers</div>
+      {s.servers.length + s.subagents.length > 0 && <section className="panel">
+        <div className="hbar"><Bolt />Processes</div>
         <div className="files">
-          {s.servers.map(v => (
-            <div key={v.id} className={"model" + (v.running ? " is-running" : "")} title={`${v.cwd.startsWith(s.roots.out + "/") ? "No project" : v.cwd} · ${v.running ? "running" : "exited"}`}>
+          {s.subagents.map(a => (
+            <div key={"a" + a.id} className="model is-running" title={[a.task, ...a.files].join("\n")}>
               <span className="dot" aria-hidden="true" />
-              <span className="model-name">{v.command}<span className="muted" style={{ display: "block" }}>{v.cwd.startsWith(s.roots.out + "/") ? "No project" : base(v.cwd)} · {v.running ? "running" : "exited"}</span></span>
-              <Button size="s" variant="danger" onClick={async () => { await post("/api/server/stop", { id: v.id }); refresh(); }}>Stop</Button>
+              <span className="model-name">{a.task.split("\n")[0]}<span className="muted" style={{ display: "block" }}>{chatTitle(a.chat)} · subagent {a.id}</span></span>
+              <Button size="s" variant="danger" aria-label={`Stop subagent ${a.id}`} onClick={async () => { await post("/api/subagent/stop", { id: a.id }); refresh(); }}>Stop</Button>
+            </div>
+          ))}
+          {s.servers.map(v => (
+            <div key={v.id} className={"model" + (v.running ? " is-running" : "")} title={`${v.command}\n${v.cwd}`}>
+              <span className="dot" aria-hidden="true" />
+              <span className="model-name">{v.command}<span className="muted" style={{ display: "block" }}>{chatTitle(v.chat)} · {v.running ? "running" : "exited"}</span></span>
+              <Button size="s" variant="danger" aria-label={`Stop ${v.command}`} onClick={async () => { await post("/api/server/stop", { id: v.id }); refresh(); }}>Stop</Button>
             </div>
           ))}
         </div>

@@ -77,7 +77,8 @@ export type ModelList = { mode: Mode; model: string | null; models: ModelEntry[]
 export type Status = {
   models: string[]; running: string | null; health: string; mode: Mode; n_ctx: number | null; model: string | null; provider: keyof typeof PROVIDER | "lan" | null; searxng: string; chat: string; shots: Record<string, { v: number; url: string }>;
   chats: { id: string; title: string; count: number; web?: boolean; pinned?: boolean; unread?: boolean; archived?: boolean; project?: string }[];
-  servers: { id: string; command: string; cwd: string; running: boolean }[];
+  servers: { id: string; command: string; cwd: string; running: boolean; chat: string }[];  // background commands of the chats' agents
+  subagents: { id: number; chat: string; task: string; files: string[] }[];
   projects: { path: string; writable: boolean; trusted: boolean }[];
   roots: { out: string };
   secret: string;  // tools/guard.py SECRET: a file name it matches whole (case-insensitive) is never served
