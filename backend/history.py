@@ -297,6 +297,13 @@ def existing_chats():  # all chat ids with any turn (including compacted); used 
         return {r[0] for r in db().execute("SELECT DISTINCT chat FROM turns")}
 
 
+def expired_chats():  # not used for C.EXPIRE_DAYS and not pinned
+    with DB_LOCK:
+        return [r[0] for r in db().execute(
+            "SELECT t.chat FROM turns t LEFT JOIN chat_meta m ON m.chat = t.chat WHERE t.chat != '_memory' AND NOT coalesce(json_extract(m.data, '$.pinned'), 0) "
+            "GROUP BY t.chat HAVING max(max(julianday(t.created)), coalesce(julianday(json_extract(m.data, '$.forked')), 0)) < julianday('now', ?)", (f"-{C.EXPIRE_DAYS} days",))]
+
+
 def delete_chat(chat_id):  # an unsaved chat has no turns but may have cache rows
     with DB_LOCK, db() as c:
         c.execute("DELETE FROM turns WHERE chat = ?", (chat_id,))
@@ -305,7 +312,7 @@ def delete_chat(chat_id):  # an unsaved chat has no turns but may have cache row
         c.execute("DELETE FROM failed_runs WHERE chat = ?", (chat_id,))
 
 
-META = {"pinned": bool, "title": str, "unread": bool, "archived": bool, "project": str}
+META = {"pinned": bool, "title": str, "unread": bool, "archived": bool, "project": str, "forked": str}  # forked: when, on a fork (its turns keep the original's dates)
 
 
 def set_meta(chat_id, **kw):  # merge sidebar flags; False or "" unsets one (an empty title falls back to the first question)
@@ -333,7 +340,7 @@ def fork_chat(chat_id):  # -> a new chat with a copy of every turn (ratings rese
         with c:  # the insert trigger indexes the copies for keyword search; index_new() embeds them
             c.execute("INSERT INTO turns(chat, ord, question, answer, tools, data, web, compacted, created) "
                       "SELECT ?, ord, question, answer, tools, json_set(data, '$.fork', 1), web, compacted, created FROM turns WHERE chat = ? ORDER BY ord", (new, chat_id))  # fork: a copy, not a run (the ledger skips it)
-        set_meta(new, title=f"{src_title} (fork)", **({"project": src_meta["project"]} if "project" in src_meta else {}))
+        set_meta(new, title=f"{src_title} (fork)", forked=datetime.now(timezone.utc).isoformat(timespec="seconds"), **({"project": src_meta["project"]} if "project" in src_meta else {}))
     index_new()
     return new
 

@@ -91,9 +91,7 @@ def checkpoint(
         while f"refs/agent/{(ts := t.strftime('%Y%m%d-%H%M%S'))}" in taken:  # another one in this second: the next free name, so neither overwrites the other
             t += timedelta(seconds=1)
         git(project, "update-ref", f"refs/agent/{ts}", commit)
-        if old := _refs(project, desc=True)[KEEP:]:
-            git(project, "update-ref", "--stdin", "-z", input="".join(f"delete {r}\0\0" for r, _ in old))
-            git(project, "gc", "--auto", "--quiet")  # the pruned checkpoints' objects
+        _drop(project, [r for r, _ in _refs(project, desc=True)[KEEP:]])
         return f"checkpoint refs/agent/{ts} in {project} (undo: python backend/main.py undo {project} refs/agent/{ts})"
 
 
@@ -142,6 +140,18 @@ def listing(project):  # the project's checkpoints, newest first: {ref, at (loca
         out.append({"ref": ref, "at": f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}T{ts[9:11]}:{ts[11:13]}:{ts[13:]}", "chat": meta.get("chat"), "title": meta.get("title", ""),
                     "files": [r[2] for r in rows][:3], "n": len(rows), "adds": sum(int(r[0]) for r in rows if r[0] != "-"), "dels": sum(int(r[1]) for r in rows if r[1] != "-")})
     return out
+
+
+def expire():  # at startup: every project's checkpoints older than C.EXPIRE_DAYS
+    cut = f"refs/agent/{(datetime.now() - timedelta(days=C.EXPIRE_DAYS)).strftime('%Y%m%d-%H%M%S')}"
+    for project in filter(has_repo, C.projects()):
+        _drop(project, [r for r, _ in _refs(project) if r < cut])
+
+
+def _drop(project, refs):
+    if refs:
+        git(project, "update-ref", "--stdin", "-z", input="".join(f"delete {r}\0\0" for r in refs))
+        git(project, "gc", "--auto", "--quiet")  # their objects
 
 
 def has_repo(project):  # its own .git or a snapshot repo already exists: asking git() then creates nothing

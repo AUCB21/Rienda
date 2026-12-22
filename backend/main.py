@@ -843,6 +843,8 @@ if __name__ == "__main__":
     C.ETC.mkdir(exist_ok=True)
     lifetime.bind()  # first: everything started from here on dies with this process
     C.TMP.mkdir(parents=True, exist_ok=True)
+    for id in history.expired_chats():
+        forget(id)
     sweep_chat_dirs()
     shutil.rmtree(
         Path(tempfile.gettempdir()) / "agent-playwright", ignore_errors=True
@@ -851,6 +853,7 @@ if __name__ == "__main__":
         old.unlink(missing_ok=True)
     history.CHAT = next((c["id"] for c in history.chats()), "1")  # resume the newest chat
     threading.Thread(target=services.gpu_loop, daemon=True).start()
+    threading.Thread(target=lambda: import_module("tools.checkpoint").expire(), daemon=True).start()
     threading.Thread(target=history.index_vectors, daemon=True).start()  # embed turns stored before vector search (or while it was down)
     life(f"start http://127.0.0.1:{C.PORT}")
     uvicorn.run(
