@@ -1,7 +1,7 @@
 import difflib
 from pathlib import Path
 import config as C
-from config import clip, grant, load_perms, local_path, memory_facts, project_of
+from config import clip, decode, grant, load_perms, local_path, memory_facts, project_of
 from . import guard
 from .checkpoint import checkpoint_once
 
@@ -118,19 +118,25 @@ async def delete_file(path, emit):  # same guards as write_any; a project delete
     return f"deleted {p.as_posix()}"
 
 
-async def _write_path(p, path, content, emit, append=False, old_text=None, *, exists):
+async def _write_path(p, path, content, emit, append=False, old_text=None, enc="utf-8", *, exists):
     if await _guard_path(p, path, emit, "write_file", f" ({len(content)} chars)") is None:
         return guard.DENIED
-    old = old_text if old_text is not None else (p.read_bytes().decode("utf-8", "replace") if exists else "")
+    old = old_text or ""
+    if exists and old_text is None:
+        data = p.read_bytes()
+        try:
+            old, enc = decode(data)
+        except UnicodeDecodeError:  # binary: it can be replaced whole, not appended to
+            assert not append, f"not a text file: {p.as_posix()}"
+            old = data.decode("utf-8", "replace")
     added = len(content.splitlines()) if append else 0
     if append:
         content = old + content
     assert not (exists and old == content), f"no change: {p.as_posix()} already has this content"  # a rewrite that changes nothing is no progress: the loop must score it a failure
+    data = content.encode(enc)  # before the file is touched: a character its encoding lacks is an error, not an emptied file
     if not exists:
         p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(
-        content, encoding="utf-8", newline=""
-    )  # as given: no \n -> \r\n, code stays LF (edit_file restores a CRLF file's endings)
+    p.write_bytes(data)  # as given: no \n -> \r\n, code stays LF (edit_file restores a CRLF file's endings)
     if emit and old != content:  # what changed, for the page
         emit({"type": "diff", "text": clip("\n".join(difflib.unified_diff(old.splitlines(), content.splitlines(), "before", p.as_posix(), n=2, lineterm="")))})
     if append:
@@ -168,7 +174,7 @@ async def edit_file(path, old, new, emit):  # all guards and approvals are write
     assert old, "old must not be empty"
     assert old != new, "old and new are identical: nothing to change"
     p = local_path(path)
-    raw = p.read_bytes().decode("utf-8")  # the model saw \n (read_file): match on that, write the file's own endings back
+    raw, enc = decode(p.read_bytes())  # the model saw \n (read_file): match on that, write the file's own endings back
     crlf = "\r\n" in raw
     text = raw.replace("\r\n", "\n")
     idx = text.find(old)
@@ -178,7 +184,7 @@ async def edit_file(path, old, new, emit):  # all guards and approvals are write
         raise AssertionError(f"old occurs {n} times in {path}, it must occur exactly once: add surrounding lines to make it unique")
     new_lf = new.replace("\r\n", "\n")
     text = text[:idx] + new_lf + text[idx + len(old) :]
-    r = await _write_path(p, path, text.replace("\n", "\r\n") if crlf else text, emit, old_text=raw, exists=True)
+    r = await _write_path(p, path, text.replace("\n", "\r\n") if crlf else text, emit, old_text=raw, enc=enc, exists=True)
     return (
         f"edited {path}: replaced {len(old)} chars with {len(new)}"
         if r.startswith("wrote")

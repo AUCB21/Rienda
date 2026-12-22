@@ -423,6 +423,17 @@ def clip(text):
     )
 
 
+def decode(data):  # a text file's bytes -> (text, encoding): UTF-16 by its BOM, UTF-8, else Windows ANSI. Raises on a binary file
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16"), "utf-16"
+    try:
+        return data.decode("utf-8"), "utf-8"
+    except UnicodeDecodeError:
+        if b"\0" in data:
+            raise
+        return data.decode("cp1252"), "cp1252"
+
+
 def text_slice(
     text, start, tool, size=None
 ):  # one chunk (default result_chars; 0 = the rest), telling the model how to get the next

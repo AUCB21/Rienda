@@ -1,6 +1,6 @@
 import hashlib, os, re, threading
 
-from config import clip, local_path, text_slice
+from config import clip, decode, local_path, text_slice
 from . import guard
 from .search import _walk_entries
 
@@ -117,15 +117,21 @@ def _read_path(p, start=0, lines=""):
     assert size <= MAX_READ_BYTES, (
         f"{size} bytes is too big for read_file: use run_command (head, grep)"
     )
-    text = p.read_text("utf-8", errors="replace")
+    data = p.read_bytes()
+    try:
+        text, enc = decode(data)
+    except UnicodeDecodeError:  # binary: readable parts only
+        text, enc = data.decode("utf-8", "replace"), "utf-8"
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    note = "" if enc == "utf-8" else f"[encoding: {enc}; write_file and edit_file keep it]\n"
     if not lines:
-        return text_slice(text, start, "read_file")
+        return note * (not start) + text_slice(text, start, "read_file")
     assert not start, "use start or lines, not both"
     m = _LINES_RE.fullmatch(lines)
     assert m and 1 <= int(m[1]) <= int(m[2]), f"lines must be like 120-180, got {lines!r}"
     a, b, rows = int(m[1]), int(m[2]), text.splitlines(keepends=True)
     assert a <= len(rows), f"file has {len(rows)} lines"
-    return f"[lines {a}-{min(b, len(rows))} of {len(rows)}]\n" + clip("".join(rows[a - 1 : b]))
+    return note + f"[lines {a}-{min(b, len(rows))} of {len(rows)}]\n" + clip("".join(rows[a - 1 : b]))
 
 
 def read_file(path, start=0, lines=""):
