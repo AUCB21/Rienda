@@ -1,5 +1,5 @@
 """Force-kill a scratch Rienda and check that everything it started dies with it: run `python backend/test_lifetime.py`.
-The scratch process (this file with `driver`) runs lifetime.bind() and starts stand-ins through the real code paths (shell.py's background command, services.start_model, services.embed_up, services.searxng_up) on a temp RIENDA_ETC / LLAMA_DIR and a stub docker.
+The scratch process (this file with `driver`) runs lifetime.bind() and starts stand-ins through the real code paths (shell.py's background command, services.start_model, services.embed_up, services.searxng_up) on a temp RIENDA_ETC, a temp strata/ and a stub docker.
 Never touches the real etc, a model, Docker or SearXNG."""
 import asyncio, os, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -20,6 +20,7 @@ def driver(tmp):
     from tools import guard, shell
     lifetime.bind()
     C.TMP = tmp / "Rienda"  # the command's workspace is a no-project chat folder: here, not in the real %TEMP%
+    C.STRATA = tmp / "strata"  # its fake launcher, never a real model
     services.llama_pids = lambda: set()  # the real machine's model servers are not this test's business
     C.EMBED_CMD, C.EMBED_URL = [PY, "-c", SERVE, "embed", str(tmp / "embed.pid"), "19945"], "http://127.0.0.1:19945"
     services.embed_up()
@@ -38,10 +39,10 @@ def driver(tmp):
 
 def main():
     tmp = Path(tempfile.mkdtemp())
-    (tmp / "llama").mkdir(), (tmp / "etc").mkdir(), (tmp / "bin").mkdir(), (tmp / "strata" / "modelos" / "fake").mkdir(parents=True)
+    (tmp / "etc").mkdir(), (tmp / "bin").mkdir(), (tmp / "strata" / "modelos" / "fake").mkdir(parents=True)
     (tmp / "strata" / "modelos" / "fake" / "start.sh").write_text(f'exec "{Path(PY).as_posix()}" -c "{STANDIN}" model "{(tmp / "model.pid").as_posix()}"' + chr(10))
     (tmp / "bin" / "docker.bat").write_text(f'@echo off\necho %* >> "{tmp / "docker.log"}"\nif "%2"=="stop" (echo stub stop refused 1>&2& exit /b 1)\n')  # the stub: every call is recorded, none reaches Docker; its stop fails, so the waiter must log it
-    env = os.environ | {"RIENDA_ETC": str(tmp / "etc"), "LLAMA_DIR": str(tmp / "llama"), "STRATA_DIR": str(tmp / "strata"), "LLM_URL": "http://127.0.0.1:19944/v1", "PATH": str(tmp / "bin") + os.pathsep + os.environ["PATH"]}
+    env = os.environ | {"RIENDA_ETC": str(tmp / "etc"), "LLM_URL": "http://127.0.0.1:19944/v1", "PATH": str(tmp / "bin") + os.pathsep + os.environ["PATH"]}
     p = subprocess.Popen([PY, __file__, "driver", str(tmp)], env=env, stdout=subprocess.PIPE, text=True)
     try:
         check(p, tmp)

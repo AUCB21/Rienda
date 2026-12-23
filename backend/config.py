@@ -99,8 +99,8 @@ EMBED_URL = "http://127.0.0.1:9932"  # CPU-only llama-server for recall's vector
 # EmbeddingGemma-2 Q8_0 (310 MB, ggml-org/embeddinggemma-2-GGUF): 768 dims, 8192-token window, multilingual (Spanish
 # queries find English turns), prefixes in services.embed. -ngl 0 + --device none (+ CUDA hidden in services.embed_up):
 # no VRAM taken from the chat model
-LLAMA = Path(os.environ.get("LLAMA_DIR") or HOME / "llama")  # llama.cpp: bin/ (llama-server for the embedder), models/ (its GGUF), slots/; gitignored, never published. LLAMA_DIR: a worktree or another install points at the real folder
-STRATA = Path(os.environ.get("STRATA_DIR") or HOME / "strata")  # Strata: control/ (the engine), home/ (its state and logs), modelos/<model>/ (GGUF, pack/, config.json, start.sh); gitignored. STRATA_DIR: as LLAMA_DIR
+LLAMA = HOME / "llama"  # llama.cpp: bin/ (llama-server for the embedder), models/ (its GGUF), slots/; gitignored, never published
+STRATA = HOME / "strata"  # Strata: control/ (the engine), home/ (its state and logs), modelos/<model>/ (GGUF, pack/, config.json, start.sh); gitignored
 EMBED_CMD = [str(LLAMA / "bin" / "llama-server.exe"), "-m", str(LLAMA / "models/embeddinggemma-2-Q8_0.gguf"), "--embedding",
              "--host", "127.0.0.1", "--port", "9932", "-ngl", "0", "--device", "none", "-np", "1",
              "-c", "8192", "-b", "8192", "-ub", "8192"]
