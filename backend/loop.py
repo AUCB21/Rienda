@@ -88,6 +88,10 @@ def budget_parts(msgs, start, tools, n, *, _lens=None, _tools_len=None):  # n sp
     return parts
 
 
+NOTES_TOKENS = 2048
+NOTES_ASK = "Your context is getting full: the tool outputs above are about to be removed. Reply now with text only, no tool call: notes of the facts in them that the task still needs. Exact values, names, paths, line numbers and code, the files you changed and what the runs showed, and which files or pages you already read. Only what the outputs above show: never write a value you have not seen; name what is still unread as unread. The user's messages stay: do not restate, interpret or plan the task."
+
+
 def trim_history(msgs, over, tokens=tokens):  # oldest tool results get replaced by a marker until `over` tokens are saved (tokens: how a text is counted)
     if over <= 0:
         return
@@ -388,6 +392,9 @@ async def run(
         async def measure():
             return await asyncio.to_thread(llm.count, a, msgs, step_tools, think, ref.capped) if local else llm.estimate(a, sum(msg_lens) + tools_len)
 
+        small = lim["mode"] != "remote"
+        full = limit // 2 if small else limit  # a small model gets lost in a full context: clean it from half
+        clean_at = full
         start = len(msgs)  # where this turn's own messages begin
         while True:
             while control["inject"]:  # messages the user sent mid-run via /api/steer
@@ -404,10 +411,23 @@ async def run(
                 trace.append(e)
                 add_msg({"role": "user", "content": ask})
             n = await measure()
-            if n > limit:
-                await asyncio.to_thread(trim_history, msgs, n - limit * 3 // 4, lambda t: llm.text_tokens(a, t))  # down to 3/4, not just under: a trim rewrites the prompt's middle (the server re-reads it all), so leave room for many steps
+            if n > (limit if ref.capped else clean_at):  # the final answer keeps all that fits
+                notes = ""
+                if small and ref.calls and n <= limit and not ref.capped:  # the model writes down what it needs while it still sees everything; asked at the end, so the server's cached prompt holds
+                    add_msg({"role": "user", "content": NOTES_ASK})
+                    n = await measure()
+                    ds = llm.stream(cl, a, msgs, step_tools, think, NOTES_TOKENS, ref.capped, c=lim, chars=sum(msg_lens) + tools_len)
+                    notes = (await llm.step(ds, a, n, tm, used, lambda e: None, lambda: 0, lambda: False)).content.strip()  # a tool call made here is dropped
+                    msgs.pop()
+                    log(f"> notes before cleaning: {notes}")
+                await asyncio.to_thread(trim_history, msgs, n - (full // 3 if notes else limit * 3 // 4), lambda t: llm.text_tokens(a, t))  # only with notes can most of it go; without, down to 3/4. Not just under: a trim rewrites the prompt's middle (the server re-reads what follows), so leave room for many steps
+                if notes:
+                    msgs.append({"role": "user", "content": f"[Old tool outputs were removed to free context. The facts you noted from them]\n{notes}\n[Go on with the user's last request, exactly as they wrote it. Do not read again what the notes already answer.]"})
                 msg_lens[:] = [_msg_len(m) for m in msgs]
-                n = await measure()
+                before, n = n, await measure()
+                clean_at = min(limit, max(full, n + full // 3))  # what is left may be over it (no tool output to remove): never clean again on every step
+                if small and ref.calls and n < before:  # not one caused by the chat's earlier turns
+                    ref.cleaned()
             if n > limit:
                 msgs[:] = await compact_context(cl, a, msgs, emit, start, answer_tokens)
                 msg_lens[:] = [_msg_len(m) for m in msgs]
@@ -515,5 +535,5 @@ async def run(
             ref.checked(checked, len(wrote))
             emit(ref.signals())
             if not control["answer_now"] and (steer := ref.redirect()):
-                note({"type": "tool", "text": f"{steer[0]}, redirecting"})
-                add_msg({"role": "user", "content": steer[1]})
+                log(f"> redirected: {steer}")
+                add_msg({"role": "user", "content": steer})
