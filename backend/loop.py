@@ -440,10 +440,12 @@ async def run(
                     add_msg({"role": "user", "content": f"These URLs were not read in this chat: {unread}. Remove them or fetch them."})
                     continue
                 if back := ref.unverified():
-                    note({"type": "tool", "text": "the answer comes before a run of the edited code, asking again"})
-                    add_msg({"role": "user", "content": back})
+                    note({"type": "tool", "text": f"{back[0]}, asking again"})
+                    add_msg({"role": "user", "content": back[1]})
                     continue
-                if ref.unrun and lim["verified_ending"]:
+                if ref.red and lim["verified_ending"] and not ref.capped:
+                    note({"type": "warn", "text": "answered with the project's check failing"})
+                elif ref.unrun and lim["verified_ending"]:
                     note({"type": "warn", "text": "answered without running the code after the last edit"})
                 if unread:
                     note({"type": "warn", "text": f"unverified source: {unread}"})

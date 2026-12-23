@@ -11,7 +11,7 @@ RUNS = frozenset(("browser_navigate", "browser_click", "browser_type", "browser_
 EXEC = re.compile(r"\b(python3?|py|pytest|node|deno|bun|npm|npx|pnpm|yarn|uv|go|cargo|dotnet|java|php|ruby|curl|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b|\.(ps1|sh|py|js|mjs|ts)\b", re.I)
 LINT = re.compile(r"\b(tsc|eslint|ruff|flake8|pylint|mypy|pyright|prettier|black|isort|stylelint|biome|py_compile|compileall)\b|\b(node|deno) --check\b|--noEmit\b", re.I)
 DOCS = (".md", ".txt", ".rst")  # an edit to these needs no run
-BOUNCES = 2  # answers sent back per run for not running the code
+BOUNCES = 2  # answers sent back per run for not running the code or for a failing check
 
 
 def executes(cmd):  # does this command run code? A part that only lints or type-checks does not
@@ -56,7 +56,8 @@ class Referee:
         self.read = read_urls(msgs)  # a set: compaction drops old messages
         self.rejected = None  # the answer sent back once for citing URLs not in the ledger
         self.unrun = None  # why the code is not known to work: the last edited code file, or the last executing command that failed
-        self.bounces = 0  # answers sent back for it
+        self.red = None  # (the project's check command, its output) while it fails on a project where it had passed
+        self.bounces = 0  # answers sent back for either
 
     def number(self):  # the next call's step number
         self.calls += 1
@@ -108,10 +109,12 @@ class Referee:
 
     def ran(self, name, args, o):  # after a call: did it run the code (clears unrun) or fail running it (sets it)?
         args = args if isinstance(args, dict) else {}
+        head = o.text.partition("\n")[0]
+        if self.red and name == "run_command" and head == "exit code 0" and self.red[0] in args.get("command", ""):
+            self.red = None  # fixed without an edit (an install, a formatter): the model ran the check itself
         if name in RUNS and o.ok:
             self.unrun = None
         elif name == "run_command" and not args.get("background") and executes(cmd := args.get("command", "")):
-            head = o.text.partition("\n")[0]
             if head.startswith("exit code "):
                 self.unrun = None if head == "exit code 0" else f"`{cmd[:120]}` ended with {head} and nothing that ran the code worked after it"
 
@@ -120,12 +123,17 @@ class Referee:
             self.unrun = f"you edited `{code[-1].name}` after the last run of the code that worked"
         if check and check.endswith(": exit 0") and cmd and executes(cmd):
             self.unrun = None
+        if paths:  # a check that was already failing before the run never blocks, nor does one the user denied
+            head = (check or "").partition("\n")[0]
+            self.red = (cmd, check) if self.green and check and not head.endswith((": exit 0", ": denied")) else None
 
-    def unverified(self):  # a final answer: the user message that sends it back, or None to accept it
-        if not (self.lim["verified_ending"] and self.unrun) or self.capped or self.bounces >= BOUNCES:
+    def unverified(self):  # a final answer: None to accept it, or (why, the user message) that sends it back
+        if not (self.lim["verified_ending"] and (self.red or self.unrun)) or self.capped or self.bounces >= BOUNCES:
             return None
         self.bounces += 1
-        return f"Not done yet: {self.unrun}. Run the code (its test, the script, or the page) and check the result shows it works; then answer. If you cannot run it, say so plainly in your answer."
+        if self.red:
+            return "the project's check fails", f"Not done yet: the project's check `{self.red[0]}` passed before and fails now:\n{self.red[1][:1000]}\nFix it, then answer. If you cannot, say so plainly in your answer."
+        return "the answer comes before a run of the edited code", f"Not done yet: {self.unrun}. Run the code (its test, the script, or the page) and check the result shows it works; then answer. If you cannot run it, say so plainly in your answer."
 
     def learned(self, msgs):  # after a step: its assistant message and results extend the source ledger
         self.read |= read_urls(msgs)

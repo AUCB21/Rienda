@@ -23,7 +23,7 @@ export default function Limits({ p }: { p: P }) {
     <div className="muted">Small models loop, over-search and flood their context. These keep a run on track in Local and LAN mode; Remote models don't need them. 0 turns a limit off.</div>
     <div className="grid2">{LIMITS.filter(sp => p.a.mode !== "local" || sp[0] !== "subagents").map(sp => <Num key={sp[0]} p={p} spec={sp} />)}</div>
     <Toggle p={p} k="all_browser_tools" title={star("All browser tools")} desc="Give the model every browser tool, not only the few it needs. Off keeps its prompt small." />
-    <Toggle p={p} k="verified_ending" title={star("Verified ending")} desc="A forced final answer ends with Verified and Not verified lists." />
+    <Toggle p={p} k="verified_ending" title={star("Verified ending")} desc="An answer goes back, twice at most, until the edited code runs and the project's check passes. A forced one lists what was verified." />
     <div className="flush"><Button size="s" data-suggested onClick={() => setTips(true)}>* Suggested values</Button></div>
   </Sec>
   {tips && <Dialog label="Suggested values" head scroll onClose={() => setTips(false)}><Tuning p={p} /></Dialog>}

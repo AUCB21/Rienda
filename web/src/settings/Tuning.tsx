@@ -11,7 +11,7 @@ const TIPS: [id: string, name: string, text: string][] = [
   ["result_chars", "Tool result size: 24,000", "Each result costs about 60 seconds of prompt reading on a 6 GB card at full size. Raise it only with a long context and a fast GPU."],
   ["page_chars", "Page text size: 8,000", "About 2,000 tokens a page, so 3 to 4 pages fit the Q8 context."],
   ["all_browser_tools", "All browser tools: off", "Each tool adds its schema to every prompt. Turn it on for a model with room to spare."],
-  ["verified_ending", "Verified ending: on", "Costs a few tokens at the end of a forced answer and shows what was checked."],
+  ["verified_ending", "Verified ending: on", "Small models often say done too early. It costs up to two extra replies per run."],
 ];
 
 // the body of the Suggested values dialog (Limits.tsx): the per-setting list, what fits, the rule, then a closing note
