@@ -11,6 +11,7 @@ RUNS = frozenset(("browser_navigate", "browser_click", "browser_type", "browser_
 EXEC = re.compile(r"\b(python3?|py|pytest|node|deno|bun|npm|npx|pnpm|yarn|uv|go|cargo|dotnet|java|php|ruby|curl|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b|\.(ps1|sh|py|js|mjs|ts)\b", re.I)
 LINT = re.compile(r"\b(tsc|eslint|ruff|flake8|pylint|mypy|pyright|prettier|black|isort|stylelint|biome|py_compile|compileall)\b|\b(node|deno) --check\b|--noEmit\b", re.I)
 DOCS = (".md", ".txt", ".rst")  # an edit to these needs no run
+IDLE_WARN, IDLE_END = 30, 60  # tool calls in a row without changing a file: when to redirect the run, and when to end it
 BOUNCES = 2  # answers sent back per run for not running the code or for a failing check
 
 
@@ -58,8 +59,11 @@ class Referee:
         self.unrun = None  # why the code is not known to work: the last edited code file, or the last executing command that failed
         self.red = None  # (the project's check command, its output) while it fails on a project where it had passed
         self.bounces = 0  # answers sent back for either
+        self.last = ""  # the newest call, for the redirects
         self.failed = ""  # the newest failure behind the score, for the redirect
         self.warned = False  # the redirect was sent; again only after the score went back to 0
+        self.idle = 0  # calls since the last write or message from the user; not polling, and not counted without a call cap
+        self.nudged = False  # its redirect was sent
 
     def number(self):  # the next call's step number
         self.calls += 1
@@ -67,11 +71,11 @@ class Referee:
 
     def force(self, asked):  # before a model call: None, or (why, the user message) when this one must answer without tools
         self.asked = asked
-        self.capped = (self.max_calls is not None and self.max_calls <= self.calls) or self.forced or asked
+        self.capped = (self.max_calls is not None and self.max_calls <= self.calls) or self.forced or asked or self.stalled
         if not self.capped:
             return None
-        self.why = "answer requested" if asked else "too many tool calls failed" if self.forced else f"cap of {self.max_calls} tool calls reached"
-        lead = "You were asked to answer now" if asked else "Too many tool calls failed in a row" if self.forced else "Tool call limit reached"
+        self.why = "answer requested" if asked else "too many tool calls failed" if self.forced else f"{self.idle} tool calls without changing a file" if self.stalled else f"cap of {self.max_calls} tool calls reached"
+        lead = "You were asked to answer now" if asked else "Too many tool calls failed in a row" if self.forced else f"You made {self.idle} tool calls without changing a file" if self.stalled else "Tool call limit reached"
         return self.why, lead + ": you cannot call tools anymore. Write your final answer now in plain text." + (" End it with two short lists: 'Verified:' (only what a tool result in this run showed working) and 'Not verified:' (everything else you did or claim)." if self.lim["verified_ending"] else "")
 
     def refuse(self, name, raw, bad, answer_now):  # before a call runs: the refusal Outcome, or None to dispatch. bad: the ERROR text of unusable arguments, or None
@@ -91,7 +95,9 @@ class Referee:
     def scored(self, name, o):  # after a call's Outcome. A write is scored later, by checked()
         self.searches = 0 if o.read else self.searches + (name == "web_search")
         self.searched += name == "web_search" and o.ok
+        self.idle += self.max_calls is not None and not getattr(TOOLS.get(name), "poll", False)
         if o.wrote:
+            self.moved()
             self.seen.clear()  # files changed: re-reading, re-running or re-opening the same thing is a fresh check, not a loop
         else:
             self.fails = self.fails + 1 if not o.ok else max(self.fails - 1, 0)
@@ -111,8 +117,9 @@ class Referee:
 
     def ran(self, name, args, o):  # after a call: did it run the code (clears unrun) or fail running it (sets it)?
         args = args if isinstance(args, dict) else {}
+        self.last = f"`{name} {json.dumps(args, ensure_ascii=False)[:200]}`"
         if not o.ok:
-            self.failed = f"`{name} {json.dumps(args, ensure_ascii=False)[:200]}`: {o.text[:500]}"
+            self.failed = f"{self.last}: {o.text[:500]}"
         head = o.text.partition("\n")[0]
         if self.red and name == "run_command" and head == "exit code 0" and self.red[0] in args.get("command", ""):
             self.red = None  # fixed without an edit (an install, a formatter): the model ran the check itself
@@ -133,13 +140,24 @@ class Referee:
             if check and not head.endswith(": exit 0"):
                 self.failed = check[:500]
 
+    def moved(self):  # a file changed or the user wrote: the run is not stuck
+        self.idle, self.nudged = 0, False
+
+    @property
+    def stalled(self):
+        return self.idle >= IDLE_END
+
     def redirect(self):  # after a step: None, or (why, the user message) that steers the run before the referee has to end it
         limit = self.lim["fail_limit"]
         self.warned &= self.fails > 0
-        if self.warned or self.forced or not limit or self.fails * 2 < limit:
+        if self.forced or self.stalled:
             return None
-        self.warned = True
-        return "calls keep failing", f"Your calls keep failing. The latest: {self.failed}\nDeal with that before anything else, or take a different approach."
+        if limit and self.fails * 2 >= limit and not self.warned:
+            self.warned = True
+            return "calls keep failing", f"Your calls keep failing. The latest: {self.failed}\nDeal with that before anything else, or take a different approach."
+        if self.idle >= IDLE_WARN and not self.nudged:
+            self.nudged = True
+            return f"{self.idle} tool calls without changing a file", f"You made {self.idle} tool calls without changing a file. The latest: {self.last}. {f'Still open: {self.unrun}. ' if self.unrun else ''}If you have what you need, answer now; otherwise take a different approach."
 
     def unverified(self):  # a final answer: None to accept it, or (why, the user message) that sends it back
         if not (self.lim["verified_ending"] and (self.red or self.unrun)) or self.capped or self.bounces >= BOUNCES:

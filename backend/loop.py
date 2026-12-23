@@ -393,6 +393,7 @@ async def run(
             while control["inject"]:  # messages the user sent mid-run via /api/steer
                 batch = list(control["inject"])
                 control["inject"].clear()
+                ref.moved()
                 for m in batch:
                     add_msg({"role": "user", "content": m})
                     note({"type": "inject", "text": m})
