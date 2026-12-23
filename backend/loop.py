@@ -407,8 +407,8 @@ async def run(
             if forcing := ref.force(control["answer_now"]):  # cap reached, too many failures or answer-now: one last turn without tools, so the run ends with an answer
                 why, ask = forcing
                 log(f"> {why}, asking for a final answer")
-                emit(e := {"type": "tool", "text": f"{why}, asking for a final answer"})
-                trace.append(e)
+                if not (ref.stuck or ref.fakes):
+                    note({"type": "tool", "text": f"{why}, asking for a final answer"})
                 add_msg({"role": "user", "content": ask})
             n = await measure()
             if n > (limit if ref.capped else clean_at):  # the final answer keeps all that fits
@@ -452,6 +452,10 @@ async def run(
                 if subs:
                     note({"type": "tool", "text": f"waiting for {len(subs)} subagents"})
                     await asyncio.wait(subs)
+                continue
+            if not parts and ref.fake(content):
+                del msgs[-2:], msg_lens[-2:]  # and the request, asked again above: with its reply in sight the model repeats it
+                log("> the answer was a tool call as text, asking again")
                 continue
             if not parts:
                 trace += [i for i in items if i["type"] != "content"]  # the answer itself is returned, not traced
