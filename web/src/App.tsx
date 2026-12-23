@@ -1,6 +1,6 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { get, httpError, FileItem, post, toast, Item, ModelList, Pair, Queued, Status } from "./api";
+import { get, httpError, FileItem, post, toast, Item, Live, ModelList, Pair, Queued, Status } from "./api";
 import { createRunSession } from "./runSession";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
@@ -60,6 +60,7 @@ export default function App() {
   const [s, setS] = useState<Status>();
   const [chat, setChat] = useState("");
   const [pairs, setPairs] = useState<Pair[]>([]);
+  const [failed, setFailed] = useState<Live | null>(null);  // the open chat's last question, when its run failed or was stopped: it saves no turn
   const [drafts, setDrafts] = useState<Record<string, string>>(() => JSON.parse(sessionStorage.getItem("drafts") ?? "{}"));  // unsent text per chat, the open chat's included; kept over a reload
   const [think, setThink] = useState(false);
   const [palette, setPalette] = useState(false);  // Ctrl+K
@@ -96,7 +97,7 @@ export default function App() {
     fetch: (...a) => fetch(...a), post, notify, now: Date.now,
     frame: f => { const h = requestAnimationFrame(f); return () => cancelAnimationFrame(h); },
     chat: () => L.current.chat, think: () => L.current.think, projectOf: id => L.current.projectOf(id),
-    onDone: (c, p) => { if (c === L.current.chat) flushSync(() => setPairs(ps => [...ps, p])); },  // flushSync: the pair commits before the session's live: null (sync priority)
+    onDone: (c, p) => { if (c === L.current.chat) flushSync(() => { setPairs(ps => [...ps, p]); setFailed(null); }); },  // flushSync: the pair commits before the session's live: null (sync priority)
     onWrote: () => onWrote(), refresh: () => refresh(), clear: id => clearChat(id),
     locked: id => L.current.busy?.chat === id,
     restore: (id, text) => setDrafts(d => ({ ...d, [id]: d[id]?.trim() ? text + "\n" + d[id] : text })),
@@ -137,7 +138,10 @@ export default function App() {
     disarm();
     const r = await post("/api/chat", { id });
     if (id === null && !session.streaming(r.chat)) project ? pend.current.set(r.chat, project) : pend.current.delete(r.chat);
+    const left = session.get().live;
+    if (left && !session.get().running && left.chat === r.chat && !r.pairs.length) setDrafts(d => d[r.chat]?.trim() ? d : { ...d, [r.chat]: left.task });  // a new chat reuses the id of one never answered: its question goes back to the composer
     setChat(r.chat); setPairs(r.pairs);  // a chat switch is instant: no transition
+    setFailed(r.failed && { chat: r.chat, task: r.failed.question, items: [{ type: r.failed.outcome, text: r.failed.detail, kind: r.failed.kind ?? "" }] });
     session.drop();
     refresh();
     return r.chat as string;
@@ -292,7 +296,7 @@ export default function App() {
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };
   const unqueue = (id: string) => setQueue(session.get().queue.filter(q => q.chat !== id));  // setQueue takes an array, not an updater; read now: a question queued during an await stays
-  const forget = (id: string) => { setDrafts(({ [id]: _, ...d }) => d); setPanes(({ [id]: _, ...p }) => p); pend.current.delete(id); };  // a chat that is gone or cleared: its draft, open tabs and pending project go
+  const forget = (id: string) => { setDrafts(({ [id]: _, ...d }) => d); setPanes(({ [id]: _, ...p }) => p); pend.current.delete(id); if (id === L.current.chat) session.drop(); };  // a chat that is gone or cleared: its draft, open tabs and pending project go
   const del = async (id: string) => {
     unqueue(id);  // first: the run's "stopped" arrives before this returns, and the session's ask then starts the next queued question
     await post("/api/chat/delete", { id });
@@ -345,6 +349,7 @@ export default function App() {
     if (!rest.length) setRailOff(localStorage.getItem("rail") === "off");  // the last file closed: the rail is as the user left it
   });
 
+  const shown = live?.chat === chat ? live : failed;
   const here = running && live?.chat === chat;  // the chat on screen is the one running: Stop, steer, Esc; other chats keep Run (queued)
   const submit = (text?: string) => {  // Run / Stop button; a text (the Verified card's Continue) is sent in place of the draft, which stays
     if (here) return session.stop(chat);  // this chat's run; its handler then gets the "stopped" event
@@ -383,7 +388,7 @@ export default function App() {
     } else if (e.ctrlKey && e.key === "l") { e.preventDefault(); ta?.focus(); }
     else if (e.key === "Escape" && !e.defaultPrevented && !away && !document.querySelector("dialog[open],.menu:popover-open,.scrim:not([hidden])")) {
       if (here) { if (document.activeElement === ta) submit(); }
-      else if (!e.repeat && Date.now() - ended.current > 1000 && (pairs.length || live) && (e.target === ta || !(e.target as Element).closest("input,textarea,select,[contenteditable]"))) openChat(null);
+      else if (!e.repeat && Date.now() - ended.current > 1000 && (pairs.length || shown) && (e.target === ta || !(e.target as Element).closest("input,textarea,select,[contenteditable]"))) openChat(null);
     }
   });
   useEffect(() => {
@@ -414,7 +419,7 @@ export default function App() {
   const onEnterStable = useStable(enter);
   const onAnswerNowStable = useStable(() => live && session.answerNow(live.chat));
   const onUnqueueStable = useStable((q: Queued) => setQueue(queue.filter(x => x !== q)));
-  const onRetryStable = useStable(() => live && session.ask(live.task, live.chat));
+  const onRetryStable = useStable(() => shown && session.ask(shown.task, shown.chat));
   const onClearStable = useStable(() => clear());
   const onSideStable = useStable(flip);
   const onRailStable = useStable(flipRail);
@@ -434,7 +439,7 @@ export default function App() {
         {route && <Settings s={s} ml={ml} onSaved={onSavedStable} refresh={refresh} onTurn={openTurn} onSide={onSideStable} sideOpen={!collapsed} />}
         {proj != null && <Project path={proj} s={s} refresh={refresh} onNewIn={onNewInStable} onSide={onSideStable} sideOpen={!collapsed} />}
       </Suspense>
-      <Chat since={live ? active?.find(a => a.chat === chat && a.task === live.task)?.started : undefined} ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={(running && !here) || busy?.chat === chat} slot={running && !here ? null : slot} think={think} onThink={setThink}
+      <Chat since={live ? active?.find(a => a.chat === chat && a.task === live.task)?.started : undefined} ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={shown} running={here} elsewhere={(running && !here) || busy?.chat === chat} slot={running && !here ? null : slot} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={onDraftStable} onSubmit={onSubmit} onEnter={onEnterStable} onAnswerNow={onAnswerNowStable} choose={choose}
           queue={chatQueue} onUnqueue={onUnqueueStable} onRetry={onRetryStable} onFile={openFile}
           onClear={onClearStable} busy={busy?.chat === chat ? busy.text : null}

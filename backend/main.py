@@ -360,7 +360,8 @@ def api_log(
 
 @app.post("/api/chat")
 def api_chat(id: str | None = Body(embed=True)):
-    return select_chat(id, live=bool(id) and runs.busy(id))
+    r = select_chat(id, live=bool(id) and runs.busy(id))
+    return r | {"failed": history.last_failed(id) if id else None}  # a new chat may reuse the id of one that never got an answer
 
 
 def kill_servers(chat):  # what a chat's agents started dies on its Stop, when it is emptied or deleted, and when the model is turned off; closing Rienda is lifetime's job

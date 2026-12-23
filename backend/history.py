@@ -204,6 +204,15 @@ def run_failed(chat, question, outcome, detail, seconds, kind=""):  # kind: llm.
                   (chat, question, outcome, detail[:300], seconds, now, kind))
 
 
+def last_failed(chat):  # the chat's newest question if its run failed or was stopped and nothing was saved after it, else None
+    with DB_LOCK:
+        r = db().execute(
+            "SELECT question, outcome, detail, kind FROM failed_runs WHERE chat = ? "
+            "AND created > coalesce((SELECT created FROM turns WHERE chat = ? ORDER BY ord DESC LIMIT 1), '') ORDER BY id DESC LIMIT 1", (chat, chat)
+        ).fetchone()
+    return r and dict(zip(("question", "outcome", "detail", "kind"), r))
+
+
 def clip(t, n=80):  # a title of at most n characters, ending in … when it was longer
     return t[:n] + "…" * (len(t) > n)
 

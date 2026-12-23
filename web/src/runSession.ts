@@ -113,7 +113,7 @@ export function createRunSession(d: Deps) {
       const free = active.filter(a => !streams.has(a.chat)), a = free.find(a => a.chat === d.chat()) ?? free[0];
       if (a) ask(a.task, a.chat, true);
     },
-    drop: () => { if (!state.running) { cur = null; set({ live: null }); } },  // another chat opened: a finished run's leftovers go
+    drop: () => { if (!state.running) { cur = null; set({ live: null, slot: state.slot && state.slot.kind !== "note" ? null : state.slot }); } },  // another chat opened: a finished run's leftovers go, its status line too
     setQueue: (queue: Queued[]) => set({ queue }),
     note: (text: string) => set({ slot: text ? slot("note", text) : null }),
     unnote: (text: string) => { if (state.slot?.kind === "note" && state.slot.text === text) set({ slot: null }); },  // blank only our own message
