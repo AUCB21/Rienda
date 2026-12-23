@@ -1,5 +1,4 @@
 import contextlib, json, sqlite3, warnings
-from urllib.error import URLError
 from urllib.parse import urlencode
 from http.client import HTTPException
 from urllib.request import Request, urlopen
@@ -32,7 +31,7 @@ def searx(query):  # one SearXNG JSON query (also the Settings page's search tes
     url = C.SEARX + "/search?" + urlencode({"q": query, "format": "json", "safesearch": "0"})
     try:
         return json.loads(urlopen(url, timeout=15).read().decode("utf-8", "replace"))
-    except URLError as e:
+    except OSError as e:  # URLError, a timeout, or a connection dropped while the container boots
         raise AssertionError(f"SearXNG not reachable at {C.SEARX} - is the container running? ({e})")
 
 
