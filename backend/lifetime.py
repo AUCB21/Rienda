@@ -1,7 +1,7 @@
 """Every process Rienda starts dies with Rienda, by any route (clean exit, Ctrl+C, taskkill /F, a crash): bind() puts this process in a Job Object that kills its members when its handle closes,
-and children inherit the job (no BREAKAWAY_OK: Git Bash would use it to move native children out). Docker owns the SearXNG container, which no job can reach, so a waiter outside the job stops it."""
+and children inherit the job (no BREAKAWAY_OK: Git Bash would use it to move native children out). Docker owns the SearXNG container, which no job can reach, so a waiter outside the job stops it, and starts Docker Desktop, which stays open."""
 
-import ctypes, os, subprocess, sys
+import ctypes, json, subprocess, sys
 from ctypes import wintypes
 import config as C
 
@@ -14,6 +14,7 @@ K.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
 K.CloseHandle.argtypes = [wintypes.HANDLE]
 N = ctypes.WinDLL("ntdll", use_last_error=True)
 N.NtResumeProcess.argtypes = [wintypes.HANDLE]
+WAITER = None  # waiter.py's Popen
 JOB = None  # the handle, kept for the life of the process: closing it (the process dying) kills the job's members
 
 
@@ -27,15 +28,23 @@ class Extended(ctypes.Structure):
 
 
 def bind():  # call once, first thing in the process
-    global JOB
+    global JOB, WAITER
     C.SEARX_FLAG.unlink(missing_ok=True)  # a flag from an earlier session belongs to its own waiter
-    subprocess.Popen([sys.executable, str(C.HOME / "backend" / "waiter.py"), str(os.getpid()), str(C.HOME), str(C.SEARX_FLAG), str(C.SEARX_SECRET), str(C.ETC / "agent.log")], creationflags=subprocess.CREATE_NO_WINDOW)  # before joining the job: it must outlive us
+    WAITER = subprocess.Popen([sys.executable, str(C.HOME / "backend" / "waiter.py"), str(C.HOME), str(C.SEARX_FLAG), str(C.SEARX_SECRET), str(C.ETC / "agent.log")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, creationflags=subprocess.CREATE_NO_WINDOW)  # before joining the job: it must outlive us
     JOB = K.CreateJobObjectW(None, None)
     assert JOB, f"CreateJobObject failed: {ctypes.get_last_error()}"
     info = Extended()
     info.Basic.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
     assert K.SetInformationJobObject(JOB, 9, ctypes.byref(info), ctypes.sizeof(info)), f"SetInformationJobObject failed: {ctypes.get_last_error()}"  # 9: JobObjectExtendedLimitInformation
     assert K.AssignProcessToJobObject(JOB, K.GetCurrentProcess()), f"AssignProcessToJobObject failed: {ctypes.get_last_error()}"
+
+
+def docker_desktop():  # starts it if it's closed and waits for its engine; through the waiter, or the job would kill it (and the user's other containers) with Rienda
+    WAITER.stdin.write("start\n")
+    WAITER.stdin.flush()
+    code, out = json.loads(WAITER.stdout.readline())
+    assert code == 0, out or f"docker desktop exit code {code}"
+    return out
 
 
 def spawn(args, **kw):  # Popen in a job of its own (nested in Rienda's): kill(job) ends the whole tree, even grandchildren whose parent already exited, which taskkill /T can't see. -> (proc, job)

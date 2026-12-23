@@ -7,6 +7,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 import config as C
+import lifetime
 
 EMBEDDER = None  # the embedding llama-server (C.EMBED_CMD), started on first embed(); stop_model kills it too, embed() restarts it
 
@@ -82,7 +83,7 @@ def docker(*args):  # only the user's start/stop buttons call it: a failure rais
 
 
 def searxng_up():  # idempotent: starts Docker Desktop if it's closed (waits for its engine), then the container
-    out = "\n".join(filter(None, (docker("desktop", "start", "--timeout", "180"), docker("compose", "up", "-d", "searxng"))))
+    out = "\n".join(filter(None, (lifetime.docker_desktop(), docker("compose", "up", "-d", "searxng"))))
     C.SEARX_FLAG.write_text("1")  # Rienda started it: its waiter stops the container when Rienda ends
     return out
 
