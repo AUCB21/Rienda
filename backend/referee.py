@@ -164,7 +164,7 @@ class Referee:
             return None
         self.bounces += 1
         if self.red:
-            return "the project's check fails", f"Not done yet: the project's check `{self.red[0]}` passed before and fails now:\n{self.red[1][:1000]}\nFix it, then answer. If you cannot, say so plainly in your answer."
+            return "the project's check fails", f"The project's check `{self.red[0]}` passed before your changes and fails now:\n{self.red[1][:1000]}\nIf you made a mistake, fix it. If the failure follows from what the user asked for, keep that change, do not edit the check or its tests to make it pass, and answer again saying that the check fails and why."
         return "the answer comes before a run of the edited code", f"Not done yet: {self.unrun}. Run the code (its test, the script, or the page) and check the result shows it works; then answer. If you cannot run it, say so plainly in your answer."
 
     def learned(self, msgs):  # after a step: its assistant message and results extend the source ledger
