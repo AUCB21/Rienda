@@ -37,7 +37,7 @@
           --sq:.75; --r-xs:calc(4px * var(--sq)); --r-sm:calc(6px * var(--sq)); --r-md:calc(8px * var(--sq)); --r-lg:calc(12px * var(--sq)); --r-xl:calc(16px * var(--sq)); --r-pill:999px;  /* radius scale: controls 6, cards 9, composer 12 */
           /* spacing: every padding, margin, gap and inset is one of these. Off the scale on purpose, raw: 1px (.0625rem), 2px (.125rem: list gaps, the chat-more, jump-dot and switch-knob nudges), 3px (.1875rem: the tab rail inset, the switch check), the centring offset (.unread-dot margin-top) and the pointer halo (.glow). Roundings made on adoption: 5 to 4, 14 to 12, 15 to 16, 28 to 24 (ties go down) */
         --s-1:.25rem; --s-1h:.375rem; --s-2:.5rem; --pad-row:.625rem; --s-3:.75rem; --s-4:1rem; --s-5:1.25rem; --s-6:1.5rem; --s-8:2rem; --s-12:3rem;  /* 4 6(icon and its label) 8 10(row inset) 12 16 20 24 32 48 */
-        --pad:clamp(1rem,3vw,2.5rem); --col:min(100%,56rem);
+        --pad:clamp(1rem,3vw,2.5rem); --col:min(100%,48rem);
           --sans:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace; }
   /* faded scroll edges: a scroll-driven animation grows the mask's fade size from 0 at the start edge, and shrinks it to 0 at the end edge, so a fade only shows on a side with more content (none when it doesn't scroll). Not on the chat thread */
   @property --fade-s { syntax:"<length>"; inherits:false; initial-value:0px }
