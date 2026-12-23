@@ -429,7 +429,7 @@ export default function App() {
         {route && <Settings s={s} ml={ml} onSaved={onSavedStable} refresh={refresh} onTurn={openTurn} onSide={onSideStable} sideOpen={!collapsed} />}
         {proj != null && <Project path={proj} s={s} refresh={refresh} onNewIn={onNewInStable} onSide={onSideStable} sideOpen={!collapsed} />}
       </Suspense>
-      <Chat ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={(running && !here) || busy?.chat === chat} slot={running && !here ? null : slot} think={think} onThink={setThink}
+      <Chat since={live ? active?.find(a => a.chat === chat && a.task === live.task)?.started : undefined} ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={live?.chat === chat ? live : null} running={here} elsewhere={(running && !here) || busy?.chat === chat} slot={running && !here ? null : slot} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={onDraftStable} onSubmit={onSubmit} onEnter={onEnterStable} onAnswerNow={onAnswerNowStable} choose={choose}
           queue={chatQueue} onUnqueue={onUnqueueStable} onRetry={onRetryStable} onFile={openFile}
           onClear={onClearStable} busy={busy?.chat === chat ? busy.text : null}

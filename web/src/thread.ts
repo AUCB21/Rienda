@@ -103,7 +103,7 @@ const stat = (diffs: Item[]) => diffs.map(i => patchStat(i.text)).reduce(([a, d]
 export type Block =
   | { kind: "think"; key: string; it: Item; nth: number; busy: boolean }  // nth: its place among the turn's thoughts
   | { kind: "call"; key: string; it: Item; diff?: Item; thought?: Item; live: boolean }  // a tool call (or a change no call made: it is the diff), its diff and the thought that led to it; live: the call running now
-  | { kind: "fold"; key: string; head: string; adds: number; dels: number; blocks: Block[]; live?: boolean }  // live: the running turn's newest one
+  | { kind: "fold"; key: string; head: string; adds: number; dels: number; blocks: Block[]; live?: boolean; doing?: string }  // live: the running turn's newest one; doing: its head while nothing follows it ("Running a command")
   | { kind: "item"; key: string; it: Item };  // answer text, error, stop, injected message, note, approval
 
 // plain blocks fold; a waiting approval stays out: it must be seen
@@ -117,6 +117,12 @@ const foldOf = (bs: Block[], nth: number): Extract<Block, { kind: "fold" }> => {
     head: summary(tools) || (diffs.length ? `${diffs.length} file change${diffs.length === 1 ? "" : "s"}` : `Thought ${n === 1 ? "once" : n + " times"}`) };
 };
 
+const doing = (bs: Block[]) => {
+  const c = bs.find(b => b.kind === "call" && b.live), last = bs.at(-1);
+  if (c?.kind === "call") { const r = SAY[split(c.it.text)[0]] ?? OTHER; return cap(`${r[1]} ${r[2].replace(/ once$/, "")}`); }
+  return last?.kind === "think" && last.busy ? "Thinking" : "Working";
+};
+
 // the running turn: every run of plain blocks is one fold from its first step, the newest two included
 export function liveBlocks(items: Item[]): Block[] {
   const out: Block[] = [];
@@ -127,7 +133,9 @@ export function liveBlocks(items: Item[]): Block[] {
     open.push(...b.kind === "fold" ? b.blocks : [b]);
     out.push(fold = foldOf(open, n - 1));
   }
-  if (fold) fold.live = true;
+  const last = out.at(-1);
+  if (!last || last.kind === "item" && ["inject", "warn"].includes(last.it.type)) out.push(fold = foldOf([], n));  // nothing yet, or nothing since a message: the head alone
+  if (fold) { fold.live = true; if (out.at(-1) === fold) fold.doing = doing(fold.blocks); }
   return out;
 }
 

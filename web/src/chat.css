@@ -40,11 +40,12 @@
   .chev { flex:none; width:.875rem; height:.875rem; color:var(--t-3); transform:rotate(var(--r,0deg)); transition:transform var(--d-open) var(--eo) }
   .is-open>button>.chev { --r:180deg }
   /* thread headers (thinking, tool group, step) are .ri rows */
-  .think-h, .tool-group-head { width:auto; max-width:100% }
-  .think-h { align-self:flex-start }
+  .tool-group-head { width:auto; max-width:100% }
+  .think-l { flex:1 }
   .think.is-live .think-l { color:var(--t-hi) }
   .think-b { padding:var(--s-1) var(--s-3) var(--s-3); color:var(--t-2); font-size:var(--fs-sm); line-height:var(--lh-body); white-space:pre-wrap; overflow-wrap:anywhere; max-height:calc(6lh + var(--s-1) + var(--s-3)); overflow-y:auto }  /* 6 lines, then it scrolls (it follows the stream) */
   /* tool activity */
+  .elapsed { font-variant-numeric:tabular-nums }
   .tool-group { min-width:0 }
   .tool-group-count { min-width:0; overflow:hidden; text-overflow:ellipsis }
   .tool-group-head { margin-left:calc(var(--s-2) * -1); padding-inline:var(--s-2) }  /* its icon sits on the column's edge */

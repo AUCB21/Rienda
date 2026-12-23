@@ -82,7 +82,7 @@ export type Status = {
   projects: { path: string; writable: boolean; trusted: boolean }[];
   roots: { out: string };
   secret: string;  // tools/guard.py SECRET: a file name it matches whole (case-insensitive) is never served
-  active: { chat: string; task: string; project: string | null }[];
+  active: { chat: string; task: string; project: string | null; started: number }[];
   gpu: { util: number | null; vram_used: number | null; vram_total: number | null; model_vram: number | null; model_ram: number | null; spill: boolean; error: string | null };  // MiB / MB; the model_* are null while no llama-server runs
 };
 export const spillMsg = (s: Status) => `${(s.gpu.model_ram! / 1024).toFixed(1)} GB of the model is in system RAM: generation slows down. Lower the context size or use a smaller quant.`;

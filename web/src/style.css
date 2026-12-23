@@ -271,7 +271,7 @@
   .side .list { gap:.125rem }
   /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--bg); overflow-y:auto; overflow-x:hidden }
-  /* the one bordered surface (R2-3): approval card, thinking text, quote, table, rail cards. Layout stays on the user's own class (.ask, .think-b, .md-quote, .mtable); .inset = a panel set into a card (the browser frame) */
+  /* the one bordered surface (R2-3): approval card, activity group, quote, table, rail cards. Layout stays on the user's own class (.ask, .think-b, .md-quote, .mtable); .inset = a panel set into a card (the browser frame) */
   .panel { min-width:0; overflow:hidden; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg) }
   .inset { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--pad-row) - 1px)) }
   /* a file open in the column (App's paneOn): it widens to --pane, giving way to the chat (.main keeps 28rem), and the file view scrolls itself */

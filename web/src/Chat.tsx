@@ -24,7 +24,7 @@ const CMDS: Record<string, string> = { "/compact": "Summarize older turns to fre
 
 type Props = {
   ml?: ModelList; onSaved: () => void; refresh: () => Promise<unknown>; onOpen: (id: string) => void;  // the model list outside Local (the composer's picker switches it); a selection is a settings save
-  s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; slot: Slot | null; think: boolean; onThink: (v: boolean) => void;
+  since?: number; s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; slot: Slot | null; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: (text?: string) => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
   onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
@@ -51,8 +51,8 @@ const Think = memo(function Think({ it, busy, id }: { it: Item; busy: boolean; i
   const body = useRef<HTMLDivElement>(null), up = useRef(false);  // up: the user scrolled the body away from its end
   useEffect(() => { if (body.current && !up.current) body.current.scrollTop = body.current.scrollHeight; }, [it.text]);  // follows the stream
   return <div className={"think" + (open ? " is-open" : "") + (busy ? " is-live" : "")}>
-    <button className="ri think-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
-      <Lightbulb className="ic-s think-ic" /><span className={"think-l" + (busy ? " shine" : "")}>{busy ? "Thinking" : "Thought"}</span><Chevron className="chev" />
+    <button className="ri" type="button" aria-expanded={open} onClick={() => setO(!open)}>
+      <Lightbulb className="ic-s" /><span className={"think-l" + (busy ? " shine" : "")}>{busy ? "Thinking" : "Thought"}</span><Chevron className="chev" />
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div ref={body} className="think-b" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.text}{busy && <span className="caret" aria-hidden />}</div></div></div>
   </div>;
@@ -164,29 +164,36 @@ const sameBlock = (a: Block, b: Block): boolean => {
   if (a.kind === "call" && b.kind === "call") return a.it === b.it && a.diff === b.diff && a.thought === b.thought && a.live === b.live;
   if (a.kind === "think" && b.kind === "think") return a.it === b.it && a.nth === b.nth && a.busy === b.busy;
   if (a.kind === "item" && b.kind === "item") return a.it === b.it;
-  if (a.kind === "fold" && b.kind === "fold") return a.head === b.head && a.live === b.live && a.adds === b.adds && a.dels === b.dels && sameBlocks(a.blocks, b.blocks);
+  if (a.kind === "fold" && b.kind === "fold") return a.head === b.head && a.live === b.live && a.doing === b.doing && a.adds === b.adds && a.dels === b.dels && sameBlocks(a.blocks, b.blocks);
   return false;
 };
 const sameBlocks = (a: Block[], b: Block[]): boolean => a === b || (a.length === b.length && a.every((x, i) => sameBlock(x, b[i])));
 
 // one assistant turn's trace; running = this is the live run (spinners, caret), retry = offered after a failed or stopped run
 // a turn's thoughts, tool calls and file changes are one group under one line: open while the run adds steps, closed in a turn read from history
-type AiProps = { id: string; list: Block[]; running: boolean; retry?: () => void; fix: string; link: (l: string) => ReactNode; scratch: string; choose: (it: Item, v: string) => void };
+type AiProps = { id: string; list: Block[]; running: boolean; retry?: () => void; fix: string; link: (l: string) => ReactNode; scratch: string; choose: (it: Item, v: string) => void; since?: number };  // since: when the live run started (ms)
 
-const Steps = memo(function Steps({ b, id, running, retry, fix, link, scratch, choose }: { b: Extract<Block, { kind: "fold" }> } & Omit<AiProps, "list">) {
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  return <span className="muted elapsed" aria-hidden>{dur(Math.max(0, Math.floor((now - since) / 1000)))}</span>;
+}
+
+const Steps = memo(function Steps({ b, id, since, running, retry, fix, link, scratch, choose }: { b: Extract<Block, { kind: "fold" }> } & Omit<AiProps, "list">) {
   const [open, setOpen] = useKept(id + "|" + b.key, running);
   const ever = useRef(open);
   if (open) ever.current = true;  // the list mounts on the first open and stays, so closing stays smooth
   return <div className={"tool-group" + (open ? " is-open" : "")}>
     <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
       <Bolt className="ic-s" />
-      <span className="tool-group-count">{b.head}</span>
+      {b.doing ? <SwapText className="shine" text={b.doing} /> : <span className="tool-group-count">{b.head}</span>}
+      {b.live && since && <Elapsed since={since} />}
       <DiffNums adds={b.adds} dels={b.dels} />
-      <Chevron className="chev" />
+      {!!b.blocks.length && <Chevron className="chev" />}
     </button>
-    <div className="acc"><div className="acc-in" inert={!open}>{ever.current && <div className="panel steps"><Ai id={id} list={b.blocks} running={running} retry={retry} fix={fix} link={link} scratch={scratch} choose={choose} /></div>}</div></div>
+    <div className="acc"><div className="acc-in" inert={!open}>{ever.current && !!b.blocks.length && <div className="panel steps"><Ai id={id} list={b.blocks} running={running} retry={retry} fix={fix} link={link} scratch={scratch} choose={choose} /></div>}</div></div>
   </div>;
-}, (a, b) => sameBlock(a.b, b.b) && a.id === b.id && a.running === b.running && a.retry === b.retry && a.fix === b.fix && a.link === b.link && a.scratch === b.scratch && a.choose === b.choose);
+}, (a, b) => sameBlock(a.b, b.b) && a.since === b.since && a.id === b.id && a.running === b.running && a.retry === b.retry && a.fix === b.fix && a.link === b.link && a.scratch === b.scratch && a.choose === b.choose);
 
 const Sources = memo(function Sources({ hosts }: { hosts: Map<string, string> }) {
   return hosts.size ? <div className="sources" onClick={openLink}><span>Sources</span>{[...hosts].map(([h, u]) => <a key={h} className="mlink" href={u} target="_blank" rel="noopener">{h}</a>)}</div> : null;
@@ -211,11 +218,11 @@ const Answer = memo(function Answer({ answer, v, file, onContinue }: { answer: s
   </>;
 });
 
-const Ai = memo(function Ai({ id, list, running, retry, fix, link, scratch, choose }: AiProps) {
+const Ai = memo(function Ai({ id, since, list, running, retry, fix, link, scratch, choose }: AiProps) {
   return <>{list.map((b): ReactNode => {
     if (b.kind === "think") return <Think key={b.key} id={id + "|" + b.nth} it={b.it} busy={b.busy} />;
     if (b.kind === "call") return <Call key={b.key} b={b} link={link} scratch={scratch} />;
-    if (b.kind === "fold") return <Steps key={b.key} b={b} id={id} running={running} retry={retry} fix={fix} link={link} scratch={scratch} choose={choose} />;
+    if (b.kind === "fold") return <Steps key={b.key} b={b} id={id} since={since} running={running} retry={retry} fix={fix} link={link} scratch={scratch} choose={choose} />;
     const it = b.it;
     if (it.type === "confirm") return <Ask key={b.key} it={it} choose={choose} />;
     if (it.type === "approval") return <Done key={b.key} text={it.text} label={it.label!} deny={!it.question && it.choice === "deny"} at={it.at} question={it.question} />;
@@ -225,7 +232,7 @@ const Ai = memo(function Ai({ id, list, running, retry, fix, link, scratch, choo
     if (it.type === "inject") return <div key={b.key} className="user-wrap"><div className="user-msg is-q">{it.text}</div></div>;
     return <div key={b.key} className={"reply-note" + (it.type === "warn" ? " tone-warn" : "")}>{it.text}</div>;
   })}</>;
-}, (a, b) => a.id === b.id && a.running === b.running && a.retry === b.retry && a.fix === b.fix && a.link === b.link && a.scratch === b.scratch && a.choose === b.choose && sameBlocks(a.list, b.list));
+}, (a, b) => a.id === b.id && a.since === b.since && a.running === b.running && a.retry === b.retry && a.fix === b.fix && a.link === b.link && a.scratch === b.scratch && a.choose === b.choose && sameBlocks(a.list, b.list));
 
 // a saved turn: memoized, so only a change of its own props (or of the run state, the file list, the link rules) renders it again
 const Turn = memo(function Turn({ p, n, chat, last, running, file, link, scratch, choose, onUndo, onSubmit }: { p: Pair; n: number; chat: string; last: boolean; running: boolean; file: (c: string) => string | undefined; scratch: string;
@@ -248,7 +255,7 @@ const sameChatStatus = (a: Status, b: Status) =>
   a === b || (a.mode === b.mode && a.health === b.health && a.running === b.running && a.model === b.model && a.models === b.models && a.roots === b.roots && a.projects === b.projects && a.chats === b.chats && a.searxng === b.searxng);
 
 const sameChatProps = (a: Props, b: Props) =>
-  sameChatStatus(a.s, b.s) && a.ml === b.ml && a.hidden === b.hidden && a.files === b.files && a.chat === b.chat && a.project === b.project &&
+  sameChatStatus(a.s, b.s) && a.since === b.since && a.ml === b.ml && a.hidden === b.hidden && a.files === b.files && a.chat === b.chat && a.project === b.project &&
   a.pairs === b.pairs && a.live === b.live && a.running === b.running && a.elsewhere === b.elsewhere && a.slot === b.slot && a.think === b.think &&
   a.draft === b.draft && a.queue === b.queue && a.busy === b.busy && a.sideOpen === b.sideOpen && a.railOpen === b.railOpen &&
   a.onSaved === b.onSaved && a.refresh === b.refresh && a.onOpen === b.onOpen && a.onProject === b.onProject && a.onThink === b.onThink &&
@@ -256,7 +263,7 @@ const sameChatProps = (a: Props, b: Props) =>
   a.onUnqueue === b.onUnqueue && a.onRetry === b.onRetry && a.onFile === b.onFile && a.onClear === b.onClear && a.onUndo === b.onUndo &&
   a.onSide === b.onSide && a.onRail === b.onRail;
 
-export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
   const scratch = s.roots.out + "/" + chat + "/";  // a no-project chat's own folder: paths inside it show relative
   const link = useCallback((l: string) => linkLine(l, s, onFile, scratch), [s.roots, s.projects, onFile, scratch]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
@@ -411,8 +418,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
           {live && <Fragment>
             <div className="user-wrap"><div className="user-msg">{live.task}</div></div>
             <article className="reply">
-              <Ai id={live.chat + "|" + live.task} list={liveList!} running={running} scratch={scratch} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
-              {running && !live.items.length && <div className="think is-live" role="status"><span className="ri think-h"><Lightbulb className="ic-s think-ic" /><span className="think-l shine">{think ? "Thinking" : "Working"}</span></span></div>}  {/* sent, nothing streamed yet (the model is reading the prompt): the real block takes its place */}
+              <Ai since={since} id={live.chat + "|" + live.task} list={liveList!} running={running} scratch={scratch} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
             </article>
           </Fragment>}
 

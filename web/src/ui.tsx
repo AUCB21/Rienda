@@ -48,12 +48,12 @@ export const IconSwap = ({ on, a, b }: { on: boolean; a: ReactNode; b: ReactNode
   <span className="swap" data-on={on} aria-hidden="true"><span>{a}</span><span>{b}</span></span>;
 
 // a label that changes in place: the old text fades out while the new one fades in, 100ms (.swt in style.css). The full text sits once in a visually hidden span, the two layers are decorative. Not for body or streaming text
-export function SwapText({ text }: { text: string }) {
+export function SwapText({ text, className }: { text: string; className?: string }) {  // className: for the text itself, inside the fading layers, so its own animation does not replace theirs
   const last = useRef(text), prev = useRef<string>(undefined);
   if (last.current !== text) { prev.current = last.current; last.current = text; }
   return <span className="swt"><span className="sr">{text}</span>
-    {prev.current != null && <span className="swt-out" key={"o" + prev.current} aria-hidden="true">{prev.current}</span>}
-    <span className={"swt-in" + (prev.current != null ? " is-entering" : "")} key={"i" + text} aria-hidden="true">{text}</span></span>;
+    {prev.current != null && <span className="swt-out" key={"o" + prev.current} aria-hidden="true"><span className={className}>{prev.current}</span></span>}
+    <span className={"swt-in" + (prev.current != null ? " is-entering" : "")} key={"i" + text} aria-hidden="true"><span className={className}>{text}</span></span></span>;
 }
 
 // a number that counts to its target (expo-out, 800ms) when the target changes after mount; the first render and reduced motion show it at once. One rAF per instance

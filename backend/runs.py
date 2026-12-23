@@ -1,6 +1,6 @@
 """The live runs: one handle per chat (replay buffer, subscribers, steering, its task) and the one busy rule. Also each chat's last browser shot."""
 
-import asyncio, json
+import asyncio, json, time
 import config as C
 
 TERMINAL = frozenset(("done", "error", "stopped"))
@@ -14,6 +14,7 @@ SHOTS = {}  # chat id -> the live dict its runs' browser fills (dispatch.Browser
 
 class Run:
     def __init__(self, task, project=None):
+        self.started = int(time.time() * 1000)  # ms, as the page's clock counts: its "12s" is right on a page that joins later
         self.task, self.project = task, project  # project: for a page that watches a run it didn't start (another device): an unsaved chat keeps its project only in the starting browser
         self._log, self._latest_idx, self._dead, self.subs = [], {}, 0, set()  # _log + tombstoned _latest_idx: chronological O(1) replay buffer; subs: live queues
         self._pending_kind, self._pending_chunks = None, []
@@ -57,7 +58,7 @@ def shots():  # for status(): only chats that browsed
 
 
 def active():
-    return [{"chat": c, "task": r.task, "project": r.project} for c, r in RUNS.items()]
+    return [{"chat": c, "task": r.task, "project": r.project, "started": r.started} for c, r in RUNS.items()]
 
 
 def emit(chat, e):
