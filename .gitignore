@@ -1,38 +1,25 @@
-# local data: chats, generated files, grants, settings, logs
+# runtime data: chats, settings, permissions, logs
 etc/
-agent.db
-history.json
-history.json.bak
-out/
-checkpoints/
-*.tmp
-# searxng: track only our settings.yml; ignore files the container generates on first run
+.edge-profile/
+.playwright-mcp/
+# SearXNG: only our settings.yml; the container writes the rest
 searxng/*
 !searxng/settings.yml
-# tooling
+# engines and models
+llama/
+strata/
+# Python
 .venv/
 __pycache__/
-.playwright-mcp/
-.impeccable/hook.cache.json
-.claude/
-.edge-profile/
-# llama.cpp binaries, GGUF models, prompt-cache slots and launch scripts: local only, never published
-llama/
-# Strata engine, its model data and state (Qwen4-35B): local only
-strata/
-# secrets and tool state: never published
+# secrets
 .env
 .env.*
+# local tools and worktrees
+.claude/
 .impeccable/
+.jury/
 .worktrees/
-# planning and handoff notes: local only
-project_v*.md
-v*_handoff.md
-HANDOFF.md
+# local docs
 docs/
-# benchmark harness: local only (you run it against your own model)
-bench/
-# product spec, ideas and local tool state: local only
 PRODUCT.md
 PRODUCT_IMPROVEMENT.md
-.jury/
