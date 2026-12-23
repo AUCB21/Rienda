@@ -297,7 +297,7 @@ export function parseEnding(text: string): Ending | null {
 
 // the forced reason, from the turn's items ("answered after cap of 128 tool calls reached: ..." or the note before it)
 const forcedReason = (items: { text?: string }[]) =>
-  items.map(i => /cap of \d+ tool calls reached|too many tool calls failed|\d+ tool calls without changing a file|answer requested/.exec(i.text ?? "")?.[0]).find(Boolean);
+  items.map(i => /cap of \d+ tool calls reached|too many tool calls failed|\d+ tool calls without changing a file(?!, redirecting)|answer requested/.exec(i.text ?? "")?.[0]).find(Boolean);
 
 // a write's checkpoint line (a "nar" item): one Undo per project
 const CHECKPOINT = /^checkpoint (refs\/agent\/\S+) in (.+?) \(undo:/;
