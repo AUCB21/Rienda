@@ -685,7 +685,7 @@ async def api_subagent_stop(id: int = Body(embed=True)):  # async: Task.cancel m
 
 @app.get("/api/settings")
 def api_settings():  # everything the Settings view edits
-    c, llm_mod = cfg(), import_module("llm")
+    c, llm_mod, r = cfg(), import_module("llm"), cfg("remote")
     return {
         "memory": memory_facts(),
         "permissions": load_perms(),
@@ -694,6 +694,7 @@ def api_settings():  # everything the Settings view edits
         "keys": {k: bool(C.ENV.get(k)) for k in C.keys()},  # set or not, never the value
         "providers": [{"id": i, "name": p["name"], "url": p["url"], "key": p["key"], "builtin": i in C.REMOTE_PROVIDERS, "window": i in llm_mod.WINDOWED}  # Remote's providers, the one list the page shows
                       for i in C.remote_providers(c) for p in [llm_mod.provider(i, c)]],
+        "remote": {k: r[k] for k in ("model", "models", "model_settings")},  # Settings › Providers edits them in any mode
         "presets": C.PRESETS, "efforts": C.EFFORTS,
         "lan_url": C.ENV.get("LAN_URL", ""),  # a URL, not a secret: shown and editable. LAN_API_KEY and the API keys are never returned
         "paths": {"Chats, settings and logs": C.ETC.as_posix(), "Files of chats without a project": C.TMP.as_posix(), "Prompt cache": C.SLOTS.as_posix()},
@@ -806,6 +807,7 @@ def api_settings_save(
     memory: list[str] | None = Body(None),
     permissions: dict | None = Body(None),
     agent: dict | None = Body(None),
+    remote: Annotated[dict | None, Body()] = None,  # Remote's own settings, whatever mode is active (Settings › Providers: each provider's models)
 ):
     if memory is not None:  # each part is optional: the page saves one section at a time
         save_memory(memory)
@@ -813,6 +815,8 @@ def api_settings_save(
         save_perms(permissions)
     if agent is not None:
         save_settings(agent)
+    if remote is not None:
+        save_settings(remote, "remote")
     return {"ok": True}
 
 

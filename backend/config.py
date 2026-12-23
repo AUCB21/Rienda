@@ -163,9 +163,9 @@ def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all
     } | {k: v[mode == "remote"] for k, v in LIMITS.items()} | {k: None for k in SAMPLING if mode != "lan"}
 
 
-def cfg():  # read per use: changes saved in the page apply to the next question or command. Defaults | the file's shared keys | the active mode's saved keys | the selected model's own answer cap and sampling
+def cfg(mode=None):  # mode: another mode's settings than the active one's. Read per use: changes saved in the page apply to the next question or command. Defaults | the file's shared keys | the active mode's saved keys | the selected model's own answer cap and sampling
     s = read_json(SETTINGS)
-    mode = s.get("mode", "local")
+    mode = mode or s.get("mode", "local")
     c = defaults(mode) | {k: v for k, v in s.items() if k not in MODE_KEYS and k not in MODES} | s.get(mode, {})
     return c | {k: v for k, v in c["model_settings"].get(c["model"], {}).items() if k in ("answer_tokens", *SAMPLING)}  # the one place a model's values win: the run's reserve, max_tokens and sampling all read these
 
@@ -177,10 +177,10 @@ RANGES = {  # inclusive (min, max) per number setting; max None = none (the limi
     "search_unread": (0, None), "page_chars": (0, None), "subagents": (0, 3),
 }
 def save_settings(
-    changes,
-):  # any subset of the settings: shared ones at the top level, MODE_KEYS under the active mode ("mode" in the same call switches first), merged into the saved ones; asserts give the page a readable error
+    changes, mode=None
+):  # mode: write to that mode's settings without switching to it. Any subset of the settings: shared ones at the top level, MODE_KEYS under the active mode ("mode" in the same call switches first), merged into the saved ones; asserts give the page a readable error
     s = read_json(SETTINGS)
-    mode = changes.get("mode", s.get("mode", "local"))
+    mode = mode or changes.get("mode", s.get("mode", "local"))
     d = defaults(mode)  # refuses an unknown mode
 
     def num(k, v):  # a float setting takes an int from JSON, never a bool

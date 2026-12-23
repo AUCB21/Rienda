@@ -137,7 +137,7 @@ Enter the server URL in **Settings → Providers**, in the form `http://192.168.
 
 For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/) and paste it in **Settings → Providers**. OpenAI has its own key there, and **Add a provider** takes any OpenAI-compatible API: a name, its base URL and a key.
 
-Then pick the model in **Settings → Model**. Gemini reports its context window; for other providers, set it yourself.
+Then add the models you want in **Settings → Providers → Models**: choose the provider and pick from its list. Gemini reports its context window; for other providers, set it there. Select the model to run in **Settings → Model**.
 
 > [!NOTE]
 > On Gemini's free tier, Google may use prompts and responses to improve its products, and human reviewers may read them.

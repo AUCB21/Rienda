@@ -45,7 +45,7 @@ PROVIDERS = {  # the built-in providers -> base URL, request format, key name in
 }
 
 
-WINDOWED = ("gemini",)  # providers window() can ask for a model's context window; on the others the user sets it (Settings › Model)
+WINDOWED = ("gemini",)  # providers window() can ask for a model's context window; on the others the user sets it (Settings › Providers)
 
 
 def provider(name, c=None):  # a built-in provider, or one added in Settings › Providers: an OpenAI-compatible URL, its key in ENV under C.key_name
@@ -128,12 +128,12 @@ def active(c=None):  # the mode's model, resolved once per run: provider, format
         return {"provider": "local", "format": "llama", "url": C.LLM_URL, "key": "none", "model": Path(props["model_path"]).stem, "context": props["default_generation_settings"]["n_ctx"], "strata": props.get("build_info", "").startswith("Strata")}
     assert c["model"], "no model selected: choose one in Settings › Model"
     m = next((m for m in c["models"] if m["id"] == c["model"]), None)
-    assert m, f"model {c['model']!r} is not in the models list: add it in Settings › Model"
+    assert m, f"model {c['model']!r} is not in the models list: choose another in Settings › Model"
     remote = c["mode"] == "remote"
     if not remote:
         assert isinstance(m.get("context"), int) and m["context"] >= 1, f"no context window for {c['model']!r}: set it in Settings › Model"
     e = endpoint(m["provider"] if remote else "lan", c)
-    own = c["model_settings"].get(m["id"], {}).get("context") if remote else None  # set in Settings › Model, else asked of the provider
+    own = c["model_settings"].get(m["id"], {}).get("context") if remote else None  # set in Settings › Providers, else asked of the provider
     return e | {"model": m["id"], "context": (own or window(m["provider"], m["id"])) if remote else m["context"]}
 
 

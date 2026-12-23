@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { modelName, Mode, post } from "../api";
-import Dialog, { Pencil, Plus, RefreshCw, RotateCcw, X } from "../Dialog";
-import { Button, IconButton, SwapText, Tabs } from "../ui";
+import Dialog, { Pencil, RotateCcw } from "../Dialog";
+import { Button, IconButton, Tabs } from "../ui";
 import { LaunchBtn, Num, Own, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
 
 const SAMPLING: Spec[] = [
@@ -41,10 +41,10 @@ function ModeSwitch({ p }: { p: P }) {
 }
 
 // a labelled cell of a model row: the label shows only when the rows stack (<=40em); the header row labels the columns above
-const Cell = ({ label, empty, children }: { label: string; empty?: boolean; children: React.ReactNode }) => <div className={"model-cell" + (empty ? " is-empty" : "")}><span className="model-lab">{label}</span>{children}</div>;  // empty: keeps its grid column, but is gone when stacked
+export const Cell = ({ label, empty, children }: { label: string; empty?: boolean; children: React.ReactNode }) => <div className={"model-cell" + (empty ? " is-empty" : "")}><span className="model-lab">{label}</span>{children}</div>;  // empty: keeps its grid column, but is gone when stacked
 
-// a LAN model's context window: formatted text and a pencil; the number box exists only while editing (Enter or blur saves, Esc cancels, an empty box drops it)
-function Ctx({ id, context, save, clear }: { id: string; context: number | null; save: (n: number) => Promise<boolean>; clear: () => void }) {
+// a model's context window (LAN's here, Remote's in Providers): formatted text and a pencil; the number box exists only while editing (Enter or blur saves, Esc cancels, an empty box drops it)
+export function Ctx({ id, context, save, clear }: { id: string; context: number | null; save: (n: number) => Promise<boolean>; clear: () => void }) {
   const [edit, setEdit] = useState(false), btn = useRef<HTMLButtonElement>(null), back = useRef(false), busy = useRef(false);
   useEffect(() => { if (!edit && back.current) { back.current = false; btn.current?.focus(); } }, [edit]);  // after Enter or Esc the pencil takes the focus back
   const open = () => { busy.current = false; setEdit(true); };
@@ -66,20 +66,20 @@ function Ctx({ id, context, save, clear }: { id: string; context: number | null;
 }
 
 // one selectable model: a radio (off while a LAN model still needs its context window), its id, the mode's cells, and a note or error under the row
-function Pick({ p, id, need, children }: { p: P; id: string; need?: boolean; children?: React.ReactNode }) {
+function Pick({ p, id, need, children }: { p: P; id: string; need?: React.ReactNode; children?: React.ReactNode }) {
   const err = p.e("ctx:" + id);
   return <div className="item model-row">
     <div className="model-cell model-id">
-      <input type="radio" name="model" id={"m-" + id} checked={p.a.model === id} disabled={need} onChange={() => p.sa("model", id)} />
+      <input type="radio" name="model" id={"m-" + id} checked={p.a.model === id} disabled={!!need} onChange={() => p.sa("model", id)} />
       <label htmlFor={"m-" + id} className="mono">{id}</label>
     </div>
     {children}
-    {need && <span className="muted model-row-note" id={"need-" + id}>Set its context window to use this model.</span>}
+    {need && <span className="muted model-row-note" id={"need-" + id}>{need}</span>}
     {err && <div className="tone-bad model-row-note" role="alert">{err}</div>}
   </div>;
 }
 
-const Head = ({ cols }: { cols: string[] }) => <div className="model-head" aria-hidden="true">{cols.map((c, i) => <span key={i}>{c}</span>)}</div>;
+export const Head = ({ cols }: { cols: string[] }) => <div className="model-head" aria-hidden="true">{cols.map((c, i) => <span key={i}>{c}</span>)}</div>;
 
 function Lan({ p }: { p: P }) {
   const { a, ml } = p, saved = new Map(a.models.map(m => [m.id, m.context ?? null]));
@@ -97,7 +97,7 @@ function Lan({ p }: { p: P }) {
     {ids && !!ids.length && <div className="list is-lan">
       <Head cols={["Model", "Context window (tokens)"]} />
       <div role="radiogroup" aria-label="Model">
-        {ids.map(id => <Pick key={id} p={p} id={id} need={saved.get(id) == null}>
+        {ids.map(id => <Pick key={id} p={p} id={id} need={saved.get(id) == null && "Set its context window to use this model."}>
           <Cell label="Context window (tokens)"><Ctx id={id} context={saved.get(id) ?? null} save={n => ctx(id, n)} clear={p.clear} /></Cell>
         </Pick>)}
       </div>
@@ -106,60 +106,24 @@ function Lan({ p }: { p: P }) {
   </Sec>;
 }
 
-function Remote({ p }: { p: P }) {
-  const { a, ml, d } = p;
-  const [nid, setNid] = useState(""), [prov, setProv] = useState("gemini");
-  const byId = new Map(d.providers.map(v => [v.id, v])), cur = byId.get(prov) ?? d.providers[0];
-  const win = new Map(ml?.mode === "remote" ? ml.models.map(m => [m.id, m.context]) : []);  // read from the provider by a Test or a run; unknown until then
-  const [f, setF] = useState<{ ids?: string[]; err?: string; busy?: boolean; of?: string }>({});
-  const put = (models: P["a"]["models"], more: object = {}) => ({ agent: { models, ...more } });
-  const add = async () => {
-    const id = nid.trim();
-    if (await p.save("add", put([...a.models, { id, provider: cur.id }], a.model ? {} : { model: id }))) setNid("")
-  };
-  const remove = (id: string) => {  // the model and its own settings go together
-    const { [id]: _, ...ms } = a.model_settings;
-    p.save("add", put(a.models.filter(x => x.id !== id), { model_settings: ms, ...(a.model === id ? { model: "" } : {}) }));
-  };
-  const keyed = !!d.keys[cur.key];
-  const fetchIds = async () => {  // lists the provider's ids to pick from
-    const of = cur.id;
-    setF({ busy: true, of });
-    setF(await post("/api/models/fetch", { provider: of }).then(r => ({ ids: r.ids as string[], of }), (x: Error) => ({ err: x.message, of })));
-  };
-  useEffect(() => { if (keyed) fetchIds(); else setF({}); }, [cur.id, keyed]);  // a provider's models load as soon as it is picked
-  const free = f.of === cur.id ? (f.ids ?? []).filter(i => !a.models.some(m => m.id === i)) : [];
+function Remote({ p }: { p: P }) {  // the list itself is edited in Providers, under each provider
+  const { a, ml, d } = p, byId = new Map(d.providers.map(v => [v.id, v]));
+  const win = new Map(ml?.mode === "remote" ? ml.models.map(m => [m.id, m.context]) : []);  // the one set, or read from the provider by a Test or a run; unknown until then
   return <Sec name="Models">
-    <div className="muted">Pick the model to run. Gemini reports its context window; set it yourself for the others.</div>
-    <div className="list is-remote">
-      <Head cols={["Model", "Provider", "Context window", ""]} />
+    {!!a.models.length && <div className="list is-remote">
+      <Head cols={["Model", "Provider", "Context window"]} />
       <div role="radiogroup" aria-label="Model">
         {a.models.map(m => {
-          const v = byId.get(m.provider ?? ""), own = a.model_settings[m.id]?.context ?? null;  // v undefined: a provider removed by hand; its id shows
-          return <Pick key={m.id} p={p} id={m.id} need={!v?.window && own == null}>
+          const v = byId.get(m.provider ?? ""), n = a.model_settings[m.id]?.context ?? win.get(m.id);  // v undefined: a provider removed by hand; its id shows
+          return <Pick key={m.id} p={p} id={m.id} need={!v?.window && a.model_settings[m.id]?.context == null && <>Set its context window in <SLink to="providers/Models">Providers</SLink> to use this model.</>}>
             <Cell label="Provider"><span className="muted">{v?.name ?? m.provider}</span>{(!v || !d.keys[v.key]) && <SLink to="providers">{v ? "Key missing" : "Not set up"}</SLink>}</Cell>
-            {v?.window ? <Cell label="Context window" empty={win.get(m.id) == null}>{win.get(m.id) != null && <span className="muted">{win.get(m.id)!.toLocaleString()} tokens</span>}</Cell>
-              : <Cell label="Context window"><Ctx id={m.id} context={own} save={n => setOwn(p, m.id, "context", n || undefined, "ctx:" + m.id)} clear={p.clear} /></Cell>}
-            <div className="model-cell model-act"><IconButton label={"Remove " + m.id} title="Remove" tone="danger" onClick={() => remove(m.id)}><X className="ic-s" /></IconButton></div>
+            <Cell label="Context window" empty={n == null}>{n != null && <span className="muted">{n.toLocaleString()} tokens</span>}</Cell>
           </Pick>;
         })}
       </div>
-    </div>
+    </div>}
     {a.model && !a.models.some(m => m.id === a.model) && <p className="tone-bad" role="alert">The selected model, {a.model}, isn't in the list.</p>}
-    <form className="addm" onSubmit={e => { e.preventDefault(); add(); }}>
-      <input aria-label="Model id" placeholder="Model id" list="fetched-ids" value={nid} onChange={e => setNid(e.target.value)} />
-      <select aria-label="Provider" value={cur.id} onChange={e => setProv(e.target.value)}>
-        {d.providers.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-      </select>
-      <Button icon={Plus} disabled={!nid.trim()}>Add</Button>
-      <Button icon={RefreshCw} type="button" disabled={f.busy || !keyed} onClick={fetchIds}><SwapText text={f.busy ? "Fetching…" : "Fetch from provider"} /></Button>
-    </form>
-    <datalist id="fetched-ids">{free.map(i => <option key={i} value={i} />)}</datalist>
-    {p.e("add") && <div className="tone-bad" role="alert">{p.e("add")}</div>}
-    <div role="status" className={f.err ? "tone-bad" : "muted"}>
-      {!keyed ? <>No {cur.name} key yet. <SLink to="providers">Set it in Providers</SLink> to list its models, or type an id.</>
-        : f.busy ? "Asking the provider…" : f.err ?? (f.ids && `${cur.name} lists ${f.ids.length} models${free.length ? `: type in the id field to pick one.` : ", all already in your list."}`)}
-    </div>
+    <p className="muted">{!a.models.length && "No models yet. "}<SLink to="providers/Models">Add models in Providers</SLink></p>
   </Sec>;
 }
 

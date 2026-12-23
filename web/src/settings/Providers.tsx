@@ -1,8 +1,9 @@
-import { ReactNode, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { post } from "../api";
-import { Pencil, Plus } from "../Dialog";
+import { Pencil, Plus, X } from "../Dialog";
+import { Cell, Ctx, Head } from "./Model";
 import { P, Provider, Row, Sec } from "./ui";
-import { Button } from "../ui";
+import { Button, IconButton } from "../ui";
 
 // a key is write-only: its state is "Set" or "Not set". The typed value lives in the input alone (never in React state) and is emptied once saved
 function KeyRow({ p, name, title, desc }: { p: P; name: string; title: string; desc: ReactNode }) {
@@ -31,6 +32,59 @@ function KeyRow({ p, name, title, desc }: { p: P; name: string; title: string; d
   </Row>;
 }
 
+// one provider's models in Remote's list, edited in any mode: the chosen ones, then its ids to pick from. auto: ask for the ids at once (the user picked this provider), else when the field takes the focus
+function ProviderModels({ p, v, auto }: { p: P; v: Provider; auto: boolean }) {
+  const r = p.d.remote, mine = r.models.filter(m => m.provider === v.id), k = "models", keyed = p.d.keys[v.key];
+  const [q, setQ] = useState(""), [f, setF] = useState<{ ids?: string[]; err?: string; busy?: boolean }>({});
+  const list = async () => {
+    if (!keyed || f.busy || f.ids) return;
+    setF({ busy: true });
+    setF(await post("/api/models/fetch", { provider: v.id }).then(x => ({ ids: x.ids as string[] }), (x: Error) => ({ err: x.message })));
+  };
+  useEffect(() => { if (auto) list(); }, []);
+  const typed = q.trim(), hits = f.ids?.filter(i => !r.models.some(m => m.id === i) && i.toLowerCase().includes(typed.toLowerCase())) ?? [];
+  const pick = !typed ? "" : hits.length === 1 ? hits[0] : hits.includes(typed) || !hits.length ? typed : "";  // what Add adds: the only match, or an id typed whole
+  const add = async (id: string) => { if (id && await p.save(k, { remote: { models: [...r.models, { id, provider: v.id }], ...(r.model ? {} : { model: id }) } })) setQ(""); };
+  const remove = (m: string) => {  // the model and its own settings go together
+    const { [m]: _, ...own } = r.model_settings;
+    p.save(k, { remote: { models: r.models.filter(x => x.id !== m), model_settings: own, ...(r.model === m ? { model: "" } : {}) } });
+  };
+  const ctx = (m: string, n: number) => {
+    const { context: _, ...own } = r.model_settings[m] ?? {};
+    return p.save("ctx:" + m, { remote: { model_settings: { ...r.model_settings, [m]: n ? { ...own, context: n } : own } } });
+  };
+  return <>
+    {!!mine.length && <div className="list is-prov">
+      {!v.window && <Head cols={["Model", "Context window", ""]} />}
+      {mine.map(m => <div key={m.id} className="item model-row">
+        <div className="model-cell model-id"><span className="mono">{m.id}</span></div>
+        <Cell label="Context window" empty={v.window}>{!v.window && <Ctx id={m.id} context={r.model_settings[m.id]?.context ?? null} save={n => ctx(m.id, n)} clear={p.clear} />}</Cell>
+        <div className="model-cell model-act"><IconButton label={"Remove " + m.id} title="Remove" tone="danger" onClick={() => remove(m.id)}><X className="ic-s" /></IconButton></div>
+        {p.e("ctx:" + m.id) && <div className="tone-bad model-row-note" role="alert">{p.e("ctx:" + m.id)}</div>}
+      </div>)}
+    </div>}
+    <form className="addm" onSubmit={e => { e.preventDefault(); add(pick); }}>
+      <input aria-label={"Model id for " + v.name} placeholder="Search or type a model id" value={q} onFocus={list} onChange={e => setQ(e.target.value)} />
+      <Button icon={Plus} disabled={!pick}>Add</Button>
+    </form>
+    {p.e(k) && <div className="tone-bad" role="alert">{p.e(k)}</div>}
+    <div role="status" className={f.err ? "tone-bad" : "muted"}>{f.busy ? "Loading its models…" : f.err ?? (!keyed ? "Set its key to list its models, or type an id." : f.ids && `${hits.length} to add`)}</div>
+    {!!hits.length && <div className="pick-list" role="group" aria-label={"Models of " + v.name}>
+      {hits.map(i => <button key={i} type="button" className="ri mono" aria-label={"Add " + i} onClick={() => add(i)}><Plus className="ic" />{i}</button>)}
+    </div>}
+  </>;
+}
+
+function Models({ p }: { p: P }) {
+  const [id, setId] = useState<string>(), v = p.d.providers.find(x => x.id === id) ?? p.d.providers[0];  // a removed provider falls back to the first
+  return <Sec name="Models">
+    <Row id="models-of" title="Provider" desc="Its models, for Remote mode.">
+      <select id="models-of" value={v.id} onChange={e => { p.clear(); setId(e.target.value); }}>{p.d.providers.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+    </Row>
+    <ProviderModels key={v.id} p={p} v={v} auto={!!id} />
+  </Sec>;
+}
+
 // a provider added here: its base URL (saved on blur), its key, and Remove (refused while a Remote model still uses it; the key stays until removed above)
 function Added({ p, v }: { p: P; v: Provider }) {
   const others = Object.fromEntries(Object.entries(p.a.providers).filter(([k]) => k !== v.id));
@@ -40,8 +94,8 @@ function Added({ p, v }: { p: P; v: Provider }) {
       <input id={"url-" + v.id} type="url" aria-describedby={"url-" + v.id + "-d"} key={v.url} defaultValue={v.url} onBlur={ev => url(ev.target.value.trim())} />
     </Row>
     <KeyRow p={p} name={v.key} title={v.name + " key"} desc={<>Used in Remote mode. Saved as <span className="mono">{v.key}</span> in Rienda's .env.</>} />
-    <Row title="Remove provider" desc="Remove its models in Model first. Its key stays saved until you remove it above." err={p.e("rm:" + v.id)}>
-      <Button arm={"Remove " + v.name + "?"} onClick={() => p.save("rm:" + v.id, { agent: { providers: others } })}>Remove</Button>
+    <Row title="Remove provider" desc="Remove its models below first. Its key stays saved until you remove it above." err={p.e("rm:" + v.id)}>
+      <Button arm={"Remove " + v.name + "?"} disabled={p.d.remote.models.some(m => m.provider === v.id)} onClick={() => p.save("rm:" + v.id, { agent: { providers: others } })}>Remove</Button>
     </Row>
   </Sec>;
 }
@@ -93,6 +147,7 @@ export default function Providers({ p }: { p: P }) {
       ? <Sec key={v.id} name={v.name}><KeyRow p={p} name={v.key} title={v.name + " key"} desc="Used in Remote mode." /></Sec>
       : <Added key={v.id} p={p} v={v} />)}
     <AddProvider p={p} />
+    <Models p={p} />
     <Sec name="LAN server">
       <Row id="LAN_URL" title="Server URL" desc="Where the server listens, as http://host:port/v1: the same form for llama-server, Ollama, vLLM and LM Studio." err={err}>
         <input id="LAN_URL" type="url" aria-describedby="LAN_URL-d" placeholder="http://192.168.1.20:8080/v1" key={p.d.lan_url} defaultValue={p.d.lan_url}

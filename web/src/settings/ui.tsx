@@ -19,7 +19,7 @@ export type Agent = {
 };
 type Meta = { at: string; chat?: string; title?: string };
 export type Grant = { allow: string[]; trust?: boolean; meta?: Record<string, Meta> };  // "*" = machine-wide prefixes
-export type Data = { memory: string[]; permissions: Record<string, Grant>; agent: Agent; defaults: Agent; keys: Record<string, boolean>; providers: Provider[]; presets: Record<string, { name: string; url: string }>; efforts: string[]; lan_url: string; paths: Record<string, string> };
+export type Data = { memory: string[]; permissions: Record<string, Grant>; agent: Agent; defaults: Agent; keys: Record<string, boolean>; providers: Provider[]; remote: Pick<Agent, "model" | "models" | "model_settings">; presets: Record<string, { name: string; url: string }>; efforts: string[]; lan_url: string; paths: Record<string, string> };
 // what every page gets: the loaded settings and the helpers that save them (Settings.tsx)
 export type P = {
   d: Data; a: Agent; df: Agent; s: Status; ml?: ModelList; launch: Launch;  // launch: start/stop of the local model and SearXNG (useLaunch)
