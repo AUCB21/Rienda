@@ -229,10 +229,13 @@ class Dispatcher:
         try:  # sync tools (a search over a big project) run in a thread: the page and Stop keep working
             if f.writes:
                 p, inside = C.local_path(args["path"]), lambda files: any(p.is_relative_to(g) for g in files)
-                if self.files is None:
-                    assert not (n := next((n for n, s in runs.SUBS.items() if inside(s["files"])), None)), f"subagent {n} is changing {p.as_posix()}: wait for its report"
-                else:
-                    assert inside(self.files), f"you may only change: {', '.join(g.as_posix() for g in self.files)}"
+                def owned():
+                    if self.files is None:
+                        assert not (n := next((n for n, s in runs.SUBS.items() if inside(s["files"])), None)), f"subagent {n} is changing {p.as_posix()}: wait for its report"
+                    else:
+                        assert inside(self.files), f"you may only change: {', '.join(g.as_posix() for g in self.files)}"
+                owned()
+                guard.OWNED.set(owned)  # asked again after an approval: a subagent may have taken the file meanwhile
             text = await (f(**kw) if inspect.iscoroutinefunction(f) else asyncio.to_thread(f, **kw))
             return text, text != guard.DENIED
         except (AssertionError, OSError, ValueError) as e:

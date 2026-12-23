@@ -1,6 +1,7 @@
 """What every tool shares: asking the user (approve), the refusal text, secret-looking file names."""
 
 import asyncio, re
+from contextvars import ContextVar
 from datetime import datetime
 
 # Reads are free and so is browsing: injected page text could make the model ship a file out. So secret-looking names ask first.
@@ -25,6 +26,9 @@ def tool(description, properties=None, required=(), name=None, web=False, reads=
         return f
 
     return reg
+
+
+OWNED = ContextVar("OWNED", default=lambda: None)  # raises when the file being written is a subagent's; dispatch sets it per call
 
 
 async def approve(

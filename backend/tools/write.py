@@ -51,6 +51,8 @@ async def _guard_path(p, path, emit, label, extra=""):
     if free and not in_tmp:
         C.rienda_dir(project)  # its .gitignore first
     assert not p.is_dir() and not (free and p.as_posix() == project), f"not a file: {path!r}"  # a folder (the chat folder's root included) is refused before any ask
+    stamp = lambda: p.exists() and (p.stat().st_mtime_ns, p.stat().st_size)
+    seen = stamp()
     if not free and project not in load_perms():
         choice = await guard.approve(
             emit,
@@ -67,6 +69,8 @@ async def _guard_path(p, path, emit, label, extra=""):
             grant(project)
     if not free:
         await checkpoint_once(project, emit)  # before the write/delete, so the user can undo it
+    guard.OWNED.get()()  # both waits above are long enough for someone else to take or change the file
+    assert stamp() == seen, f"{p.as_posix()} changed while this waited: read it again"
     return p
 
 
