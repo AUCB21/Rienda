@@ -54,7 +54,7 @@ const ChatRow = memo(function ChatRow({ c, q, snippet, active, answering, renami
         onMenu(c.id, e.clientX, e.clientY);
       }) : undefined}>
       {renaming ? <RenameInput title={c.title} onDone={v => onRename(c, v)} /> : <button className={"ri chat-pick" + (hit ? " is-hit" : "")} title={c.title} aria-current={active || undefined} onClick={() => onOpen(c)}>
-        {c.unread && <i className="unread-dot" role="img" aria-label="unread" />}
+        {(answering || c.unread) && <i className={"row-dot" + (answering ? " is-live" : "")} role="img" aria-label={answering ? "running" : "unread"} />}
         <span className="chat-title"><Hit text={c.title} q={q} /></span>
         <span className={"chat-meta muted" + (answering ? " shine" : "") + (hit ? " is-hit" : "")}>{snippet ? snippet.split(/\[(.*?)\]/).map((p, i) => i % 2 ? <mark key={i}>{p}</mark> : p) : meta}</span>
       </button>}
@@ -290,7 +290,7 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
         return <div key={k} className={"sec hc pg" + (open ? " is-open" : "")}>
           <div className="pg-h">
             <button className="ri pg-t" aria-expanded={open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={fixed ? undefined : () => toggleFold(k)}>
-              <span className="pg-n">{name}</span>{cs.some(c => running.has(c.id)) && <i className="pg-live" role="img" aria-label="a chat is running" />}{!fixed && <Chevron className="chev" />}
+              <span className="pg-n">{name}</span>{cs.some(c => running.has(c.id)) && <i className="row-dot is-live" role="img" aria-label="a chat is running" />}{!fixed && <Chevron className="chev" />}
             </button>
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
             {!q && cs.some(c => savedSet.has(c.id)) && <IconButton label={key ? `Delete all chats in ${name}` : "Delete all chats without a project"} className="pg-del" tone="danger" onClick={() => setDelAll({ key })}><Trash className="ic-s" /></IconButton>}
