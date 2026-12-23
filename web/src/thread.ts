@@ -103,11 +103,33 @@ const stat = (diffs: Item[]) => diffs.map(i => patchStat(i.text)).reduce(([a, d]
 export type Block =
   | { kind: "think"; key: string; it: Item; nth: number; busy: boolean }  // nth: its place among the turn's thoughts
   | { kind: "call"; key: string; it: Item; diff?: Item; thought?: Item; live: boolean }  // a tool call (or a change no call made: it is the diff), its diff and the thought that led to it; live: the call running now
-  | { kind: "fold"; key: string; head: string; adds: number; dels: number; blocks: Block[] }
+  | { kind: "fold"; key: string; head: string; adds: number; dels: number; blocks: Block[]; live?: boolean }  // live: the running turn's newest one
   | { kind: "item"; key: string; it: Item };  // answer text, error, stop, injected message, note, approval
 
 // plain blocks fold; a waiting approval stays out: it must be seen
 const plain = (b: Block) => b.kind !== "item" || ["nar", "tool", "approval"].includes(b.it.type) || b.it.type === "confirm" && !waiting(b.it);
+
+// one line for a run of plain blocks; nth: how many folds come before it, so its key holds while the run adds steps and once the turn is saved
+const foldOf = (bs: Block[], nth: number): Extract<Block, { kind: "fold" }> => {
+  const tools = bs.flatMap(b => b.kind === "call" && isStep(b.it) ? [b.it] : []), diffs = bs.flatMap(b => b.kind === "call" && b.diff ? [b.diff] : []);
+  const n = bs.filter(b => b.kind === "think").length, [adds, dels] = stat(diffs);
+  return { kind: "fold", key: "f" + nth, adds, dels, blocks: bs,
+    head: summary(tools) || (diffs.length ? `${diffs.length} file change${diffs.length === 1 ? "" : "s"}` : `Thought ${n === 1 ? "once" : n + " times"}`) };
+};
+
+// the running turn: every run of plain blocks is one fold from its first step, the newest two included
+export function liveBlocks(items: Item[]): Block[] {
+  const out: Block[] = [];
+  let fold: ReturnType<typeof foldOf> | undefined, open: Block[] | undefined, n = 0;
+  for (const b of blocks(items, true)) {
+    if (b.kind !== "fold" && !plain(b)) { open = undefined; out.push(b); continue; }
+    if (open) out.pop(); else { open = []; n++; }
+    open.push(...b.kind === "fold" ? b.blocks : [b]);
+    out.push(fold = foldOf(open, n - 1));
+  }
+  if (fold) fold.live = true;
+  return out;
+}
 
 // items: a saved turn's (see turnItems) or the live run's; running: the live run, whose newest two plain blocks stay out of the fold
 export function blocks(items: Item[], running: boolean): Block[] {
@@ -126,18 +148,14 @@ export function blocks(items: Item[], running: boolean): Block[] {
     else units.push({ kind: "item", key, it });
   });
   const out: Block[] = [];
+  let n = 0;
   for (let s = 0; s < units.length;) {
     let e = s;
     while (e < units.length && plain(units[e])) e++;  // units[s..e] is one run of plain blocks; anything else stands alone
     if (e === s) { out.push(units[s++]); continue; }
     const k = running && e === units.length ? e - s - 2 : e - s, fold = units.slice(s, s + k);
     if (k < 1) out.push(...units.slice(s, e));
-    else {
-      const tools = fold.flatMap(b => b.kind === "call" && isStep(b.it) ? [b.it] : []), diffs = fold.flatMap(b => b.kind === "call" && b.diff ? [b.diff] : []);
-      const n = fold.filter(b => b.kind === "think").length, [adds, dels] = stat(diffs);
-      out.push({ kind: "fold", key: "f" + fold[0].key, adds, dels, blocks: fold,
-        head: summary(tools) || (diffs.length ? `${diffs.length} file change${diffs.length === 1 ? "" : "s"}` : `Thought ${n === 1 ? "once" : n + " times"}`) }, ...units.slice(s + k, e));
-    }
+    else out.push(foldOf(fold, n++), ...units.slice(s + k, e));
     s = e;
   }
   return out;

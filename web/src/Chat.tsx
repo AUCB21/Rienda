@@ -8,7 +8,7 @@ import { addProject, ago, base, modelName, dur, forkChat, localUrl, nearStop, ro
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
-import { Block, blocks, commandArgs, label, turn } from "./thread.ts";
+import { Block, blocks, commandArgs, liveBlocks, label, turn } from "./thread.ts";
 import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
 
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -39,18 +39,22 @@ function Rate({ turn, rating }: { turn: number; rating?: number }) {
       onClick={() => set(v)}><Ic className="ic" /></button>)}</>;
 }
 
-const thinkOpen = new Map<string, boolean>();  // ponytail: in-memory, lost on reload; keyed chat|question|nth thought so the saved turn reopens as its live block was
+const kept = new Map<string, boolean>();  // ponytail: in-memory, lost on reload; keyed chat|question|block so the saved turn reopens as its live block was
+// a block that opens while it is live and stays as it is when the run ends: only the user closes it
+function useKept(id: string, live: boolean): [boolean, (v: boolean) => void] {
+  const [o, setS] = useState(() => kept.get(id)), setO = (v: boolean) => { kept.set(id, v); setS(v); };
+  useEffect(() => { if (live && o === undefined) setO(true); }, [live]);
+  return [o ?? live, setO];
+}
 const Think = memo(function Think({ it, busy, id }: { it: Item; busy: boolean; id: string }) {
-  const [o, setS] = useState(() => thinkOpen.get(id)), setO = (v: boolean) => { thinkOpen.set(id, v); setS(v); };
+  const [open, setO] = useKept(id, !!it.open);
   const body = useRef<HTMLDivElement>(null), up = useRef(false);  // up: the user scrolled the body away from its end
-  const open = o ?? !!it.open;
-  useEffect(() => { if (it.open && o === undefined) setO(true); }, [it.open]);  // a live block opens with its stream and stays as it is when the stream ends: only the user closes it
   useEffect(() => { if (body.current && !up.current) body.current.scrollTop = body.current.scrollHeight; }, [it.text]);  // follows the stream
   return <div className={"think" + (open ? " is-open" : "") + (busy ? " is-live" : "")}>
     <button className="ri think-h" type="button" aria-expanded={open} onClick={() => setO(!open)}>
       <Lightbulb className="ic-s think-ic" /><span className={"think-l" + (busy ? " shine" : "")}>{busy ? "Thinking" : "Thought"}</span><Chevron className="chev" />
     </button>
-    <div className="acc"><div className="acc-in" inert={!open}><div ref={body} className="panel think-b" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.text}{busy && <span className="caret" aria-hidden />}</div></div></div>
+    <div className="acc"><div className="acc-in" inert={!open}><div ref={body} className="think-b" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.text}{busy && <span className="caret" aria-hidden />}</div></div></div>
   </div>;
 });
 
@@ -59,24 +63,20 @@ const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: 
   const [reply, setReply] = useState("");
   // a new approval or question takes focus, unless the user is typing (composer, search) (then the role=alert text only announces it)
   useEffect(() => { if (!document.activeElement?.matches("input,textarea")) (first.current ?? inp.current)?.focus(); }, []);
+  if (it.chosen) return <Done text={it.text} label={it.chosen} deny={!it.question && it.chosen === it.options!.deny} question={it.question} />;
   if (it.question) {
     const opts = Object.entries(it.options ?? {});
     const send = (e: FormEvent) => { e.preventDefault(); const v = reply.trim(); if (v) choose(it, v); };
-    return <div className={"ask-g" + (it.chosen ? "" : " is-open")}>
-      <div className="acc"><div className="acc-in" inert={!!it.chosen}><div className="panel ask" role="group" aria-labelledby={id}>
-        {!it.chosen && <span className="sr" role="alert">Question: {it.text.split("\n")[0]}</span>}
-        <div className="ask-t"><span id={id}>Question</span></div>
-        <div className="md"><Md text={it.text} /></div>
-        {!it.chosen && <>
-          {!!opts.length && <div className="ask-a is-opts">{opts.map(([v, label], i) =>
-            <Button key={v} ref={i === 0 ? first : undefined} type="button" variant={i === 0 ? "primary" : undefined} onClick={() => choose(it, v)}>{label}</Button>)}</div>}
-          <form className="ask-a" onSubmit={send}>
-            <input ref={inp} type="text" value={reply} onChange={e => setReply(e.target.value)} placeholder="Type a reply…" aria-label="Reply" />
-            <Button type="submit" variant={opts.length ? undefined : "primary"} disabled={!reply.trim()}>Reply</Button>
-          </form>
-        </>}
-      </div></div></div>
-      {it.chosen && <Done text={it.text} label={it.chosen} deny={false} question />}
+    return <div className="panel ask" role="group" aria-labelledby={id}>
+      <span className="sr" role="alert">Question: {it.text.split("\n")[0]}</span>
+      <div className="ask-t"><span id={id}>Question</span></div>
+      <div className="md"><Md text={it.text} /></div>
+      {!!opts.length && <div className="ask-a is-opts">{opts.map(([v, label], i) =>
+        <Button key={v} ref={i === 0 ? first : undefined} type="button" variant={i === 0 ? "primary" : undefined} onClick={() => choose(it, v)}>{label}</Button>)}</div>}
+      <form className="ask-a" onSubmit={send}>
+        <input ref={inp} type="text" value={reply} onChange={e => setReply(e.target.value)} placeholder="Type a reply…" aria-label="Reply" />
+        <Button type="submit" variant={opts.length ? undefined : "primary"} disabled={!reply.trim()}>Reply</Button>
+      </form>
     </div>;
   }
   const [head, ...rest] = it.text.split("\n"), body = rest.join("\n");  // "run_command in C:/…" heads the card; the box shows just the command
@@ -84,25 +84,20 @@ const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: 
   const short = (l: string) => l.replace(/ in [A-Za-z]:\/\S*$/, " here").replace(/ in every project$/, " everywhere");
   // three controls: the first option (once) is Primary, "deny" is Text danger, every other option (the "always" scopes) goes under "Always allow"
   const [[once, onceLabel], ...more] = Object.entries(it.options!), always = more.filter(([v]) => v !== "deny");
-  // deciding collapses the card (grid rows to 0, opacity out), then the one-line outcome fades in after it
-  return <div className={"ask-g" + (it.chosen ? "" : " is-open")}>
-    <div className="acc"><div className="acc-in" inert={!!it.chosen}><div className="panel ask" role="group" aria-labelledby={id}>
-    {!it.chosen && <span className="sr" role="alert">Approval needed: {it.text.split("\n")[0]}</span>}
+  return <div className="panel ask" role="group" aria-labelledby={id}>
+    <span className="sr" role="alert">Approval needed: {it.text.split("\n")[0]}</span>
     <div className="ask-t"><Shield className="ic-s" /><span id={id}>Allow this?</span><span className="muted ask-w" title={head}>{head}</span></div>
     <pre className="code"><code>{body || head}</code></pre>
-    {!it.chosen &&
-      <div className="ask-a">
-        <Button ref={first} type="button" variant="primary" title={onceLabel} onClick={() => choose(it, once)}>{onceLabel}</Button>
-        {!!always.length && <>
-          <Button type="button" aria-haspopup="menu" popoverTarget={id + "m"} style={{ anchorName: a } as CSSProperties}>Always allow<Chevron className="chev" /></Button>
-          <Menu id={id + "m"} anchor={a} label="Always allow"
-            onToggle={e => { if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
-            {always.map(([v, label]) => <button key={v} type="button" role="menuitem" className="ri" title={label} onClick={() => choose(it, v)}>{short(label)}</button>)}
-          </Menu></>}
-        {more.filter(([v]) => v === "deny").map(([v, label]) => <Button key={v} type="button" title={label} onClick={() => choose(it, v)}>{label}</Button>)}
-      </div>}
-    </div></div></div>
-    {it.chosen && <Done text={it.text} label={it.chosen} deny={it.chosen === it.options!.deny} />}
+    <div className="ask-a">
+      <Button ref={first} type="button" variant="primary" title={onceLabel} onClick={() => choose(it, once)}>{onceLabel}</Button>
+      {!!always.length && <>
+        <Button type="button" aria-haspopup="menu" popoverTarget={id + "m"} style={{ anchorName: a } as CSSProperties}>Always allow<Chevron className="chev" /></Button>
+        <Menu id={id + "m"} anchor={a} label="Always allow"
+          onToggle={e => { if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
+          {always.map(([v, label]) => <button key={v} type="button" role="menuitem" className="ri" title={label} onClick={() => choose(it, v)}>{short(label)}</button>)}
+        </Menu></>}
+      {more.filter(([v]) => v === "deny").map(([v, label]) => <Button key={v} type="button" title={label} onClick={() => choose(it, v)}>{label}</Button>)}
+    </div>
   </div>;
 });
 
@@ -150,7 +145,7 @@ const Call = memo(function Call({ b, link, scratch }: { b: Extract<Block, { kind
     </button>
     {it.draft != null && it.out == null && <div className="step-b"><pre ref={pre} className="code io" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.draft}</pre></div>}
     <div className="acc"><div className="acc-in" inert={!o}>{ever && <div className="step-b">
-      {thought && <div className="panel think-b">{thought.text}</div>}
+      {thought && <div className="think-b">{thought.text}</div>}
       {cmd && <>
         <div className="io-label">Command{cmd.cwd && <span className="muted mono"> · {tidy(cmd.cwd, scratch)}</span>}</div>
         <pre className="code io">{cmd.command}</pre>
@@ -169,27 +164,27 @@ const sameBlock = (a: Block, b: Block): boolean => {
   if (a.kind === "call" && b.kind === "call") return a.it === b.it && a.diff === b.diff && a.thought === b.thought && a.live === b.live;
   if (a.kind === "think" && b.kind === "think") return a.it === b.it && a.nth === b.nth && a.busy === b.busy;
   if (a.kind === "item" && b.kind === "item") return a.it === b.it;
-  if (a.kind === "fold" && b.kind === "fold") return a.head === b.head && a.adds === b.adds && a.dels === b.dels && sameBlocks(a.blocks, b.blocks);
+  if (a.kind === "fold" && b.kind === "fold") return a.head === b.head && a.live === b.live && a.adds === b.adds && a.dels === b.dels && sameBlocks(a.blocks, b.blocks);
   return false;
 };
 const sameBlocks = (a: Block[], b: Block[]): boolean => a === b || (a.length === b.length && a.every((x, i) => sameBlock(x, b[i])));
 
 // one assistant turn's trace; running = this is the live run (spinners, caret), retry = offered after a failed or stopped run
-// a finished turn's thoughts, tool calls and file changes fold into one line that opens to the same list, however short
+// a turn's thoughts, tool calls and file changes are one group under one line: open while the run adds steps, closed in a turn read from history
 type AiProps = { id: string; list: Block[]; running: boolean; retry?: () => void; fix: string; link: (l: string) => ReactNode; scratch: string; choose: (it: Item, v: string) => void };
 
 const Steps = memo(function Steps({ b, id, running, retry, fix, link, scratch, choose }: { b: Extract<Block, { kind: "fold" }> } & Omit<AiProps, "list">) {
-  const [open, setOpen] = useState(false);
-  const [ever, setEver] = useState(false);
-  const toggle = () => { if (!open && !ever) setEver(true); setOpen(!open); };
+  const [open, setOpen] = useKept(id + "|" + b.key, running);
+  const ever = useRef(open);
+  if (open) ever.current = true;  // the list mounts on the first open and stays, so closing stays smooth
   return <div className={"tool-group" + (open ? " is-open" : "")}>
-    <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={toggle}>
+    <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
       <Bolt className="ic-s" />
       <span className="tool-group-count">{b.head}</span>
       <DiffNums adds={b.adds} dels={b.dels} />
       <Chevron className="chev" />
     </button>
-    <div className="acc"><div className="acc-in" inert={!open}>{ever && <div className="reply"><Ai id={id} list={b.blocks} running={running} retry={retry} fix={fix} link={link} scratch={scratch} choose={choose} /></div>}</div></div>
+    <div className="acc"><div className="acc-in" inert={!open}>{ever.current && <div className="panel steps"><Ai id={id} list={b.blocks} running={running} retry={retry} fix={fix} link={link} scratch={scratch} choose={choose} /></div>}</div></div>
   </div>;
 }, (a, b) => sameBlock(a.b, b.b) && a.id === b.id && a.running === b.running && a.retry === b.retry && a.fix === b.fix && a.link === b.link && a.scratch === b.scratch && a.choose === b.choose);
 
@@ -265,7 +260,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
   const local = s.mode === "local";
   const scratch = s.roots.out + "/" + chat + "/";  // a no-project chat's own folder: paths inside it show relative
   const link = useCallback((l: string) => linkLine(l, s, onFile, scratch), [s.roots, s.projects, onFile, scratch]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
-  const liveBlocks = useMemo(() => live ? blocks(live.items, running) : null, [live?.items, running]);
+  const liveList = useMemo(() => live ? running ? liveBlocks(live.items) : blocks(live.items, false) : null, [live?.items, running]);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
@@ -416,7 +411,7 @@ export default memo(function Chat({ ml, onSaved, refresh, onOpen, s, hidden, fil
           {live && <Fragment>
             <div className="user-wrap"><div className="user-msg">{live.task}</div></div>
             <article className="reply">
-              <Ai id={live.chat + "|" + live.task} list={liveBlocks!} running={running} scratch={scratch} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
+              <Ai id={live.chat + "|" + live.task} list={liveList!} running={running} scratch={scratch} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
               {running && !live.items.length && <div className="think is-live" role="status"><span className="ri think-h"><Lightbulb className="ic-s think-ic" /><span className="think-l shine">{think ? "Thinking" : "Working"}</span></span></div>}  {/* sent, nothing streamed yet (the model is reading the prompt): the real block takes its place */}
             </article>
           </Fragment>}
