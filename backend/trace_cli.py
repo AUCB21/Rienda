@@ -153,6 +153,7 @@ async def _run_call(data, tool_name, tool_args, thought, narration, reply=None):
 
 
 def cmd_call(args):
+    assert args.tool not in ("spawn_subagent", "kill_subagent"), f"{args.tool} does not work here: each call is its own process, and a subagent dies with it"
     data = _load(args.session)
     _use_db(data.get("db"))
     if args.args_file:
