@@ -685,20 +685,23 @@ async def api_subagent_stop(id: int = Body(embed=True)):  # async: Task.cancel m
 
 @app.get("/api/settings")
 def api_settings():  # everything the Settings view edits
-    c = cfg()
+    c, llm_mod = cfg(), import_module("llm")
     return {
         "memory": memory_facts(),
         "permissions": load_perms(),
         "agent": c,
         "defaults": C.defaults(c["mode"]),
-        "keys": {k: bool(C.ENV.get(k)) for k in C.KEYS},  # set or not, never the value
+        "keys": {k: bool(C.ENV.get(k)) for k in C.keys()},  # set or not, never the value
+        "providers": [{"id": i, "name": p["name"], "url": p["url"], "key": p["key"], "builtin": i in C.REMOTE_PROVIDERS, "window": i in llm_mod.WINDOWED}  # Remote's providers, the one list the page shows
+                      for i in C.remote_providers(c) for p in [llm_mod.provider(i, c)]],
+        "presets": C.PRESETS, "efforts": C.EFFORTS,
         "lan_url": C.ENV.get("LAN_URL", ""),  # a URL, not a secret: shown and editable. LAN_API_KEY and the API keys are never returned
         "paths": {"Chats, settings and logs": C.ETC.as_posix(), "Files of chats without a project": C.TMP.as_posix(), "Prompt cache": C.SLOTS.as_posix()},
     }
 
 
 @app.get("/api/models")
-def api_models():  # the active mode's models, for the picker: {"mode", "model": the selected id or null, "models": [...]}. Local: {"id": launch script}. LAN: the server's ids, {"id", "context"} (null until set in Settings). Remote: the saved list, {"id", "provider", "context" (the cached window or null), "key_missing"}
+def api_models():  # the active mode's models, for the picker: {"mode", "model": the selected id or null, "models": [...]}. Local: {"id": launch script}. LAN: the server's ids, {"id", "context"} (null until set in Settings). Remote: the saved list, {"id", "provider", "context" (its own, else the cached window, else null), "key_missing"}
     c = C.cfg()
     if c["mode"] == "local":
         models = [{"id": str(s)} for s in services.MODEL_SCRIPTS()]
@@ -708,13 +711,14 @@ def api_models():  # the active mode's models, for the picker: {"mode", "model":
         models = [{"id": i, "context": ctx.get(i)} for i in llm_mod.get_models(llm_mod.endpoint("lan"))]
     else:  # the window is cached by Test and runs: no network call here
         llm_mod = import_module("llm")
-        models = [m | {"context": llm_mod.WINDOWS.get((m["provider"], m["id"])), "key_missing": not C.ENV.get(llm_mod.PROVIDERS[m["provider"]]["key"])} for m in c["models"]]
+        ctx = lambda m: c["model_settings"].get(m["id"], {}).get("context") or llm_mod.WINDOWS.get((m["provider"], m["id"]))
+        models = [m | {"context": ctx(m), "key_missing": not C.ENV.get(C.key_name(m["provider"]))} for m in c["models"]]  # key_name: no lookup, so a provider removed by hand can't break the list
     return {"mode": c["mode"], "model": c["model"] or None, "models": models}
 
 
 @app.post("/api/models/fetch")
 def api_models_fetch(provider: str = Body(embed=True)):  # "Fetch from provider": the ids one provider lists, to pick from. Reads only: the list in settings changes when the page saves it
-    assert provider in C.REMOTE_PROVIDERS, f"provider must be one of {C.REMOTE_PROVIDERS}"
+    assert provider in (ids := C.remote_providers()), f"provider must be one of {ids}"
     llm_mod = import_module("llm")
     return {"provider": provider, "ids": llm_mod.get_models(llm_mod.endpoint(provider))}
 

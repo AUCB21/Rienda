@@ -37,12 +37,23 @@ UNREACHABLE = "can't reach the model server; is it running (and finished loading
 def is_connection_error(e):  # the model server is down or still loading (an HTTPError is a URLError, but it got an answer)
     return _openai_exc(e, "APIConnectionError") or (isinstance(e, URLError) and not isinstance(e, HTTPError))
 
-PROVIDERS = {  # provider -> base URL, request format, key name in ENV. url None: read per use (lan: ENV LAN_URL, local: C.LLM_URL); key None: no key
-    "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai/", "format": "openai", "key": "GEMINI_API_KEY"},
-    "openai": {"url": "https://api.openai.com/v1", "format": "openai", "key": "OPENAI_API_KEY"},
+PROVIDERS = {  # the built-in providers -> base URL, request format, key name in ENV. url None: read per use (lan: ENV LAN_URL, local: C.LLM_URL); key None: no key. The user's own: provider()
+    "gemini": {"name": "Gemini", "url": "https://generativelanguage.googleapis.com/v1beta/openai/", "format": "openai", "key": "GEMINI_API_KEY"},
+    "openai": {"name": "OpenAI", "url": "https://api.openai.com/v1", "format": "openai", "key": "OPENAI_API_KEY"},
     "lan": {"url": None, "format": "openai", "key": "LAN_API_KEY"},  # the key is optional
     "local": {"url": None, "format": "llama", "key": None},
 }
+
+
+WINDOWED = ("gemini",)  # providers window() can ask for a model's context window; on the others the user sets it (Settings › Model)
+
+
+def provider(name, c=None):  # a built-in provider, or one added in Settings › Providers: an OpenAI-compatible URL, its key in ENV under C.key_name
+    if name in PROVIDERS:
+        return PROVIDERS[name]
+    p = (c or C.cfg())["providers"].get(name)
+    assert p, f"unknown provider {name!r}: add it in Settings › Providers"  # an AssertionError, never a KeyError: health() reads it as "not set up"
+    return {"name": p["name"], "url": p["url"], "format": "openai", "key": C.key_name(name)}
 
 
 class ProviderError(Exception):  # a provider's error answer (400 context length, 429, 5xx...): its own message, nothing added; status = its HTTP status, when it had one
@@ -121,8 +132,9 @@ def active(c=None):  # the mode's model, resolved once per run: provider, format
     remote = c["mode"] == "remote"
     if not remote:
         assert isinstance(m.get("context"), int) and m["context"] >= 1, f"no context window for {c['model']!r}: set it in Settings › Model"
-    e = endpoint(m["provider"] if remote else "lan")
-    return e | {"model": m["id"], "context": window(m["provider"], m["id"]) if remote else m["context"]}
+    e = endpoint(m["provider"] if remote else "lan", c)
+    own = c["model_settings"].get(m["id"], {}).get("context") if remote else None  # set in Settings › Model, else asked of the provider
+    return e | {"model": m["id"], "context": (own or window(m["provider"], m["id"])) if remote else m["context"]}
 
 
 def slots():  # how many requests the running local model answers at once: its launcher's --parallel
@@ -133,7 +145,7 @@ WINDOWS = {}  # (provider, model id) -> context window read from the provider, k
 
 
 def window(provider, model_id):  # a Remote model's context window, fixed by its provider: asked once, then cached. The key goes in a header, never the URL
-    assert provider == "gemini", f"no context-window source for {provider} yet"
+    assert provider in WINDOWED, f"no context-window source for {provider} yet: set the model's context window in Settings › Model"
     if (provider, model_id) not in WINDOWS:
         name = PROVIDERS[provider]["key"]
         assert C.ENV.get(name), f"{name} is not set: add it in Settings › Providers"
@@ -157,17 +169,17 @@ def known(c, ready):  # active() with no provider call: "context" is None when i
     m = next((m for m in c["models"] if m["id"] == c["model"]), {})
     if c["mode"] == "local":
         return active(c) if ready else {"provider": "local", "format": "llama", "model": "", "context": None}
-    ctx = m.get("context") if c["mode"] == "lan" else WINDOWS.get((m.get("provider"), c["model"]))
+    ctx = m.get("context") if c["mode"] == "lan" else c["model_settings"].get(c["model"], {}).get("context") or WINDOWS.get((m.get("provider"), c["model"]))
     return {"provider": "lan" if c["mode"] == "lan" else m.get("provider"), "format": "openai", "model": c["model"], "context": ctx if isinstance(ctx, int) and ctx >= 1 else None}
 
 
-def endpoint(provider):  # where and how to call a provider: format, URL, key ("none" for a keyless LAN server). A missing key or URL fails naming it
-    p = PROVIDERS[provider]
-    url = C.ENV.get("LAN_URL") if provider == "lan" else p["url"]
+def endpoint(name, c=None):  # where and how to call a provider: format, URL, key ("none" for a keyless LAN server). A missing key, URL or provider fails naming it
+    p = provider(name, c)
+    url = C.ENV.get("LAN_URL") if name == "lan" else p["url"]
     assert url, "LAN_URL is not set: add the server's URL in Settings › Providers"
     key = C.ENV.get(p["key"], "")
-    assert key or provider == "lan", f"{p['key']} is not set: add it in Settings › Providers"
-    return {"provider": provider, "format": p["format"], "url": url, "key": key or "none"}
+    assert key or name == "lan", f"{p['key']} is not set: add it in Settings › Providers"
+    return {"provider": name, "format": p["format"], "url": url, "key": key or "none"}
 
 
 def get_models(e):  # the ids a server lists at GET {url}/models (Gemini prefixes them "models/": the chat call takes the bare id)
@@ -187,6 +199,11 @@ def client(a):  # one per run (async with): explicit key and URL, never the envi
 
 def models_request(url, key):  # GET {url}/models, the key as a Bearer token when there is one (the same call lists models and checks a LAN server is up)
     return Request(url.rstrip("/") + "/models", headers={"Authorization": f"Bearer {key}"} if key and key != "none" else {})
+
+
+def effort(a, c=None):  # the model's reasoning_effort when set in Settings › Model, else nothing: a strict provider schema (NVIDIA's) refuses fields it doesn't know
+    e = (c or C.cfg())["model_settings"].get(a["model"], {}).get("reasoning_effort")
+    return {"reasoning_effort": e} if e else {}
 
 
 def extras(think):  # request fields only llama-server knows
@@ -228,7 +245,7 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped, c=None, chars=No
         w = wire(tools, think, capped)
         kw |= {"tools": w.pop("tools"), "tool_choice": w.pop("tool_choice"), "extra_body": w}
     else:  # tool_choice isn't universal (Ollama): a capped turn is just sent without tools
-        kw |= {"stream_options": {"include_usage": True}} | ({} if capped else {"tools": tools})
+        kw |= {"stream_options": {"include_usage": True}} | ({} if capped else {"tools": tools}) | effort(a, c)
     if not local:  # Local sends no sampling: the launcher's server picks it (Strata: the model card's, per Think)
         kw |= {k: v for k in ("temperature", "top_p") if (v := c[k + "_think" * think]) is not None}  # sent only when set
     done = False  # done: a chunk carried a finish_reason
@@ -282,6 +299,8 @@ async def stream(cl, a, msgs, tools, think, max_tokens, capped, c=None, chars=No
 async def complete(cl, a, msgs, usage=None, **kw):  # one plain reply (summaries, Test): text; Local with thinking off. usage: a dict filled with prompt and completion tokens when the server reports them
     if a["format"] == "llama":
         kw["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+    else:  # summaries too: a model that needs low effort to answer in content (GLM) needs it here as well
+        kw = effort(a) | kw
     try:
         r = await cl.chat.completions.create(model=model_id(a), messages=msgs, **kw)
         text = r.choices[0].message.content

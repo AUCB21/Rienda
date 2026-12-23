@@ -1700,6 +1700,69 @@ for bad, msg in [({"models": "x"}, "must be a list"), ({"models": ["a"]}, "each 
     assert config.read_json(config.SETTINGS) == before, bad  # nothing half-saved
 config.save_settings({"mode": "remote", "models": [{"id": "c", "provider": "gemini"}, {"id": "d", "provider": "openai"}]})
 assert [m["id"] for m in config.cfg()["models"]] == ["c", "d"]
+# 2.1b providers the user adds (Settings › Providers: an OpenAI-compatible URL, its key in .env) and each model's own settings (Settings › Model)
+config.SETTINGS = tmpd / "s21c.json"
+config.save_settings({"mode": "remote"})
+assert config.key_name("nvidia") == "NVIDIA_API_KEY" and config.remote_providers() == ("gemini", "openai") and config.keys() == config.KEYS
+refuses(lambda: main.api_keys(name="NVIDIA_API_KEY", value="nv-secret-1"), "unknown key")  # only once its provider is added
+nv = {"name": "NVIDIA build", "url": "https://integrate.api.nvidia.com/v1"}
+before = config.read_json(config.SETTINGS)
+for bad, msg in [({"providers": {"NV": nv}}, "lowercase letters"), ({"providers": {"1x": nv}}, "starting with a letter"), ({"providers": {"gemini": nv}}, "built-in"), ({"providers": {"lan": nv}}, "built-in"),
+                 ({"providers": {"nv": {"name": "x"}}}, "exactly ['name', 'url']"), ({"providers": {"nv": nv | {"name": " "}}}, "non-empty"), ({"providers": {"nv": nv | {"url": "ftp://x"}}}, "http:// or https://"),
+                 ({"providers": {"nv": nv | {"url": "https://"}}}, "http:// or https://"), ({"providers": []}, "providers must be a dict"), ({"models": [{"id": "k", "provider": "nvidia"}]}, "provider of k must be one of")]:
+    refuses(lambda: config.save_settings(bad), msg)
+    assert config.read_json(config.SETTINGS) == before, bad
+config.save_settings({"providers": {"nvidia": nv}})
+assert config.cfg()["providers"] == {"nvidia": nv} and config.read_json(config.SETTINGS)["providers"] == {"nvidia": nv} and config.remote_providers() == ("gemini", "openai", "nvidia") and config.keys() == config.KEYS + ("NVIDIA_API_KEY",)  # shared by the modes
+config.save_settings({"mode": "lan"}); assert config.cfg()["providers"] == {"nvidia": nv}; config.save_settings({"mode": "remote"})
+assert llm.provider("nvidia") == {"name": "NVIDIA build", "url": nv["url"], "format": "openai", "key": "NVIDIA_API_KEY"} and llm.provider("gemini") is llm.PROVIDERS["gemini"]
+refuses(lambda: llm.provider("cloud"), "unknown provider 'cloud': add it in Settings › Providers")
+config.save_settings({"model": "k", "models": [{"id": "k", "provider": "nvidia"}, {"id": "k2", "provider": "nvidia"}, {"id": "g", "provider": "gemini"}]})
+config.ENV.pop("NVIDIA_API_KEY", None)
+refuses(llm.active, "NVIDIA_API_KEY is not set: add it in Settings › Providers")
+assert main.api_keys(name="NVIDIA_API_KEY", value="nv-secret-1") == {"NVIDIA_API_KEY": True} and config.ENV["NVIDIA_API_KEY"] == "nv-secret-1"
+refuses(llm.active, "no context-window source for nvidia yet: set the model's context window in Settings › Model")  # the provider can't say it
+config.save_settings({"model_settings": {"k": {"context": 131072, "answer_tokens": 16384, "reasoning_effort": "low", "temperature": None}, "g": {"answer_tokens": 512, "top_p": 0.5}}})
+a = llm.active()
+assert a == {"provider": "nvidia", "format": "openai", "url": nv["url"], "key": "nv-secret-1", "model": "k", "context": 131072}, a
+c = config.cfg()
+assert (c["answer_tokens"], c["temperature"], c["top_p"]) == (16384, None, None) and "reasoning_effort" not in c and "context" not in c  # the selected model's answer cap and sampling; another model's don't apply
+config.save_settings({"model": "g"}); assert (config.cfg()["answer_tokens"], config.cfg()["top_p"]) == (512, 0.5); config.save_settings({"model": "k"})
+assert config.read_json(config.SETTINGS)["remote"]["model_settings"]["k"] == {"context": 131072, "answer_tokens": 16384, "reasoning_effort": "low", "temperature": None}
+before = config.read_json(config.SETTINGS)
+for bad, msg in [({"model_settings": {"k": {"nope": 1}}}, "may only have"), ({"model_settings": {"k": []}}, "may only have"), ({"model_settings": {"k": {"reasoning_effort": "medium"}}}, "reasoning effort must be one of"),
+                 ({"model_settings": {"k": {"context": 0}}}, "at least 1"), ({"model_settings": {"k": {"context": 1.5}}}, "whole number"), ({"model_settings": {"k": {"answer_tokens": 100}}}, "between 256 and 32768"),
+                 ({"model_settings": {"k": {"answer_tokens": None}}}, "must be a number"), ({"model_settings": {"k": {"top_p": 0}}}, "between 0.01 and 1"), ({"model_settings": "x"}, "model_settings must be a dict"),
+                 ({"providers": {}}, "nvidia still has models: remove them in Settings › Model first")]:
+    refuses(lambda: config.save_settings(bad), msg)
+    assert config.read_json(config.SETTINGS) == before, bad
+fk = Fake21([chunk(finish="stop")])  # reasoning_effort only when the model sets it, never to llama-server; k's temperature is null: not sent
+asyncio.run(deltas(fk, a, m21, [], False, 99, True)); asyncio.run(deltas(fk, a | {"model": "g"}, m21, [], False, 99, True))
+assert fk.kw[0]["reasoning_effort"] == "low" and fk.kw[0]["max_tokens"] == 99 and not {"temperature", "top_p"} & set(fk.kw[0]) and "reasoning_effort" not in fk.kw[1], fk.kw
+class FakeC21:  # a plain (summary, Test) call
+    def __init__(self): self.kw, self.chat = [], NS(completions=NS(create=self.create))
+    async def create(self, **kw): self.kw.append(kw); return NS(choices=[NS(message=NS(content="ok"))], usage=None)
+fc = FakeC21()
+assert asyncio.run(llm.complete(fc, a, m21, max_tokens=16)) == "ok" and fc.kw[0]["reasoning_effort"] == "low" and fc.kw[0]["max_tokens"] == 16
+asyncio.run(llm.complete(fc, a | {"model": "g"}, m21)); asyncio.run(llm.complete(fc, {"provider": "local", "format": "llama", "model": "k"}, m21))
+assert "reasoning_effort" not in fc.kw[1] and "reasoning_effort" not in fc.kw[2]
+config.save_settings({"mode": "lan", "model": "q", "models": [{"id": "q", "context": 8192}], "model_settings": {"q": {"temperature": None, "top_p": 0.9}}})
+assert (config.cfg()["temperature"], config.cfg()["top_p"], config.cfg()["top_p_think"]) == (None, 0.9, 0.95)  # LAN too: null = not sent for this model, an unset key keeps the mode's value
+config.save_settings({"mode": "remote"})
+assert [(m["id"], m["context"], m["key_missing"]) for m in main.api_models()["models"]] == [("k", 131072, False), ("k2", None, False), ("g", None, False)]  # its own window, else the cached one
+s = main.api_settings()
+assert [(p["id"], p["name"], p["key"], p["builtin"], p["window"]) for p in s["providers"]] == [("gemini", "Gemini", "GEMINI_API_KEY", True, True), ("openai", "OpenAI", "OPENAI_API_KEY", True, False), ("nvidia", "NVIDIA build", "NVIDIA_API_KEY", False, False)]
+assert s["keys"]["NVIDIA_API_KEY"] is True and "nv-secret-1" not in json.dumps(s) and s["presets"]["nvidia"]["url"] == nv["url"] and s["efforts"] == config.EFFORTS
+seen = []
+llm.urlopen = lambda req, timeout=0: (seen.append(req), io.BytesIO(b'{"data": [{"id": "z-ai/glm"}]}'))[1]  # "Fetch from provider": its /models, the key as a Bearer token
+assert main.api_models_fetch(provider="nvidia") == {"provider": "nvidia", "ids": ["z-ai/glm"]} and seen[0].full_url == nv["url"] + "/models" and seen[0].get_header("Authorization") == "Bearer nv-secret-1"
+llm.urlopen = lu
+refuses(lambda: main.api_models_fetch(provider="cloud"), "provider must be one of ('gemini', 'openai', 'nvidia')")
+assert services.health() == "ready"
+config.save_settings({"model": "g", "models": [{"id": "g", "provider": "gemini"}], "model_settings": {}, "providers": {}})  # one call: the models go, so the provider can
+assert config.keys() == config.KEYS and config.ENV["NVIDIA_API_KEY"] == "nv-secret-1"  # its key stays in .env (another tool may use it) until removed by hand
+config.save_json(config.SETTINGS, config.read_json(config.SETTINGS) | {"remote": {"model": "k", "models": [{"id": "k", "provider": "nvidia"}]}})  # a provider removed by hand while a model names it
+assert services.health() == "not set up" and main.api_models()["models"][0]["id"] == "k" and [p["id"] for p in main.api_settings()["providers"]] == ["gemini", "openai"]  # no 500: the page still opens
 config.ENV.clear(); config.ENV.update(env_saved); config.SETTINGS = settings_saved
 # 2.2 the loop on llm.py: a full task in LAN mode against a fake OpenAI-format server (stdlib http.server in a thread, port 0)
 import http.server, threading, traceback

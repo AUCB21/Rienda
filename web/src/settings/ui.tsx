@@ -4,10 +4,14 @@ import { Launch, Mode, ModelList, post, Status, when } from "../api";
 import { Bolt, Play, Plus, RotateCcw, Stop } from "../Dialog";
 import { go } from "../route";
 
-export type Entry = { id: string; context?: number; provider?: string };  // a saved model: LAN {id, context}, Remote {id, provider} (the provider fixes the context)
+export type Entry = { id: string; context?: number; provider?: string };  // a saved model: LAN {id, context}, Remote {id, provider} (the window: its provider's, or model_settings)
+// a model's own settings (config.PER_MODEL), each optional: set, it wins over the mode's value for that model; a sampling null = not sent
+export type Own = { answer_tokens?: number; reasoning_effort?: string; context?: number; temperature?: number | null; temperature_think?: number | null; top_p?: number | null; top_p_think?: number | null };
+// a Remote provider from the backend (/api/settings): built in (Gemini, OpenAI) or added in Providers; key: its name in .env; window: it says a model's context window
+export type Provider = { id: string; name: string; url: string; key: string; builtin: boolean; window: boolean };
 // the active mode's settings (cfg()); the four sampling keys are null = not sent, the provider's default
 export type Agent = {
-  mode: Mode; instructions: string; use_memory: boolean; generate_memory: boolean; system_prompt: string; confirm_tools: string[]; model: string; models: Entry[];
+  mode: Mode; instructions: string; use_memory: boolean; generate_memory: boolean; system_prompt: string; confirm_tools: string[]; model: string; models: Entry[]; model_settings: Record<string, Own>; providers: Record<string, { name: string; url: string }>;
   temperature: number | null; temperature_think: number | null; top_p: number | null; top_p_think: number | null;
   answer_tokens: number; search_results: number; cmd_timeout: number; cache_days: number; slots_keep: number;
   tokens_per_call: number; fail_limit: number; search_budget: number; search_unread: number; result_chars: number; page_chars: number; subagents: number;
@@ -15,7 +19,7 @@ export type Agent = {
 };
 type Meta = { at: string; chat?: string; title?: string };
 export type Grant = { allow: string[]; trust?: boolean; meta?: Record<string, Meta> };  // "*" = machine-wide prefixes
-export type Data = { memory: string[]; permissions: Record<string, Grant>; agent: Agent; defaults: Agent; keys: Record<string, boolean>; lan_url: string; paths: Record<string, string> };
+export type Data = { memory: string[]; permissions: Record<string, Grant>; agent: Agent; defaults: Agent; keys: Record<string, boolean>; providers: Provider[]; presets: Record<string, { name: string; url: string }>; efforts: string[]; lan_url: string; paths: Record<string, string> };
 // what every page gets: the loaded settings and the helpers that save them (Settings.tsx)
 export type P = {
   d: Data; a: Agent; df: Agent; s: Status; ml?: ModelList; launch: Launch;  // launch: start/stop of the local model and SearXNG (useLaunch)
@@ -53,13 +57,13 @@ export function Sec({ name, children }: { name: string; children: ReactNode }) {
   return <fieldset className="set-sec"><legend>{name}</legend><div className="panel set-sec-body">{children}</div></fieldset>;
 }
 
-// a number saved on blur; nullable: empty means null (not sent), shown as the placeholder
-export function Num({ p, spec: [k, label, help, min, max, step], nullable }: { p: P; spec: Spec; nullable?: boolean }) {
+// a number saved on blur; nullable: empty means null (not sent), shown as the placeholder. save/reset: in place of the mode setting's (a model's own value)
+export function Num({ p, spec: [k, label, help, min, max, step], nullable, save = n => p.sa(k, n), reset = p.reset(k) }: { p: P; spec: Spec; nullable?: boolean; save?: (n: number | null) => unknown; reset?: () => void }) {
   const v = p.a[k] as number | null, err = p.e(k);
   return <div className="num-field">
-    <div><b><label htmlFor={k}>{label}</label></b>{p.reset(k) && <Button icon={RotateCcw} size="s" type="button" onClick={p.reset(k)}>Reset</Button>}</div>
+    <div><b><label htmlFor={k}>{label}</label></b>{reset && <Button icon={RotateCcw} size="s" type="button" onClick={reset}>Reset</Button>}</div>
     <input type="number" id={k} aria-describedby={k + "-d"} aria-invalid={!!err || undefined} min={min} max={max} step={step} key={String(v)} defaultValue={v ?? ""} placeholder={nullable ? "Provider default" : undefined}
-      onBlur={ev => { const n = nullable && ev.target.value === "" ? null : ev.target.valueAsNumber; n === v ? p.clear() : p.sa(k, n); }} />
+      onBlur={ev => { const n = nullable && ev.target.value === "" ? null : ev.target.valueAsNumber; n === v ? p.clear() : save(n); }} />
     <div className="muted" id={k + "-d"}>{help}</div>{err && <div className="tone-bad" role="alert">{err}</div>}</div>;
 }
 
@@ -68,7 +72,7 @@ export function Toggle({ p, k, title, desc }: { p: P; k: "use_memory" | "generat
     <Switch id={k} aria-describedby={k + "-d"} checked={p.a[k]} onChange={on => p.sa(k, on)} /></Row>;
 }
 
-const SETUP = /is not set|no model selected|no context window|is not in the models list/;  // the backend's messages for a setting still to be made (llm.active, llm.endpoint)
+const SETUP = /is not set|no model selected|no context window|context-window source|is not in the models list/;  // the backend's messages for a setting still to be made (llm.active, llm.endpoint)
 // Test button with its result in a live region: running, then the server's text, or its error word for word
 export function TestRow({ what, title, desc, done }: { what: "model" | "search"; title: string; desc: string; done?: () => void }) {  // done: after the answer (a model Test may have read its context window)
   const [t, setT] = useState<{ busy?: boolean; text: string; bad?: boolean }>();

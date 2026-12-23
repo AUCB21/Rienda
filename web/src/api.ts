@@ -70,12 +70,11 @@ export const nearStop = (g?: Signals) => !!g && g.fail_limit > 0 && g.fails >= g
 export type Live = { chat: string; task: string; items: Item[]; budget?: Budget; signals?: Signals };
 export type Queued = { chat: string; text: string };
 export type Mode = "local" | "lan" | "remote";
-export const PROVIDER = { gemini: { name: "Gemini", key: "GEMINI_API_KEY", live: true }, openai: { name: "OpenAI", key: "OPENAI_API_KEY", live: false } } as const;  // Remote's providers; live: has an adapter yet
 // /api/models: Local lists the scripts in status; LAN {id, context|null} from the server; Remote {id, provider, context, key_missing}. error: the server refused (URL not set, unreachable...)
-type ModelEntry = { id: string; context?: number | null; provider?: keyof typeof PROVIDER; key_missing?: boolean };
+type ModelEntry = { id: string; context?: number | null; provider?: string; key_missing?: boolean };
 export type ModelList = { mode: Mode; model: string | null; models: ModelEntry[]; error?: string };
 export type Status = {
-  models: string[]; running: string | null; health: string; mode: Mode; n_ctx: number | null; model: string | null; provider: keyof typeof PROVIDER | "lan" | null; searxng: string; chat: string; shots: Record<string, { v: number; url: string }>;
+  models: string[]; running: string | null; health: string; mode: Mode; n_ctx: number | null; model: string | null; provider: string | null; searxng: string; chat: string; shots: Record<string, { v: number; url: string }>;
   chats: { id: string; title: string; count: number; web?: boolean; pinned?: boolean; unread?: boolean; archived?: boolean; project?: string }[];
   servers: { id: string; command: string; cwd: string; running: boolean; chat: string }[];  // background commands of the chats' agents
   subagents: { id: number; chat: string; task: string; files: string[] }[];

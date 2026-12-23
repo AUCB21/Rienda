@@ -111,7 +111,10 @@ EMBED_CHARS = 6000  # input cut, well inside the window even for dense text (800
 
 MODES = ("local", "lan", "remote")  # one at a time: settings.json = shared keys + "mode" + one dict of MODE_KEYS per mode
 SAMPLING = ("temperature", "temperature_think", "top_p", "top_p_think")  # a number, or None = not sent (the provider's default); Remote's default. Local never sends them (llm.stream)
-REMOTE_PROVIDERS = ("gemini", "openai")  # llm.PROVIDERS minus lan and local: what a Remote model entry may name
+REMOTE_PROVIDERS = ("gemini", "openai")  # built in: llm.PROVIDERS minus lan and local. The user adds more in Settings › Providers ("providers" in settings.json)
+PRESETS = {"nvidia": {"name": "NVIDIA build", "url": "https://integrate.api.nvidia.com/v1"}}  # Settings › Providers' Add list; any other OpenAI-compatible endpoint is added by name and URL
+EFFORTS = ("low", "high", "max")  # a model's reasoning_effort, sent only when set
+PER_MODEL = ("answer_tokens", "reasoning_effort", "context", *SAMPLING)  # a model's own settings, "model_settings": {model id: {...}} per mode. Each one set overrides the mode's value for that model; context: a Remote model's window when its provider can't say it (llm.window)
 GEMINI = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen")  # Remote's default list; input window 1,048,576 on all three (aistudio.google.com/docs/models, 2026-11-27)
 LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remote): 0 = off; all_browser_tools and verified_ending are on/off
     "tokens_per_call": (512, 0),  # tool-call cap per task = n_ctx // this (64K ctx: 128, 128K: 256); stops loops. Not told to the model, so it doesn't stop early
@@ -124,7 +127,15 @@ LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remo
     "verified_ending": (True, False),  # an answer is sent back while the edited code was not run or the project's check fails; forced answers end with "Verified:" / "Not verified:" lists
     "subagents": (0, 0),  # subagents one run may have at once in LAN and Remote (max 3), 0 = none; Local: its launcher's slots (llm.slots)
 }
-MODE_KEYS = {"model", "models", "temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens"} | LIMITS.keys()
+MODE_KEYS = {"model", "models", "model_settings", "temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens"} | LIMITS.keys()
+
+
+def key_name(provider):  # where a provider's key lives in ENV_FILE: GEMINI_API_KEY, NVIDIA_API_KEY...
+    return provider.upper() + "_API_KEY"
+
+
+def remote_providers(c=None):  # what a Remote model entry may name: the built-in ones, then the user's
+    return REMOTE_PROVIDERS + tuple((c or cfg())["providers"])
 
 
 def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all off)
@@ -147,13 +158,16 @@ def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all
         "confirm_tools": sorted(CONFIRM),
         "model": GEMINI[0] if mode == "remote" else "",  # the selected id and the mode's list; Local uses neither (the model is whatever the launcher runs). LAN entries: {"id", "context"}; Remote: {"id", "provider"} (the provider fixes the context)
         "models": [{"id": m, "provider": "gemini"} for m in GEMINI] if mode == "remote" else [],
+        "model_settings": {},  # {model id: {key of PER_MODEL: value}}: what each model of this mode sets for itself
+        "providers": {},  # shared: {id: {"name", "url"}}, the OpenAI-compatible endpoints added in Settings › Providers; the key is ENV's key_name(id)
     } | {k: v[mode == "remote"] for k, v in LIMITS.items()} | {k: None for k in SAMPLING if mode != "lan"}
 
 
-def cfg():  # read per use: changes saved in the page apply to the next question or command. Defaults | the file's shared keys | the active mode's saved keys
+def cfg():  # read per use: changes saved in the page apply to the next question or command. Defaults | the file's shared keys | the active mode's saved keys | the selected model's own answer cap and sampling
     s = read_json(SETTINGS)
     mode = s.get("mode", "local")
-    return defaults(mode) | {k: v for k, v in s.items() if k not in MODE_KEYS and k not in MODES} | s.get(mode, {})
+    c = defaults(mode) | {k: v for k, v in s.items() if k not in MODE_KEYS and k not in MODES} | s.get(mode, {})
+    return c | {k: v for k, v in c["model_settings"].get(c["model"], {}).items() if k in ("answer_tokens", *SAMPLING)}  # the one place a model's values win: the run's reserve, max_tokens and sampling all read these
 
 
 RANGES = {  # inclusive (min, max) per number setting; max None = none (the limits: 0 is their off, the right value depends on the GPU)
@@ -168,23 +182,47 @@ def save_settings(
     s = read_json(SETTINGS)
     mode = changes.get("mode", s.get("mode", "local"))
     d = defaults(mode)  # refuses an unknown mode
+
+    def num(k, v):  # a float setting takes an int from JSON, never a bool
+        assert type(v) in ((int, float) if k in SAMPLING or type(d[k]) is float else (int,)), f"{k} must be a number" + (" or null" if k in SAMPLING else "")
+        lo, hi = RANGES[k]
+        assert lo <= v and (hi is None or v <= hi), f"must be at least {lo}" if hi is None else f"must be between {lo} and {hi}"  # shown under the field, which names it
+
     for k, v in changes.items():
         assert k in d, f"unknown setting: {k}"
         if k in SAMPLING and v is None:  # not sent: the provider's default
             continue
-        if k in RANGES:  # a float setting takes an int from JSON, never a bool
-            assert type(v) in ((int, float) if k in SAMPLING or type(d[k]) is float else (int,)), f"{k} must be a number" + (" or null" if k in SAMPLING else "")
-            lo, hi = RANGES[k]
-            assert lo <= v and (hi is None or v <= hi), f"must be at least {lo}" if hi is None else f"must be between {lo} and {hi}"  # shown under the field, which names it
+        if k in RANGES:
+            num(k, v)
         else:
             assert type(v) is type(d[k]), f"{k} must be a {type(d[k]).__name__}"
+    for i, own in changes.get("model_settings", {}).items():  # each key optional; a sampling null = not sent for this model
+        assert isinstance(own, dict) and set(own) <= set(PER_MODEL), f"settings of {i} may only have {list(PER_MODEL)}"
+        for k, v in own.items():
+            if k == "reasoning_effort":
+                assert v in EFFORTS, f"reasoning effort must be one of {EFFORTS}"
+            elif k == "context":
+                assert type(v) is int and v >= 1, f"context of {i} must be a whole number of at least 1"
+            elif v is not None or k not in SAMPLING:
+                num(k, v)
+    providers = changes.get("providers", s.get("providers", {}))
+    for pid, p in changes.get("providers", {}).items():  # OpenAI-compatible endpoints: the id names the key (key_name), so it is a plain word
+        assert re.fullmatch(r"[a-z][a-z0-9_]{0,31}", pid), f"provider id {pid!r}: lowercase letters, digits and _, starting with a letter"
+        assert pid not in REMOTE_PROVIDERS + ("lan", "local"), f"{pid} is a built-in provider"
+        assert isinstance(p, dict) and set(p) == {"name", "url"}, f"provider {pid} must have exactly ['name', 'url']"
+        assert isinstance(p["name"], str) and p["name"].strip(), f"name of {pid} must be a non-empty string"
+        assert isinstance(p["url"], str) and re.fullmatch(r"https?://[^\s/]+\S*", p["url"]), f"URL of {p['name']} must start with http:// or https://"
+    if "providers" in changes:  # a provider goes only once no Remote model names it
+        remote = changes["models"] if mode == "remote" and "models" in changes else s.get("remote", {}).get("models", [])
+        used = sorted({m["provider"] for m in remote if isinstance(m, dict)} - set(REMOTE_PROVIDERS) - set(providers))
+        assert not used, f"{', '.join(used)} still has models: remove them in Settings › Model first"
     if "models" in changes:  # entries {"id", "context"} in LAN, {"id", "provider"} in Remote: unique non-empty ids, a whole context of at least 1 (LAN)
         keys = {"id", "provider"} if mode == "remote" else {"id", "context"}
         for m in changes["models"]:
             assert isinstance(m, dict) and set(m) == keys, f"each model must have exactly {sorted(keys)}"
             assert isinstance(m["id"], str) and m["id"].strip(), "model id must be a non-empty string"
             assert mode == "remote" or (type(m["context"]) is int and m["context"] >= 1), f"context of {m['id']} must be a whole number of at least 1"
-            assert mode != "remote" or m["provider"] in REMOTE_PROVIDERS, f"provider of {m['id']} must be one of {REMOTE_PROVIDERS}"
+            assert mode != "remote" or m["provider"] in (ids := REMOTE_PROVIDERS + tuple(providers)), f"provider of {m['id']} must be one of {ids}"
         assert len({m["id"] for m in changes["models"]}) == len(changes["models"]), "model ids must be unique"
     assert changes.get("system_prompt", "x").strip(), "system prompt can't be empty"
     assert all(isinstance(t, str) and t for t in changes.get("confirm_tools", [])), (
@@ -209,8 +247,12 @@ def load_env():  # ENV_FILE -> ENV, in place; a missing file = no keys yet
     ENV.update(parse_env(ENV_FILE.read_text("utf-8")) if ENV_FILE.exists() else {})
 
 
+def keys():  # the names ENV_FILE may hold: KEYS and the keys of the providers the user added
+    return KEYS + tuple(key_name(p) for p in cfg()["providers"])
+
+
 def set_key(name, value):  # set, replace (same line) or, with "", remove one key of ENV_FILE; other lines and comments stay
-    assert name in KEYS, f"unknown key: {name}"
+    assert name in keys(), f"unknown key: {name}"
     assert isinstance(value, str) and "\n" not in value and "\r" not in value, "a key is one line of text"
     out, hit = [], False
     for l in ENV_FILE.read_text("utf-8").splitlines() if ENV_FILE.exists() else []:

@@ -357,7 +357,7 @@
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--s-3) var(--s-5); padding:var(--s-3) 0; border-top:1px solid var(--line2) }
   @media (max-width:40rem) { .grid2 { grid-template-columns:1fr } }
   .num-field { display:flex; flex-direction:column; gap:var(--s-1); min-width:0 }
-  .num-field input { flex:none; width:100%; max-width:10rem }
+  .num-field :is(input, select) { flex:none; width:100%; max-width:10rem }
   .row-control [role=status] { max-width:100%; font-size:var(--fs-xs); text-align:right; overflow-wrap:anywhere }
   /* settings page: the left nav and the page, in the chat column; at <=40em the nav is a select */
   /* the nav starts at the page margin, right next to the app sidebar; the page (.spane-in, 44rem) is centered in the space beside it */
@@ -387,7 +387,7 @@
   .row-control:has(> input[type=url]) > input:not([type=checkbox]) { width:auto }
   .row-control:has(> form.row) .row input:not([type=checkbox]) { flex:1; width:auto }
   .is-lan { --cols:minmax(0,1fr) 11rem }
-  .is-remote { --cols:minmax(0,1fr) 8.5rem 7.5rem 1.75rem }  /* the id gets the room; "Key missing" may wrap in its cell */
+  .is-remote { --cols:minmax(0,1fr) 8.5rem 9.5rem 1.75rem }  /* the id gets the room; "Key missing" may wrap in its cell */
   .test-out { padding:var(--s-1) 0 var(--s-2); font-size:var(--fs-xs); text-align:left }
   .model-head, .model-row { display:grid; grid-template-columns:var(--cols); align-items:center; gap:var(--s-1h) var(--s-3) }
   .model-head { padding:var(--s-1) 0; font:var(--fw-m) var(--fs-xs) var(--sans); color:var(--t-3) }

@@ -22,7 +22,7 @@ Rienda reads, edits and runs code in your projects, searches the web and drives 
 
 ## Features
 
-- **Three model modes.** Local runs a model on your PC with [Strata](https://github.com/Niko1221/Strata) or [llama.cpp](https://github.com/ggml-org/llama.cpp). LAN uses any OpenAI-compatible server on your network. Remote calls Gemini.
+- **Three model modes.** Local runs a model on your PC with [Strata](https://github.com/Niko1221/Strata) or [llama.cpp](https://github.com/ggml-org/llama.cpp). LAN uses any OpenAI-compatible server on your network. Remote calls Gemini, OpenAI or any OpenAI-compatible provider.
 - **Approvals.** Project writes, shell commands and reads of secret files need your approval.
 - **Undo.** Every run that edits a project is checkpointed first and can be reverted.
 - **Web search.** A local SearXNG instance in Docker, with no API key, plus a headless browser.
@@ -84,7 +84,7 @@ flowchart LR
     end
     BE -- Local --> LS["Strata or llama.cpp<br>GPU, :9931"]
     BE -- LAN --> LAN["OpenAI-compatible<br>server"]
-    BE -- Remote --> G["Gemini API"]
+    BE -- Remote --> G["Gemini, OpenAI or<br>compatible API"]
 ```
 
 Search, the browser and memory run on your PC in every mode. In Local mode, prompts and code stay on your PC; web searches and browsed pages still use the internet. API keys are stored in `%APPDATA%\Rienda\.env`, outside every project, and are never passed to commands, logs or the UI.
@@ -135,7 +135,9 @@ Enter the server URL in **Settings → Providers**, in the form `http://192.168.
 
 ### Remote
 
-Create a key in [Google AI Studio](https://aistudio.google.com/) and paste it in **Settings → Providers**. Only Gemini is implemented; OpenAI models fail with an error.
+For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/) and paste it in **Settings → Providers**. OpenAI has its own key there, and **Add a provider** takes any OpenAI-compatible API: a name, its base URL and a key.
+
+Then pick the model in **Settings → Model**. Gemini reports its context window; for other providers, set it yourself.
 
 > [!NOTE]
 > On Gemini's free tier, Google may use prompts and responses to improve its products, and human reviewers may read them.
