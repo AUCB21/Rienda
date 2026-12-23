@@ -187,6 +187,7 @@ The right panel lists the files a run changed. Open one and enable **Diff** to s
 | `Ctrl+K` | Command palette |
 | `Ctrl+L` | Focus the message box |
 | `/` | Search chats |
+| `Esc` | Stop the run from the message box; with no run, open a new chat |
 
 ## Scripts
 

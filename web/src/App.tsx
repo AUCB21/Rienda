@@ -370,7 +370,9 @@ export default function App() {
     if (running || busy?.chat === chat) return setQueue([...queue, { chat, text: task }]);  // this window follows another chat's run: start after it
     session.ask(task, chat);
   };
-  // global shortcuts: Ctrl+K the command palette, / the sidebar search (outside a field), Ctrl+L composer, Esc in the composer stops the run (unless Esc belongs to a popup, menu or dialog)
+  // global shortcuts: Ctrl+K the command palette, / the sidebar search (outside a field), Ctrl+L composer, Esc in the composer stops the run; with no run, Esc opens a new chat (unless Esc belongs to a page, field, popup, menu, drawer or dialog)
+  const ended = useRef(0);  // when this chat's run ended: an Esc meant to stop it must not leave the chat
+  useEffect(() => { if (here) return () => { ended.current = Date.now(); }; }, [here]);
   const key = useStable((e: KeyboardEvent) => {  // one listener for good; the handler always sees the latest render
     const ta = document.querySelector<HTMLElement>(".box textarea");
     if (e.ctrlKey && e.key === "k") { e.preventDefault(); setPalette(true); }
@@ -379,7 +381,10 @@ export default function App() {
       if (collapsed) toggle();
       setTimeout(() => document.querySelector<HTMLElement>(".nav-search input")?.focus());
     } else if (e.ctrlKey && e.key === "l") { e.preventDefault(); ta?.focus(); }
-    else if (e.key === "Escape" && here && !e.defaultPrevented && document.activeElement === ta && !document.querySelector("dialog[open],.menu:popover-open")) submit();
+    else if (e.key === "Escape" && !e.defaultPrevented && !away && !document.querySelector("dialog[open],.menu:popover-open,.scrim:not([hidden])")) {
+      if (here) { if (document.activeElement === ta) submit(); }
+      else if (!e.repeat && Date.now() - ended.current > 1000 && (pairs.length || live) && (e.target === ta || !(e.target as Element).closest("input,textarea,select,[contenteditable]"))) openChat(null);
+    }
   });
   useEffect(() => {
     document.addEventListener("keydown", key);
