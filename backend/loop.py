@@ -513,3 +513,6 @@ async def run(
             ref.edited([w[0] for w in hit], checked, hit and shell.check_command(WORKDIR.get()))
             ref.checked(checked, len(wrote))
             emit(ref.signals())
+            if not control["answer_now"] and (steer := ref.redirect()):
+                note({"type": "tool", "text": f"{steer[0]}, redirecting"})
+                add_msg({"role": "user", "content": steer[1]})
