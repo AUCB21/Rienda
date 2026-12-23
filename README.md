@@ -8,7 +8,7 @@
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
 ![GPU](https://img.shields.io/badge/GPU-6%20GB%20VRAM-76B900?logo=nvidia&logoColor=white)
-![Model](https://img.shields.io/badge/model-Qwen3.5--4B-6E56CF)
+![Model](https://img.shields.io/badge/model-Qwen4--35B--A3B-6E56CF)
 ![Modes](https://img.shields.io/badge/modes-Local%20%7C%20LAN%20%7C%20Remote-2F6FEB)
 ![License](https://img.shields.io/badge/license-MIT-3FB950)
 
@@ -18,11 +18,11 @@
 
 ![Rienda after a run: the steps it took, the diff it made, and the context it used](assets/screenshots/chat.png)
 
-Rienda reads, edits and runs code in your projects, searches the web and drives a browser. Changes to a project need your approval, and any run can be undone. It is designed around a 4B model on a 6 GB GPU, and also works with a model on your network or a cloud API.
+Rienda reads, edits and runs code in your projects, searches the web and drives a browser. Changes to a project need your approval, and any run can be undone. It runs Qwen4-35B-A3B on a 6 GB GPU, and also works with a model on your network or a cloud API.
 
 ## Features
 
-- **Three model modes.** Local runs a model server on your PC (`llama-server`, or Strata). LAN uses any OpenAI-compatible server on your network. Remote calls Gemini.
+- **Three model modes.** Local runs a model on your PC with [Strata](https://github.com/Niko1221/Strata) or [llama.cpp](https://github.com/ggml-org/llama.cpp). LAN uses any OpenAI-compatible server on your network. Remote calls Gemini.
 - **Approvals.** Project writes, shell commands and reads of secret files need your approval.
 - **Undo.** Every run that edits a project is checkpointed first and can be reverted.
 - **Web search.** A local SearXNG instance in Docker, with no API key, plus a headless browser.
@@ -37,8 +37,8 @@ Rienda reads, edits and runs code in your projects, searches the web and drives 
 | CPU | AMD Ryzen 5 5600 |
 | RAM | 32 GB |
 | OS | Windows 10 Pro 22H2 |
-| Model | Qwen3.5-4B: Q6_K at 64K context, or Q8_0 at 24K. Qwen4-35B-A3B on [Strata](https://github.com/Niko1221/Strata) |
-| Speed | About 50 tokens/s (Q6_K), 38 tokens/s (Q8_0). Qwen4-35B-A3B on Strata: about 35 tokens/s decoding |
+| Model | Qwen4-35B-A3B (IQ4_XS) on Strata, 128K context |
+| Speed | About 35 tokens/s decoding |
 
 Any NVIDIA GPU with 6 GB of VRAM or more should work. Without a GPU, use LAN or Remote mode.
 
@@ -82,7 +82,7 @@ flowchart LR
         BE --> BR["Headless browser"]
         BE --> EM["Embedder<br>CPU, :9932"]
     end
-    BE -- Local --> LS["llama-server<br>GPU, :9931"]
+    BE -- Local --> LS["Strata or llama.cpp<br>GPU, :9931"]
     BE -- LAN --> LAN["OpenAI-compatible<br>server"]
     BE -- Remote --> G["Gemini API"]
 ```
@@ -97,23 +97,34 @@ Only one mode is active at a time. Select it in **Settings → Model**.
 
 ### Local
 
-Local mode runs chat models with [Strata](https://github.com/Niko1221/Strata) from the `strata/` folder, which git ignores. Each model has its own folder: adding or removing a model is adding or removing that folder.
+Rienda starts and stops a model through its launcher, a `start.sh` script. The engine behind it is your choice, depending on the model you want to run:
+
+| Engine | Use it for |
+|---|---|
+| [Strata](https://github.com/Niko1221/Strata) | Mixture-of-experts models larger than your VRAM, such as Qwen4-35B-A3B |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) | Any GGUF that fits your GPU |
+
+The recommended model is **Qwen4-35B-A3B**. There is also an optional fine-tune of it, distilled from larger models working in Rienda, that handles Rienda's tools better.
+
+Each model has its own folder in `strata/modelos/`, whichever engine it uses. Git ignores `strata/` and `llama/`.
 
 ```text
 strata/
-├── control/                    the Strata engine (its Python and server)
+├── control/                    the Strata engine
 ├── home/                       Strata's state and logs
 └── modelos/
     ├── <model>/                one folder per model
+    │   ├── start.sh            the launcher Rienda lists and runs
     │   ├── <model>.gguf        the weights
-    │   ├── pack/               what Strata precomputes from the GGUF
-    │   ├── config.json         paths, context and GPU flags
-    │   └── start.sh            the launcher Rienda lists and runs
-    └── _compartido/            files several models share (PLE table, mmproj, expert profile)
+    │   ├── pack/               Strata only: precomputed from the GGUF
+    │   └── config.json         Strata only: paths, context and GPU flags
+    └── _compartido/            Strata only: files several models share
+llama/
+└── bin/                        llama.cpp: llama-server.exe and its DLLs
 ```
 
-1. Install Strata into `strata/` (its `control/` and `home/` folders).
-2. Put each model in `strata/modelos/<model>/` with its GGUF, `pack/` (`control/tools/iq_pack.py`), `config.json` and `start.sh`.
+1. Install the engine: Strata into `strata/control/` and `strata/home/`, or the Windows llama.cpp release into `llama/bin/`.
+2. Create `strata/modelos/<model>/` with the GGUF and a `start.sh`. Strata also needs `pack/` (made with `control/tools/iq_pack.py`) and `config.json`.
 3. Start it from **Settings → Model**, or from the model picker in the message box.
 
 See [Model launchers](#model-launchers) for what a `start.sh` must do.
@@ -220,7 +231,7 @@ Every `strata/modelos/<model>/start.sh` appears in **Settings → Model** under 
 | `agent didn't start` | Check `etc/agent.log` |
 | A model is not listed | It needs `strata/modelos/<model>/start.sh` |
 | The model starts, then stops | Check `etc/llama.log`; usually a wrong model path or a port in use |
-| Generation under 10 tokens/s | The context does not fit in VRAM; lower `-c` |
+| Generation under 10 tokens/s | The model does not fit in VRAM; lower the context (`-c` in llama.cpp, `--max-context` in Strata) |
 | `CUDA error: misaligned address` | Run the GPU at stock clocks |
 | The embedder does not start | `llama/bin/llama-server.exe` and `llama/models/embeddinggemma-2-Q8_0.gguf` must exist |
 
