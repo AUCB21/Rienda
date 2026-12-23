@@ -17,7 +17,7 @@ export const vt = (f: () => void, cls?: string) => vtRaw(() => flushSync(f), cls
 
 // styled tooltips: Chromium's interest invokers (a button with interestfor shows the shared #tip popover on hover/focus, after a delay); elsewhere the native title
 const HAS_INTEREST = typeof HTMLButtonElement !== "undefined" && "interestForElement" in HTMLButtonElement.prototype;
-const REDUCED_MOTION = typeof matchMedia !== "undefined" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+export const REDUCED_MOTION = typeof matchMedia !== "undefined" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 // returned as a loose record because React's types don't know interestfor; the button keeps its aria-label or visible text as its name, so the tip adds nothing for screen readers
 // off = the button is disabled: interest invokers don't fire on disabled buttons, so they keep the native title
 export const tip = (text?: string, off?: boolean): Record<string, string> => text == null ? {} : HAS_INTEREST && !off ? { interestfor: "tip", "data-tip": text } : { title: text };

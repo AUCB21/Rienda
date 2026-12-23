@@ -9,7 +9,7 @@ import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
 import { Block, blocks, commandArgs, liveBlocks, label, turn } from "./thread.ts";
-import { Button, DiffNums, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip } from "./ui";
+import { Button, DiffNums, REDUCED_MOTION, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip, useStable } from "./ui";
 
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
 const linkLine = (l: string, s: Status, open: (name: string, url: string) => void, scratch: string): ReactNode => {
@@ -61,13 +61,17 @@ const Think = memo(function Think({ it, busy, id }: { it: Item; busy: boolean; i
 const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string) => void }) {
   const first = useRef<HTMLButtonElement>(null), inp = useRef<HTMLInputElement>(null), id = useId(), a = "--" + id.replace(/\W/g, "");  // a: this card's anchor name for its menu
   const [reply, setReply] = useState("");
-  // a new approval or question takes focus, unless the user is typing (composer, search) (then the role=alert text only announces it)
-  useEffect(() => { if (!document.activeElement?.matches("input,textarea")) (first.current ?? inp.current)?.focus(); }, []);
+  const card = useRef<HTMLDivElement>(null);
+  // a new approval or question comes into view and takes focus, unless the user is typing (composer, search) (then the role=alert text only announces it)
+  useEffect(() => {
+    card.current?.scrollIntoView({ block: "nearest" });
+    if (!document.activeElement?.matches("input,textarea")) (first.current ?? inp.current)?.focus();
+  }, []);
   if (it.chosen) return <Done text={it.text} label={it.chosen} deny={!it.question && it.chosen === it.options!.deny} question={it.question} />;
   if (it.question) {
     const opts = Object.entries(it.options ?? {});
     const send = (e: FormEvent) => { e.preventDefault(); const v = reply.trim(); if (v) choose(it, v); };
-    return <div className="panel ask" role="group" aria-labelledby={id}>
+    return <div ref={card} className="panel ask" role="group" aria-labelledby={id}>
       <span className="sr" role="alert">Question: {it.text.split("\n")[0]}</span>
       <div className="ask-t"><span id={id}>Question</span></div>
       <div className="md"><Md text={it.text} /></div>
@@ -84,7 +88,7 @@ const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: 
   const short = (l: string) => l.replace(/ in [A-Za-z]:\/\S*$/, " here").replace(/ in every project$/, " everywhere");
   // three controls: the first option (once) is Primary, "deny" is Text danger, every other option (the "always" scopes) goes under "Always allow"
   const [[once, onceLabel], ...more] = Object.entries(it.options!), always = more.filter(([v]) => v !== "deny");
-  return <div className="panel ask" role="group" aria-labelledby={id}>
+  return <div ref={card} className="panel ask" role="group" aria-labelledby={id}>
     <span className="sr" role="alert">Approval needed: {it.text.split("\n")[0]}</span>
     <div className="ask-t"><Shield className="ic-s" /><span id={id}>Allow this?</span><span className="muted ask-w" title={head}>{head}</span></div>
     <pre className="code"><code>{body || head}</code></pre>
@@ -299,6 +303,8 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
   const stick = useRef(true);  // follow new content only while the user is already at the bottom; scrolling up frees them
   const [away, setAway] = useState(false), [unseen, setUnseen] = useState(false);
   const last = useRef({ top: 0, h: 0 });
+  const held = useRef(-1), sent = useRef<HTMLDivElement>(null), sending = useRef(false);  // held: the scroll offset that puts the sent question at the top (-1: not held); the answer grows below it and never pushes it. sending: a question was sent here and its run has not shown yet (a run this page joins follows the end instead)
+  const send = useStable((text?: string) => { sending.current = !running; text ? onSubmit(text) : onEnter(); });
   // Settings hides this column instead of unmounting it; a hidden element loses its scroll offset, so the last one seen is put back on return
   const pos = useRef(0);
   useLayoutEffect(() => { if (!hidden) conv.current!.scrollTop = pos.current; }, [hidden]);
@@ -310,6 +316,8 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
     const up = el.scrollTop < last.current.top - 1 && el.scrollHeight >= last.current.h;
     last.current = { top: el.scrollTop, h: el.scrollHeight };
     pos.current = el.scrollTop;
+    if (el.scrollTop <= held.current + 1) return;  // on its way to the question, or there: being at the end too must not start following it
+    held.current = -1;
     if (up) stick.current = false;  // only a move up lets go: content growing between events must not, or a big chunk unsticks it
     else if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) stick.current = true;
     setAway(!stick.current);
@@ -317,15 +325,25 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
   };
   // the user's own move frees the view before the scroll event lands; otherwise a streamed update in between pulls it back down
   const free = () => { if (!conv.current!.scrollTop) return;  // nothing above to scroll to (short chat or already at top)
-    stick.current = false; setAway(true); last.current = { top: Infinity, h: 0 }; };  // top: the next scroll event counts as up
+    held.current = -1; stick.current = false; setAway(true); last.current = { top: Infinity, h: 0 }; };  // top: the next scroll event counts as up
   const userScroll = {
     onWheel: (e: { deltaY: number }) => { if (e.deltaY < 0) free(); },
     onKeyDown: (e: { key: string }) => { if (["ArrowUp", "PageUp", "Home"].includes(e.key)) free(); },
     onTouchMove: free,
     onPointerDown: (e: { target: EventTarget; currentTarget: EventTarget }) => { if (e.target === e.currentTarget) free(); },  // the scrollbar
   };
-  useEffect(() => { pos.current = 1e9; stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }, [chat]);  // switching chat jumps to bottom
-  useEffect(() => { if (stick.current) conv.current!.scrollTop = conv.current!.scrollHeight; else if (conv.current!.scrollHeight - conv.current!.scrollTop - conv.current!.clientHeight > 40) { setAway(true); setUnseen(true); } }, [pairs, live]);  // dot only when something new is below
+  useEffect(() => { pos.current = 1e9; held.current = -1; sending.current = false; stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }, [chat]);  // switching chat jumps to bottom
+  // a question just sent goes to the top, with one view of room for its answer
+  useEffect(() => {
+    const el = conv.current!, q = sent.current;
+    if (!q || !sending.current) return;
+    sending.current = false;
+    const th = q.parentElement!, top = q.offsetTop - th.offsetTop;
+    th.style.minHeight = `calc(${top}px + 100cqh)`;
+    held.current = top; stick.current = false; setAway(false); setUnseen(false);
+    el.scrollTo({ top, behavior: REDUCED_MOTION?.matches ? "auto" : "smooth" });
+  }, [live]);
+  useEffect(() => { if (stick.current) conv.current!.scrollTop = conv.current!.scrollHeight; else if (conv.current!.scrollHeight - Math.max(conv.current!.scrollTop, held.current) - conv.current!.clientHeight > 40) { setAway(true); setUnseen(true); } }, [pairs, live]);  // dot only when something new is below
   // (declared after the switch-to-bottom effect above, which would undo it) #chat/<id>/t/<n>: once the chat's turns are in, scroll to turn n and flash it (once per hash; a streamed update must not re-scroll)
   const hash = useHash(), seen = useRef("");
   useEffect(() => {
@@ -413,10 +431,10 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
               : <>{modeLabel}. Model {s.health}.</>}</p>
           </div>}
 
-          {pairs.map((p, i) => <Turn key={p.id ?? i} p={p} n={i + 1} chat={chat} last={i === pairs.length - 1 && !running && !elsewhere} running={running} file={fileUrl} link={link} scratch={scratch} choose={choose} onUndo={onUndo} onSubmit={onSubmit} />)}
+          {pairs.map((p, i) => <Turn key={p.id ?? i} p={p} n={i + 1} chat={chat} last={i === pairs.length - 1 && !running && !elsewhere} running={running} file={fileUrl} link={link} scratch={scratch} choose={choose} onUndo={onUndo} onSubmit={send} />)}
 
           {live && <Fragment>
-            <div className="user-wrap"><div className="user-msg">{live.task}</div></div>
+            <div ref={sent} className="user-wrap"><div className="user-msg">{live.task}</div></div>
             <article className="reply">
               <Ai since={since} id={live.chat + "|" + live.task} list={liveList!} running={running} scratch={scratch} fix={s.health === "ready" ? "Check the model and your connection, then retry." : "Start or pick a model from the picker in the composer, then retry."} retry={running ? undefined : onRetry} link={link} choose={choose} />
             </article>
@@ -434,7 +452,7 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
 
       <div className="composer">
         <IconButton floating type="button" label="Jump to latest" aria-hidden={!away} inert={!away}
-          onClick={() => { stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }}>{/* instant: a smooth scroll aims at the old bottom and drifts back up while text streams in */}
+          onClick={() => { held.current = -1; stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }}>{/* instant: a smooth scroll aims at the old bottom and drifts back up while text streams in */}
           <ArrowDown />{unseen && <span className="jump-dot" aria-hidden />}
         </IconButton>
         <span className="sr" role="status">{running ? "Working…" : slot?.text}</span>  {/* announces transitions only */}
@@ -456,7 +474,7 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
                 if (k === "Enter" || k === "Tab") { e.preventDefault(); return list[hi].pick(); }
                 if (k === "Escape") { e.preventDefault(); return setOff(true); }
               }
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter(); }
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
             }} />
           <div className="bar">
             <label className="iconbtn attach" title="Attach files">
@@ -513,7 +531,7 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
               <button type="button" role="menuitem" className="ri" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
             </Menu>
             <Button variant={stopping ? "danger" : elsewhere && !noModel ? "text" : "primary"} type="button" aria-label={main} {...tip(main, !chat)}
-              disabled={!chat} aria-disabled={noModel} onClick={noModel ? undefined : stopping ? () => onSubmit() : onEnter}>
+              disabled={!chat} aria-disabled={noModel} onClick={noModel ? undefined : stopping ? () => onSubmit() : () => send()}>
               <IconSwap on={stopping} a={<Enter className="ic-s" />} b={<Stop className="ic-s" />} />
             </Button>
           </div>
