@@ -603,7 +603,7 @@
     :is(.btn, .iconbtn, button):active { scale:none !important }
     @supports (animation-timeline: scroll()) { .side-mid, .rail, .pop { animation:fade-y linear both !important; animation-timeline:scroll(self y) } pre.code { animation:fade-x linear both !important; animation-timeline:scroll(self x) } }  /* the scroll-linked edge fade is not motion */
   }
-  @media (prefers-contrast: more) { :is(:focus-visible, .box:has(textarea:focus), .attach:focus-within) { outline-width:3px } .box:has(textarea:focus) { outline-offset:-3px } }
+  @media (prefers-contrast: more) { :is(:focus-visible, .attach:focus-within) { outline-width:3px } .box:has(textarea:focus) { outline:3px solid var(--ring); outline-offset:-3px } }
   /* forced colors drop backgrounds and shadows: what they drew (the selected row, the sliding pill, the switch, the meter, the resizer line) gets an outline or a border in system colors */
   @media (forced-colors: active) {
     :focus-visible { outline-color:Highlight }
