@@ -50,9 +50,10 @@
   .tool-group-count { min-width:0; overflow:hidden; text-overflow:ellipsis }
   .tool-group-head { margin-left:calc(var(--s-2) * -1); padding-inline:var(--s-2) }  /* its icon sits on the column's edge */
   .step > .ri > .step-ok { color:var(--ok) }  /* a finished call */
-  .diff-add, .diff-del { flex:none; font:var(--fw-m) var(--fs-sm) var(--mono); font-variant-numeric:tabular-nums }
-  .diff-add { color:var(--ok-t) }
-  .diff-del { color:var(--bad-t) }
+  .diff-nums { flex:none; display:inline-flex; gap:2px }
+  .diff-add, .diff-del { flex:none; font:var(--fw-r) var(--fs-sm) var(--sans); letter-spacing:-.02em }
+  .diff-add { color:var(--add) }
+  .diff-del { color:var(--del) }
   .call-sig { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }  /* the verb in the row's --t-2, the object in --t, a range in --t-3 */
   .call-o { color:var(--t) }
   .call-r { color:var(--t-3) }

@@ -77,7 +77,7 @@ function useCount(target: number) {
 }
 const Num = ({ n, sign }: { n: number; sign: string }) => <span className={sign === "+" ? "diff-add" : "diff-del"}>{sign}{useCount(n)}</span>;
 // a diff's +adds -dels, each hidden at 0 and counting when it changes
-export const DiffNums = ({ adds, dels }: { adds?: number; dels?: number }) => <>{!!adds && <Num n={adds} sign="+" />}{!!dels && <Num n={dels} sign="-" />}</>;
+export const DiffNums = ({ adds, dels }: { adds?: number; dels?: number }) => !!(adds || dels) && <span className="diff-nums">{!!adds && <Num n={adds} sign="+" />}{!!dels && <Num n={dels} sign="-" />}</span>;
 
 // the chat title as an input (the sidebar row and the chat header)
 // inline rename; Enter or blur saves, Escape cancels (null). done stops the blur after Enter/Escape from saving twice

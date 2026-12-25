@@ -24,7 +24,7 @@
           --link:#4DB6D6; --link-hi:#A9E4F7;
           --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#4DB6D6; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.16); --ring:var(--accent); --bubble:var(--bg); --stage:var(--surface);
           --ok:#66BD62; --warn:#D9A441; --bad:#E06666; --sand:#D5BE4D; --rose:#D54D7B;
-          --ok-t:#8ED3A6; --warn-t:#EAC27A; --bad-t:#F29C9C; --ok-s:rgba(102,189,98,.14); --bad-s:rgba(224,102,102,.15);
+          --add:#8FC47C; --del:#F08080; --ok-t:#8ED3A6; --warn-t:#EAC27A; --bad-t:#F29C9C; --ok-s:rgba(102,189,98,.14); --bad-s:rgba(224,102,102,.15);
           --chip:#202023; --code-bg:#1E1E1E; --code-fg:#D4D4D4; --code-kw:#569CD6; --code-ctl:#C586C0; --code-str:#CE9178; --code-num:#B5CEA8; --code-com:#6A9955; --code-type:#4EC9B0; --code-fn:#DCDCAA; --code-var:#9CDCFE;  /* code blocks read as code, not UI: VS Code Dark+ / Light+ */
           --scrim:rgba(0,0,0,.62); --shadow:rgba(0,0,0,.5);
           --eo:cubic-bezier(.22,1,.36,1);
@@ -54,7 +54,7 @@
           --link:#156A89; --link-hi:#104E6F;
           --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#156A89; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.14); --ring:var(--accent-2); --bubble:var(--bg); --stage:var(--raised);
           --ok:#2E8A57; --warn:#B07410; --bad:#C83E3E; --sand:#A08A1F; --rose:#A01F4A;
-          --ok-t:#1F6B41; --warn-t:#85560B; --bad-t:#A12F2F; --ok-s:rgba(46,138,87,.12); --bad-s:rgba(200,62,62,.10);
+          --add:#4B8038; --del:#D43C3C; --ok-t:#1F6B41; --warn-t:#85560B; --bad-t:#A12F2F; --ok-s:rgba(46,138,87,.12); --bad-s:rgba(200,62,62,.10);
           --chip:#ECEEF1; --code-bg:#FFFFFF; --code-fg:#000000; --code-kw:#0000FF; --code-ctl:#AF00DB; --code-str:#A31515; --code-num:#098658; --code-com:#008000; --code-type:#267F99; --code-fn:#795E26; --code-var:#001080;
           --scrim:rgba(11,11,12,.32); --shadow:rgba(16,18,22,.10); }
   /* prefers-contrast: more (S9): hairlines become the control line, the faint text is the second text, fills double up; the focus ring grows in the state layer */
@@ -316,7 +316,7 @@
   .files { padding:0 var(--s-1) var(--s-1) }
   .files .ri { padding-inline:var(--s-2) }  /* 4 + 8 = the card inset (12): a row's icon or text starts where the head does */
   .frow { position:relative; display:flex; align-items:center; gap:var(--s-2); border-radius:var(--r-md) }
-  .frow > :is(.diff-add, .diff-del, .muted):last-child { margin-right:var(--s-2) }  /* rows with no action after the counts or tag */
+  .frow > :is(.diff-nums, .diff-del, .muted):last-child { margin-right:var(--s-2) }  /* rows with no action after the counts or tag */
   .is-open > .frow .chev { --r:180deg }
   .file-n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .file-d { color:var(--t-3); font-size:var(--fs-xs) }  /* the folder after the name, like a changes list */
