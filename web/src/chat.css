@@ -157,16 +157,22 @@
   .drop span { color:var(--t-3); font-size:var(--fs-xs) }
   .decision { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-3); font-size:var(--fs-xs); color:var(--t-3) }
   .decision .ic-s { color:var(--ok) }
+  :is(.decision, .ask-t) > .ic-s + span { flex:none }  /* the verdict stays whole, the command shortens */
   .decision.is-deny, .decision.is-deny .ic-s { color:var(--bad-t) }
   .decision-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--t-2) }
   .is-deny .decision-text { text-decoration:line-through }
   .md-live>div { display:contents }  /* streamed answer: markdown renders live; the caret follows the last line */
-  /* the group's list: one panel, a hairline between rows, each new row fades in at the end. A row's own body has no second box */
-  .steps { margin-block:var(--s-1) }
-  .steps > * { animation:fade var(--d-open) var(--eo) both }
-  .steps > * + * { border-top:1px solid var(--line2) }
-  .steps > * > .ri { padding-inline:var(--s-3); border-radius:0 }
-  .steps > :is(.reply-note, .decision) { padding:var(--s-2) var(--s-3) }
+  /* an open turn: the agent's words at the column's edge, one line per group of work between them, its rows inset under it. No box and no rules: space and the inset group them */
+  .steps { display:flex; flex-direction:column; gap:var(--s-3); padding-top:var(--s-2) }
+  .steps > *, .group-in > * { animation:fade var(--d-open) var(--eo) both }
+  .group { min-width:0 }
+  .group > .tool-group-head { margin-left:calc(var(--pad-row) * -1) }  /* no icon: its text sits on the column's edge */
+  .group-in { padding-left:var(--s-3) }
+  .group.is-bare .group-in { padding-left:0; margin-left:calc(var(--s-2) * -1) }  /* its icon sits on the column's edge, as the heads do */
+  .group-in > * > .ri { padding-inline:var(--s-2) }
+  .group-in > :is(.reply-note, .decision) { padding:var(--s-1h) var(--s-2) }
+  .step-allowed { flex:none; display:grid; color:var(--t-3) }
+  .step-ok-t { font-size:var(--fs-xs) }
   .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }  /* the call and its folder, next to "Allow this?" */
 }
 @layer surfaces {

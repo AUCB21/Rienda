@@ -8,7 +8,7 @@ import { addProject, ago, base, modelName, dur, forkChat, localUrl, nearStop, ro
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
-import { Block, blocks, commandArgs, liveBlocks, label, turn } from "./thread.ts";
+import { Block, blocks, commandArgs, liveBlocks, label, parts, turn } from "./thread.ts";
 import { Button, DiffNums, REDUCED_MOTION, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip, useStable } from "./ui";
 
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -46,8 +46,8 @@ function useKept(id: string, live: boolean): [boolean, (v: boolean) => void] {
   useEffect(() => { if (live && o === undefined) setO(true); }, [live]);
   return [o ?? live, setO];
 }
-const Think = memo(function Think({ it, busy, id }: { it: Item; busy: boolean; id: string }) {
-  const [open, setO] = useKept(id, !!it.open);
+const Think = memo(function Think({ it, busy, current, id }: { it: Item; busy: boolean; current: boolean; id: string }) {
+  const [picked, setPicked] = useState(() => kept.get(id)), open = picked ?? current, setO = (v: boolean) => { kept.set(id, v); setPicked(v); };
   const body = useRef<HTMLDivElement>(null), up = useRef(false);  // up: the user scrolled the body away from its end
   useEffect(() => { if (body.current && !up.current) body.current.scrollTop = body.current.scrollHeight; }, [it.text]);  // follows the stream
   return <div className={"think" + (open ? " is-open" : "") + (busy ? " is-live" : "")}>
@@ -105,10 +105,11 @@ const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: 
   </div>;
 });
 
+const allowed = (label: string) => label.replace(/^(Always a|A)llow\b/, "$1llowed");  // past tense: "Allow once" -> "Allowed once"
 // the one-line outcome of an approval or question card, live or saved: what was decided and the command or question (struck through when denied)
 const Done = memo(function Done({ text, label, deny, at, question }: { text: string; label: string; deny: boolean; at?: string; question?: boolean }) {
   const [head, ...rest] = text.split("\n");
-  const verb = question ? `Answered: ${label}` : deny ? "Denied" : label.replace(/^(Always a|A)llow /, "$1llowed ");  // past tense: "Allow once" -> "Allowed once"
+  const verb = question ? `Answered: ${label}` : deny ? "Denied" : allowed(label);
   return <div className={"decision" + (deny ? " is-deny" : "")}>{!question && <Shield className="ic-s" />}<span>{verb}</span>
     <span className="decision-text mono">{question ? head : rest.join(" ") || head}</span>{at && <span className="muted" title={at}>{at.slice(11, 16)}</span>}</div>;
 });
@@ -128,13 +129,14 @@ export const DiffView = memo(function DiffView({ text, path, link }: { text: str
 // one tool call as a row: what it did, its diff, and the thought that led to it (both inside, when opened)
 // Accordion body mounts lazily on first open and stays mounted afterwards so close transitions stay smooth.
 const Call = memo(function Call({ b, link, scratch }: { b: Extract<Block, { kind: "call" }>; link: (l: string) => ReactNode; scratch: string }) {
-  const { it, diff, thought, live } = b;
+  const { it, diff, thought, allowed: ok, live } = b;
+  const okText = ok && allowed(ok.label ?? ok.chosen!);
   const [o, setO] = useState(false);
   const [ever, setEver] = useState(false);
   const pre = useRef<HTMLPreElement>(null), up = useRef(false);  // up: the user scrolled the live draft away from its end
   useEffect(() => { if (pre.current && !up.current) pre.current.scrollTop = pre.current.scrollHeight; }, [it.draft]);
   const { verb, obj, mono, range } = useMemo(() => label(it, live), [it, live]);
-  const cmd = useMemo(() => commandArgs(it), [it]);
+  const cmd = useMemo(() => { const c = commandArgs(it); return c && ok ? { ...c, command: ok.text.slice(ok.text.indexOf("\n") + 1) } : c; }, [it, ok]);  // the approval holds the whole command, the call a cut one
   const gone = !!diff && isDelete(diff.text);  // delete_file emits "deleted <path>", no hunks
   const path = useMemo(() => diff ? patchPath(diff.text) : "", [diff]);
   const [adds, dels] = useMemo(() => diff ? (gone ? [0, 0] : patchStat(diff.text)) : [0, 0], [diff, gone]);
@@ -145,11 +147,13 @@ const Call = memo(function Call({ b, link, scratch }: { b: Extract<Block, { kind
       {live ? <span className="spin" aria-hidden /> : (diff || it.out != null) && <Check className="step-ok" />}
       <span className={"call-sig" + (live ? " shine" : "")}>{verb && verb + " "}<span className={"call-o" + (mono ? " mono" : "")}>{tidy(obj, scratch)}</span>{range && <span className="call-r"> {range}</span>}</span>
       <DiffNums adds={adds} dels={dels} />
+      {okText && <span className="step-allowed" role="img" aria-label={okText} {...tip(okText)}><Shield className="ic-s" /></span>}
       <Chevron className="chev" />
     </button>
     {it.draft != null && it.out == null && <div className="step-b"><pre ref={pre} className="code io" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.draft}</pre></div>}
     <div className="acc"><div className="acc-in" inert={!o}>{ever && <div className="step-b">
       {thought && <div className="think-b">{thought.text}</div>}
+      {okText && <div className="muted step-ok-t">{okText}{ok.at && ` at ${ok.at.slice(11, 16)}`}</div>}
       {cmd && <>
         <div className="io-label">Command{cmd.cwd && <span className="muted mono"> · {tidy(cmd.cwd, scratch)}</span>}</div>
         <pre className="code io">{cmd.command}</pre>
@@ -160,7 +164,7 @@ const Call = memo(function Call({ b, link, scratch }: { b: Extract<Block, { kind
       </>}
     </div>}</div></div>
   </div>;
-}, (a, b) => a.b.it === b.b.it && a.b.diff === b.b.diff && a.b.thought === b.b.thought && a.b.live === b.b.live && a.link === b.link && a.scratch === b.scratch);
+}, (a, b) => a.b.it === b.b.it && a.b.diff === b.b.diff && a.b.thought === b.b.thought && a.b.allowed === b.b.allowed && a.b.live === b.b.live && a.link === b.link && a.scratch === b.scratch);
 
 const sameBlock = (a: Block, b: Block): boolean => {
   if (a === b) return true;
@@ -168,7 +172,7 @@ const sameBlock = (a: Block, b: Block): boolean => {
   if (a.kind === "call" && b.kind === "call") return a.it === b.it && a.diff === b.diff && a.thought === b.thought && a.live === b.live;
   if (a.kind === "think" && b.kind === "think") return a.it === b.it && a.nth === b.nth && a.busy === b.busy;
   if (a.kind === "item" && b.kind === "item") return a.it === b.it;
-  if (a.kind === "fold" && b.kind === "fold") return a.head === b.head && a.live === b.live && a.doing === b.doing && a.adds === b.adds && a.dels === b.dels && sameBlocks(a.blocks, b.blocks);
+  if (a.kind === "fold" && b.kind === "fold") return a.head === b.head && a.live === b.live && a.current === b.current && a.doing === b.doing && a.adds === b.adds && a.dels === b.dels && sameBlocks(a.blocks, b.blocks);
   return false;
 };
 const sameBlocks = (a: Block[], b: Block[]): boolean => a === b || (a.length === b.length && a.every((x, i) => sameBlock(x, b[i])));
@@ -183,9 +187,22 @@ function Elapsed({ since }: { since: number }) {
   return <span className="muted elapsed" aria-hidden>{dur(Math.max(0, Math.floor((now - since) / 1000)))}</span>;
 }
 
+// the work between two things the agent said: one line, open only while it is the current one. A single step, or a turn's only group, needs no line of its own
+function Group({ b, id, alone, current, children }: { b: Extract<Block, { kind: "fold" }>; id: string; alone: boolean; current: boolean; children: ReactNode }) {
+  const [picked, setPicked] = useState(() => kept.get(id)), bare = alone || b.blocks.length === 1, open = bare || (picked ?? current);
+  const ever = useRef(open);
+  if (open) ever.current = true;
+  return <div className={"group" + (open ? " is-open" : "") + (bare ? " is-bare" : "")}>
+    {!bare && <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => { kept.set(id, !open); setPicked(!open); }}>
+      <span className="tool-group-count">{b.head}</span><DiffNums adds={b.adds} dels={b.dels} /><Chevron className="chev" />
+    </button>}
+    <div className="acc"><div className="acc-in" inert={!open}>{ever.current && <div className="group-in">{children}</div>}</div></div>
+  </div>;
+}
+
 const Steps = memo(function Steps({ b, id, since, running, retry, fix, link, scratch, choose }: { b: Extract<Block, { kind: "fold" }> } & Omit<AiProps, "list">) {
   const [open, setOpen] = useKept(id + "|" + b.key, running);
-  const ever = useRef(open);
+  const ever = useRef(open), list = useMemo(() => parts(b.blocks), [b.blocks]);
   if (open) ever.current = true;  // the list mounts on the first open and stays, so closing stays smooth
   return <div className={"tool-group" + (open ? " is-open" : "")}>
     <button className="ri tool-group-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -195,7 +212,10 @@ const Steps = memo(function Steps({ b, id, since, running, retry, fix, link, scr
       <DiffNums adds={b.adds} dels={b.dels} />
       {!!b.blocks.length && <Chevron className="chev" />}
     </button>
-    <div className="acc"><div className="acc-in" inert={!open}>{ever.current && !!b.blocks.length && <div className="panel steps"><Ai id={id} list={b.blocks} running={running} retry={retry} fix={fix} link={link} scratch={scratch} choose={choose} /></div>}</div></div>
+    <div className="acc"><div className="acc-in" inert={!open}>{ever.current && !!b.blocks.length && <div className="steps">{list.map((p, i, _, current = !!b.current && i === list.length - 1) =>
+      p.kind === "fold" ? <Group key={p.key} b={p} id={id + "|" + b.key + "|" + p.key} alone={list.length === 1} current={current}>
+        <Ai id={id} list={p.blocks} running={current} retry={retry} fix={fix} link={link} scratch={scratch} choose={choose} /></Group>
+      : p.kind === "item" && <div key={p.key} className="md"><Md text={p.it.text} /></div>)}</div>}</div></div>
   </div>;
 }, (a, b) => sameBlock(a.b, b.b) && a.since === b.since && a.id === b.id && a.running === b.running && a.retry === b.retry && a.fix === b.fix && a.link === b.link && a.scratch === b.scratch && a.choose === b.choose);
 
@@ -224,7 +244,7 @@ const Answer = memo(function Answer({ answer, v, file, onContinue }: { answer: s
 
 const Ai = memo(function Ai({ id, since, list, running, retry, fix, link, scratch, choose }: AiProps) {
   return <>{list.map((b): ReactNode => {
-    if (b.kind === "think") return <Think key={b.key} id={id + "|" + b.nth} it={b.it} busy={b.busy} />;
+    if (b.kind === "think") return <Think key={b.key} id={id + "|" + b.nth} it={b.it} busy={b.busy} current={running} />;
     if (b.kind === "call") return <Call key={b.key} b={b} link={link} scratch={scratch} />;
     if (b.kind === "fold") return <Steps key={b.key} b={b} id={id} since={since} running={running} retry={retry} fix={fix} link={link} scratch={scratch} choose={choose} />;
     const it = b.it;

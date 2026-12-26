@@ -104,8 +104,8 @@ const stat = (diffs: Item[]) => diffs.map(i => patchStat(i.text)).reduce(([a, d]
 // what Chat draws, in order; key is unique among its siblings
 export type Block =
   | { kind: "think"; key: string; it: Item; nth: number; busy: boolean }  // nth: its place among the turn's thoughts
-  | { kind: "call"; key: string; it: Item; diff?: Item; thought?: Item; live: boolean }  // a tool call (or a change no call made: it is the diff), its diff and the thought that led to it; live: the call running now
-  | { kind: "fold"; key: string; head: string; adds: number; dels: number; blocks: Block[]; live?: boolean; doing?: string }  // live: the running turn's newest one; doing: its head while nothing follows it ("Running a command")
+  | { kind: "call"; key: string; it: Item; diff?: Item; thought?: Item; allowed?: Item; live: boolean }  // a tool call (or a change no call made: it is the diff), its diff, the thought that led to it and the approval that let it run (see parts); live: the call running now
+  | { kind: "fold"; key: string; head: string; adds: number; dels: number; blocks: Block[]; live?: boolean; current?: boolean; doing?: string }  // live: the running turn's newest one; current: the work goes on there, so its last group is open; doing: its head while nothing follows it ("Running a command")
   | { kind: "item"; key: string; it: Item };  // answer text, error, stop, injected message, note, approval
 
 // plain blocks fold; a waiting approval stays out: it must be seen
@@ -137,7 +137,8 @@ export function liveBlocks(items: Item[]): Block[] {
   }
   const last = out.at(-1);
   if (!last || last.kind === "item" && ["inject", "warn"].includes(last.it.type)) out.push(fold = foldOf([], n));  // nothing yet, or nothing since a message: the head alone
-  if (fold) { fold.live = true; if (out.at(-1) === fold) fold.doing = doing(fold.blocks); }
+  const end = out.at(-1);
+  if (fold) { fold.live = true; fold.current = end === fold || end?.kind === "item" && waiting(end.it); if (out.at(-1) === fold) fold.doing = doing(fold.blocks); }
   return out;
 }
 
@@ -170,6 +171,26 @@ export function blocks(items: Item[], running: boolean): Block[] {
   }
   return out;
 }
+
+// what an open fold shows: the agent's words, and each run of work between them as a fold of its own. An allowed call carries its approval; a denied one keeps its row
+export function parts(bs: Block[]): Block[] {
+  const out: Block[] = [];
+  let run: Block[] | undefined, n = 0;
+  for (const b of bs) {
+    if (b.kind === "item" && b.it.type === "nar" && !CHECKPOINT.test(b.it.text)) { run = undefined; out.push(b); continue; }
+    if (run) out.pop(); else { run = []; n++; }
+    const i = b.kind === "item" ? asked(run, b.it) : -1, c = run[i];
+    if (b.kind === "item" && c?.kind === "call") run[i] = { ...c, allowed: b.it }; else run.push(b);
+    out.push(foldOf(run, n - 1));
+  }
+  return out;
+}
+// the call an allowed approval was for: the nearest one before it whose tool and object the approval's text names
+const asked = (run: Block[], it: Item) => {
+  if (it.question || !(it.type === "approval" ? it.choice !== "deny" : it.type === "confirm" && it.chosen !== it.options?.deny)) return -1;
+  const flat = (s: string) => s.replace(/\\/g, "/").replace(/\s+/g, " ");
+  return run.map(b => b.kind === "call" && !b.allowed && it.text.startsWith(split(b.it.text)[0]) && flat(it.text).includes(flat(label(b.it).obj.replace(/…$/, "")))).lastIndexOf(true);
+};
 
 // a saved turn's items. The backend saves narration (text before a tool call) as "content", which a live run calls "nar"
 export const turnItems = (p: Pair): Item[] =>
