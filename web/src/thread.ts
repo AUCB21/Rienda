@@ -42,6 +42,13 @@ export function summary(tools: Item[]) {
   return cap([...rows].map(([r, n]) => say(r, n)).join(", "));
 }
 
+// a string field of a call's JSON. The page keeps ~200 chars of a call, so the last field may have no closing quote: it reads up to the cut, with "…"
+const field = (args: string, key: string): string | undefined => {
+  const m = new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)("?)`).exec(args);
+  if (!m) return undefined;
+  try { return JSON.parse(`"${m[2] ? m[1] : m[1].replace(/\\u[0-9a-f]{0,3}$/i, "")}"`) + (m[2] ? "" : "…"); } catch { return undefined; }
+};
+
 // one call's row: a verb (the running call's in the present), its object (mono = data: path, command, url), a muted range
 export type Label = { verb: string; obj: string; mono: boolean; range?: string };
 export function label(it: Item, live = false): Label {
@@ -49,10 +56,10 @@ export function label(it: Item, live = false): Label {
   const q = (verb: string, obj: string, mono = false, range?: string): Label => ({ verb: cap(verb), obj, mono, range });
   if (it.type === "diff") return q(isDelete(it.text) ? "deleted" : "edited", patchPath(it.text), true);  // a change no call in this turn made
   let a: Record<string, unknown> = {};
-  try { a = JSON.parse(args || "{}"); } catch { /* the page keeps ~200 chars of a call, so a long write's JSON is cut: its string fields still read by pattern below */ }
+  try { a = JSON.parse(args || "{}"); } catch { /* the page keeps ~200 chars of a call, so a long write's JSON is cut: its string fields still read by field() */ }
   try {  // anything else unexpected falls back to the raw signature
     const g = (k: string): string => {
-      const m = typeof a[k] === "string" ? null : new RegExp(`"${k}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(args), v = m ? JSON.parse(m[1]) : a[k];
+      const v = typeof a[k] === "string" ? a[k] : field(args, k);
       if (typeof v !== "string") throw new Error(k);
       return v;
     };
@@ -85,12 +92,7 @@ export function commandArgs(it: Item): { command: string; cwd?: string } | null 
   if (name !== "run_command") return null;
   let a: Record<string, unknown> = {};
   try { a = JSON.parse(args || "{}"); } catch { /* cut JSON fallback below */ }
-  const g = (k: string): string | undefined => {
-    if (typeof a[k] === "string") return a[k] as string;
-    const m = new RegExp(`"${k}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(args);
-    if (!m) return undefined;
-    try { return JSON.parse(m[1]); } catch { return undefined; }
-  };
+  const g = (k: string) => typeof a[k] === "string" ? a[k] as string : field(args, k);
   const command = g("command");
   if (!command) return null;
   const cwd = g("cwd");
