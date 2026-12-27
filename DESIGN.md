@@ -233,7 +233,7 @@ A near-black and near-white pair with one cold blue, plus a plain green, amber a
 
 **The Live LED Rule.** One steady 6px green dot (`--ok`) means live: a model running, SearXNG up, a chat answering. It never pulses. Loading and approval-waiting dots blink. An idle dot is `--t-3`, 3:1 or better on its panel.
 
-**The Contrast Floor Rule.** Text is 4.5:1 and a control's edge or a state mark is 3:1 against what it sits on, in both themes. `prefers-contrast: more` turns hairlines into the control line, `--t-3` into `--t-2`, doubles the fills and thickens the focus ring to 3px. `forced-colors: active` gives the selected row, sliding pill, switch, meter and resizer an outline or border in system colours.
+**The Contrast Floor Rule.** Text is 4.5:1 and a control's edge or a state mark is 3:1 against what it sits on, in both themes. `prefers-contrast: more` turns hairlines into the control line, `--t-3` into `--t-2`, doubles the fills and thickens the focus ring to 3px. `forced-colors: active` gives the selected row, sliding pill, switch, meter and resizer an outline or border in system colours. One exception, chosen by the owner and not to be corrected: the composer's edge (`--edge`, `--edge-hi`) is about 1.3:1 at rest in light and 1.4:1 in dark, 1.7:1 and 1.9:1 on hover and focus, because a 1px line at 3:1 looks thick and blurry on its corners. The caret shows its focus, and `prefers-contrast: more` gives it the control line back.
 
 ### Token table
 
