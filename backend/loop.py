@@ -9,7 +9,7 @@ import llm
 import runs
 from llm import post, tokens
 from config import RUN, WORKDIR, cfg, local_path
-from referee import Referee
+from referee import CALL, Referee
 from tools import TOOLS, guard, shell
 from config import is_web
 
@@ -392,8 +392,7 @@ async def run(
         async def measure():
             return await asyncio.to_thread(llm.count, a, msgs, step_tools, think, ref.capped) if local else llm.estimate(a, sum(msg_lens) + tools_len)
 
-        small = lim["mode"] != "remote"
-        full = limit // 2 if small else limit  # a small model gets lost in a full context: clean it from half
+        full = limit // 2 if local else limit  # a small model gets lost in a full context: clean it from half
         clean_at = full
         start = len(msgs)  # where this turn's own messages begin
         while True:
@@ -413,20 +412,24 @@ async def run(
             n = await measure()
             if n > (limit if ref.capped else clean_at):  # the final answer keeps all that fits
                 notes = ""
-                if small and ref.calls and n <= limit and not ref.capped:  # the model writes down what it needs while it still sees everything; asked at the end, so the server's cached prompt holds
-                    add_msg({"role": "user", "content": NOTES_ASK})
-                    n = await measure()
-                    ds = llm.stream(cl, a, msgs, step_tools, think, NOTES_TOKENS, ref.capped, c=lim, chars=sum(msg_lens) + tools_len)
-                    notes = (await llm.step(ds, a, n, tm, used, lambda e: None, lambda: 0, lambda: False)).content.strip()  # a tool call made here is dropped
+                if local and n <= limit and not ref.capped and any(not m["content"].startswith("[ELIDED") for m in [m for m in msgs if m["role"] == "tool"][:-1]):  # there is output to remove: the model writes down what it needs while it still sees everything; asked at the end, so the server's cached prompt holds
+                    note({"type": "tool", "text": "context half full: noting what is needed from the old outputs before removing them"})
+                    msgs.append({"role": "user", "content": NOTES_ASK})
+                    n = await asyncio.to_thread(llm.count, a, msgs, step_tools, False, True)
+                    ds = llm.stream(cl, a, msgs, step_tools, False, NOTES_TOKENS, True, c=lim)  # tools off, and no thinking: it would eat the notes' tokens
+                    st = await llm.step(ds, a, n, tm, used, lambda e: e["type"] == "progress" and emit(e), lambda: 0, lambda: control["answer_now"])
                     msgs.pop()
-                    log(f"> notes before cleaning: {notes}")
+                    if st.cut:  # Answer now: straight to the answer, nothing removed
+                        continue
+                    notes = CALL.split(st.content)[0].strip()  # a call written as text did not run: it is no note
+                    log(f"> notes before cleaning: {notes or 'none, so less is removed'}")
                 await asyncio.to_thread(trim_history, msgs, n - (full // 3 if notes else limit * 3 // 4), lambda t: llm.text_tokens(a, t))  # only with notes can most of it go; without, down to 3/4. Not just under: a trim rewrites the prompt's middle (the server re-reads what follows), so leave room for many steps
                 if notes:
                     msgs.append({"role": "user", "content": f"[Old tool outputs were removed to free context. The facts you noted from them]\n{notes}\n[Go on with the user's last request, exactly as they wrote it. Do not read again what the notes already answer.]"})
                 msg_lens[:] = [_msg_len(m) for m in msgs]
                 before, n = n, await measure()
                 clean_at = min(limit, max(full, n + full // 3))  # what is left may be over it (no tool output to remove): never clean again on every step
-                if small and ref.calls and n < before:  # not one caused by the chat's earlier turns
+                if local and n < before:
                     ref.cleaned()
             if n > limit:
                 msgs[:] = await compact_context(cl, a, msgs, emit, start, answer_tokens)
