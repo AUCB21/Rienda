@@ -313,6 +313,11 @@ def expired_chats():  # no message for C.EXPIRE_DAYS (a stopped or failed run's 
             "GROUP BY t.chat HAVING max(max(julianday(t.created)), coalesce(julianday(json_extract(m.data, '$.forked')), 0)) < julianday('now', ?)", (f"-{C.EXPIRE_DAYS} days",))]
 
 
+def pinned_chats():
+    with DB_LOCK:
+        return {r[0] for r in db().execute("SELECT chat FROM chat_meta WHERE json_extract(data, '$.pinned')")}
+
+
 def delete_chat(chat_id):  # an unsaved chat has no turns but may have cache rows
     with DB_LOCK, db() as c:
         c.execute("DELETE FROM turns WHERE chat = ?", (chat_id,))

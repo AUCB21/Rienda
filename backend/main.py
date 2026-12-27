@@ -369,9 +369,10 @@ def kill_servers(chat):  # what a chat's agents started dies on its Stop, when i
         shell_mod.stop_chat(chat)
 
 
-def forget(chat):  # its turns, its saved prompt cache (loop.slot) and its last shot
+def forget(chat):  # its turns, its name on the grants it made, its saved prompt cache (loop.slot) and its last shot
     kill_servers(chat)  # first: a process keeps its folder open
     delete_chat(chat)
+    C.forget_grants(chat)
     runs.SHOTS.pop(chat, None)
     if loop_mod := sys.modules.get("loop"):  # chat ids are reused: a new chat must not continue a deleted one's messages
         loop_mod.HOT.pop(chat, None)
@@ -854,6 +855,7 @@ if __name__ == "__main__":
     C.TMP.mkdir(parents=True, exist_ok=True)
     for id in history.expired_chats():
         forget(id)
+        life(f"deleted chat {id}: unused for {C.EXPIRE_DAYS} days")
     sweep_chat_dirs()
     shutil.rmtree(
         Path(tempfile.gettempdir()) / "agent-playwright", ignore_errors=True
@@ -862,7 +864,7 @@ if __name__ == "__main__":
         old.unlink(missing_ok=True)
     history.CHAT = next((c["id"] for c in history.chats()), "1")  # resume the newest chat
     threading.Thread(target=services.gpu_loop, daemon=True).start()
-    threading.Thread(target=lambda: import_module("tools.checkpoint").expire(), daemon=True).start()
+    threading.Thread(target=lambda: import_module("tools.checkpoint").expire(history.pinned_chats(), life), daemon=True).start()
     threading.Thread(target=history.index_vectors, daemon=True).start()  # embed turns stored before vector search (or while it was down)
     life(f"start http://127.0.0.1:{C.PORT}")
     uvicorn.run(

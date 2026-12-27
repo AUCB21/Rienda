@@ -653,7 +653,7 @@ tools.checkpoint.git(p7, "update-ref", "refs/agent/20000101-000000", old)
 got = main.api_checkpoints(p7)["checkpoints"]
 assert [(c["chat"], c["title"]) for c in got] == [("c8", 'Say "hi" · ünï'), ("c7", "Neutral task"), (None, "")], got
 assert [(c["files"], c["n"], c["adds"], c["dels"]) for c in got[:2]] == [(["a.txt"], 1, 0, 1), (["a.txt", "b.txt"], 2, 3, 1)], got  # the newest against the working tree, the older against the next one
-assert got[0]["at"] == time.strftime("%Y-%m-%dT%H:%M:%S", time.strptime(got[0]["ref"][-15:], "%Y%m%d-%H%M%S")) and set(got[0]) == {"ref", "at", "chat", "title", "files", "n", "adds", "dels"}
+assert got[0]["at"] == time.strftime("%Y-%m-%dT%H:%M:%S", time.strptime(got[0]["ref"].split("/")[-1][:15], "%Y%m%d-%H%M%S")) and set(got[0]) == {"ref", "at", "chat", "title", "files", "n", "adds", "dels"}
 seed("any")
 for kw, msg in [({"chat": None}, "a run is active"), ({"chat": "any"}, "chat is running")]:  # no chat id: any run may be writing here; with one: that chat
     try: main.api_undo(project=p7, ref=got[1]["ref"], **kw); raise SystemExit("restore during a run not caught")

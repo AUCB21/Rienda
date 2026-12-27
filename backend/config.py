@@ -366,6 +366,14 @@ def grant(
     save_json(PERMS, p)
 
 
+def forget_grants(chat):  # a deleted chat's grants stay, without its id (a new chat may reuse it) and title
+    p = load_perms()
+    if marks := [w for e in p.values() for w in e.get("meta", {}).values() if w["chat"] == chat]:
+        for w in marks:
+            w |= {"chat": None, "title": ""}
+        save_json(PERMS, p)
+
+
 def projects():  # the folders the user added (any folder can be one)
     return read_json(PROJECTS) or []
 

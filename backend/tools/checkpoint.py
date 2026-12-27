@@ -87,9 +87,7 @@ def checkpoint(
             "-m",
             "agent checkpoint " + json.dumps({"chat": RUN.get().get("chat"), "title": RUN.get().get("title", "")}),  # the JSON trailer: which chat made it; listing() reads it back
         )
-        t, taken = datetime.now(), {r for r, _ in _refs(project)}
-        while f"refs/agent/{(ts := t.strftime('%Y%m%d-%H%M%S'))}" in taken:  # another one in this second: the next free name, so neither overwrites the other
-            t += timedelta(seconds=1)
+        ts = datetime.now().strftime("%Y%m%d-%H%M%S-%f")  # microseconds: two in one second don't overwrite each other
         git(project, "update-ref", f"refs/agent/{ts}", commit)
         _drop(project, [r for r, _ in _refs(project, desc=True)[KEEP:]])
         return f"checkpoint refs/agent/{ts} in {project} (undo: python backend/main.py undo {project} refs/agent/{ts})"
@@ -137,15 +135,27 @@ def listing(project):  # the project's checkpoints, newest first: {ref, at (loca
         rows = [l.split("\t", 2) for l in stats[oid]]
         ts = ref.removeprefix("refs/agent/")
         meta = json.loads(subject.removeprefix("agent checkpoint").strip() or "{}")
-        out.append({"ref": ref, "at": f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}T{ts[9:11]}:{ts[11:13]}:{ts[13:]}", "chat": meta.get("chat"), "title": meta.get("title", ""),
+        out.append({"ref": ref, "at": f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}T{ts[9:11]}:{ts[11:13]}:{ts[13:15]}", "chat": meta.get("chat"), "title": meta.get("title", ""),
                     "files": [r[2] for r in rows][:3], "n": len(rows), "adds": sum(int(r[0]) for r in rows if r[0] != "-"), "dels": sum(int(r[1]) for r in rows if r[1] != "-")})
     return out
 
 
-def expire():  # at startup: every project's checkpoints older than C.EXPIRE_DAYS
+def _chat(subject):  # the chat that made a checkpoint, from its JSON trailer
+    return json.loads(subject.removeprefix("agent checkpoint").strip() or "{}").get("chat")
+
+
+def expire(pinned, log):  # at startup: every project's checkpoints older than C.EXPIRE_DAYS, except those of pinned chats
     cut = f"refs/agent/{(datetime.now() - timedelta(days=C.EXPIRE_DAYS)).strftime('%Y%m%d-%H%M%S')}"
     for project in filter(has_repo, C.projects()):
-        _drop(project, [r for r, _ in _refs(project) if r < cut])
+        try:
+            with LOCK:
+                old = [r for r, s in _refs(project) if r < cut and str(_chat(s)) not in pinned]
+                _drop(project, old)
+        except (AssertionError, OSError, subprocess.TimeoutExpired) as e:  # one broken repo must not keep the others' forever
+            log(f"checkpoints of {project} not cleaned: {e}")
+            continue
+        if old:
+            log(f"deleted {len(old)} checkpoints of {project}: older than {C.EXPIRE_DAYS} days")
 
 
 def _drop(project, refs):
@@ -163,7 +173,7 @@ def chat_base(project, chat):  # the oldest checkpoint this chat made = the proj
     if not has_repo(project):
         return None
     for ref, subject in _refs(project):
-        if str(json.loads(subject.removeprefix("agent checkpoint").strip() or "{}").get("chat")) == str(chat):
+        if str(_chat(subject)) == str(chat):
             return ref
 
 
