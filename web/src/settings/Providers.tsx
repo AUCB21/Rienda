@@ -1,9 +1,9 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { post } from "../api";
-import { Pencil, Plus, X } from "../Dialog";
+import { Pencil, Plus, RefreshCw, X } from "../Dialog";
 import { Cell, Ctx, Head } from "./Model";
 import { P, Provider, Row, Sec } from "./ui";
-import { Button, IconButton } from "../ui";
+import { Button, IconButton, SwapText } from "../ui";
 
 // a key is write-only: its state is "Set" or "Not set". The typed value lives in the input alone (never in React state) and is emptied once saved
 function KeyRow({ p, name, title, desc }: { p: P; name: string; title: string; desc: ReactNode }) {
@@ -37,7 +37,7 @@ function ProviderModels({ p, v, auto }: { p: P; v: Provider; auto: boolean }) {
   const r = p.d.remote, mine = r.models.filter(m => m.provider === v.id), k = "models", keyed = p.d.keys[v.key];
   const [q, setQ] = useState(""), [f, setF] = useState<{ ids?: string[]; err?: string; busy?: boolean }>({});
   const list = async () => {
-    if (!keyed || f.busy || f.ids) return;
+    if (!keyed || f.busy) return;
     setF({ busy: true });
     setF(await post("/api/models/fetch", { provider: v.id }).then(x => ({ ids: x.ids as string[] }), (x: Error) => ({ err: x.message })));
   };
@@ -50,8 +50,8 @@ function ProviderModels({ p, v, auto }: { p: P; v: Provider; auto: boolean }) {
     p.save(k, { remote: { models: r.models.filter(x => x.id !== m), model_settings: own, ...(r.model === m ? { model: "" } : {}) } });
   };
   const ctx = (m: string, n: number) => {
-    const { context: _, ...own } = r.model_settings[m] ?? {};
-    return p.save("ctx:" + m, { remote: { model_settings: { ...r.model_settings, [m]: n ? { ...own, context: n } : own } } });
+    const { [m]: { context: _, ...own } = {}, ...all } = r.model_settings, next = n ? { ...own, context: n } : own;
+    return p.save("ctx:" + m, { remote: { model_settings: Object.keys(next).length ? { ...all, [m]: next } : all } });
   };
   return <>
     {!!mine.length && <div className="list is-prov">
@@ -64,8 +64,9 @@ function ProviderModels({ p, v, auto }: { p: P; v: Provider; auto: boolean }) {
       </div>)}
     </div>}
     <form className="addm" onSubmit={e => { e.preventDefault(); add(pick); }}>
-      <input aria-label={"Model id for " + v.name} placeholder="Search or type a model id" value={q} onFocus={list} onChange={e => setQ(e.target.value)} />
+      <input aria-label={"Model id for " + v.name} placeholder="Search or type a model id" value={q} onFocus={() => f.ids || list()} onChange={e => setQ(e.target.value)} />
       <Button icon={Plus} disabled={!pick}>Add</Button>
+      <Button icon={RefreshCw} type="button" disabled={f.busy || !keyed} onClick={list}><SwapText text={f.busy ? "Fetching…" : "Fetch from provider"} /></Button>
     </form>
     {p.e(k) && <div className="tone-bad" role="alert">{p.e(k)}</div>}
     <div role="status" className={f.err ? "tone-bad" : "muted"}>{f.busy ? "Loading its models…" : f.err ?? (!keyed ? "Set its key to list its models, or type an id." : f.ids && `${hits.length} to add`)}</div>
