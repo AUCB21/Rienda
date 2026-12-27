@@ -1,4 +1,4 @@
-import asyncio, codecs, itertools, re, subprocess, tempfile, threading, time
+import asyncio, codecs, contextlib, io, itertools, re, subprocess, tempfile, threading, time
 from datetime import datetime
 from pathlib import Path
 import config as C, lifetime
@@ -175,15 +175,16 @@ def shell(command, cwd, on_output=None, stop=None):  # on_output: gets the live 
 
     def drain():
         text, last = "", 0.0
-        dec = codecs.getincrementaldecoder("utf-8")("replace")
-        while data := p.stdout.read1(4096):
-            chunks.append(data)
-            if on_output:
-                text = (text + dec.decode(data)).replace("\r\n", "\n")[-DRAFT_CHARS:]
-                if (now := time.monotonic()) - last >= DRAFT_EVERY:
-                    last = now
-                    on_output(text)
-        if on_output and text:
+        dec = io.IncrementalNewlineDecoder(codecs.getincrementaldecoder("utf-8")("replace"), translate=True)  # \r\n and a progress bar's lone \r -> \n
+        with contextlib.suppress(OSError), p.stdout:  # a killed command's pipe may break: what was read stays
+            while data := p.stdout.read1(4096):
+                chunks.append(data)
+                if on_output:
+                    text = (text + dec.decode(data))[-DRAFT_CHARS:]
+                    if (now := time.monotonic()) - last >= DRAFT_EVERY:
+                        last = now
+                        on_output(text)
+        if on_output and (text := (text + dec.decode(b"", final=True))[-DRAFT_CHARS:]):  # final: a character cut at the end
             on_output(text)
 
     reader = threading.Thread(target=drain, daemon=True)
@@ -194,6 +195,8 @@ def shell(command, cwd, on_output=None, stop=None):  # on_output: gets the live 
             lifetime.kill(job)  # the whole job dies: npm & co. spawn children that would keep the output pipe open
             head = "stopped" if stop.is_set() else f"TIMED OUT after {t} s, killed"
             reader.join(5)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                p.wait(5)
             break
     else:
         assert lifetime.K.CloseHandle(job), "CloseHandle failed"
