@@ -12,6 +12,7 @@ EXEC = re.compile(r"\b(python3?|py|pytest|node|deno|bun|npm|npx|pnpm|yarn|uv|go|
 LINT = re.compile(r"\b(tsc|eslint|ruff|flake8|pylint|mypy|pyright|prettier|black|isort|stylelint|biome|py_compile|compileall)\b|\b(node|deno) --check\b|--noEmit\b", re.I)
 DOCS = (".md", ".txt", ".rst")  # an edit to these needs no run
 STALE, STUCK = 8, 12  # score of calls that brought nothing new (an output already seen from the same place or an error adds one, a new output takes one off): from here the model is told it is going in circles, and from here it loses its tools
+WAIT = re.compile(r"(?<![-\w])(Start-Sleep|sleep|timeout\s+/t)\b", re.I)  # a command that waits
 CALL = re.compile(r"<tool_call>|<function=")
 BOUNCES = 2  # answers sent back per run for not running the code or for a failing check
 
@@ -81,7 +82,7 @@ class Referee:
         stuck = self.stuck and not asked
         self.why = "answer requested" if asked else "going in circles" if stuck else "too many tool calls failed" if self.forced else f"cap of {self.max_calls} tool calls reached"
         lead = "You were asked to answer now" if asked else "You kept going in circles" if stuck else "Too many tool calls failed in a row" if self.forced else "Tool call limit reached"
-        return self.why, lead + ": tools are off and a tool call would not run. Write the final answer to the user now: what you did, what you found, and what you did not get to or could not find, as sentences in plain text." + (" End it with two short lists: 'Verified:' (only what a tool result in this run showed working) and 'Not verified:' (everything else you did or claim)." if self.lim["verified_ending"] and not stuck else "")
+        return self.why, lead + ": tools are off and a tool call would not run. Write the final answer to the user now: what you did, what you found, and what you could not find or finish, as sentences in plain text." + (" End it with two short lists: 'Verified:' (only what a tool result in this run showed working) and 'Not verified:' (everything else you did or claim)." if self.lim["verified_ending"] and not stuck else "")
 
     def fake(self, content):  # an answer without tools that is a tool call written as text: drop it and ask again, twice at most
         if not (self.capped and CALL.search(content)) or self.fakes >= 2:
@@ -129,19 +130,21 @@ class Referee:
 
     def ran(self, name, args, o):  # after a call: did it run the code (clears unrun) or fail running it (sets it)?
         args = args if isinstance(args, dict) else {}
+        cmd = str(args.get("command") or "")  # refused arguments get here too: null, a number
         self.last = f"`{name} {json.dumps(args, ensure_ascii=False)[:200]}`"
-        if not getattr(TOOLS.get(name), "poll", False) and o.text.strip() != "exit code 0":  # a silent command that worked may have done something
+        if o.text.strip() != "exit code 0" or WAIT.search(cmd):  # a silent command that worked may have done something, unless it waited
             out = o.text, args.get("path"), args.get("glob")  # "no matches" in another file is news
-            self.stale = self.stale + 1 if not o.ok or out in self.outs else max(self.stale - 1, 0)
+            poll = getattr(TOOLS.get(name), "poll", False)  # may repeat; its news makes up for the waits between two looks
+            self.stale = max(self.stale - 1, 0) if o.ok and out not in self.outs else self.stale + (not poll)
             self.outs.add(out)
         if not o.ok:
             self.failed = f"{self.last}: {o.text[:500]}"
         head = o.text.partition("\n")[0]
-        if self.red and name == "run_command" and head == "exit code 0" and self.red[0] in args.get("command", ""):
+        if self.red and name == "run_command" and head == "exit code 0" and self.red[0] in cmd:
             self.red = None  # fixed without an edit (an install, a formatter): the model ran the check itself
         if name in RUNS and o.ok:
             self.unrun = None
-        elif name == "run_command" and not args.get("background") and executes(cmd := args.get("command", "")):
+        elif name == "run_command" and not args.get("background") and executes(cmd):
             if head.startswith("exit code "):
                 self.unrun = None if head == "exit code 0" else f"`{cmd[:120]}` ended with {head} and nothing that ran the code worked after it"
 
