@@ -19,7 +19,14 @@ __pycache__/
 .impeccable/
 .jury/
 .worktrees/
-# local docs
+# local docs, notes and benchmarks
 docs/
 PRODUCT.md
 PRODUCT_IMPROVEMENT.md
+HANDOFF.md
+v*_handoff.md
+project_v*.md
+bench/
+# generated files
+out/
+*.tmp
