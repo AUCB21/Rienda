@@ -103,7 +103,7 @@ LLAMA = HOME / "llama"  # llama.cpp: bin/ (llama-server for the embedder), model
 STRATA = HOME / "strata"  # Strata: control/ (the engine), home/ (its state and logs), modelos/<model>/ (GGUF, pack/, config.json, start.sh); gitignored
 EMBED_CMD = [str(LLAMA / "bin" / "llama-server.exe"), "-m", str(LLAMA / "models/embeddinggemma-2-Q8_0.gguf"), "--embedding",
              "--host", "127.0.0.1", "--port", "9932", "-ngl", "0", "--device", "none", "-np", "1",
-             "-c", "8192", "-b", "8192", "-ub", "8192"]
+             "-c", "8192", "-b", "8192", "-ub", "8192", "--sleep-idle-seconds", "300"]  # 5 min unused: unloads the model (~0.3 GB resident, 1.3 GB committed); the next embed wakes it in ~1 s
 SLOTS = LLAMA / "slots"  # llama-server's --slot-save-path: one prompt-cache file per model+chat (loop.slot)
 EMBED_DIM = 768
 EMBED_CHARS = 6000  # input cut, well inside the window even for dense text (8000 random symbols fit); prose ~2.5 s on CPU
