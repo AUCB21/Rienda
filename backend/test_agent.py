@@ -1275,7 +1275,9 @@ assert [(e["step"], e["text"]) for e in ev if e["type"] == "tool"] == [(1, "writ
 assert [i["text"] for i in trace if i["type"] == "tool"] == [r'write_file {"path": "x.html", "content": "<html>\nok"}']
 # signals: one event per step with the failure score, the call count against the cap, and the worst repeat (the tool's name only)
 real_ws = loop.TOOLS["web_search"]
-def fake_ws3(query): return "ERROR: no" if query == "bad" else "hits"
+def fake_ws3(query):
+    assert query != "bad", "no"  # a tool fails by raising; text that starts with ERROR is content
+    return "hits"
 fake_ws3.__dict__.update(real_ws.__dict__)  # schema and kinds
 loop.TOOLS["web_search"] = fake_ws3
 ctl["answer_now"], streams[:], plan[:] = False, [], [Stream([chunk([call(0, "bad")])]), Stream([chunk([call(0, "bad")])]), Stream([chunk([call(0, "ok")])]), Stream([chunk(text="final")])]

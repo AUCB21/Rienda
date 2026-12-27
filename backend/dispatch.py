@@ -202,7 +202,6 @@ class Dispatcher:
             return Outcome(guard.DENIED, False)
         if f:  # failed = the tool raised or the user denied it
             text, ok = await self.local(f, args, emit)
-            ok = ok and (name == "read_file" or f.reads or not text.startswith("ERROR"))  # a file or page may itself start with ERROR
         else:
             text = await self.browser.run(name, args)
             ok = not (text.startswith("ERROR") or "### Error" in text)  # Playwright reports its errors as results
