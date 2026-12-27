@@ -1,6 +1,6 @@
 import hashlib, os, re, threading
 
-from config import clip, decode, local_path, text_slice
+from config import RUN, clip, decode, local_path, text_slice
 from . import guard
 from .search import _walk_entries
 
@@ -123,9 +123,12 @@ def _read_path(p, start=0, lines=""):
     except UnicodeDecodeError:  # binary: readable parts only
         text, enc = data.decode("utf-8", "replace"), "utf-8"
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    note = "" if enc == "utf-8" else f"[encoding: {enc}; write_file and edit_file keep it]\n"
+    note = ""
+    if enc != "utf-8" and p not in (told := RUN.get().setdefault("encodings", set())):  # on a file's first read in a run
+        told.add(p)
+        note = f"[encoding: {enc}; write_file and edit_file keep it]\n"
     if not lines:
-        return note * (not start) + text_slice(text, start, "read_file")
+        return note + text_slice(text, start, "read_file")
     assert not start, "use start or lines, not both"
     m = _LINES_RE.fullmatch(lines)
     assert m and 1 <= int(m[1]) <= int(m[2]), f"lines must be like 120-180, got {lines!r}"

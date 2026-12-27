@@ -137,7 +137,12 @@ async def _write_path(p, path, content, emit, append=False, old_text=None, enc="
     if append:
         content = old + content
     assert not (exists and old == content), f"no change: {p.as_posix()} already has this content"  # a rewrite that changes nothing is no progress: the loop must score it a failure
-    data = content.encode(enc)  # before the file is touched: a character its encoding lacks is an error, not an emptied file
+    try:  # before the file is touched: a failure must not empty it
+        data, now = content.encode(enc), ""
+    except UnicodeEncodeError:  # a character its encoding lacks: only a whole new content may change the encoding, a part of the old one may not
+        if append or old_text is not None:
+            raise
+        data, now = content.encode("utf-8"), f"\nnow UTF-8: {enc} lacks some of its characters"
     if not exists:
         p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(data)  # as given: no \n -> \r\n, code stays LF (edit_file restores a CRLF file's endings)
@@ -145,7 +150,7 @@ async def _write_path(p, path, content, emit, append=False, old_text=None, enc="
         emit({"type": "diff", "text": clip("\n".join(difflib.unified_diff(old.splitlines(), content.splitlines(), "before", p.as_posix(), n=2, lineterm="")))})
     if append:
         return f"appended {added} lines: {p.as_posix()} now has {len(content.splitlines())} lines"
-    return f"wrote {len(content)} chars to {p.as_posix()}"
+    return f"wrote {len(content)} chars to {p.as_posix()}{now}"
 
 
 @guard.tool(
