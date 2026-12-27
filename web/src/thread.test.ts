@@ -39,18 +39,18 @@ test("a fold with only diffs counts file changes", () => {
   assert.equal(g.kind === "fold" && g.head, "2 file changes");
 });
 
-test("live: the newest two plain sections stay out of the fold", () => {
+test("live: every plain section is in the one live fold, the newest included", () => {
   const items: Item[] = [1, 2, 3, 4].flatMap(n => [{ type: "reasoning", text: "t" + n }, { type: "nar", text: "n" + n }]);
   const sec = (running: boolean) => blocks(items, running);
   assert.equal(sec(false).length, 1);
   const live = sec(true);
-  assert.equal(live[0].kind, "fold");
-  assert.equal(live.length, 3);  // the fold of the older sections (8 in all), then the newest two
+  assert.equal(live.length, 1);
+  assert.ok(live[0].kind === "fold" && live[0].blocks.length === 8 && live[0].live && live[0].current);
 });
 
 test("live: the running call is the first one without a result", () => {
-  const bs = blocks([call("read_file", 1, "ok"), call("run_command", 2)], true);
-  assert.deepEqual(bs.map(b => b.kind === "call" && b.live), [false, true]);
+  const [f] = blocks([call("read_file", 1, "ok"), call("run_command", 2)], true);
+  assert.deepEqual(f.kind === "fold" && f.blocks.map(b => b.kind === "call" && b.live), [false, true]);
   assert.ok(blocks([call("run_command", 2)], false).every(b => b.kind === "fold"));
 });
 
@@ -66,9 +66,10 @@ test("a thought attaches to the next call; a final one stays its own block", () 
 
 test("live: a streaming thought stays its own block until a call follows", () => {
   const th: Item = { type: "reasoning", text: "why", open: true };
-  const [a] = blocks([th], true);
+  const inside = (items: Item[]) => { const [f] = blocks(items, true); return f.kind === "fold" ? f.blocks : []; };
+  const [a] = inside([th]);
   assert.ok(a.kind === "think" && a.busy);
-  const bs = blocks([{ ...th, open: false }, call("read_file", 1)], true);
+  const bs = inside([{ ...th, open: false }, call("read_file", 1)]);
   assert.deepEqual(bs.map(b => b.kind), ["call"]);
   assert.ok(bs[0].kind === "call" && bs[0].thought && bs[0].live);
 });

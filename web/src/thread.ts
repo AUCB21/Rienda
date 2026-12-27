@@ -125,24 +125,7 @@ const doing = (bs: Block[]) => {
   return last?.kind === "think" && last.busy ? "Thinking" : "Working";
 };
 
-// the running turn: every run of plain blocks is one fold from its first step, the newest two included
-export function liveBlocks(items: Item[]): Block[] {
-  const out: Block[] = [];
-  let fold: ReturnType<typeof foldOf> | undefined, open: Block[] | undefined, n = 0;
-  for (const b of blocks(items, true)) {
-    if (b.kind !== "fold" && !plain(b)) { open = undefined; out.push(b); continue; }
-    if (open) out.pop(); else { open = []; n++; }
-    open.push(...b.kind === "fold" ? b.blocks : [b]);
-    out.push(fold = foldOf(open, n - 1));
-  }
-  const last = out.at(-1);
-  if (!last || last.kind === "item" && ["inject", "warn"].includes(last.it.type)) out.push(fold = foldOf([], n));  // nothing yet, or nothing since a message: the head alone
-  const end = out.at(-1);
-  if (fold) { fold.live = true; fold.current = end === fold || end?.kind === "item" && waiting(end.it); if (out.at(-1) === fold) fold.doing = doing(fold.blocks); }
-  return out;
-}
-
-// items: a saved turn's (see turnItems) or the live run's; running: the live run, whose newest two plain blocks stay out of the fold
+// items: a saved turn's (see turnItems) or the live run's; every run of plain blocks is one fold. running: the newest fold is live
 export function blocks(items: Item[], running: boolean): Block[] {
   const thoughts = items.filter(i => i.type === "reasoning");
   const hidden = (i: number) => isStep(items[i]) && !!items[i + 1] && waiting(items[i + 1]);  // the waiting card shows this call already
@@ -159,16 +142,19 @@ export function blocks(items: Item[], running: boolean): Block[] {
     else units.push({ kind: "item", key, it });
   });
   const out: Block[] = [];
-  let n = 0;
+  let n = 0, fold: ReturnType<typeof foldOf> | undefined;
   for (let s = 0; s < units.length;) {
     let e = s;
     while (e < units.length && plain(units[e])) e++;  // units[s..e] is one run of plain blocks; anything else stands alone
     if (e === s) { out.push(units[s++]); continue; }
-    const k = running && e === units.length ? e - s - 2 : e - s, fold = units.slice(s, s + k);
-    if (k < 1) out.push(...units.slice(s, e));
-    else out.push(foldOf(fold, n++), ...units.slice(s + k, e));
+    out.push(fold = foldOf(units.slice(s, e), n++));
     s = e;
   }
+  if (!running) return out;
+  const last = out.at(-1);
+  if (!last || last.kind === "item" && ["inject", "warn"].includes(last.it.type)) out.push(fold = foldOf([], n));  // nothing yet, or nothing since a message: the head alone
+  const end = out.at(-1);
+  if (fold) { fold.live = true; fold.current = end === fold || end?.kind === "item" && waiting(end.it); if (end === fold) fold.doing = doing(fold.blocks); }
   return out;
 }
 
@@ -185,10 +171,15 @@ export function parts(bs: Block[]): Block[] {
   }
   return out;
 }
+// an approval's text: what asks ("run_command in C:/…"), the command alone, and why a trusted project asks again
+export const askParts = (text: string) => {
+  const [head, ...rest] = text.split("\n"), why = rest.length > 1 && rest.at(-1)!.startsWith("trust is paused: ") ? cap(rest.pop()!) : "";
+  return { head, body: rest.join("\n"), why };
+};
 // the call an allowed approval was for: the nearest one before it whose tool and object the approval's text names
 const asked = (run: Block[], it: Item) => {
   if (it.question || !(it.type === "approval" ? it.choice !== "deny" : it.type === "confirm" && it.chosen !== it.options?.deny)) return -1;
-  const flat = (s: string) => s.replace(/\\/g, "/").replace(/\s+/g, " ");
+  const flat = (s: string) => s.replace(/[\\/]+/g, "/").replace(/\s+/g, " ");  // a path in JSON has its backslashes doubled
   return run.map(b => b.kind === "call" && !b.allowed && it.text.startsWith(split(b.it.text)[0]) && flat(it.text).includes(flat(label(b.it).obj.replace(/…$/, "")))).lastIndexOf(true);
 };
 

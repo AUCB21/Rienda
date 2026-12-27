@@ -8,7 +8,7 @@ import { addProject, ago, base, modelName, dur, forkChat, localUrl, nearStop, ro
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
-import { Block, blocks, commandArgs, liveBlocks, label, parts, turn } from "./thread.ts";
+import { askParts, Block, blocks, commandArgs, label, parts, turn } from "./thread.ts";
 import { Button, DiffNums, REDUCED_MOTION, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip, useStable } from "./ui";
 
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -83,15 +83,16 @@ const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: 
       </form>
     </div>;
   }
-  const [head, ...rest] = it.text.split("\n"), body = rest.join("\n");  // "run_command in C:/…" heads the card; the box shows just the command
+  const { head, body, why } = askParts(it.text);  // "run_command in C:/…" heads the card; the box shows just the command
   // the card already names the project: "… in C:/work/x" -> "… here"; the full label stays as the tooltip
   const short = (l: string) => l.replace(/ in [A-Za-z]:\/\S*$/, " here").replace(/ in every project$/, " everywhere");
   // three controls: the first option (once) is Primary, "deny" is Text danger, every other option (the "always" scopes) goes under "Always allow"
   const [[once, onceLabel], ...more] = Object.entries(it.options!), always = more.filter(([v]) => v !== "deny");
   return <div ref={card} className="panel ask" role="group" aria-labelledby={id}>
-    <span className="sr" role="alert">Approval needed: {it.text.split("\n")[0]}</span>
+    <span className="sr" role="alert">Approval needed: {head}</span>
     <div className="ask-t"><Shield className="ic-s" /><span id={id}>Allow this?</span><span className="muted ask-w" title={head}>{head}</span></div>
     <pre className="code"><code>{body || head}</code></pre>
+    {why && <div className="muted step-ok-t">{why}</div>}
     <div className="ask-a">
       <Button ref={first} type="button" variant="primary" title={onceLabel} onClick={() => choose(it, once)}>{onceLabel}</Button>
       {!!always.length && <>
@@ -108,10 +109,10 @@ const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: 
 const allowed = (label: string) => label.replace(/^(Always a|A)llow\b/, "$1llowed");  // past tense: "Allow once" -> "Allowed once"
 // the one-line outcome of an approval or question card, live or saved: what was decided and the command or question (struck through when denied)
 const Done = memo(function Done({ text, label, deny, at, question }: { text: string; label: string; deny: boolean; at?: string; question?: boolean }) {
-  const [head, ...rest] = text.split("\n");
+  const { head, body } = askParts(text);
   const verb = question ? `Answered: ${label}` : deny ? "Denied" : allowed(label);
   return <div className={"decision" + (deny ? " is-deny" : "")}>{!question && <Shield className="ic-s" />}<span>{verb}</span>
-    <span className="decision-text mono">{question ? head : rest.join(" ") || head}</span>{at && <span className="muted" title={at}>{at.slice(11, 16)}</span>}</div>;
+    <span className="decision-text mono">{question ? head : body.replaceAll("\n", " ") || head}</span>{at && <span className="muted" title={at}>{at.slice(11, 16)}</span>}</div>;
 });
 
 // a diff as numbered lines (new-side numbers; removed lines get none), gaps between hunks folded; link turns the header path into a link
@@ -136,7 +137,8 @@ const Call = memo(function Call({ b, link, scratch }: { b: Extract<Block, { kind
   const pre = useRef<HTMLPreElement>(null), up = useRef(false);  // up: the user scrolled the live draft away from its end
   useEffect(() => { if (pre.current && !up.current) pre.current.scrollTop = pre.current.scrollHeight; }, [it.draft]);
   const { verb, obj, mono, range } = useMemo(() => label(it, live), [it, live]);
-  const cmd = useMemo(() => { const c = commandArgs(it); return c && ok ? { ...c, command: ok.text.slice(ok.text.indexOf("\n") + 1) } : c; }, [it, ok]);  // the approval holds the whole command, the call a cut one
+  const why = ok && askParts(ok.text).why;
+  const cmd = useMemo(() => { const c = commandArgs(it); return c && ok ? { ...c, command: askParts(ok.text).body } : c; }, [it, ok]);  // the approval holds the whole command, the call a cut one
   const gone = !!diff && isDelete(diff.text);  // delete_file emits "deleted <path>", no hunks
   const path = useMemo(() => diff ? patchPath(diff.text) : "", [diff]);
   const [adds, dels] = useMemo(() => diff ? (gone ? [0, 0] : patchStat(diff.text)) : [0, 0], [diff, gone]);
@@ -153,7 +155,7 @@ const Call = memo(function Call({ b, link, scratch }: { b: Extract<Block, { kind
     {it.draft != null && it.out == null && <div className="step-b"><pre ref={pre} className="code io" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.draft}</pre></div>}
     <div className="acc"><div className="acc-in" inert={!o}>{ever && <div className="step-b">
       {thought && <div className="think-b">{thought.text}</div>}
-      {okText && <div className="muted step-ok-t">{okText}{ok.at && ` at ${ok.at.slice(11, 16)}`}</div>}
+      {okText && <div className="muted step-ok-t">{okText}{ok.at && ` at ${ok.at.slice(11, 16)}`}{why && `. ${why}`}</div>}
       {cmd && <>
         <div className="io-label">Command{cmd.cwd && <span className="muted mono"> · {tidy(cmd.cwd, scratch)}</span>}</div>
         <pre className="code io">{cmd.command}</pre>
@@ -169,7 +171,7 @@ const Call = memo(function Call({ b, link, scratch }: { b: Extract<Block, { kind
 const sameBlock = (a: Block, b: Block): boolean => {
   if (a === b) return true;
   if (a.kind !== b.kind || a.key !== b.key) return false;
-  if (a.kind === "call" && b.kind === "call") return a.it === b.it && a.diff === b.diff && a.thought === b.thought && a.live === b.live;
+  if (a.kind === "call" && b.kind === "call") return a.it === b.it && a.diff === b.diff && a.thought === b.thought && a.allowed === b.allowed && a.live === b.live;
   if (a.kind === "think" && b.kind === "think") return a.it === b.it && a.nth === b.nth && a.busy === b.busy;
   if (a.kind === "item" && b.kind === "item") return a.it === b.it;
   if (a.kind === "fold" && b.kind === "fold") return a.head === b.head && a.live === b.live && a.current === b.current && a.doing === b.doing && a.adds === b.adds && a.dels === b.dels && sameBlocks(a.blocks, b.blocks);
@@ -291,7 +293,7 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
   const local = s.mode === "local";
   const scratch = s.roots.out + "/" + chat + "/";  // a no-project chat's own folder: paths inside it show relative
   const link = useCallback((l: string) => linkLine(l, s, onFile, scratch), [s.roots, s.projects, onFile, scratch]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
-  const liveList = useMemo(() => live ? running ? liveBlocks(live.items) : blocks(live.items, false) : null, [live?.items, running]);
+  const liveList = useMemo(() => live ? blocks(live.items, running) : null, [live?.items, running]);
   const [asked, setAsked] = useState(false);  // Answer now was pressed for this run
   useEffect(() => setAsked(false), [running, live?.chat, live?.task]);  // a new run (even a queued one starting at once) resets it
   const [pickOpen, setPickOpen] = useState(false);  // the composer's project chip menu (mirrors the popover, for aria-expanded)
@@ -353,6 +355,7 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
     onPointerDown: (e: { target: EventTarget; currentTarget: EventTarget }) => { if (e.target === e.currentTarget) free(); },  // the scrollbar
   };
   useEffect(() => { pos.current = 1e9; held.current = -1; sending.current = false; stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }, [chat]);  // switching chat jumps to bottom
+  useEffect(() => { if (!pairs.length && !live) (conv.current!.firstElementChild as HTMLElement).style.minHeight = ""; }, [pairs, live]);  // a new chat may reuse a deleted one's id, and with it this element and its room
   // a question just sent goes to the top, with one view of room for its answer
   useEffect(() => {
     const el = conv.current!, q = sent.current;
