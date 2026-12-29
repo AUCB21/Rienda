@@ -103,18 +103,7 @@ def post(path, body, timeout=60):  # JSON POST to llama-server's root (not /v1),
         raise OSError(f"llama-server {path}: HTTP {e.code}: {e.read().decode(errors='replace')[:500]}") from None
 
 
-def strata_count(body):  # the prompt tokens Strata would read for this chat body
-    try:
-        return post("/v1/chat/completions/count_tokens", body)["input_tokens"]
-    except OSError as e:
-        if ": HTTP 404:" not in str(e):
-            raise
-    return post("/tokenize", body)["count"]  # released Strata has no such route: its /tokenize takes the same body
-
-
-def tokens(text, strata=False):  # exact token count, special tokens parsed (Local)
-    if strata:  # its prompt counter, given the text as one user message
-        return strata_count({"model": "local", "messages": [{"role": "user", "content": text}]})
+def tokens(text):  # exact token count, special tokens parsed (Local)
     return len(post("/tokenize", {"content": text})["tokens"])
 
 
@@ -124,7 +113,7 @@ def wire(tools, think, capped):  # Local's request fields besides model and mess
 
 def prompt_tokens(msgs, tools, think, strata=False, capped=False):  # exactly what the next model call sends: messages + tool schemas, rendered by the chat template (Local)
     if strata:  # the very body stream() sends, counted by the engine itself: no second rendering of ours
-        return strata_count({"model": "local", "messages": msgs} | wire(tools, think, capped))
+        return post("/tokenize", {"model": "local", "messages": msgs} | wire(tools, think, capped))["count"]
     return tokens(
         post("/apply-template", {"messages": msgs, "tools": tools, "chat_template_kwargs": {"enable_thinking": think}})["prompt"]
     )
@@ -236,7 +225,7 @@ def count(a, msgs, tools, think, capped=False):  # tokens of the next request: e
 
 
 def text_tokens(a, text):
-    return tokens(text, a["strata"]) if a["format"] == "llama" else estimate(a, len(text))
+    return tokens(text) if a["format"] == "llama" else estimate(a, len(text))
 
 
 def model_id(a):  # the name sent: llama-server serves whatever it loaded

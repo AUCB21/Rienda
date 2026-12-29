@@ -1624,13 +1624,13 @@ assert (llm.endpoint("openai")["url"], llm.endpoint("openai")["key"]) == ("https
 llm.urlopen = lu
 config.save_settings({"mode": "local"})
 assert llm.active() == {"provider": "local", "format": "llama", "url": config.LLM_URL, "key": "none", "model": "m", "context": 65536, "strata": False}  # /props: the model path's stem and n_ctx
-lu0 = llm.urlopen  # Strata: no /tokenize, counts through /v1/chat/completions/count_tokens: the very body stream() sends (messages + wire()), no Anthropic translation
+lu0 = llm.urlopen  # Strata: /tokenize takes the very body stream() sends (messages + wire()), and plain text as llama-server does
 cnt = []
 def strata_llm(req, **kw):
     u = getattr(req, "full_url", req)
-    if u.endswith("/props"): return io.BytesIO(json.dumps({"model_path": "m.gguf", "default_generation_settings": {"n_ctx": 65536}, "build_info": "Strata 0.1.77"}).encode())
-    assert u.endswith("/v1/chat/completions/count_tokens"), u
-    cnt.append(json.loads(req.data)); return io.BytesIO(b'{"input_tokens": 42}')
+    if u.endswith("/props"): return io.BytesIO(json.dumps({"model_path": "m.gguf", "default_generation_settings": {"n_ctx": 65536}, "build_info": "Strata 0.2.45"}).encode())
+    assert u.endswith("/tokenize"), u
+    cnt.append(json.loads(req.data)); return io.BytesIO(json.dumps({"count": 42, "tokens": [0] * 42}).encode())
 llm.urlopen = strata_llm
 sa = llm.active()
 tcall = {"role": "assistant", "content": None, "tool_calls": [{"id": "t1", "type": "function", "function": {"name": "f", "arguments": '{"x": 1}'}}]}
@@ -1639,7 +1639,7 @@ stools = [{"type": "function", "function": {"name": "f", "description": "d", "pa
 assert sa["strata"] and llm.count(sa, sm, stools, True) == 42 and llm.count(sa, sm, stools, True, True) == 42 and llm.text_tokens(sa, "hello") == 42
 body = {"model": "local", "messages": sm, "tools": stools, "timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
 assert cnt[0] == body | {"tool_choice": "auto"} and cnt[1] == body | {"tool_choice": "none"}, cnt[:2]  # a capped turn is counted with the tool_choice it is sent with
-assert cnt[2] == {"model": "local", "messages": [{"role": "user", "content": "hello"}]}, cnt[2]
+assert cnt[2] == {"content": "hello"}, cnt[2]
 llm.urlopen = lu0
 assert llm.extras(True) == {"timings_per_token": True, "return_progress": True, "chat_template_kwargs": {"enable_thinking": True}}
 assert llm.extras(False)["chat_template_kwargs"] == {"enable_thinking": False}
