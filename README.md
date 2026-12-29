@@ -40,14 +40,15 @@ Rienda reads, edits and runs code in your projects, searches the web and drives 
 | Model | Qwen4-35B-A3B (IQ4_XS) on Strata, 128K context |
 | Speed | About 35 tokens/s decoding |
 
-Any NVIDIA GPU with 6 GB of VRAM or more should work. Without a GPU, use LAN or Remote mode.
+For other PCs, see [Which option to choose](#which-option-to-choose).
 
 ## Quick start
 
 **1. Install the prerequisites.**
 
 ```powershell
-winget install Git.Git Microsoft.PowerShell Python.Python.3.14 OpenJS.NodeJS
+winget install Git.Git Python.Python.3.14 OpenJS.NodeJS
+winget install Microsoft.PowerShell --version 7.6.11.0 --installer-type wix
 ```
 
 Then open a new terminal, so it finds the new programs.
@@ -55,7 +56,7 @@ Then open a new terminal, so it finds the new programs.
 | Requirement | Purpose |
 |---|---|
 | Git for Windows | Git Bash runs `run.sh` and the model scripts |
-| PowerShell 7 | Runs the agent's commands; Rienda does not start without it |
+| PowerShell 7, MSI version | Runs the agent's commands. The Microsoft Store version, which `winget` installs by default, does not work with Rienda |
 | Python 3.12 or later | Backend |
 | Node.js 22 or later | UI build and the headless browser |
 | Microsoft Edge | App window (included with Windows) |
@@ -91,15 +92,15 @@ Ask me before you install or download anything.
 
    ```powershell
    Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion
-   nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv   # NVIDIA only
+   nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv   # NVIDIA only; for other cards, look up the VRAM by name
    [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)   # RAM, GB
    Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{n="FreeGB";e={[math]::Round($_.Free/1GB)}}
    ```
 
 2. **Recommend a mode** with [Which option to choose](#which-option-to-choose). Give one recommendation, the reason, the download size and what leaves the PC. Wait for the user's choice.
 3. **Install** the prerequisites and Rienda with [Quick start](#quick-start). `run.sh` stays in the foreground until the app window closes, so run it in the background or let the user start it.
-4. **Set up the model.** Remote: the user creates the key and pastes it in **Settings → Providers**; never ask for it in the chat. Local: follow [Local](#local) to install llama.cpp, download the model and write `start.sh`.
-5. **Verify.** The user starts the model in **Settings → Model** and sends a message. In Local mode, `curl http://127.0.0.1:9931/health` answers `{"status":"ok"}` once the model has loaded. If something fails, read `etc/agent.log` and `etc/llama.log`, then [Troubleshooting](#troubleshooting).
+4. **Set up the model.** Remote: the user creates the key and pastes it in **Settings → Providers**; never ask for it in the chat. Local: follow [Strata](#strata). The user runs its PowerShell commands in their own window, because an agent inside a desktop app may install Strata where Rienda cannot see it. Then write `start.sh`.
+5. **Verify.** The user starts the model in **Settings → Model** and sends a message. In Local mode, `http://127.0.0.1:9931/health` answers once the model has loaded. If something fails, read `etc/agent.log` and `etc/llama.log`, then [Troubleshooting](#troubleshooting).
 6. **Hand over.** Tell the user how to start Rienda, which model runs and why, and how to change it.
 
 ## How it works
@@ -130,24 +131,23 @@ Only one mode is active at a time. Select it in **Settings → Model**.
 
 | Your PC | Choose | Why |
 |---|---|---|
-| No dedicated GPU, or less than 24 GB of RAM and VRAM combined | **Remote** with Gemini | Nothing to download, and larger models than a PC can run. Prompts and code go to the provider |
-| GPU with 6 GB of VRAM or more, and 24 GB or more combined | **Local** with Qwen4-35B-A3B | Private, no usage cost, works on projects offline. Needs a large download and is slower than a cloud model |
+| No dedicated GPU, less than 6 GB of VRAM, or less than 30 GB of RAM and VRAM combined | **Remote** with Gemini | Nothing to download, and larger models than a PC can run. Prompts and code go to the provider |
+| GPU with 6 GB of VRAM or more, and 30 GB or more combined | **Local** with Qwen4-35B-A3B | Private, no usage cost, works on projects offline. Needs a large download and is slower than a cloud model |
 | Another computer already serves a model | **LAN** | Uses that computer's GPU |
 
 If in doubt, start with Remote: it takes minutes, and you can switch to Local later without losing chats.
 
 **Why Qwen4-35B-A3B.** It is a mixture-of-experts model: it has 35 billion parameters but uses about 3 billion for each token. The parts that do not fit in the GPU can stay in RAM and it still runs at a usable speed, so a 6 GB card can run a model far larger than its memory. It was also trained for coding and tool use, which is what Rienda asks of it.
 
-**Which file.** The same model comes in several compressed sizes (quantizations). A larger file is more accurate and needs more memory. Add your RAM and VRAM, then pick from [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF):
+**Which size.** The model comes in several compressed sizes (quantizations). A larger one is more accurate and needs more memory. Add your RAM and VRAM:
 
-| RAM + VRAM | Quantization | Download | Notes |
+| RAM + VRAM | Size | Download | Free disk space |
 |---|---|---|---|
-| 24 to 27 GB | `UD-IQ2_M` | 27 GB | Noticeably less accurate; compare it with Remote |
-| 28 to 35 GB | `UD-IQ3_S` | 30 GB | |
-| 36 to 47 GB | `UD-IQ4_XS` | 32 GB | Recommended |
-| 48 GB or more | `UD-Q4_K_XL` | 37 GB | Most accurate of the four |
+| 30 to 35 GB | `UD-IQ3_XXS` | 30 GB | 55 GB |
+| 36 to 47 GB | `UD-IQ4_XS` (recommended) | 34 GB | 65 GB |
+| 48 GB or more | `UD-Q4_K_XL` | 38 GB | 70 GB |
 
-The ranges leave about 8 GB for Windows and the conversation. Each download includes an 11.5 GB lookup table that is read from disk, so keep the model on an SSD.
+Keep the model on an SSD: part of it is read from disk while it runs.
 
 ### Local
 
@@ -155,22 +155,52 @@ Rienda starts and stops a model through its launcher, a `start.sh` script in the
 
 | Engine | Use it for |
 |---|---|
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) | The simplest setup, and any GGUF model. Start here |
-| [Strata](https://github.com/Niko1221/Strata) | More speed with mixture-of-experts models larger than your VRAM |
+| [Strata](https://github.com/Niko1221/Strata) | Qwen4-35B-A3B. Faster when the model is larger than your VRAM, and it configures itself. Start here |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | Other GGUF models, or a GPU that Strata does not support |
 
-```text
-llama/
-└── bin/                        llama.cpp: llama-server.exe and its DLLs
-strata/
-└── modelos/
-    └── <model>/                one folder per model, whichever engine it uses
-        ├── start.sh            the launcher Rienda lists and runs
-        └── <model>.gguf        the weights
+#### Strata
+
+Needs an NVIDIA GTX 10 series card or later, or an AMD RX 6000 or later.
+
+**1. Install Strata.** In your own PowerShell window:
+
+```powershell
+irm -TimeoutSec 120 https://github.com/Niko1221/Strata/releases/latest/download/install.ps1 | iex
 ```
 
-Git ignores `llama/` and `strata/`. Run the commands below in Git Bash, from the Rienda folder.
+**2. Download and prepare the model.** Open a new PowerShell window. Replace `UD-IQ4_XS` if you chose another size:
 
-**1. Install llama.cpp.** From its [releases](https://github.com/ggml-org/llama.cpp/releases), open a recent build (`b` and a number) that lists Windows files, and extract into `llama/bin/`:
+```powershell
+strata launch --family qwen4-35b-a3b --model UD-IQ4_XS --context 128k --vision off --parallel 1 --port 9931 --save-preset rienda --yes --no-tui
+```
+
+It downloads the engine and the model, picks the settings for your PC, saves them as `rienda` and starts the model. Add `--plan` to only see what it would do, or `--data-dir D:\Strata` to store the model on another drive. Always pass `--model`: without it, Strata picks a different one.
+
+**3. Stop it**, so that Rienda can start it:
+
+```powershell
+strata launch --stop
+```
+
+**4. Create `strata/modelos/qwen4-35b-a3b/start.sh`** in the Rienda folder, with LF line endings:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="/usr/bin:/bin:$PATH"
+exec "$LOCALAPPDATA/Strata/terminal/current/bin/strata.cmd" serve \
+  --profile launch-rienda --host 127.0.0.1 --port 9931
+```
+
+`launch-rienda` is the preset saved in step 2. No other configuration is needed.
+
+**5. Start it** from **Settings → Model**, or from the model picker in the message box. The PC can respond slowly while the model loads.
+
+To change the size or the context, repeat steps 2 and 3. The launcher stays the same.
+
+#### llama.cpp
+
+**1. Install it.** From its [releases](https://github.com/ggml-org/llama.cpp/releases), open a recent build (`b` and a number) that lists Windows files, and extract into `llama/bin/`:
 
 | GPU | Files |
 |---|---|
@@ -180,18 +210,18 @@ Git ignores `llama/` and `strata/`. Run the commands below in Git Bash, from the
 
 `llama/bin/llama-server.exe --list-devices` must list your GPU.
 
-**2. Download the model.** For `UD-IQ4_XS`; for another size, change `Q`. Run it again to resume an interrupted download.
+**2. Download the model.** In Git Bash, from the Rienda folder. Run it again to resume an interrupted download.
 
 ```bash
 Q=UD-IQ4_XS
 for n in 1 2; do
   f=Qwen4-35B-A3B-$Q-0000$n-of-00002.gguf
-  curl -L -C - --create-dirs -o strata/modelos/qwen4-35b-a3b/$f \
+  curl -L -C - --create-dirs -o strata/modelos/qwen4-35b-a3b-llama/$f \
     https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/$Q/$f
 done
 ```
 
-**3. Create `strata/modelos/qwen4-35b-a3b/start.sh`:**
+**3. Create `strata/modelos/qwen4-35b-a3b-llama/start.sh`**, with LF line endings:
 
 ```bash
 #!/usr/bin/env bash
@@ -202,7 +232,7 @@ exec "$here/../../../llama/bin/llama-server.exe" \
   -m "$here/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" \
   --host 127.0.0.1 --port 9931 \
   -c 65536 -np 1 \
-  --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU \
+  --load-mode mmap --lazy-mode on \
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
 ```
 
@@ -210,21 +240,14 @@ exec "$here/../../../llama/bin/llama-server.exe" \
 |---|---|
 | `-m` | The model file. For a model in several parts, the first one. Write its name in full, without variables or spaces |
 | `--port 9931` | Where Rienda looks for the model |
-| `-c 65536` | Context: how much text the model can hold at once, in tokens. Use 131072 if memory allows, or 32768 if it runs out |
+| `-c 65536` | Context: how much text the model can hold at once, in tokens. Lower it to 32768 if memory runs out |
 | `-np 1` | One request at a time, so the whole context goes to your chat |
-| `--load-mode`, `--lazy-mode`, `-ot` | Qwen4 only: read its lookup table from disk instead of memory |
+| `--load-mode`, `--lazy-mode` | Qwen4 only: read its lookup table from disk instead of memory |
 | `--temp`, `--top-p`, `--top-k`, `--min-p` | How varied the answers are: Qwen4's recommended values. For another model, use the ones on its page |
 
-llama.cpp decides by itself how much of the model goes to the GPU; do not set `-ngl` unless you need to. Save the file with LF line endings.
+llama.cpp decides by itself how much of the model goes to the GPU; do not set `-ngl` or `-ot` unless you need to. Then start the model from **Settings → Model**.
 
-**4. Start it** from **Settings → Model**, or from the model picker in the message box.
-
-**Strata.** Install it and choose a model with its [setup guide for agents](https://github.com/Niko1221/Strata/blob/main/docs/AI_SETUP.md). Run its installer in your own terminal, not from an agent inside a desktop app, which may install it where Rienda cannot see it. Two rules for its `start.sh`:
-
-- `strata launch` leaves the server in the background, where Rienda cannot stop it. Save a preset with `strata launch --save-preset rienda`, stop it with `strata launch --stop`, and have the launcher run `strata serve --profile launch-rienda --host 127.0.0.1 --port 9931`, which stays in the foreground.
-- Add the comment line `# -m <file>.gguf` with the file name that `http://127.0.0.1:9931/props` reports in `model_path`.
-
-See [Model launchers](#model-launchers) for the full contract.
+See [Model launchers](#model-launchers) for what any launcher must do.
 
 ### LAN
 
@@ -241,7 +264,7 @@ Then add the models you want in **Settings → Providers → Models**: choose th
 
 ### Optional components
 
-**Memory embedder (recommended).** Indexes past chats on the CPU. It starts on first use once the model file is present. It runs llama.cpp from `llama/`: extract the Windows llama.cpp release into `llama/bin/` (`llama-server.exe` and its DLLs), then get the model:
+**Memory embedder (recommended).** Indexes past chats on the CPU. It starts on first use once the model file is present. It runs llama.cpp from `llama/`: install it as in step 1 of [llama.cpp](#llamacpp), then get the model:
 
 ```bash
 curl -L --create-dirs -o llama/models/embeddinggemma-2-Q8_0.gguf \
@@ -323,17 +346,18 @@ Every `strata/modelos/<model>/start.sh` appears in **Settings → Model** under 
 - serve on port 9931 (`--port 9931`);
 - stay in the foreground until the model stops, so Rienda can stop it;
 - set a context well above 6144 tokens, the room Rienda keeps for each answer;
-- keep a line with `-m <model>.gguf` (a comment is enough): Rienda matches it against the loaded model to tell which one is running.
+- for llama.cpp, contain `-m <model>.gguf` with the name in full: Rienda matches it against the loaded model to tell which one is running. A launcher without `-m`, like the Strata one, counts as running once Rienda has started it.
 
 ## Troubleshooting
 
 | Problem | Solution |
 |---|---|
-| `agent didn't start` | Check `etc/agent.log`; `PowerShell 7 missing` means it is not installed |
+| `agent didn't start` | Check `etc/agent.log`; `PowerShell 7 missing` means its MSI version is not installed ([Quick start](#quick-start)) |
 | `python` opens the Microsoft Store, or is not found | Install Python, open a new terminal, and turn off the `python.exe` alias in Windows **App execution aliases** |
 | A model is not listed | It needs `strata/modelos/<model>/start.sh` |
 | The model starts, then stops | Check `etc/llama.log`; usually a wrong model path or a port in use |
-| Generation under 10 tokens/s | The model does not fit in VRAM; lower the context (`-c` in llama.cpp, `--max-context` in Strata) |
+| `profile 'launch-rienda' is not saved` | Run step 2 of [Strata](#strata) in your own PowerShell window |
+| Generation under 10 tokens/s | Close other programs that use the GPU or RAM, then try a smaller size or a lower context. With llama.cpp, switch to Strata |
 | `CUDA error: misaligned address` | Run the GPU at stock clocks |
 | The embedder does not start | `llama/bin/llama-server.exe` and `llama/models/embeddinggemma-2-Q8_0.gguf` must exist |
 
