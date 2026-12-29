@@ -131,8 +131,8 @@ Only one mode is active at a time. Select it in **Settings → Model**.
 
 | Your PC | Choose | Why |
 |---|---|---|
-| No dedicated GPU, less than 6 GB of VRAM, or less than 30 GB of RAM and VRAM combined | **Remote** with Gemini | Nothing to download, and larger models than a PC can run. Prompts and code go to the provider |
-| GPU with 6 GB of VRAM or more, and 30 GB or more combined | **Local** with Qwen4-35B-A3B | Private, no usage cost, works on projects offline. Needs a large download and is slower than a cloud model |
+| No GPU that [Strata](#strata) supports, less than 6 GB of VRAM, or less than 30 GB of RAM and VRAM combined | **Remote** with Gemini | Nothing to download, and larger models than a PC can run. Prompts and code go to the provider |
+| Supported GPU with 6 GB of VRAM or more, and 30 GB or more combined | **Local** with Qwen4-35B-A3B | Private, no usage cost, works on projects offline. Needs a large download and is slower than a cloud model |
 | Another computer already serves a model | **LAN** | Uses that computer's GPU |
 
 If in doubt, start with Remote: it takes minutes, and you can switch to Local later without losing chats.
@@ -151,12 +151,7 @@ Keep the model on an SSD: part of it is read from disk while it runs.
 
 ### Local
 
-Rienda starts and stops a model through its launcher, a `start.sh` script in the model's own folder. Two engines can run the model:
-
-| Engine | Use it for |
-|---|---|
-| [Strata](https://github.com/Niko1221/Strata) | Qwen4-35B-A3B. Faster when the model is larger than your VRAM, and it configures itself. Start here |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) | Other GGUF models, or a GPU that Strata does not support |
+Rienda starts and stops a model through its launcher, a `start.sh` script in the model's own folder. Use [Strata](https://github.com/Niko1221/Strata) for Qwen4-35B-A3B. [llama.cpp](https://github.com/ggml-org/llama.cpp) runs other GGUF models.
 
 #### Strata
 
@@ -182,14 +177,11 @@ It downloads the engine and the model, picks the settings for your PC, saves the
 strata launch --stop
 ```
 
-**4. Create `strata/modelos/qwen4-35b-a3b/start.sh`** in the Rienda folder, with LF line endings:
+**4. Create the launcher**, `strata/modelos/qwen4-35b-a3b/start.sh` in the Rienda folder, with LF line endings:
 
 ```bash
 #!/usr/bin/env bash
-set -euo pipefail
-export PATH="/usr/bin:/bin:$PATH"
-exec "$LOCALAPPDATA/Strata/terminal/current/bin/strata.cmd" serve \
-  --profile launch-rienda --host 127.0.0.1 --port 9931
+exec "$LOCALAPPDATA/Strata/terminal/current/bin/strata.cmd" serve --profile launch-rienda --port 9931
 ```
 
 `launch-rienda` is the preset saved in step 2. No other configuration is needed.
@@ -198,7 +190,11 @@ exec "$LOCALAPPDATA/Strata/terminal/current/bin/strata.cmd" serve \
 
 To change the size or the context, repeat steps 2 and 3. The launcher stays the same.
 
+**Your own GGUF.** To run a fine-tune of Qwen4-35B-A3B, add `--model-path "C:\path\to\model.gguf" --custom-label my-model --mtp off` to the command in step 2, and set `--model` to the size it was quantized to. Strata uses your file where it is and downloads the 11.5 GB lookup table if it is not in the same folder.
+
 #### llama.cpp
+
+For GGUF models other than Qwen4-35B-A3B.
 
 **1. Install it.** From its [releases](https://github.com/ggml-org/llama.cpp/releases), open a recent build (`b` and a number) that lists Windows files, and extract into `llama/bin/`:
 
@@ -208,44 +204,15 @@ To change the size or the context, repeat steps 2 and 3. The launcher stays the 
 | NVIDIA GTX 10, or an older driver | The same two files with `cuda-12.4` |
 | AMD or Intel | `llama-<build>-bin-win-vulkan-x64.zip` |
 
-`llama/bin/llama-server.exe --list-devices` must list your GPU.
-
-**2. Download the model.** In Git Bash, from the Rienda folder. Run it again to resume an interrupted download.
-
-```bash
-Q=UD-IQ4_XS
-for n in 1 2; do
-  f=Qwen4-35B-A3B-$Q-0000$n-of-00002.gguf
-  curl -L -C - --create-dirs -o strata/modelos/qwen4-35b-a3b-llama/$f \
-    https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/$Q/$f
-done
-```
-
-**3. Create `strata/modelos/qwen4-35b-a3b-llama/start.sh`**, with LF line endings:
+**2. Create `strata/modelos/<model>/start.sh`** next to the model file, with LF line endings:
 
 ```bash
 #!/usr/bin/env bash
-set -euo pipefail
-export PATH="/usr/bin:/bin:$PATH"
-here="$(cd "$(dirname "$0")" && pwd)"
-exec "$here/../../../llama/bin/llama-server.exe" \
-  -m "$here/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" \
-  --host 127.0.0.1 --port 9931 \
-  -c 65536 -np 1 \
-  --load-mode mmap --lazy-mode on \
-  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+cd "${0%/*}"
+exec ../../../llama/bin/llama-server.exe -m my-model.gguf --port 9931 -c 32768 -np 1
 ```
 
-| Option | Meaning |
-|---|---|
-| `-m` | The model file. For a model in several parts, the first one. Write its name in full, without variables or spaces |
-| `--port 9931` | Where Rienda looks for the model |
-| `-c 65536` | Context: how much text the model can hold at once, in tokens. Lower it to 32768 if memory runs out |
-| `-np 1` | One request at a time, so the whole context goes to your chat |
-| `--load-mode`, `--lazy-mode` | Qwen4 only: read its lookup table from disk instead of memory |
-| `--temp`, `--top-p`, `--top-k`, `--min-p` | How varied the answers are: Qwen4's recommended values. For another model, use the ones on its page |
-
-llama.cpp decides by itself how much of the model goes to the GPU; do not set `-ngl` or `-ot` unless you need to. Then start the model from **Settings → Model**.
+`-m` is the model file, with its name in full; `-c` is the context in tokens; `-np 1` gives the whole context to your chat. Start it from **Settings → Model**.
 
 See [Model launchers](#model-launchers) for what any launcher must do.
 
@@ -357,7 +324,7 @@ Every `strata/modelos/<model>/start.sh` appears in **Settings → Model** under 
 | A model is not listed | It needs `strata/modelos/<model>/start.sh` |
 | The model starts, then stops | Check `etc/llama.log`; usually a wrong model path or a port in use |
 | `profile 'launch-rienda' is not saved` | Run step 2 of [Strata](#strata) in your own PowerShell window |
-| Generation under 10 tokens/s | Close other programs that use the GPU or RAM, then try a smaller size or a lower context. With llama.cpp, switch to Strata |
+| Generation under 10 tokens/s | Close other programs that use the GPU or RAM, then try a smaller size or a lower context |
 | `CUDA error: misaligned address` | Run the GPU at stock clocks |
 | The embedder does not start | `llama/bin/llama-server.exe` and `llama/models/embeddinggemma-2-Q8_0.gguf` must exist |
 
