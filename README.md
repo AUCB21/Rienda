@@ -4,7 +4,7 @@
 
 # Rienda
 
-**A private coding and research agent for Windows, built for small local models.**
+**A private coding and research harness for everyday PCs, built for small local models.**
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
 ![GPU](https://img.shields.io/badge/GPU-6%20GB%20VRAM-76B900?logo=nvidia&logoColor=white)
