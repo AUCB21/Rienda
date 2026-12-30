@@ -127,8 +127,8 @@ export const leave = (e: FocusEvent<HTMLElement>) => {
   const to = e.relatedTarget as HTMLElement | null, m = e.currentTarget;
   if (to && !m.contains(to) && to.getAttribute("popovertarget") !== m.id) m.hidePopover();
 };
-export const Menu = ({ anchor, minWidth, label, ...p }: { anchor: string; minWidth?: string; label: string; ref?: Ref<HTMLDivElement> } & Omit<HTMLAttributes<HTMLDivElement>, "className" | "style">) =>
-  <div popover="auto" role="menu" aria-label={label} onKeyDown={menuKeys} {...p} onBlur={leave} className="menu anchored" style={{ positionAnchor: anchor, minWidth } as CSSProperties} />;
+export const Menu = ({ anchor, minWidth, label, up, ...p }: { anchor: string; minWidth?: string; label: string; up?: boolean; ref?: Ref<HTMLDivElement> } & Omit<HTMLAttributes<HTMLDivElement>, "className" | "style">) =>
+  <div popover="auto" role="menu" aria-label={label} onKeyDown={menuKeys} {...p} onBlur={leave} className={"menu " + (up ? "anchored-up" : "anchored")} style={{ positionAnchor: anchor, minWidth } as CSSProperties} />;
 
 // the sliding highlight (R-D8): the container's ::before is one persistent pill (.tabs and .snav in style.css). This measures the selected child ([aria-selected=true] or [aria-current=page]) into --pill-x/y/w/h on every value change and on every resize of the container; the first measure that has a size arms data-pill, which turns the spring transition on a frame later, so the first paint does not slide. Reduced motion jumps (the global transition kill switch)
 export function useSlidingPill(ref: RefObject<HTMLElement | null>, value: unknown) {

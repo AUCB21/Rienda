@@ -16,25 +16,37 @@
   @font-face { font-family:"IBM Plex Mono"; font-weight:400; font-display:swap; src:url("/fonts/plex-mono-400-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
   @font-face { font-family:"IBM Plex Mono"; font-weight:500; font-display:swap; src:url("/fonts/plex-mono-500-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
   @font-face { font-family:"IBM Plex Mono"; font-weight:600; font-display:swap; src:url("/fonts/plex-mono-600-latin-ext.woff2") format("woff2"); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF }
-  /* Rienda palette: two neutrals carry 90% (ink #0B0B0C, paper #F4F6F8; the dark page sits a step deeper, #050507, so white text and code chips stand out), the Arctic blue #4DB6D6 is the 10% accent; sand and rose are data series only, never status. --accent is a fill, --accent-t is accent as text (the focus ring too), --hover and --press are the accent washes; status is green/amber/red (--ok is also the live LED); links are underlined */
-  :root { color-scheme:dark; --bg:#050507; --panel:#131315; --surface:#0E0E10; --raised:#1D1D20; --sunken:#020203;
-          --fill:rgba(236,238,242,.06); --fill-2:rgba(236,238,242,.10); --fill-3:rgba(236,238,242,.18); --hover:rgba(77,182,214,.10); --press:rgba(77,182,214,.16);
-          --line:rgba(236,238,242,.10); --line2:rgba(236,238,242,.07); --line3:rgba(236,238,242,.045); --line-ui:#626269; --edge:rgba(236,238,242,.12); --edge-hi:rgba(236,238,242,.22);
-          --ink:#E6E6E9; --t-hi:#FFFFFF; --t-2:#B4B4BB; --t-3:#8B8B93;
-          --link:#4DB6D6; --link-hi:#A9E4F7;
-          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#4DB6D6; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.16); --ring:var(--accent); --bubble:var(--bg); --stage:var(--surface);
+  /* Rienda Obsidian 8K palette: abyssal arctic-tinted obsidian surfaces (H ~220-235° OKLCH) carry 85%+ of the canvas, calibrated to the Arctic Cyan accent (#52D2F5, H 219° OKLCH) and --brand-deep (#0A2B39) for subtle atmospheric depth. Hairlines, top specular highlights, shadows and tracking live here so zero literals leak into rules */
+  :root { color-scheme:dark; --bg:#05080A; --surface:#090E11; --panel:#0E1418; --raised:#141C21; --surface-hover:#192329; --sunken:#020405; --card:var(--panel);
+          --fill:rgba(148,218,242,.06); --fill-2:rgba(148,218,242,.11); --fill-3:rgba(148,218,242,.18); --hover:rgba(82,210,245,.10); --press:rgba(82,210,245,.16);
+          --line:rgba(148,218,242,.14); --line2:rgba(148,218,242,.09); --line3:rgba(148,218,242,.05); --line-ui:#566C78; --edge:rgba(148,218,242,.16); --edge-hi:rgba(148,218,242,.32);
+          --ink:#E2ECF0; --t-hi:#F5FAFC; --t-2:#A1B3BC; --t-3:#7A8F9A;
+          --link:#52D2F5; --link-hi:#9BE9FF;
+          --brand-deep:#0A2B39; --accent:#52D2F5; --accent-hover:#7AE0FA; --on-accent:#04080A; --accent-t:#52D2F5; --accent-2:#1D84A8; --accent-s:rgba(82,210,245,.15); --ring:var(--accent); --bubble:var(--bg); --stage:var(--surface); --track-deep:color-mix(in srgb,var(--brand-deep) 45%,var(--sunken));
           --ok:#66BD62; --warn:#D9A441; --bad:#E06666; --sand:#D5BE4D; --rose:#D54D7B;
-          --add:#8FC47C; --del:#F08080; --ok-t:#8ED3A6; --warn-t:#EAC27A; --bad-t:#F29C9C; --ok-s:rgba(102,189,98,.14); --bad-s:rgba(224,102,102,.15);
-          --chip:#202023; --code-bg:#1E1E1E; --code-fg:#D4D4D4; --code-kw:#569CD6; --code-ctl:#C586C0; --code-str:#CE9178; --code-num:#B5CEA8; --code-com:#6A9955; --code-type:#4EC9B0; --code-fn:#DCDCAA; --code-var:#9CDCFE;  /* code blocks read as code, not UI: VS Code Dark+ / Light+ */
-          --scrim:rgba(0,0,0,.62); --shadow:rgba(0,0,0,.5);
+          --add:#8FC47C; --del:#F08080; --ok-t:#8ED3A6; --warn-t:#EAC27A; --bad-t:#F29C9C; --ok-s:rgba(102,189,98,.14); --warn-s:rgba(217,164,65,.14); --bad-s:rgba(224,102,102,.15);
+          --chip:#151E24; --code-bg:#0C1216; --code-fg:#DCE6EC; --code-kw:#569CD6; --code-ctl:#C586C0; --code-str:#CE9178; --code-num:#B5CEA8; --code-com:#6A9955; --code-type:#4EC9B0; --code-fn:#DCDCAA; --code-var:#9CDCFE;  /* obsidian-calibrated code well with VS Code Dark+ syntax colors */
+          --scrim:rgba(2,5,8,.72); --shadow:rgba(0,0,0,.75);
+          --specular:rgba(255,255,255,.09);
+          --elev-stage:inset 0 1px 0 var(--specular), 0 12px 32px -12px rgba(0,0,0,.80);
+          --elev-panel:inset 0 1px 0 var(--specular), 0 12px 28px -10px rgba(0,0,0,.75);
+          --elev-raised:inset 0 1px 0 rgba(255,255,255,.11), 0 16px 36px -12px rgba(0,0,0,.85);
+          --elev-modal:inset 0 1px 0 rgba(255,255,255,.12), 0 24px 56px -16px rgba(0,0,0,.90);
+          --elev-tip:inset 0 1px 0 var(--specular), 0 8px 20px -6px rgba(0,0,0,.80);
+          --elev-tab:inset 0 1px 0 rgba(255,255,255,.08), 0 1px 3px rgba(0,0,0,.55);
+          --elev-bubble:inset 0 1px 0 rgba(255,255,255,.06);
+          --elev-cta:inset 0 1px 0 rgba(255,255,255,.35), 0 1px 2px rgba(0,0,0,.60), 0 0 0 1px rgba(82,210,245,.32);
+          --elev-cta-hi:inset 0 1px 0 rgba(255,255,255,.45), 0 2px 10px -2px rgba(82,210,245,.28), 0 0 0 1px rgba(155,233,255,.55);
+          --elev-drawer-l:1rem 0 2rem -1rem var(--shadow); --elev-drawer-r:-1rem 0 2rem -1rem var(--shadow);
+          --ambient-hero:radial-gradient(64% 38% at 50% 0%, rgba(10,43,57,.42) 0%, transparent 100%);
           --eo:cubic-bezier(.22,1,.36,1);
           --fs-xs:.75rem; --fs-sm:.875rem; --fs-md:1rem; --fs-title:1.25rem; --read:var(--fs-sm);  /* type by role: 12 meta and data, 14 body, controls and messages (--read), 16 dialog titles, brand and legends, 20 chat, Settings and answer titles. Only these four */
-          --fw-r:400; --fw-m:500; --fw-b:600; --lh-ctl:1; --lh-row:1.3; --lh-body:1.5; --lh-read:1.7;
+          --fw-r:400; --fw-m:500; --fw-b:600; --ls-title:-.03em; --ls-head:-.02em; --lh-ctl:1; --lh-row:1.3; --lh-body:1.5; --lh-read:1.7;
           --d-press:.1s; --d-close:.1s; --d-hover:.15s; --d-menu:.15s; --d-open:.25s; --d-enter:.3s; --d-spring:.5s; --d-flash:1.4s; --d-shine:2.2s; --d-blink:1s; --d-spin:.8s; --d-pulse:2s; --d-stagger:40ms; --d-tip:.5s;  /* press and every close 100ms, menu open 150ms, the switch spring 500ms; see the motion map (ui-plan 2.6) */
           --spring:linear(0, .076 5%, .244 10%, .438 15%, .619 20%, .769 25%, .88 30%, 1.004 40%, 1.037 50%, 1.032 60%, 1.018 70%, 1.006 80%, 1);  /* spring k300 d25 (Animate UI default): a ~4% overshoot, designed for --d-spring (.5s). The switch knob, the sliding highlight, every collapse (.acc) and the press release (--rel) */
           --rel:var(--d-spring) var(--spring);  /* a pressable's rest timing: the press (.95, 100ms) is in the state layer, the release springs back */
           --ic:1rem; --ic-stroke:1.75; --h-s:1.75rem; --h-m:2rem; --h-row:2.75rem; --t:var(--ink);  /* control heights (--h-row: the touch row and hit area, 44); the four text roles are --t-hi, --t (= --ink, the base of the hairlines), --t-2, --t-3 */
-          --sq:.75; --r-xs:calc(4px * var(--sq)); --r-sm:calc(6px * var(--sq)); --r-md:calc(8px * var(--sq)); --r-lg:calc(12px * var(--sq)); --r-xl:calc(16px * var(--sq)); --r-pill:999px;  /* radius scale: controls 6, cards 9, composer 12 */
+          --sq:.75; --r-xs:calc(4px * var(--sq)); --r-sm:calc(6px * var(--sq)); --r-md:calc(8px * var(--sq)); --r-lg:calc(12px * var(--sq)); --r-xl:calc(16px * var(--sq)); --r-2xl:1.5rem; --r-pill:999px;  /* radius scale: controls 6, cards 9, composer 12 (mobile rounded 24) */
           /* spacing: every padding, margin, gap and inset is one of these. Off the scale on purpose, raw: 1px (.0625rem), 2px (.125rem: list gaps, the chat-more, jump-dot and switch-knob nudges), 3px (.1875rem: the tab rail inset, the switch check), the centring offset (.row-dot margin-top) and the pointer halo (.glow). Roundings made on adoption: 5 to 4, 14 to 12, 15 to 16, 28 to 24 (ties go down) */
         --s-1:.25rem; --s-1h:.375rem; --s-2:.5rem; --pad-row:.625rem; --s-3:.75rem; --s-4:1rem; --s-5:1.25rem; --s-6:1.5rem; --s-8:2rem; --s-12:3rem;  /* 4 6(icon and its label) 8 10(row inset) 12 16 20 24 32 48 */
         --pad:clamp(1rem,3vw,2.5rem); --col:min(100%,48rem);
@@ -47,20 +59,32 @@
   @keyframes swt-out { to { opacity:0 } }
   /* light: the same tokens on the pale end of the ramp; --panel sits below --bg on purpose (sidebars under the canvas); fills and the -t text colors darken instead of lighten so they read on white */
   :root[data-theme="light"] { color-scheme:light;
-          --bg:#F4F6F8; --panel:#E8EBEF; --surface:#FFFFFF; --raised:#FFFFFF; --sunken:#E8EBEF;
+          --bg:#F4F6F8; --surface:#FFFFFF; --panel:#E8EBEF; --raised:#FFFFFF; --surface-hover:#EEF2F5; --sunken:#E8EBEF; --card:var(--surface);
           --fill:rgba(11,11,12,.05); --fill-2:rgba(11,11,12,.08); --fill-3:rgba(11,11,12,.16); --hover:rgba(30,126,160,.08); --press:rgba(30,126,160,.14);
           --line:rgba(11,11,12,.11); --line2:rgba(11,11,12,.075); --line3:rgba(11,11,12,.05); --line-ui:#80868F; --edge:rgba(11,11,12,.12); --edge-hi:rgba(11,11,12,.24);
           --ink:#1C1D20; --t-hi:#0B0B0C; --t-2:#3D3F45; --t-3:#5F636B;
           --link:#156A89; --link-hi:#104E6F;
-          --accent:#4DB6D6; --on-accent:#0B0B0C; --accent-t:#156A89; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.14); --ring:var(--accent-2); --bubble:var(--bg); --stage:var(--raised);
+          --brand-deep:#D9EFF7; --accent:#4DB6D6; --accent-hover:#5EC2E0; --on-accent:#0B0B0C; --accent-t:#156A89; --accent-2:#1E7EA0; --accent-s:rgba(77,182,214,.14); --ring:var(--accent-2); --bubble:var(--bg); --stage:var(--raised); --track-deep:var(--sunken);
           --ok:#2E8A57; --warn:#B07410; --bad:#C83E3E; --sand:#A08A1F; --rose:#A01F4A;
-          --add:#4B8038; --del:#D43C3C; --ok-t:#1F6B41; --warn-t:#85560B; --bad-t:#A12F2F; --ok-s:rgba(46,138,87,.12); --bad-s:rgba(200,62,62,.10);
+          --add:#4B8038; --del:#D43C3C; --ok-t:#1F6B41; --warn-t:#85560B; --bad-t:#A12F2F; --ok-s:rgba(46,138,87,.12); --warn-s:rgba(176,116,16,.12); --bad-s:rgba(200,62,62,.10);
           --chip:#ECEEF1; --code-bg:#FFFFFF; --code-fg:#000000; --code-kw:#0000FF; --code-ctl:#AF00DB; --code-str:#A31515; --code-num:#098658; --code-com:#008000; --code-type:#267F99; --code-fn:#795E26; --code-var:#001080;
-          --scrim:rgba(11,11,12,.32); --shadow:rgba(16,18,22,.10); }
+          --scrim:rgba(11,11,12,.32); --shadow:rgba(16,18,22,.10);
+          --specular:rgba(255,255,255,.70);
+          --elev-stage:0 1px 2px var(--shadow);
+          --elev-panel:0 1px 2px rgba(16,18,22,.04);
+          --elev-raised:0 1rem 2rem -.5rem var(--shadow);
+          --elev-modal:0 2rem 4rem -1rem var(--shadow);
+          --elev-tip:0 .5rem 1rem -.5rem var(--shadow);
+          --elev-tab:0 1px 2px rgba(16,18,22,.08);
+          --elev-bubble:none;
+          --elev-cta:inset 0 1px 0 rgba(255,255,255,.45), 0 1px 2px rgba(16,18,22,.12);
+          --elev-cta-hi:inset 0 1px 0 rgba(255,255,255,.55), 0 2px 6px rgba(30,126,160,.22);
+          --elev-drawer-l:1rem 0 2rem -1rem var(--shadow); --elev-drawer-r:-1rem 0 2rem -1rem var(--shadow);
+          --ambient-hero:none; }
   /* prefers-contrast: more (S9): hairlines become the control line, the faint text is the second text, fills double up; the focus ring grows in the state layer */
   @media (prefers-contrast: more) {
     :root, :root[data-theme="light"] { --line:var(--line-ui); --line2:var(--line-ui); --line3:var(--line-ui); --edge:var(--line-ui); --edge-hi:var(--t-2); --t-3:var(--t-2); }
-    :root { --fill:rgba(236,238,242,.09); --fill-2:rgba(236,238,242,.15); --fill-3:rgba(236,238,242,.27); }
+    :root { --fill:rgba(148,218,242,.10); --fill-2:rgba(148,218,242,.16); --fill-3:rgba(148,218,242,.28); }
     :root[data-theme="light"] { --fill:rgba(11,11,12,.075); --fill-2:rgba(11,11,12,.12); --fill-3:rgba(11,11,12,.24); }
   }
   @keyframes rise { from { opacity:0; translate:0 .375rem } }
@@ -91,13 +115,14 @@
   ::-webkit-scrollbar-thumb { background:var(--edge-hi); border-radius:var(--r-pill); border:3px solid transparent; background-clip:padding-box }
   ::-webkit-scrollbar-thumb:hover { background-color:var(--t-3) }
   ::-webkit-scrollbar-track { background:transparent }
-  h1 { font-size:var(--fs-title); font-weight:var(--fw-b); color:var(--t-hi) }  /* page titles: the chat header and the Settings page 20; dialog headers 16 (.hbar.lg) */
+  h1 { font-size:var(--fs-title); font-weight:var(--fw-b); letter-spacing:var(--ls-title); color:var(--t-hi) }  /* page titles: the chat header and the Settings page 20; dialog headers 16 (.hbar.lg) */
   :where(h1) { margin:0; flex:1 }
   h1, h2, h3, h4, h5, h6, legend { text-wrap:balance }
-  :where(button, .btn) { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:var(--h-m); padding-inline:var(--s-3); border-radius:var(--r-md); color:var(--t-2); font:var(--fw-m) var(--fs-sm)/var(--lh-ctl) var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), scale var(--rel) }
+  :where(button, .btn) { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:var(--h-m); padding-inline:var(--s-3); border-radius:var(--r-md); color:var(--t-2); font:var(--fw-m) var(--fs-sm)/var(--lh-ctl) var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), box-shadow var(--d-hover) var(--eo), scale var(--rel) }
   a.btn { color:var(--t-2) }  /* beats the global a { color:var(--link) } */
   button:disabled, .btn[aria-disabled=true] { opacity:.45; cursor:not-allowed }  /* the one disabled look */
-  input, textarea, select { font:inherit; color:var(--t); border:1px solid var(--line-ui); border-radius:var(--r-md); background:var(--bg) }
+  input, textarea, select { font:inherit; color:var(--t); border:1px solid var(--line-ui); border-radius:var(--r-md); background:var(--sunken); transition:border-color var(--d-hover) var(--eo) }
+  input[type=number] { font-variant-numeric:tabular-nums }
   input:not([type=radio], [type=checkbox]), select { font-size:var(--fs-sm) }
   /* field layout lives at zero specificity: any class outranks it. Fields are M 32; the textarea keeps its own height */
   :where(input, textarea, select) { padding:var(--s-1h) var(--pad-row) }
@@ -148,8 +173,8 @@
   .swt-in.is-entering { animation:fade var(--d-press) ease-out both }
   .swt-out { animation:swt-out var(--d-press) ease-out both }
   /* ---------- globals ---------- */
-  /* the one pill (R2-3): a small label on --fill; a tone-* class colors the text, an IconButton may trail it, a .dot blinks (a wait). Before .mono so that wins the family */
-  .pill { display:inline-flex; white-space:nowrap; align-items:center; gap:var(--s-1h); min-height:1.25rem; padding:0 var(--s-2); border-radius:var(--r-pill); background:var(--fill); color:var(--t-hi); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans) }
+  /* the one pill (R2-3): a small label on --brand-deep with hairline edge; a tone-* class swaps to status tint, an IconButton may trail it, a .dot blinks (a wait). Before .mono so that wins the family */
+  .pill { display:inline-flex; white-space:nowrap; align-items:center; gap:var(--s-1h); min-height:1.25rem; padding:0 var(--s-2); border:1px solid var(--line); border-radius:var(--r-pill); background:var(--brand-deep); color:var(--t-hi); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); font-variant-numeric:tabular-nums }
   .pill > button { margin-right:calc(var(--s-1) * -1) }
   .pill .dot { background:currentColor; animation:blink var(--d-blink) steps(1) infinite }
   .mono { font-family:var(--mono) }
@@ -167,13 +192,13 @@
   .btn { white-space:nowrap }  /* a label never wraps: a squeezed Settings row control stacks its buttons instead */
   .btn[data-s=s] { min-height:var(--h-s); padding-inline:var(--s-2); border-radius:var(--r-sm) }
   .btn .ic { color:var(--t-3) }
-  .btn[data-v=primary] { background:var(--accent); color:var(--on-accent) }
-  .btn[data-v=primary]:is(:disabled, [aria-disabled=true]) { background:var(--fill-3); color:var(--t-3); opacity:1 }
+  .btn[data-v=primary] { background:var(--accent); color:var(--on-accent); font-weight:var(--fw-b); box-shadow:var(--elev-cta) }
+  .btn[data-v=primary]:is(:disabled, [aria-disabled=true]) { background:var(--fill-3); color:var(--t-3); box-shadow:none; opacity:1 }
   .btn[data-v=danger] { background:var(--bad-s); color:var(--bad-t) }
   .btn:is([data-v=primary], [data-v=danger]) .ic { color:inherit }
   /* IconButton: one size, 28 (44 on a touch screen, state layer). floating = a round edged button over content; its place is the parent's rule */
   .iconbtn { flex:none; width:var(--h-s); height:var(--h-s); min-height:0; display:grid; place-items:center; border-radius:var(--r-sm); color:var(--t-3); padding:0; transition:color var(--d-hover) var(--eo), background-color var(--d-hover) var(--eo), scale var(--rel) }
-  .iconbtn[data-floating] { width:var(--h-m); height:var(--h-m); border-radius:var(--r-pill); border:1px solid var(--edge); background:var(--raised); color:var(--t-2); box-shadow:0 .75rem 1.5rem -.5rem var(--shadow) }
+  .iconbtn[data-floating] { width:var(--h-m); height:var(--h-m); border-radius:var(--r-pill); border:1px solid var(--edge); background:var(--raised); color:var(--t-2); box-shadow:var(--elev-raised) }
   .iconbtn.status-icon { color:var(--ok) }
   .iconbtn.status-icon.is-stop { color:var(--bad) }  /* Status icon: no box, hover brightens its own color */
   /* Picker: text + chevron, no box (M 32; .picker-s = S 28). Open (aria-expanded) reads as a selected row (state layer) */
@@ -189,7 +214,7 @@
   .step-b pre.code { margin:0; max-height:min(18rem,35dvh) }
   .copy { position:absolute; top:var(--s-1h); right:var(--s-1h); font-size:var(--fs-xs); padding:0 var(--pad-row) }
   /* ---------- layout: sidebar | chat (main, styled in chat.css) | rail ---------- */
-  .app { display:flex; height:100dvh; overflow:hidden }
+  .app { display:flex; height:var(--vvh,100dvh); overflow:hidden }
   .side { flex:0 0 auto; width:min(var(--side,clamp(15rem,13vw,19rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:.125rem; padding:var(--s-3) var(--pad-row); background:var(--bg); overflow:hidden }  /* collapsing runs as a view transition (vt in App.tsx), not a width transition: the chat column isn't re-laid-out every frame */
   .side.collapsed { width:4rem }
   .side.collapsed .hc { display:none }
@@ -199,7 +224,7 @@
   .mark { flex:none; width:1.5rem; height:1.5rem }  /* the brand mark (Logo): ink R, accent swooshes, dot and leg, no tile */
   .logo { color:var(--t-hi) }
   .logo-a { color:var(--accent-t) }  /* the accent ink: deep on light, Arctic on dark */
-  .brand-name { flex:1; min-width:0; font-weight:var(--fw-m); font-size:var(--fs-md); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .brand-name { flex:1; min-width:0; font-weight:var(--fw-b); font-size:var(--fs-md); letter-spacing:var(--ls-head); color:var(--t-hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .nav { display:flex; flex-direction:column; gap:.125rem; width:100% }
   /* the one row item (RowItem is a class, not a component: it wraps a button, a link or a div). 32 (44 on a touch screen), 14 sans; .mono = 12 mono data; .danger = red text. The hover wash and selection live in the state layer. Layout bits (a column, a flex share) stay on the container's own class */
   .ri { position:relative; display:flex; align-items:center; gap:var(--s-1h); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--pad-row); border-radius:var(--r-md); background:none; color:var(--t-2); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left; text-decoration:none; white-space:nowrap; cursor:pointer; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
@@ -270,8 +295,8 @@
   /* ---------- rail (right): cards for browser, model terminal, servers, files ---------- */
   .rail { flex:0 0 auto; width:min(var(--rail,clamp(18rem,19vw,26rem)),20vw); min-width:0; display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-3); background:var(--bg); overflow-y:auto; overflow-x:hidden }
   /* the one bordered surface (R2-3): approval card, activity group, quote, table, rail cards. Layout stays on the user's own class (.ask, .think-b, .md-quote, .mtable); .inset = a panel set into a card (the browser frame) */
-  .panel { min-width:0; overflow:hidden; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg) }
-  .inset { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--pad-row) - 1px)) }
+  .panel { min-width:0; overflow:hidden; background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--elev-panel) }
+  .inset { margin:0 var(--pad-row) var(--pad-row); border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--pad-row) - 1px)); box-shadow:none }
   /* a file open in the column (App's paneOn): it widens to --pane, giving way to the chat (.main keeps 28rem), and the file view scrolls itself */
   .rail.pane { flex:0 1 auto; width:var(--pane,clamp(26rem,42vw,52rem)); min-width:18rem; overflow:hidden }
   .ftabs { flex:none; flex-wrap:nowrap; overflow-x:auto }
@@ -296,7 +321,7 @@
   .hbar.mono { justify-content:space-between; font-family:var(--mono); color:var(--t-2) }
   .hbar.mono > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .hbar.lg { min-height:2.75rem; padding-left:var(--s-5) }
-  .hbar.lg h1 { font-size:var(--fs-md) }
+  .hbar.lg h1 { font-size:var(--fs-md); letter-spacing:var(--ls-head) }
   :is(.code, .modal) > .hbar { border-bottom:1px solid var(--line2) }
   .hbar .iconbtn:last-child { margin-right:calc(var(--s-2) * -1) }
   .hbar .ic { color:var(--t-2) }
@@ -321,7 +346,7 @@
   .file-n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .file-d { color:var(--t-3); font-size:var(--fs-xs) }  /* the folder after the name, like a changes list */
   .set-sec { min-width:0; margin:var(--s-6) 0 0; padding:0; border:0 }
-  .set-sec legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-b); color:var(--t-hi) }
+  .set-sec legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-b); letter-spacing:var(--ls-head); color:var(--t-hi) }
   .set-sec-body { padding:var(--s-2) var(--s-4) }  /* a Settings section is a .panel card under its 16/600 title (R-D16); rows sit 16 in */
   .flush { margin-inline-start:calc(var(--s-2) * -1) }  /* wraps a small text button under text: its label, not its hover box, sits on the text's left edge */
   .set-sec-body > .muted { max-width:72ch }  /* a note under a section title reads at the 72ch prose measure (the chat answer's), not the 40rem column */
@@ -370,7 +395,7 @@
   .sfind { position:relative; display:flex; align-items:center; container-type:inline-size }
   @container (max-width:11rem) { .nav-search kbd { display:none } .nav-search input:placeholder-shown { padding-right:var(--s-3) } }  /* the key hint goes when the field has no room for it (large root text) */
   .sfind .ic-s { position:absolute; left:var(--pad-row); color:var(--t-3); pointer-events:none }
-  .sfind input { padding-left:var(--s-8); background:var(--sunken); border-color:var(--line2) }
+  .sfind input { padding-left:var(--s-8); background:var(--sunken); border-color:var(--line) }
   .find-opt { flex-direction:column; align-items:flex-start; justify-content:center; gap:.125rem; padding-block:var(--s-1h); white-space:normal }
   .flash { animation:flash var(--d-flash) var(--eo) }
   .spane { flex:1; min-width:0; overflow-y:auto; padding:0 var(--pad) var(--s-12) }
@@ -439,32 +464,34 @@
     .top { flex-wrap:nowrap }
     .top-act { display:grid }
     /* the activity panel is a right drawer */
-    .rail { position:fixed; top:0; right:0; z-index:41; height:100dvh; width:min(22rem,90vw); transform:translateX(100%); visibility:hidden; transition:transform var(--d-open) var(--eo), visibility 0s var(--d-open) }
-    .rail.is-open { transform:none; visibility:visible; box-shadow:-1rem 0 2rem -1rem var(--shadow); transition:transform var(--d-open) var(--eo) }
+    .rail { position:fixed; top:0; right:0; z-index:41; height:100dvh; width:min(22rem,90vw); transform:translateX(100%); visibility:hidden; pointer-events:none; transition:transform var(--d-open) var(--eo), visibility 0s var(--d-open) }
+    .rail.is-open { transform:none; visibility:visible; pointer-events:auto; box-shadow:var(--elev-drawer-r); transition:transform var(--d-open) var(--eo) }
   }
   @media (max-width:40em) {
     .main { margin:0; border:0; border-radius:0; box-shadow:none }  /* the phone has no card: the chat fills the screen */
     .top-menu { display:grid }
     .top { flex-wrap:wrap }
     .top-t { flex-basis:6rem }  /* the title shares a row with the menu, ⋯ and activity buttons */
-    .mode { flex:1 1 0; min-width:0 }  /* the picker shares the second row with Run, its label truncating, so the bar stays two rows */
     .sbody { flex-direction:column; padding-left:0 }  /* the column pads itself */
-    .scol { width:auto; padding:var(--s-3) var(--pad) 0; border-right:0; overflow:visible }
+    .scol { width:auto; padding:var(--s-3) var(--pad); border-right:0; border-bottom:1px solid var(--line2); overflow:visible }
     .snav { display:none }
     .snav-sel { display:block; max-width:none }
-    .item:not(.model-row) { flex-direction:column; align-items:stretch }
-    .row-control { max-width:none; align-items:flex-start }
-    /* the sidebar is a left drawer: it slides in on --d-open and out on --d-close (display flips at the end of the slide); the scrim fades with it */
-    .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:1rem 0 2rem -1rem var(--shadow); translate:0; transition:translate var(--d-open) var(--eo), display var(--d-open) allow-discrete }
-    .side.is-closed { display:none; translate:-100%; transition:translate var(--d-close) var(--eo), display var(--d-close) allow-discrete }
-    @starting-style { .side:not(.is-closed) { translate:-100% } }
+    /* prevent iOS Safari/Chrome viewport auto-zoom on form fields (<16px triggers zoom) */
+    input:not([type=radio], [type=checkbox]), textarea, select { font-size:var(--fs-md) }
+    /* keep compact controls (play/stop, switches, single buttons, short status) inline on the right; only stack wide inputs/forms/chips */
+    .item:not(.model-row) > .row-control { flex:none; text-align:right }
+    .item:not(.model-row):has(input:not([type=checkbox], [type=radio]), select, form, .chips, .row) { flex-direction:column; align-items:stretch }
+    .item:not(.model-row):has(input:not([type=checkbox], [type=radio]), select, form, .chips, .row) > .row-control { flex:initial; max-width:none; align-items:flex-start; text-align:left }
+    /* the sidebar is a left drawer: symmetric GPU transform slide in and out (no display:none snap on iOS) */
+    .side { position:fixed; top:0; left:0; z-index:41; height:100dvh; width:min(18rem,85vw); box-shadow:var(--elev-drawer-l); transform:none; visibility:visible; pointer-events:auto; transition:transform var(--d-open) var(--eo) }
+    .side.is-closed { transform:translateX(-100%); visibility:hidden; pointer-events:none; box-shadow:none; transition:transform var(--d-open) var(--eo), visibility 0s var(--d-open) }
   }
   /* right panel: tabs, meters, key-value rows */
   /* Tabs (ui.tsx) and the Settings nav share the sliding pill (useSlidingPill): the container's ::before is one persistent highlight, sized and moved by --pill-x/y/w/h (measured off the selected item); no transition on first paint (data-pill is set a frame later), and the spring on every move. Tabs: a --fill-2 pill in a --sunken track; the nav: the --accent-s pill */
-  .tabs { position:relative; display:flex; flex-wrap:wrap; gap:var(--s-1); padding:.1875rem; background:var(--sunken); border:1px solid var(--line2); border-radius:var(--r-lg) }
+  .tabs { position:relative; display:flex; flex-wrap:wrap; gap:var(--s-1); padding:.1875rem; background:var(--sunken); border:1px solid var(--line); border-radius:var(--r-lg) }
   :is(.tabs, .snav)::before { content:''; position:absolute; left:0; top:0; width:var(--pill-w,0); height:var(--pill-h,0); translate:var(--pill-x,0) var(--pill-y,0); pointer-events:none }
   :is(.tabs, .snav)[data-pill]::before { transition:translate var(--rel), width var(--rel), height var(--rel) }
-  .tabs::before { background:var(--fill-2); border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--s-1))) }
+  .tabs::before { background:var(--raised); border-radius:max(var(--r-xs), calc(var(--r-lg) - var(--s-1))); box-shadow:var(--elev-tab) }
   .snav::before { background:var(--accent-s); border-radius:var(--r-md) }
   .snav::after { content:''; position:absolute; left:0; top:var(--s-1h); width:2px; height:max(0px, calc(var(--pill-h,0px) - 2 * var(--s-1h))); translate:var(--pill-x,0) var(--pill-y,0); background:var(--accent-t); pointer-events:none }  /* the selected bar of the other rows, carried by the pill: it moves and sizes with it */
   .snav[data-pill]::after { transition:translate var(--rel), height var(--rel) }
@@ -473,8 +500,8 @@
   .rail-panel:not([hidden]) { display:flex; flex-direction:column; gap:var(--s-3) }
   .ctx.is-warn .push-end { color:var(--warn-t) }  /* nearing auto-compact: the percentage warns, the series stay neutral + sand + rose */
   .ctx.is-bad .push-end { color:var(--bad-t) }
-  .meter { display:flex; height:.5rem; margin:var(--s-1) var(--s-3) var(--s-2); overflow:hidden; border-radius:var(--r-pill); background:var(--sunken); border:1px solid var(--line3) }
-  .meter i { display:block; height:100%; background:var(--t-2); box-shadow:inset -1px 0 var(--surface) }
+  .meter { display:flex; height:.5rem; margin:var(--s-1) var(--s-3) var(--s-2); overflow:hidden; border-radius:var(--r-pill); background:var(--track-deep); border:1px solid var(--line2) }
+  .meter i { display:block; height:100%; background:var(--t-2); box-shadow:inset -1px 0 var(--card) }
   /* the one key-value row (R2-3): label (+ a leading swatch) left, value right in mono; the legend's li are .kv too */
   .kv { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-3); font:var(--fs-xs) var(--sans); color:var(--t-3); font-variant-numeric:tabular-nums }
   form.kv, .hbar:has(> .push-end) { flex-wrap:wrap }
@@ -488,13 +515,25 @@
   .tone-ok { color:var(--ok-t) }
   .tone-warn { color:var(--warn-t) }
   .tone-bad { color:var(--bad-t) }
+  .pill.tone-ok { background:var(--ok-s); border-color:var(--line2) }
+  .pill.tone-warn { background:var(--warn-s); border-color:var(--line2) }
+  .pill.tone-bad { background:var(--bad-s); border-color:var(--line2) }
   .tone-bad:not(.pill) { white-space:pre-wrap; overflow-wrap:anywhere }
   .cause { display:block }  /* the cause-and-action line under an error (Cause.tsx) */
   .clamp2 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }  /* two lines, then cut: a long error row (Runs) gets Show more */
-  .menu { position:fixed; inset:auto; margin:0; color:var(--t); z-index:70; min-width:13rem; width:max-content; max-width:calc(100vw - 2rem); overflow-x:hidden; padding:var(--s-1); background:var(--raised); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 1rem 2rem -.5rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
+  .menu { position:fixed; inset:auto; margin:0; color:var(--t); z-index:70; min-width:13rem; width:max-content; max-width:calc(100vw - 2rem); overflow-x:hidden; padding:var(--s-1); background:var(--raised); border:1px solid var(--edge); border-radius:var(--r-lg); box-shadow:var(--elev-raised); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
   .menu:not(:popover-open) { opacity:0; scale:.97 }
-  /* Menu (ui.tsx): below its anchor, left edges aligned; with no room it flips above, or to the right edge, via the fallbacks (the trigger sets anchor-name; the menu's position-anchor is inline) */
+  /* Menu (ui.tsx): below its anchor, left edges aligned; with no room it flips above, or to the right edge, via the fallbacks (the trigger sets anchor-name; the menu's position-anchor is inline). .anchored-up opens above bottom-docked triggers (composer) */
   .anchored { left:anchor(left); top:anchor(bottom); margin-top:var(--s-1h); position-try-fallbacks:flip-block, flip-inline, flip-block flip-inline }
+  .anchored-up { left:anchor(left); bottom:anchor(top); top:auto; margin:0 0 var(--s-1h); max-height:min(22rem,50dvh); overflow-y:auto; position-try-fallbacks:flip-block, flip-inline, flip-block flip-inline; transition:opacity var(--d-open) var(--eo), translate var(--d-open) var(--eo), scale var(--d-open) var(--eo), display var(--d-open) allow-discrete, overlay var(--d-open) allow-discrete }
+  .anchored-up:not(:popover-open) { opacity:0; translate:0 var(--s-2); scale:.98 }
+  .anchored-up:popover-open { opacity:1; translate:0 0; scale:1; transition:opacity var(--d-open) var(--eo), translate var(--d-open) var(--eo), scale var(--d-open) var(--eo), display var(--d-open) allow-discrete, overlay var(--d-open) allow-discrete }
+  @starting-style { .anchored-up:popover-open { opacity:0; translate:0 var(--s-2); scale:.98 } }
+  .menu-head { display:none }
+  @media (max-width:40em) {
+    .anchored-up { position-anchor:--comp !important; left:anchor(left); right:anchor(right); bottom:anchor(top); width:auto; min-width:0; max-width:none; max-height:min(22rem,48dvh); margin:0 0 var(--s-2); transform-origin:bottom center }
+    .menu-head { display:flex; align-items:center; justify-content:space-between; padding:var(--s-1) var(--s-1) var(--s-1) var(--pad-row); border-bottom:1px solid var(--line2); margin-bottom:var(--s-1); font:var(--fw-b) var(--fs-xs)/var(--lh-ctl) var(--sans); color:var(--t-2) }
+  }
   .menu:popover-open { transition:opacity var(--d-menu) var(--eo), scale var(--d-menu) var(--eo), display var(--d-menu) allow-discrete, overlay var(--d-menu) allow-discrete }
   @starting-style { .menu:popover-open { opacity:0; scale:.97 } }
   .menu .ri { justify-content:space-between; gap:var(--s-4) }
@@ -507,7 +546,7 @@
   .cm-sep { height:1px; margin:var(--s-1) calc(var(--s-1) * -1); border:0; background:var(--line) }  /* bleeds to the panel's edge */
   .ri small { color:var(--t-3); font-size:var(--fs-xs) }
   /* ---------- dialogs (settings, preview, lightbox) ---------- */
-  dialog.modal { padding:0; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel); color:inherit; width:min(800px,92dvw); max-width:none; max-height:88dvh; box-shadow:0 2rem 4rem -1rem var(--shadow); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
+  dialog.modal { padding:0; border:1px solid var(--edge); border-radius:var(--r-lg); background:var(--panel); color:inherit; width:min(800px,92dvw); max-width:none; max-height:88dvh; box-shadow:var(--elev-modal); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
   dialog.modal:not([open]) { opacity:0; scale:.97 }
   dialog.modal[open] { display:flex; flex-direction:column; transition:opacity var(--d-open) var(--eo), scale var(--d-open) var(--eo), display var(--d-open) allow-discrete, overlay var(--d-open) allow-discrete }
   @starting-style { dialog.modal[open] { opacity:0; scale:.97 } }
@@ -538,13 +577,12 @@
   .lines-more { margin:0; padding:var(--s-3) var(--s-4) }
   .pvbody img { display:block; margin:auto; max-width:100%; max-height:100% }
   .pvbody iframe { width:100%; height:100%; border:1px solid var(--line); border-radius:var(--r-md); background:#fff }
-  #tip { position:fixed; inset:auto; position-area:top; position-try-fallbacks:flip-block; margin:var(--s-1h) 0; width:max-content; max-width:18rem; padding:var(--s-1) var(--s-2); overflow:visible; pointer-events:none; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--raised); color:var(--t); font:var(--fw-r) var(--fs-xs)/var(--lh-row) var(--sans); box-shadow:0 .5rem 1rem -.5rem var(--shadow);
+  #tip { position:fixed; inset:auto; position-area:top; position-try-fallbacks:flip-block; margin:var(--s-1h) 0; width:max-content; max-width:18rem; padding:var(--s-1) var(--s-2); overflow:visible; pointer-events:none; border:1px solid var(--edge); border-radius:var(--r-sm); background:var(--raised); color:var(--t); font:var(--fw-r) var(--fs-xs)/var(--lh-row) var(--sans); box-shadow:var(--elev-tip);
     transition:opacity var(--d-hover) var(--eo), translate var(--d-hover) var(--eo), display var(--d-hover) allow-discrete, overlay var(--d-hover) allow-discrete }
   #tip:not(:popover-open) { opacity:0; translate:0 2px }
   @starting-style { #tip:popover-open { opacity:0; translate:0 2px } }
-  .scrim { position:fixed; inset:0; z-index:40; background:var(--scrim); transition:opacity var(--d-open) var(--eo), display var(--d-open) allow-discrete }
-  .scrim[hidden] { display:none; opacity:0; transition-duration:var(--d-close) }
-  @starting-style { .scrim { opacity:0 } }
+  .scrim { position:fixed; inset:0; z-index:40; background:var(--scrim); opacity:0; visibility:hidden; pointer-events:none; transition:opacity var(--d-open) var(--eo), visibility 0s var(--d-open) }
+  .scrim.is-open { opacity:1; visibility:visible; pointer-events:auto; transition:opacity var(--d-open) var(--eo) }
 }
 @layer state {
   .is-resizing, .is-resizing * { cursor:col-resize; user-select:none }  /* the state layer outranks every component cursor, so no !important */
@@ -554,7 +592,9 @@
   /* Button states: text = the --hover wash, pressed --press; primary brightens; danger deepens to 28%; armed (the confirm is pending) is red */
   .btn[data-armed] { background:var(--bad-s); color:var(--bad-t) }
   .btn[data-v=text]:not([data-armed]):active:not(:disabled, [aria-disabled=true]) { background:var(--press) }
-  @media (hover: hover) { .btn[data-v=text]:not([data-armed]):hover:not(:disabled, [aria-disabled=true]) { background:var(--hover); color:var(--t-hi) } .btn[data-v=primary]:hover:not(:disabled, [aria-disabled=true]) { filter:brightness(1.1) } .btn[data-v=danger]:hover:not(:disabled) { background:color-mix(in srgb, var(--bad) 28%, transparent) } }
+  @media (hover: hover) { .btn[data-v=text]:not([data-armed]):hover:not(:disabled, [aria-disabled=true]) { background:var(--hover); color:var(--t-hi) } .btn[data-v=primary]:hover:not(:disabled, [aria-disabled=true]) { background:var(--accent-hover); box-shadow:var(--elev-cta-hi) } .btn[data-v=danger]:hover:not(:disabled) { background:color-mix(in srgb, var(--bad) 28%, transparent) } }
+  @media (hover: hover) { :is(input, textarea, select):hover:not(:disabled) { border-color:var(--edge-hi) } }
+  :is(input, textarea, select):focus-visible { border-color:var(--ring) }
   /* press (every pressable): scale .95 in 100ms; the rest transition (--rel) springs it back */
   :is(.btn, .iconbtn, button:where(:not([class]), [class=""])):active:not(:disabled, [aria-disabled=true]) { scale:.95; transition:scale var(--d-press) var(--eo), background-color var(--d-press) var(--eo), color var(--d-press) var(--eo) }
   @media (hover: hover) { .iconbtn:hover:not(:disabled) { color:var(--t-hi) } }  /* an icon button never gets a fill: hover and press change the color only */

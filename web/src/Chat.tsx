@@ -1,6 +1,6 @@
 import "./chat.css";
-import { CSSProperties, FormEvent, Fragment, memo, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Shield, Sidebar, SidebarRight, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
+import { CSSProperties, FormEvent, Fragment, memo, ReactNode, RefObject, TouchEvent as RTouchEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Plus, Shield, Sidebar, SidebarRight, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { flushSync } from "react-dom";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
@@ -307,9 +307,56 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
   const fork = () => forkChat(chat, refresh, onOpen);
   const go = (f: () => void) => () => { menuRef.current!.hidePopover(); f(); };
   const [modelOpen, setModelOpen] = useState(false), modelRef = useRef<HTMLDivElement>(null), modeRef = useRef<HTMLButtonElement>(null);  // the composer picker's model menu (all modes)
-  // the menu is a popover="auto" opened by the chip (popovertarget): outside click and Escape close it natively and focus returns to the chip; opening focuses the current project (or "No project")
-  const pickProject = (p: string | null) => { onProject(p); pickRef.current!.hidePopover(); };
-  useEffect(() => { if (running) { pickRef.current!.hidePopover(); modelRef.current?.hidePopover(); menuRef.current?.hidePopover(); } }, [running]);  // a run starts: Clear is gone and the pickers close
+  const [plusOpen, setPlusOpen] = useState(false), plusRef = useRef<HTMLDivElement>(null), fileIn = useRef<HTMLInputElement>(null);  // mobile compact + menu (Attach + Project)
+  const boxRef = useRef<HTMLDivElement>(null), [mobOpen, setMobOpen] = useState(false);  // single fluid mobile expand/collapse state (focus, menus, or swipe up/down)
+  const cSwipe = useRef<{ x: number; y: number; dy: number; lock: "v" | "h" | null } | null>(null), downAt = useRef(0);
+  // mobile popover toggle guard: on iOS touch, light-dismiss closes the popover before click fires, so popoverTarget would immediately re-open it. Capture open state on pointerDown and toggle manually instead.
+  const wasOpen = useRef<Record<string, boolean>>({});
+  const popToggle = (id: string, ref: RefObject<HTMLDivElement | null>) => ({
+    onPointerDown: () => { wasOpen.current[id] = !!ref.current?.matches(":popover-open"); },
+    onClick: () => {
+      const m = ref.current;
+      if (!m) return;
+      if (wasOpen.current[id] || m.matches(":popover-open")) m.hidePopover();
+      else { setMobOpen(true); m.showPopover(); }
+      wasOpen.current[id] = false;
+    },
+  });
+  const onCompTouchStart = (e: RTouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return void (cSwipe.current = null);
+    const t = e.touches[0];
+    cSwipe.current = { x: t.clientX, y: t.clientY, dy: 0, lock: null };
+  };
+  const onCompTouchMove = (e: RTouchEvent<HTMLDivElement>) => {
+    const s0 = cSwipe.current;
+    if (!s0 || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - s0.x, dy = e.touches[0].clientY - s0.y;
+    s0.dy = dy;
+    if (!s0.lock && Math.hypot(dx, dy) > 8) s0.lock = Math.abs(dy) >= Math.abs(dx) ? "v" : "h";
+  };
+  const onCompTouchEnd = (e: RTouchEvent<HTMLDivElement>) => {
+    const s0 = cSwipe.current;
+    cSwipe.current = null;
+    if (!s0 || s0.lock !== "v" || Math.abs(s0.dy) < 18) return;
+    if (s0.dy < 0) {
+      // swipe up: expand composer + open iOS keyboard synchronously in the exact same gesture tick so both animate as one motion
+      e.preventDefault();
+      flushSync(() => setMobOpen(true));
+      ta.current?.focus({ preventScroll: true });
+    } else if ((ta.current?.scrollTop ?? 0) <= 0) {
+      // swipe down: compact composer + dismiss keyboard together in one motion
+      downAt.current = Date.now();
+      setMobOpen(false);
+      ta.current?.blur();
+      modelRef.current?.hidePopover();
+      plusRef.current?.hidePopover();
+      pickRef.current?.hidePopover();
+    }
+  };
+  const onCompTouchCancel = () => { cSwipe.current = null; };
+  // the menu is a popover="auto" opened by the chip: outside click, Escape, close button or re-tapping the trigger close it cleanly
+  const pickProject = (p: string | null) => { onProject(p); pickRef.current!.hidePopover(); plusRef.current?.hidePopover(); };
+  useEffect(() => { if (running) { pickRef.current!.hidePopover(); modelRef.current?.hidePopover(); plusRef.current?.hidePopover(); menuRef.current?.hidePopover(); } }, [running]);  // a run starts: Clear is gone and the pickers close
   const pickModelId = async (id: string) => {
     modelRef.current!.hidePopover();
     try { await post("/api/settings", { agent: { model: id } }); } catch (e) { toast("model switch failed: " + (e as Error).message); }  // LAN and Remote: the selected model is a setting of the mode
@@ -420,6 +467,16 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
   const modeLabel = [  // "Local · qwen4b", "LAN · model", "Remote · model": never the host or the provider; what isn't known yet is left out
     ...s.mode === "local" ? ["Local", s.running ? modelName(s.running) : "no model running"] : [s.mode === "lan" ? "LAN" : "Remote", s.model],
   ].filter(Boolean).join(" · ");
+  const modeShort = s.mode === "local" ? (s.running ? modelName(s.running) : "Local") : (s.model || (s.mode === "lan" ? "LAN" : "Remote"));  // concise label for mobile composer chip
+  const boxOpen = mobOpen || plusOpen || modelOpen || pickOpen;
+  // auto-grow textarea only when expanded with text; compact resting state keeps single-line height
+  useLayoutEffect(() => {
+    const el = ta.current;
+    if (!el) return;
+    if (!draft || !boxOpen) { el.style.height = ""; return; }
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + "px";
+  }, [draft, boxOpen]);
 
   return (
     <main className="main" hidden={hidden} onDragEnter={() => { depth.current++; setDragging(true); }} onDragOver={e => e.preventDefault()}
@@ -473,13 +530,31 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
         </div>
       </div>
 
-      <div className="composer">
+      <div className="composer" onTouchStart={onCompTouchStart} onTouchMove={onCompTouchMove} onTouchEnd={onCompTouchEnd} onTouchCancel={onCompTouchCancel}>
         <IconButton floating type="button" label="Jump to latest" aria-hidden={!away} inert={!away}
           onClick={() => { held.current = -1; stick.current = true; setAway(false); setUnseen(false); conv.current!.scrollTop = conv.current!.scrollHeight; }}>{/* instant: a smooth scroll aims at the old bottom and drifts back up while text streams in */}
           <ArrowDown />{unseen && <span className="jump-dot" aria-hidden />}
         </IconButton>
+        {(running || s.health !== "ready") && <div className="comp-pill-wrap">
+          {running ? (
+            <button type="button" className={"comp-pill" + (nearStop(live?.signals) ? " is-urgent" : "")} disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}>
+              <span className="is-running"><span className="dot" aria-hidden /></span>
+              <SwapText text={asked ? "Answering…" : "Working · Answer now"} />
+            </button>
+          ) : s.mode !== "local" && s.health === "not set up" ? (
+            <button type="button" className="comp-pill" onClick={() => openSettings("model")}>
+              <span>Set up a model</span><Chevron className="chev" />
+            </button>
+          ) : (
+            <button type="button" className="comp-pill is-warn" aria-haspopup="menu" aria-expanded={modelOpen} {...popToggle("model", modelRef)}>
+              <span>{s.health === "stopped" && s.mode !== "local" ? "LAN unreachable" : "Model " + s.health}</span>
+              <Chevron className="chev" />
+            </button>
+          )}
+        </div>}
         <span className="sr" role="status">{running ? "Working…" : slot?.text}</span>  {/* announces transitions only */}
-        <div className="box">
+        <div ref={boxRef} className={"box" + (boxOpen ? " is-exp" : "")}
+          onBlur={e => { if (!boxRef.current?.contains(e.relatedTarget as Node | null) && !draft.trim() && !plusOpen && !modelOpen && !pickOpen) setMobOpen(false); }}>
           <div className="pop" id="composer-pop" role="listbox" aria-label={snap.current.at ? "Files" : "Commands"} data-open={popOpen || undefined}>
             <div className="menu-t" aria-hidden>{snap.current.at ? "Files" : "Commands"}</div>
             {snap.current.list.map((it, i) => <button key={it.key} id={"pop-" + i} role="option" aria-selected={i === hi} tabIndex={-1} type="button" className="ri"
@@ -487,8 +562,9 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
               <PopIcon className="ic-s" /><span className="pop-l">{it.label}</span><span className="pop-d muted">{it.desc}</span>
             </button>)}
           </div>
-          <textarea ref={ta} aria-label="Message" rows={3} value={draft} placeholder="Ask or give a task"
+          <textarea ref={ta} aria-label="Message" rows={1} value={draft} placeholder="Ask or give a task"
             role="combobox" aria-autocomplete="list" aria-expanded={popOpen} aria-controls={popOpen ? "composer-pop" : undefined} aria-activedescendant={popOpen ? "pop-" + hi : undefined}
+            onFocus={() => { if (Date.now() - downAt.current > 300) setMobOpen(true); }} onClick={() => { if (Date.now() - downAt.current > 300) setMobOpen(true); }}
             onChange={e => { onDraft(e.target.value); setCaret(e.target.selectionStart); setHi(0); setOff(false); }} onSelect={e => setCaret(e.currentTarget.selectionStart)}
             onKeyDown={e => {
               if (list.length && !e.nativeEvent.isComposing) {  // the open list takes these keys; Enter picks instead of sending
@@ -499,16 +575,32 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
               }
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
             }} />
-          <div className="bar">
+          <div className="bar-acc"><div className="bar-in"><div className="bar">
+            <button type="button" className="iconbtn mob-plus" aria-label="Attachments and project" aria-haspopup="menu" aria-expanded={plusOpen} {...popToggle("plus", plusRef)}><Plus /></button>
+            <Menu ref={plusRef} id="comp-plus-menu" anchor="--plus" up minWidth="14rem" label="Composer options"
+              onToggle={e => { setPlusOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
+              <div className="menu-head"><span>Add &amp; project</span><IconButton label="Close menu" onClick={() => plusRef.current?.hidePopover()}><X /></IconButton></div>
+              <button type="button" role="menuitem" className="ri" onClick={() => { plusRef.current!.hidePopover(); fileIn.current?.click(); }}>
+                <span>Attach files</span><Paperclip className="ic-s" />
+              </button>
+              <hr className="cm-sep" />
+              <div className="menu-t" aria-hidden>Project</div>
+              <button type="button" role="menuitem" className="ri" disabled={running} onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
+              {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="ri" disabled={running} title={p.path} onClick={() => pickProject(p.path)}>
+                <span><span className="mono">{base(p.path)}</span>{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
+              </button>)}
+              <hr className="cm-sep" />
+              <button type="button" role="menuitem" className="ri" disabled={running} onClick={() => { plusRef.current!.hidePopover(); addProject(refresh).then(p => p && onProject(p)); }}><span>Add project…</span></button>
+            </Menu>
             <label className="iconbtn attach" title="Attach files">
               <Paperclip />
-              <input className="sr" type="file" multiple aria-label="Attach files"
+              <input ref={fileIn} className="sr" type="file" multiple aria-label="Attach files"
                 onChange={e => { const files = [...e.target.files!]; e.target.value = ""; upload(files); }} />
             </label>
             <button className="proj-chip picker picker-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={missing ? gone : project ?? undefined}
               aria-label={`Working folder: ${project ?? "No project"}${missing ? " (missing)" : ""}. Change project`} popoverTarget="folder-menu"><Folder className="ic-s" />
               <span className={"proj-chip-name" + (missing ? " tone-warn" : "")}>{project ? base(project) : "No project"}{missing && " (missing)"}</span><Chevron className="chev" /></button>
-            <Menu ref={pickRef} id="folder-menu" anchor="--proj" minWidth="14rem" label="Project"
+            <Menu ref={pickRef} id="folder-menu" anchor="--proj" up minWidth="14rem" label="Project"
               onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
               <button type="button" role="menuitem" className="ri" onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
               {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="ri" title={p.path} onClick={() => pickProject(p.path)}>
@@ -519,19 +611,20 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
               <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? localUrl(project) : "/out/" + chat); }}><span>Open in Explorer</span></button>
             </Menu>
             <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
-            {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}><span className="dot" aria-hidden />{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
+            <button type="button" className={"iconbtn mob-think" + (think ? " is-on" : "")} aria-label={think ? "Thinking on" : "Thinking off"} aria-pressed={think} onClick={() => onThink(!think)}><Lightbulb /></button>
+            {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}>{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
               : s.health === "stopped" && s.mode !== "local" ? "Can't reach the LAN server"
               : "Model " + s.health}</span>}
             {running && <Button type="button" variant={nearStop(live?.signals) ? "primary" : "text"} disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
               {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></Button>}
             <button ref={modeRef} className="mode picker picker-s" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
-              popoverTarget="model-menu" aria-haspopup="menu" aria-expanded={modelOpen}>
-              <span className={s.health === "ready" ? "is-running" : s.health === "loading" ? "is-loading" : ""}><span className="dot" aria-hidden /></span>
+              aria-haspopup="menu" aria-expanded={modelOpen} {...popToggle("model", modelRef)}>
               {s.mode === "remote" && <Cloud className="ic-s" />}
-              <span className="mode-t">{modeLabel}</span><Chevron className="chev" />
+              <span className="mode-t mode-full">{modeLabel}</span><span className="mode-t mode-short">{modeShort}</span><Chevron className="chev" />
             </button>
-            <Menu ref={modelRef} id="model-menu" anchor="--mode" minWidth="14rem" label="Model"
+            <Menu ref={modelRef} id="model-menu" anchor="--mode" up minWidth="14rem" label="Model"
               onToggle={e => { setModelOpen(e.newState === "open"); if (e.newState === "open") (e.currentTarget.querySelector<HTMLElement>("[aria-checked=true]") ?? items(e.currentTarget)[0])?.focus(); }}>
+              <div className="menu-head"><span>Model</span><IconButton label="Close menu" onClick={() => modelRef.current?.hidePopover()}><X /></IconButton></div>
               {s.mode === "remote" && <p className="menu-t">Code and files you send leave this PC</p>}
               {local ? <>
                 {s.models.map(m => {
@@ -555,9 +648,9 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
             </Menu>
             <Button variant={stopping ? "danger" : elsewhere && !noModel ? "text" : "primary"} type="button" aria-label={main} {...tip(main, !chat)}
               disabled={!chat} aria-disabled={noModel} onClick={noModel ? undefined : stopping ? () => onSubmit() : () => send()}>
-              <IconSwap on={stopping} a={<Enter className="ic-s" />} b={<Stop className="ic-s" />} />
+              <IconSwap on={stopping} a={<><Enter className="ic-s send-desk" /><ArrowUp className="ic-s send-mob" /></>} b={<Stop className="ic-s" />} />
             </Button>
-          </div>
+          </div></div></div>
         </div>
       </div>
 

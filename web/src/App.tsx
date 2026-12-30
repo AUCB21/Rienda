@@ -1,4 +1,4 @@
-import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, TouchEvent as RTouchEvent, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { get, httpError, FileItem, post, toast, Item, Live, ModelList, Pair, Queued, Status } from "./api";
 import { createRunSession } from "./runSession";
@@ -74,6 +74,23 @@ export default function App() {
   const [railOff, setRailOff] = useState(() => localStorage.getItem("rail") === "off");  // the wide-screen rail choice, remembered
   const [panes, setPanes] = useState<Record<string, { project: string | null; tabs: PaneTab[]; tab: string }>>({});  // files open in the right column and the one shown ("" = the activity cards), per chat
   const narrow = useMq(NARROW), phone = useMq(PHONE);
+  // keep mobile app height synced with visualViewport so the composer rides smoothly with the iOS virtual keyboard in one unified motion
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!phone || !vv) return;
+    const sync = () => {
+      document.documentElement.style.setProperty("--vvh", vv.height + "px");
+      if (vv.offsetTop) window.scrollTo(0, 0);
+    };
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+      document.documentElement.style.removeProperty("--vvh");
+    };
+  }, [phone]);
   const railHidden = !narrow && railOff;
   const [sideW, setSideW] = useState<number | null>(() => saved("sideW", 14));  // rem; null = the CSS default
   const [railW, setRailW] = useState<number | null>(() => saved("railW", 16));
@@ -425,9 +442,44 @@ export default function App() {
   const onRailStable = useStable(flipRail);
   const chatQueue = useMemo(() => { const q = queue.filter(x => x.chat === chat); return q.length ? q : EMPTY_QUEUE; }, [queue, chat]);
 
+  // mobile horizontal swipe gestures: open/close left sidebar (<=40em) and right rail (<=68em) without colliding with iOS edge back-swipe or horizontal scrollers
+  const swipe = useRef<{ x: number; y: number; dx: number; t: number; lock: "h" | "v" | null } | null>(null);
+  const canHScroll = (el: HTMLElement | null) => {
+    for (let cur = el; cur && cur !== app.current; cur = cur.parentElement) {
+      if (cur.scrollWidth > cur.clientWidth + 4 && /^(auto|scroll)$/.test(getComputedStyle(cur).overflowX)) return true;
+    }
+    return false;
+  };
+  const onTouchStart = (e: RTouchEvent<HTMLDivElement>) => {
+    if (!narrow || e.touches.length !== 1) return void (swipe.current = null);
+    if (document.querySelector("dialog[open], .menu:popover-open")) return void (swipe.current = null);
+    const t = e.touches[0], el = e.target as HTMLElement | null;
+    if (!open && (t.clientX < 22 || t.clientX > window.innerWidth - 22)) return void (swipe.current = null);  // preserve iOS Safari edge navigation
+    if (el?.closest("input, textarea, select, [role=switch]") || canHScroll(el)) return void (swipe.current = null);
+    swipe.current = { x: t.clientX, y: t.clientY, dx: 0, t: Date.now(), lock: null };
+  };
+  const onTouchMove = (e: RTouchEvent<HTMLDivElement>) => {
+    const s0 = swipe.current;
+    if (!s0 || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - s0.x, dy = e.touches[0].clientY - s0.y;
+    s0.dx = dx;
+    if (!s0.lock && Math.hypot(dx, dy) > 12) s0.lock = Math.abs(dx) > Math.abs(dy) * 1.4 ? "h" : "v";
+  };
+  const onTouchEnd = () => {
+    const s0 = swipe.current;
+    swipe.current = null;
+    if (!s0 || s0.lock !== "h") return;
+    const fast = Date.now() - s0.t < 240, dist = Math.abs(s0.dx);
+    if (dist < (fast ? 34 : 56)) return;
+    if (phone && !collapsed) { if (s0.dx < 0) setCollapsed(true); return; }
+    if (narrow && rail) { if (s0.dx > 0) setRail(false); return; }
+    if (s0.dx > 0 && phone) setCollapsed(false);
+    else if (s0.dx < 0 && narrow && !away) setRail(true);
+  };
+
   if (!s) return <div className="app" role="status" style={{ alignItems: "center", justifyContent: "center", gap: "var(--pad-row)" }}><span className="spin" aria-hidden /><span className="muted">Connecting to the agent…</span></div>;
   return (
-    <div className="app" ref={app} onPointerMove={onMove} onPointerLeave={onLeave}
+    <div className="app" ref={app} onPointerMove={onMove} onPointerLeave={onLeave} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}
       style={{ "--side": sideW && sideW + "rem", "--rail": railW && railW + "rem", "--pane": paneW && paneW + "rem" } as CSSProperties}>
       <div className="glow" ref={glow} aria-hidden />
       <Sidebar s={s} chat={chat} drafts={drafts} queue={queue} liveChat={running ? live?.chat : undefined} collapsed={collapsed} phone={phone}
@@ -450,7 +502,7 @@ export default function App() {
       <RightPanel open={rail} hidden={railHidden} idle={railHidden || paneOn || (narrow && !rail)} tabs={narrow ? NONE : ptabs} fileTab={ptab} onTab={setPtab} onClose={closeTab} s={s} chat={chat} think={think} files={files} project={project} pairs={pairs} live={live?.chat === chat ? live : null} onFile={openFile} refresh={refresh} onWrote={onWrote} />
       </div>
       <Tip />
-      <div className="scrim" hidden={!open} onClick={close} />{/* stays mounted so it can fade out */}
+      <div className={"scrim" + (open ? " is-open" : "")} aria-hidden={!open} onClick={close} />{/* stays mounted so it fades in and out */}
       <Suspense fallback={null}>
         {palette && <Palette s={s} files={files} refresh={refresh} onChat={onOpenChat} onFile={openFile} onClose={run => { setPalette(false); run && setTimeout(run); }} />}
         {preview && <Preview key={preview.url} {...preview} rev={files} onClose={() => setPreview(null)} />}

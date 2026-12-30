@@ -2,30 +2,33 @@
 name: Rienda
 description: A private coding agent on your own GPU, drawn as a quiet night workbench in ink and paper with one Arctic blue accent.
 colors:
-  primary: "#4DB6D6"
-  primary-deep: "#1E7EA0"
+  primary: "#52D2F5"
+  primary-hover: "#7AE0FA"
+  primary-deep: "#1D84A8"
+  brand-deep: "#0A2B39"
   primary-text-light: "#156A89"
-  primary-bright: "#A9E4F7"
-  on-primary: "#0B0B0C"
-  hover-wash: "rgba(77,182,214,.10)"
-  press-wash: "rgba(77,182,214,.16)"
-  selected-wash: "rgba(77,182,214,.16)"
-  ink: "#0B0B0C"
-  page-dark: "#050507"
+  primary-bright: "#9BE9FF"
+  on-primary: "#04080A"
+  hover-wash: "rgba(82,210,245,.10)"
+  press-wash: "rgba(82,210,245,.16)"
+  selected-wash: "rgba(82,210,245,.15)"
+  ink: "#04080A"
+  page-dark: "#05080A"
   paper: "#F4F6F8"
-  panel: "#131315"
-  surface: "#0E0E10"
-  raised: "#1D1D20"
-  sunken: "#020203"
-  chip: "#202023"
-  fill: "rgba(236,238,242,.06)"
-  fill-strong: "rgba(236,238,242,.18)"
-  line: "rgba(236,238,242,.10)"
-  line-ui: "#626269"
-  text-hi: "#FFFFFF"
-  text: "#E6E6E9"
-  text-2: "#B4B4BB"
-  text-3: "#8B8B93"
+  panel: "#0E1418"
+  surface: "#090E11"
+  raised: "#141C21"
+  surface-hover: "#192329"
+  sunken: "#020405"
+  chip: "#151E24"
+  fill: "rgba(148,218,242,.06)"
+  fill-strong: "rgba(148,218,242,.18)"
+  line: "rgba(148,218,242,.14)"
+  line-ui: "#566C78"
+  text-hi: "#F5FAFC"
+  text: "#E2ECF0"
+  text-2: "#A1B3BC"
+  text-3: "#7A8F9A"
   ok: "#66BD62"
   warn: "#D9A441"
   bad: "#E06666"
@@ -33,8 +36,8 @@ colors:
   bad-text: "#F29C9C"
   sand: "#D5BE4D"
   rose: "#D54D7B"
-  code-bg: "#1E1E1E"
-  code-fg: "#D4D4D4"
+  code-bg: "#0C1216"
+  code-fg: "#DCE6EC"
 typography:
   title:
     fontFamily: "IBM Plex Sans, system-ui, sans-serif"
@@ -211,20 +214,21 @@ The system is deliberately small: few variants, shared components driven by prop
 A near-black and near-white pair with one cold blue, plus a plain green, amber and red for status. The values below are the dark theme (the default); the light theme redefines every token and the full two-theme table is at the end of this section.
 
 ### Primary
-- **Arctic Blue** (#4DB6D6): the accent. A fill (the Primary button, the switch's on track, the selection wash `--accent-s`) and, in dark, the focus ring and links. In light the accent as text is the darker **Deep Arctic** (#156A89), and the light focus ring is #1E7EA0. Text on the accent fill is ink (#0B0B0C).
+- **Arctic Cyan** (`#52D2F5` dark / `#4DB6D6` light): the accent (`H ≈ 219° OKLCH`). A fill (the Primary button with `--on-accent` `#04080A`, the switch's on track, the selection wash `--accent-s`) and, in dark, the focus ring and links. Hover brightens cleanly to `--accent-hover` (`#7AE0FA` dark / `#5EC2E0` light). In light the accent as text is **Deep Arctic** (`#156A89`), and the light focus ring is `#1E7EA0`.
+- **Deep Arctic Atmosphere** (`--brand-deep` `#0A2B39` dark / `#D9EFF7` light): deep tinted anchor for the single restrained stage top ambient radial (`--ambient-hero`), neutral badges/pills, and meter tracks (`--track-deep`).
 - **Arctic Wash** (`--hover` and `--press`, 10% and 16% of the accent): the hover and press fill of every Text button and row. The only tinted fill that is not a selection.
 
 ### Neutral
-- **Ink** (#0B0B0C): the light theme's title text and the text on the accent fill. The dark page sits a step deeper, #050507, so white titles and code chips stand out (Antigravity-level contrast, 2026-12-10).
-- **Paper** (#F4F6F8): the light page.
-- **Surface ladder** (dark: `--bg` #050507, `--surface` #0E0E10, `--panel` #131315, `--raised` #1D1D20, `--sunken` #020203; light: paper, #FFFFFF, #E8EBEF, #FFFFFF, #E8EBEF: panel shares sunken's value and raised shares surface's, since each pair was under 0.01 lightness apart): the sidebar and rail sit on `--bg`; the chat is a stage card on `--surface` (dark) or `--raised` (light); `--panel` is for dialogs; `--raised` for menus; `--sunken` for wells (code input and output, the terminal, the tab track, the settings search field).
-- **Four text roles**: `--t-hi` titles and the active item (#FFFFFF), `--t` body (#E6E6E9), `--t-2` controls at rest and secondary text (#B4B4BB), `--t-3` meta, placeholders and icons (#8B8B93). These are the only text colours.
-- **Hairlines**: `--line` for separators and cards, `--line2` and `--line3` fainter. `--line-ui` (#626269 dark, #80868F light) is the control line for fields and is 3:1 or better against its fill and card in both themes.
+- **Obsidian Ink** (`#05080A` dark page, `#04080A` on-accent ink): abyssal near-black tinted subtly into the Arctic Cyan hue (`H ≈ 224–236° OKLCH`, `C = 0.008–0.018`), eliminating untinted violet-grey mud.
+- **Paper** (`#F4F6F8`): the light page.
+- **Surface ladder** (dark: `--sunken` `#020405`, `--bg` `#05080A`, `--surface` `#090E11`, `--panel` / `--card` `#0E1418`, `--raised` `#141C21`, `--surface-hover` `#192329`; light: paper, `#FFFFFF`, `#E8EBEF`, `#FFFFFF`, `#E8EBEF`, with `--card` mapped to `--surface` `#FFFFFF`): the sidebar and rail sit on `--bg`; the chat is a floating stage card on `--surface` (dark) or `--raised` (light); `--card` (`--panel` in dark, `--surface` in light) elevates Settings and rail panels cleanly above the stage; `--raised` lifts the composer and menus; `--sunken` holds wells (search, terminal, tab track).
+- **Four tinted text roles**: `--t-hi` titles and the active item (`#F5FAFC`), `--t` body (`#E2ECF0`), `--t-2` controls at rest and secondary text (`#A1B3BC`), `--t-3` meta, placeholders and icons (`#7A8F9A`, ≥ 5.1:1 on `--raised`). These are the only text colours.
+- **Optical Hairlines & Specular Bevels**: 1px arctic-tinted hairlines (`--line` 14%, `--line2` 9%, `--line3` 5%, `--edge` 16%, `--edge-hi` 32% on hover/focus) paired with top specular highlights (`--specular` `rgba(255,255,255,.09)` via `--elev-*` tokens) on cards, panels, composer, menus and dialogs. `--line-ui` (`#566C78` dark, `#80868F` light) stays ≥ 3.1:1 against every input surface in both themes.
 
 ### Status and data
 - **Status** is its own green, amber and red: `--ok` #66BD62 (dark; yellower than the Arctic blue so done and selected never blur), `--warn` #D9A441, `--bad` #E06666. They are fills, LEDs and icons. Status text always takes the `-t` variant (`--ok-t`, `--warn-t`, `--bad-t`); the plain ones miss 4.5:1 as text on light. Success is green, never the accent.
 - **Sand** (#D5BE4D) and **Rose** (#D54D7B) are data series only (the context meter's Tool results and Agent), never status and never decoration.
-- **Code** uses VS Code Dark+ and Light+ verbatim (`--code-bg` #1E1E1E, `--code-fg` #D4D4D4, and eight syntax colours) so a code block reads as code, not as UI. Inline code is never coloured: it sits on its own chip (`--chip` #202023 dark, #ECEEF1 light) in body text colour.
+- **Code** uses VS Code Dark+ and Light+ syntax hues on an obsidian-calibrated code well (`--code-bg` `#0C1216`, `--code-fg` `#DCE6EC` dark; `#FFFFFF` / `#000000` light) so a code block reads crisply as code inside the night workbench. Inline code is never coloured: it sits on its own chip (`--chip` `#151E24` dark, `#ECEEF1` light) in body text colour.
 
 ### Named Rules
 **The One Voice Rule.** The Arctic accent is about 10% of any screen and appears only on: the Primary fill, the focus ring, links, the selected row, the switch's on track, the text selection, and the hover and press washes. It is never a border, chrome text, a spinner, a check, a tag, a status or a data series.
@@ -242,36 +246,41 @@ Generated by `npm run tokens` in `web/` from the `:root` blocks of `web/src/styl
 <!-- tokens:start -->
 | Token | Dark (or the only value) | Light |
 |---|---|---|
-| `--bg` | `#050507` | `#F4F6F8` |
-| `--panel` | `#131315` | `#E8EBEF` |
-| `--surface` | `#0E0E10` | `#FFFFFF` |
-| `--raised` | `#1D1D20` | `#FFFFFF` |
-| `--sunken` | `#020203` | `#E8EBEF` |
-| `--fill` | `rgba(236,238,242,.06)` | `rgba(11,11,12,.05)` |
-| `--fill-2` | `rgba(236,238,242,.10)` | `rgba(11,11,12,.08)` |
-| `--fill-3` | `rgba(236,238,242,.18)` | `rgba(11,11,12,.16)` |
-| `--hover` | `rgba(77,182,214,.10)` | `rgba(30,126,160,.08)` |
-| `--press` | `rgba(77,182,214,.16)` | `rgba(30,126,160,.14)` |
-| `--line` | `rgba(236,238,242,.10)` | `rgba(11,11,12,.11)` |
-| `--line2` | `rgba(236,238,242,.07)` | `rgba(11,11,12,.075)` |
-| `--line3` | `rgba(236,238,242,.045)` | `rgba(11,11,12,.05)` |
-| `--line-ui` | `#626269` | `#80868F` |
-| `--edge` | `rgba(236,238,242,.12)` | `rgba(11,11,12,.12)` |
-| `--edge-hi` | `rgba(236,238,242,.22)` | `rgba(11,11,12,.24)` |
-| `--ink` | `#E6E6E9` | `#1C1D20` |
-| `--t-hi` | `#FFFFFF` | `#0B0B0C` |
-| `--t-2` | `#B4B4BB` | `#3D3F45` |
-| `--t-3` | `#8B8B93` | `#5F636B` |
-| `--link` | `#4DB6D6` | `#156A89` |
-| `--link-hi` | `#A9E4F7` | `#104E6F` |
-| `--accent` | `#4DB6D6` | `#4DB6D6` |
-| `--on-accent` | `#0B0B0C` | `#0B0B0C` |
-| `--accent-t` | `#4DB6D6` | `#156A89` |
-| `--accent-2` | `#1E7EA0` | `#1E7EA0` |
-| `--accent-s` | `rgba(77,182,214,.16)` | `rgba(77,182,214,.14)` |
+| `--bg` | `#05080A` | `#F4F6F8` |
+| `--surface` | `#090E11` | `#FFFFFF` |
+| `--panel` | `#0E1418` | `#E8EBEF` |
+| `--raised` | `#141C21` | `#FFFFFF` |
+| `--surface-hover` | `#192329` | `#EEF2F5` |
+| `--sunken` | `#020405` | `#E8EBEF` |
+| `--card` | `var(--panel)` | `var(--surface)` |
+| `--fill` | `rgba(148,218,242,.06)` | `rgba(11,11,12,.05)` |
+| `--fill-2` | `rgba(148,218,242,.11)` | `rgba(11,11,12,.08)` |
+| `--fill-3` | `rgba(148,218,242,.18)` | `rgba(11,11,12,.16)` |
+| `--hover` | `rgba(82,210,245,.10)` | `rgba(30,126,160,.08)` |
+| `--press` | `rgba(82,210,245,.16)` | `rgba(30,126,160,.14)` |
+| `--line` | `rgba(148,218,242,.14)` | `rgba(11,11,12,.11)` |
+| `--line2` | `rgba(148,218,242,.09)` | `rgba(11,11,12,.075)` |
+| `--line3` | `rgba(148,218,242,.05)` | `rgba(11,11,12,.05)` |
+| `--line-ui` | `#566C78` | `#80868F` |
+| `--edge` | `rgba(148,218,242,.16)` | `rgba(11,11,12,.12)` |
+| `--edge-hi` | `rgba(148,218,242,.32)` | `rgba(11,11,12,.24)` |
+| `--ink` | `#E2ECF0` | `#1C1D20` |
+| `--t-hi` | `#F5FAFC` | `#0B0B0C` |
+| `--t-2` | `#A1B3BC` | `#3D3F45` |
+| `--t-3` | `#7A8F9A` | `#5F636B` |
+| `--link` | `#52D2F5` | `#156A89` |
+| `--link-hi` | `#9BE9FF` | `#104E6F` |
+| `--brand-deep` | `#0A2B39` | `#D9EFF7` |
+| `--accent` | `#52D2F5` | `#4DB6D6` |
+| `--accent-hover` | `#7AE0FA` | `#5EC2E0` |
+| `--on-accent` | `#04080A` | `#0B0B0C` |
+| `--accent-t` | `#52D2F5` | `#156A89` |
+| `--accent-2` | `#1D84A8` | `#1E7EA0` |
+| `--accent-s` | `rgba(82,210,245,.15)` | `rgba(77,182,214,.14)` |
 | `--ring` | `var(--accent)` | `var(--accent-2)` |
 | `--bubble` | `var(--bg)` | `var(--bg)` |
 | `--stage` | `var(--surface)` | `var(--raised)` |
+| `--track-deep` | `color-mix(in srgb,var(--brand-deep) 45%,var(--sunken))` | `var(--sunken)` |
 | `--ok` | `#66BD62` | `#2E8A57` |
 | `--warn` | `#D9A441` | `#B07410` |
 | `--bad` | `#E06666` | `#C83E3E` |
@@ -283,10 +292,11 @@ Generated by `npm run tokens` in `web/` from the `:root` blocks of `web/src/styl
 | `--warn-t` | `#EAC27A` | `#85560B` |
 | `--bad-t` | `#F29C9C` | `#A12F2F` |
 | `--ok-s` | `rgba(102,189,98,.14)` | `rgba(46,138,87,.12)` |
+| `--warn-s` | `rgba(217,164,65,.14)` | `rgba(176,116,16,.12)` |
 | `--bad-s` | `rgba(224,102,102,.15)` | `rgba(200,62,62,.10)` |
-| `--chip` | `#202023` | `#ECEEF1` |
-| `--code-bg` | `#1E1E1E` | `#FFFFFF` |
-| `--code-fg` | `#D4D4D4` | `#000000` |
+| `--chip` | `#151E24` | `#ECEEF1` |
+| `--code-bg` | `#0C1216` | `#FFFFFF` |
+| `--code-fg` | `#DCE6EC` | `#000000` |
 | `--code-kw` | `#569CD6` | `#0000FF` |
 | `--code-ctl` | `#C586C0` | `#AF00DB` |
 | `--code-str` | `#CE9178` | `#A31515` |
@@ -295,8 +305,21 @@ Generated by `npm run tokens` in `web/` from the `:root` blocks of `web/src/styl
 | `--code-type` | `#4EC9B0` | `#267F99` |
 | `--code-fn` | `#DCDCAA` | `#795E26` |
 | `--code-var` | `#9CDCFE` | `#001080` |
-| `--scrim` | `rgba(0,0,0,.62)` | `rgba(11,11,12,.32)` |
-| `--shadow` | `rgba(0,0,0,.5)` | `rgba(16,18,22,.10)` |
+| `--scrim` | `rgba(2,5,8,.72)` | `rgba(11,11,12,.32)` |
+| `--shadow` | `rgba(0,0,0,.75)` | `rgba(16,18,22,.10)` |
+| `--specular` | `rgba(255,255,255,.09)` | `rgba(255,255,255,.70)` |
+| `--elev-stage` | `inset 0 1px 0 var(--specular), 0 12px 32px -12px rgba(0,0,0,.80)` | `0 1px 2px var(--shadow)` |
+| `--elev-panel` | `inset 0 1px 0 var(--specular), 0 12px 28px -10px rgba(0,0,0,.75)` | `0 1px 2px rgba(16,18,22,.04)` |
+| `--elev-raised` | `inset 0 1px 0 rgba(255,255,255,.11), 0 16px 36px -12px rgba(0,0,0,.85)` | `0 1rem 2rem -.5rem var(--shadow)` |
+| `--elev-modal` | `inset 0 1px 0 rgba(255,255,255,.12), 0 24px 56px -16px rgba(0,0,0,.90)` | `0 2rem 4rem -1rem var(--shadow)` |
+| `--elev-tip` | `inset 0 1px 0 var(--specular), 0 8px 20px -6px rgba(0,0,0,.80)` | `0 .5rem 1rem -.5rem var(--shadow)` |
+| `--elev-tab` | `inset 0 1px 0 rgba(255,255,255,.08), 0 1px 3px rgba(0,0,0,.55)` | `0 1px 2px rgba(16,18,22,.08)` |
+| `--elev-bubble` | `inset 0 1px 0 rgba(255,255,255,.06)` | `none` |
+| `--elev-cta` | `inset 0 1px 0 rgba(255,255,255,.35), 0 1px 2px rgba(0,0,0,.60), 0 0 0 1px rgba(82,210,245,.32)` | `inset 0 1px 0 rgba(255,255,255,.45), 0 1px 2px rgba(16,18,22,.12)` |
+| `--elev-cta-hi` | `inset 0 1px 0 rgba(255,255,255,.45), 0 2px 10px -2px rgba(82,210,245,.28), 0 0 0 1px rgba(155,233,255,.55)` | `inset 0 1px 0 rgba(255,255,255,.55), 0 2px 6px rgba(30,126,160,.22)` |
+| `--elev-drawer-l` | `1rem 0 2rem -1rem var(--shadow)` | `1rem 0 2rem -1rem var(--shadow)` |
+| `--elev-drawer-r` | `-1rem 0 2rem -1rem var(--shadow)` | `-1rem 0 2rem -1rem var(--shadow)` |
+| `--ambient-hero` | `radial-gradient(64% 38% at 50% 0%, rgba(10,43,57,.42) 0%, transparent 100%)` | `none` |
 | `--eo` | `cubic-bezier(.22,1,.36,1)` | · |
 | `--fs-xs` | `.75rem` | · |
 | `--fs-sm` | `.875rem` | · |
@@ -306,6 +329,8 @@ Generated by `npm run tokens` in `web/` from the `:root` blocks of `web/src/styl
 | `--fw-r` | `400` | · |
 | `--fw-m` | `500` | · |
 | `--fw-b` | `600` | · |
+| `--ls-title` | `-.03em` | · |
+| `--ls-head` | `-.02em` | · |
 | `--lh-ctl` | `1` | · |
 | `--lh-row` | `1.3` | · |
 | `--lh-body` | `1.5` | · |
@@ -338,6 +363,7 @@ Generated by `npm run tokens` in `web/` from the `:root` blocks of `web/src/styl
 | `--r-md` | `calc(8px * var(--sq))` | · |
 | `--r-lg` | `calc(12px * var(--sq))` | · |
 | `--r-xl` | `calc(16px * var(--sq))` | · |
+| `--r-2xl` | `1.5rem` | · |
 | `--r-pill` | `999px` | · |
 | `--s-1` | `.25rem` | · |
 | `--s-1h` | `.375rem` | · |

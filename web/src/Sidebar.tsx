@@ -249,7 +249,7 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
   const openSearch = () => { onToggle(); setTimeout(() => search.current?.focus()); };
 
   return (
-    <aside className={"side" + (icons ? " collapsed" : collapsed ? " is-closed" : "")} aria-label="Sidebar" tabIndex={-1}>
+    <aside className={"side" + (icons ? " collapsed" : collapsed ? " is-closed" : "")} aria-label="Sidebar" tabIndex={-1} inert={phone && collapsed}>
       <div className="brand">
         <IconButton label={collapsed ? "Expand sidebar" : phone ? "Close sidebar" : "Collapse sidebar"} className={"side-tog" + flag} aria-expanded={!collapsed} onClick={onToggle}>{phone && !collapsed ? <X /> : <SidebarIcon />}</IconButton>
         <Logo className="mark hc" />

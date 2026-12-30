@@ -30,6 +30,7 @@ export const Copy = icon("M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2
 export const ThumbUp = icon("M7 10v12", "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z");
 export const ThumbDown = icon("M17 14V2", "M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z");
 export const ArrowDown =icon("M12 5v14", "m19 12-7 7-7-7");
+export const ArrowUp = icon("M12 19V5", "m5 12 7-7 7 7");
 export const Enter = icon("M18 6v6a3 3 0 0 1 -3 3h-11", "M8 11l-4 4l4 4");
 export const ArrowLeft = icon("M5 12l14 0", "M5 12l6 6", "M5 12l6 -6");
 export const Warn = icon("M12 9v4", "M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z", "M12 16h.01");
