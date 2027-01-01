@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { base, get, nearStop, rootUrl, Budget, Live, Pair, Status } from "./api";
+import { base, get, rootUrl, Budget, Live, Pair, Status } from "./api";
 import { Bolt, File, Globe } from "./Dialog";
 import { openLink } from "./md";
 import { DiffNums } from "./ui";
@@ -53,25 +53,17 @@ export default memo(function RunTab({ s, chat, think, pairs, live, project, onFi
     return undefined;
   }, [pairs]);
   const b: Next | undefined = live?.budget ?? next ?? lastSavedBudget, ahead = !live?.budget && b === next;  // ahead: before a run
-  const g = live?.signals;
   const est = b?.exact === false ? "≈" : "";  // the turn was measured by an estimate (outside Local), whatever the mode is now
-  const frac = b?.limit ? b.n / b.limit : 0, level = frac >= .9 ? " is-bad" : frac >= .7 ? " is-warn" : "";  // reddens as auto-compact (and a failing run) nears
+  const frac = b?.limit ? b.n / b.limit : 0, level = frac >= .9 ? " is-bad" : frac >= .7 ? " is-warn" : "";  // warns as the context window fills
   return <>
-    {g && <section className={"panel ctx" + (nearStop(g) ? " is-bad" : "")}>
-      <div className="hbar"><Bolt />Stop signals</div>
-      <div className="kv"><span>Failure score</span><b>{g.fails} / {g.fail_limit}</b></div>
-      <div className="meter" role="meter" aria-label="Failure score" aria-valuemin={0} aria-valuemax={g.fail_limit} aria-valuenow={g.fails}><i style={{ width: `${100 * g.fails / g.fail_limit}%` }} /></div>
-      {g.max_calls != null && <div className="kv"><span>Tool calls</span><b>{g.calls} / {g.max_calls}</b></div>}
-      {g.repeat && g.repeat.n >= 2 && <div className="kv"><span>Repeat guard</span><b>{g.repeat.name} · {g.repeat.n} of 3</b></div>}
-    </section>}
     {bErr && <p className="tone-bad" role="alert">Could not read the context size: {bErr}</p>}
     {b && <section className={"panel ctx" + level}>
       <div className="hbar"><Bolt />Context{b.limit != null && <span className="push-end">{est}{Math.round(100 * frac)}%</span>}</div>
-      {b.limit != null && <div className="meter" role="meter" aria-label="Context used before auto-compact" aria-valuemin={0} aria-valuemax={b.limit} aria-valuenow={b.n}>
+      {b.limit != null && <div className="meter" role="meter" aria-label="Context used" aria-valuemin={0} aria-valuemax={b.limit} aria-valuenow={b.n}>
         {Object.entries(b.parts).map(([k, v], i) => <i key={k} style={{ width: `${100 * v / b.limit!}%`, ...tone(k, i) }} />)}
       </div>}
       <ul className="legend">{Object.entries(b.parts).map(([k, v], i) => v > 0 && <li key={k} className="kv"><i style={tone(k, i)} />{k}<b>{v.toLocaleString()}</b></li>)}</ul>
-      <p className="muted">{ahead && "Next run starts at "}{est}{b.n.toLocaleString()}{b.limit != null && ` / ${b.limit.toLocaleString()}`} tokens{b.limit != null && " · auto-compacts at 100%"}</p>
+      <p className="muted">{ahead && "Next run starts at "}{est}{b.n.toLocaleString()}{b.limit != null && ` / ${b.limit.toLocaleString()}`} tokens{b.limit != null && " · /compact to free"}</p>
     </section>}
     {!!hosts.size && <section className="panel">
       <div className="hbar"><Globe />Sources</div>

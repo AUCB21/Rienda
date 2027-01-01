@@ -393,8 +393,6 @@ async def run(
         async def measure():
             return await asyncio.to_thread(llm.count, a, msgs, step_tools, think, ref.capped) if local else llm.estimate(a, sum(msg_lens) + tools_len)
 
-        full = limit // 2 if local else limit  # a small model gets lost in a full context: clean it from half
-        clean_at = full
         start = len(msgs)  # where this turn's own messages begin
         while True:
             while control["inject"]:  # messages the user sent mid-run via /api/steer
@@ -411,33 +409,8 @@ async def run(
                     note({"type": "tool", "text": f"{why}, asking for a final answer"})
                 add_msg({"role": "user", "content": ask})
             n = await measure()
-            if n > (limit if ref.capped else clean_at):  # the final answer keeps all that fits
-                notes = ""
-                if local and n <= limit and not ref.capped and any(not m["content"].startswith("[ELIDED") for m in [m for m in msgs if m["role"] == "tool"][:-1]):  # there is output to remove: the model writes down what it needs while it still sees everything; asked at the end, so the server's cached prompt holds
-                    note({"type": "tool", "text": "context half full: noting what is needed from the old outputs before removing them"})
-                    msgs.append({"role": "user", "content": NOTES_ASK})
-                    n = await asyncio.to_thread(llm.count, a, msgs, step_tools, False, True)
-                    ds = llm.stream(cl, a, msgs, step_tools, False, NOTES_TOKENS, True, c=lim)  # tools off, and no thinking: it would eat the notes' tokens
-                    st = await llm.step(ds, a, n, tm, used, lambda e: e["type"] == "progress" and emit(e), lambda: 0, lambda: control["answer_now"])
-                    msgs.pop()
-                    if st.cut:  # Answer now: straight to the answer, nothing removed
-                        continue
-                    notes = CALL.split(st.content)[0].strip()  # a call written as text did not run: it is no note
-                    log(f"> notes before cleaning: {notes or 'none, so less is removed'}")
-                await asyncio.to_thread(trim_history, msgs, n - (full // 3 if notes else limit * 3 // 4), lambda t: llm.text_tokens(a, t))  # only with notes can most of it go; without, down to 3/4. Not just under: a trim rewrites the prompt's middle (the server re-reads what follows), so leave room for many steps
-                if notes:
-                    msgs.append({"role": "user", "content": f"[Old tool outputs were removed to free context. The facts you noted from them]\n{notes}\n[Go on with the user's last request, exactly as they wrote it. Do not read again what the notes already answer.]"})
-                msg_lens[:] = [_msg_len(m) for m in msgs]
-                before, n = n, await measure()
-                clean_at = min(limit, max(full, n + full // 3))  # what is left may be over it (no tool output to remove): never clean again on every step
-                if local and n < before:
-                    ref.cleaned()
-            if n > limit:
-                msgs[:] = await compact_context(cl, a, msgs, emit, start, answer_tokens)
-                msg_lens[:] = [_msg_len(m) for m in msgs]
-                n = await measure()
-            assert n <= limit, f"prompt is {n} tokens, over the {limit}-token limit (n_ctx {n_ctx}) even after eliding old tool results and compacting"
-            emit(budget := {"type": "budget", "n": n, "limit": limit, "n_ctx": n_ctx, "exact": local, "parts": budget_parts(msgs, start, step_tools, n, _lens=msg_lens, _tools_len=tools_len)})  # n/limit: how close to auto-compact; the last one is saved with the turn's stats
+            assert n <= limit, f"prompt is {n} tokens, over the {limit}-token limit (n_ctx {n_ctx}); run /compact to free context"
+            emit(budget := {"type": "budget", "n": n, "limit": limit, "n_ctx": n_ctx, "exact": local, "parts": budget_parts(msgs, start, step_tools, n, _lens=msg_lens, _tools_len=tools_len)})  # n/limit: context used; the last one is saved with the turn's stats
             emit({"type": "step"})
             req_chars = sum(msg_lens) + (tools_len if local or not ref.capped else 2)
             deltas = llm.stream(cl, a, msgs, step_tools, think, answer_tokens, ref.capped, c=lim, chars=req_chars)  # sampling per mode: LAN and Remote send Settings' values; Local sends none (the launcher's server decides)
