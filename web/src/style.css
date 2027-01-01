@@ -115,7 +115,7 @@
   ::-webkit-scrollbar-thumb { background:var(--edge-hi); border-radius:var(--r-pill); border:3px solid transparent; background-clip:padding-box }
   ::-webkit-scrollbar-thumb:hover { background-color:var(--t-3) }
   ::-webkit-scrollbar-track { background:transparent }
-  h1 { font-size:var(--fs-title); font-weight:var(--fw-b); letter-spacing:var(--ls-title); color:var(--t-hi) }  /* page titles: the chat header and the Settings page 20; dialog headers 16 (.hbar.lg) */
+  h1 { font-size:var(--fs-title); font-weight:var(--fw-m); letter-spacing:var(--ls-title); color:var(--t-hi) }  /* page titles: calm unified medium weight across chrome */
   :where(h1) { margin:0; flex:1 }
   h1, h2, h3, h4, h5, h6, legend { text-wrap:balance }
   :where(button, .btn) { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:var(--h-m); padding-inline:var(--s-3); border-radius:var(--r-md); color:var(--t-2); font:var(--fw-m) var(--fs-sm)/var(--lh-ctl) var(--sans); text-decoration:none; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo), box-shadow var(--d-hover) var(--eo), scale var(--rel) }
@@ -224,7 +224,7 @@
   .mark { flex:none; width:1.5rem; height:1.5rem }  /* the brand mark (Logo): ink R, accent swooshes, dot and leg, no tile */
   .logo { color:var(--t-hi) }
   .logo-a { color:var(--accent-t) }  /* the accent ink: deep on light, Arctic on dark */
-  .brand-name { flex:1; min-width:0; font-weight:var(--fw-b); font-size:var(--fs-md); letter-spacing:var(--ls-head); color:var(--t-hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .brand-name { flex:1; min-width:0; font-weight:var(--fw-m); font-size:var(--fs-md); letter-spacing:var(--ls-head); color:var(--t-hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .nav { display:flex; flex-direction:column; gap:.125rem; width:100% }
   /* the one row item (RowItem is a class, not a component: it wraps a button, a link or a div). 32 (44 on a touch screen), 14 sans; .mono = 12 mono data; .danger = red text. The hover wash and selection live in the state layer. Layout bits (a column, a flex share) stay on the container's own class */
   .ri { position:relative; display:flex; align-items:center; gap:var(--s-1h); width:100%; min-width:0; min-height:var(--h-m); padding:0 var(--pad-row); border-radius:var(--r-md); background:none; color:var(--t-2); font:var(--fw-r) var(--fs-sm)/var(--lh-row) var(--sans); text-align:left; text-decoration:none; white-space:nowrap; cursor:pointer; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
@@ -346,7 +346,7 @@
   .file-n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .file-d { color:var(--t-3); font-size:var(--fs-xs) }  /* the folder after the name, like a changes list */
   .set-sec { min-width:0; margin:var(--s-6) 0 0; padding:0; border:0 }
-  .set-sec legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-b); letter-spacing:var(--ls-head); color:var(--t-hi) }
+  .set-sec legend { padding:0 0 var(--s-2); font-size:var(--fs-md); font-weight:var(--fw-m); letter-spacing:var(--ls-head); color:var(--t-hi) }
   .set-sec-body { padding:var(--s-2) var(--s-4) }  /* a Settings section is a .panel card under its 16/600 title (R-D16); rows sit 16 in */
   .flush { margin-inline-start:calc(var(--s-2) * -1) }  /* wraps a small text button under text: its label, not its hover box, sits on the text's left edge */
   .set-sec-body > .muted { max-width:72ch }  /* a note under a section title reads at the 72ch prose measure (the chat answer's), not the 40rem column */
@@ -521,7 +521,7 @@
   .tone-bad:not(.pill) { white-space:pre-wrap; overflow-wrap:anywhere }
   .cause { display:block }  /* the cause-and-action line under an error (Cause.tsx) */
   .clamp2 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }  /* two lines, then cut: a long error row (Runs) gets Show more */
-  .menu { position:fixed; inset:auto; margin:0; color:var(--t); z-index:70; min-width:13rem; width:max-content; max-width:calc(100vw - 2rem); overflow-x:hidden; padding:var(--s-1); background:var(--raised); border:1px solid var(--edge); border-radius:var(--r-lg); box-shadow:var(--elev-raised); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
+  .menu { position:fixed; inset:auto; margin:0; color:var(--t); z-index:70; min-width:13rem; width:max-content; max-width:calc(100vw - 2rem); overflow-x:hidden; padding:var(--s-1h); background:var(--raised); border:1px solid var(--edge); border-radius:var(--r-xl); box-shadow:var(--elev-raised); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
   .menu:not(:popover-open) { opacity:0; scale:.97 }
   /* Menu (ui.tsx): below its anchor, left edges aligned; with no room it flips above, or to the right edge, via the fallbacks (the trigger sets anchor-name; the menu's position-anchor is inline). .anchored-up opens above bottom-docked triggers (composer) */
   .anchored { left:anchor(left); top:anchor(bottom); margin-top:var(--s-1h); position-try-fallbacks:flip-block, flip-inline, flip-block flip-inline }
@@ -532,18 +532,19 @@
   .menu-head { display:none }
   @media (max-width:40em) {
     .anchored-up { position-anchor:--comp !important; left:anchor(left); right:anchor(right); bottom:anchor(top); width:auto; min-width:0; max-width:none; max-height:min(22rem,48dvh); margin:0 0 var(--s-2); transform-origin:bottom center }
-    .menu-head { display:flex; align-items:center; justify-content:space-between; padding:var(--s-1) var(--s-1) var(--s-1) var(--pad-row); border-bottom:1px solid var(--line2); margin-bottom:var(--s-1); font:var(--fw-b) var(--fs-xs)/var(--lh-ctl) var(--sans); color:var(--t-2) }
+    .menu-desk-t { display:none }
+    .menu-head { display:flex; align-items:center; justify-content:space-between; padding:0 0 var(--s-1) var(--pad-row); border-bottom:1px solid var(--line2); margin-bottom:var(--s-1); font:var(--fw-r) var(--fs-xs)/var(--lh-ctl) var(--sans); color:var(--t-3) }
   }
   .menu:popover-open { transition:opacity var(--d-menu) var(--eo), scale var(--d-menu) var(--eo), display var(--d-menu) allow-discrete, overlay var(--d-menu) allow-discrete }
   @starting-style { .menu:popover-open { opacity:0; scale:.97 } }
   .menu .ri { justify-content:space-between; gap:var(--s-4) }
-  .ri[aria-checked=true] { color:var(--t-hi) }
+  .ri[aria-checked=true] { color:var(--t-hi); font-weight:var(--fw-m) }
   .ri .live { font-size:inherit; color:inherit }  /* an LED + name in a menu row reads as the row's text */
   .cm-ok, .cm-bad { font-size:var(--fs-xs) }  /* the trailing status word: Start / Stop */
   .cm-ok { color:var(--ok-t) }
   .cm-bad { color:var(--bad-t) }
   .ri kbd { font:var(--fs-xs) var(--mono); color:var(--t-3) }
-  .cm-sep { height:1px; margin:var(--s-1) calc(var(--s-1) * -1); border:0; background:var(--line) }  /* bleeds to the panel's edge */
+  .cm-sep { height:1px; margin:var(--s-1) calc(var(--s-1h) * -1); border:0; background:var(--line) }  /* bleeds to the panel's edge */
   .ri small { color:var(--t-3); font-size:var(--fs-xs) }
   /* ---------- dialogs (settings, preview, lightbox) ---------- */
   dialog.modal { padding:0; border:1px solid var(--edge); border-radius:var(--r-lg); background:var(--panel); color:inherit; width:min(800px,92dvw); max-width:none; max-height:88dvh; box-shadow:var(--elev-modal); transition:opacity var(--d-close) var(--eo), scale var(--d-close) var(--eo), display var(--d-close) allow-discrete, overlay var(--d-close) allow-discrete }
@@ -616,6 +617,8 @@
   @media (pointer: coarse) {
     :is(.ri, .btn, .picker, .tab, .label, .sw-l, input:not([type=checkbox], [type=radio]), select) { min-height:var(--h-row) }
     .iconbtn { width:var(--h-row); height:var(--h-row) }
+    .menu-head .iconbtn { position:relative; width:var(--h-m); height:var(--h-m) }
+    .menu-head .iconbtn::before { content:''; position:absolute; inset:calc(var(--s-1h) * -1) }
     .line-add { top:50%; bottom:auto; height:var(--h-row); width:var(--h-row); translate:0 -50% }  /* the one hot + is a 44 box centred on its line */
     .sw::before { content:''; position:absolute; left:50%; top:50%; translate:-50% -50%; width:var(--h-row); height:var(--h-row) }
     a:where(:not(.btn, .ri)) { position:relative }  /* a link inside text can't grow its line: its hit area is a 44 box laid over it (answers, Runs titles, Settings hints) */

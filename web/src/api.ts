@@ -74,7 +74,7 @@ export type Mode = "local" | "lan" | "remote";
 type ModelEntry = { id: string; context?: number | null; provider?: string; key_missing?: boolean };
 export type ModelList = { mode: Mode; model: string | null; models: ModelEntry[]; error?: string };
 export type Status = {
-  models: string[]; running: string | null; health: string; mode: Mode; n_ctx: number | null; model: string | null; provider: string | null; searxng: string; chat: string; shots: Record<string, { v: number; url: string }>;
+  models: string[]; running: string | null; health: string; mode: Mode; n_ctx: number | null; model: string | null; provider: string | null; effort?: string | null; searxng: string; chat: string; shots: Record<string, { v: number; url: string }>;
   chats: { id: string; title: string; count: number; web?: boolean; pinned?: boolean; unread?: boolean; archived?: boolean; project?: string }[];
   servers: { id: string; command: string; cwd: string; running: boolean; chat: string }[];  // background commands of the chats' agents
   subagents: { id: number; chat: string; task: string; files: string[] }[];

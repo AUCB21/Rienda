@@ -1,10 +1,10 @@
 import "./chat.css";
 import { CSSProperties, FormEvent, Fragment, memo, ReactNode, RefObject, TouchEvent as RTouchEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, Enter, File, Folder, More, Paperclip, Pencil, Plus, Shield, Sidebar, SidebarRight, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
+import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, More, Paperclip, Pencil, Plus, Shield, Sidebar, SidebarRight, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { flushSync } from "react-dom";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
-import { addProject, ago, base, modelName, dur, forkChat, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, post, renameChat, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import { addProject, ago, base, modelName, dur, forkChat, get, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, post, renameChat, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
@@ -278,7 +278,7 @@ const Turn = memo(function Turn({ p, n, chat, last, running, file, link, scratch
 });
 
 const sameChatStatus = (a: Status, b: Status) =>
-  a === b || (a.mode === b.mode && a.health === b.health && a.running === b.running && a.model === b.model && a.models === b.models && a.roots === b.roots && a.projects === b.projects && a.chats === b.chats && a.searxng === b.searxng);
+  a === b || (a.mode === b.mode && a.health === b.health && a.running === b.running && a.model === b.model && a.effort === b.effort && a.models === b.models && a.roots === b.roots && a.projects === b.projects && a.chats === b.chats && a.searxng === b.searxng);
 
 const sameChatProps = (a: Props, b: Props) =>
   sameChatStatus(a.s, b.s) && a.since === b.since && a.ml === b.ml && a.hidden === b.hidden && a.files === b.files && a.chat === b.chat && a.project === b.project &&
@@ -355,12 +355,24 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
   };
   const onCompTouchCancel = () => { cSwipe.current = null; };
   // the menu is a popover="auto" opened by the chip: outside click, Escape, close button or re-tapping the trigger close it cleanly
-  const pickProject = (p: string | null) => { onProject(p); pickRef.current!.hidePopover(); plusRef.current?.hidePopover(); };
-  useEffect(() => { if (running) { pickRef.current!.hidePopover(); modelRef.current?.hidePopover(); plusRef.current?.hidePopover(); menuRef.current?.hidePopover(); } }, [running]);  // a run starts: Clear is gone and the pickers close
+  const pickProject = (p: string | null) => { onProject(p); pickRef.current?.hidePopover(); plusRef.current?.hidePopover(); };
+  useEffect(() => { if (running) { pickRef.current?.hidePopover(); modelRef.current?.hidePopover(); plusRef.current?.hidePopover(); menuRef.current?.hidePopover(); setPickOpen(false); setPlusOpen(false); } }, [running]);  // a run starts: Clear is gone and the pickers close
   const pickModelId = async (id: string) => {
     modelRef.current!.hidePopover();
     try { await post("/api/settings", { agent: { model: id } }); } catch (e) { toast("model switch failed: " + (e as Error).message); }  // LAN and Remote: the selected model is a setting of the mode
     onSaved();
+  };
+  const pickEffort = async (v: string | null) => {
+    if (!s.model) return;
+    try {
+      const d = await get("/api/settings");
+      const all = { ...(d.agent.model_settings ?? {}) };
+      const { reasoning_effort: _, ...rest } = all[s.model] ?? {};
+      const next = v ? { ...rest, reasoning_effort: v } : rest;
+      if (Object.keys(next).length) all[s.model] = next; else delete all[s.model];
+      await post("/api/settings", { agent: { model_settings: all } });
+      onSaved();
+    } catch (e) { toast("effort switch failed: " + (e as Error).message); }
   };
   // stable between renders (only a changed file list makes a new one) so the memoized Md of saved answers skips SSE and keystroke renders
   const fileUrl = useMemo(() => {
@@ -464,10 +476,9 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
   const steer = running && !!draft.trim(), stopping = running && !steer, noModel = !running && s.health !== "ready" && draft.trim() !== "/clear";  // /clear is local: no model needed
   const main = stopping ? "Stop (Esc)" : steer ? "Send to the running task (Enter). Esc stops" : noModel ? "Start a model to send the prompt" : elsewhere ? "Queue (Enter)" : "Send (Enter)";
   const start = (m: string) => { localStorage.lastModel = m; launch.start(m); };
-  const modeLabel = [  // "Local · qwen4b", "LAN · model", "Remote · model": never the host or the provider; what isn't known yet is left out
-    ...s.mode === "local" ? ["Local", s.running ? modelName(s.running) : "no model running"] : [s.mode === "lan" ? "LAN" : "Remote", s.model],
-  ].filter(Boolean).join(" · ");
-  const modeShort = s.mode === "local" ? (s.running ? modelName(s.running) : "Local") : (s.model || (s.mode === "lan" ? "LAN" : "Remote"));  // concise label for mobile composer chip
+  const started = !!(pairs.length || live);  // once a chat starts, its project is locked (shown in the header) and leaves the composer
+  const modeLabel = s.mode === "local" ? (s.running ? modelName(s.running) : "No model") : (s.model || "No model");
+  const modeNote = !local && s.effort ? s.effort[0].toUpperCase() + s.effort.slice(1) : think ? "Think" : "";  // calm muted suffix right beside the model name ("qwen4  Think", "gemini  High")
   const boxOpen = mobOpen || plusOpen || modelOpen || pickOpen;
   // auto-grow textarea only when expanded with text; compact resting state keeps single-line height
   useLayoutEffect(() => {
@@ -576,61 +587,44 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
             }} />
           <div className="bar-acc"><div className="bar-in"><div className="bar">
-            <button type="button" className="iconbtn mob-plus" aria-label="Attachments and project" aria-haspopup="menu" aria-expanded={plusOpen} {...popToggle("plus", plusRef)}><Plus /></button>
-            <Menu ref={plusRef} id="comp-plus-menu" anchor="--plus" up minWidth="14rem" label="Composer options"
-              onToggle={e => { setPlusOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
-              <div className="menu-head"><span>Add &amp; project</span><IconButton label="Close menu" onClick={() => plusRef.current?.hidePopover()}><X /></IconButton></div>
-              <button type="button" role="menuitem" className="ri" onClick={() => { plusRef.current!.hidePopover(); fileIn.current?.click(); }}>
-                <span>Attach files</span><Paperclip className="ic-s" />
-              </button>
-              <hr className="cm-sep" />
-              <div className="menu-t" aria-hidden>Project</div>
-              <button type="button" role="menuitem" className="ri" disabled={running} onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
-              {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="ri" disabled={running} title={p.path} onClick={() => pickProject(p.path)}>
-                <span><span className="mono">{base(p.path)}</span>{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
-              </button>)}
-              <hr className="cm-sep" />
-              <button type="button" role="menuitem" className="ri" disabled={running} onClick={() => { plusRef.current!.hidePopover(); addProject(refresh).then(p => p && onProject(p)); }}><span>Add project…</span></button>
-            </Menu>
+            {!started ? <>
+              <button type="button" className="iconbtn mob-plus" aria-label="Attach files or choose project" aria-haspopup="menu" aria-expanded={plusOpen} {...popToggle("plus", plusRef)}><Plus /></button>
+              <Menu ref={plusRef} id="comp-plus-menu" anchor="--plus" up minWidth="14rem" label="Composer options"
+                onToggle={e => { setPlusOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[0]?.focus(); }}>
+                <div className="menu-head"><span>Add &amp; project</span><IconButton label="Close menu" onClick={() => plusRef.current?.hidePopover()}><X /></IconButton></div>
+                <button type="button" role="menuitem" className="ri" onClick={() => { plusRef.current?.hidePopover(); fileIn.current?.click(); }}>
+                  <span>Attach files</span><Paperclip className="ic-s" />
+                </button>
+                <hr className="cm-sep" />
+                <div className="menu-t" aria-hidden>Project</div>
+                <button type="button" role="menuitem" className="ri" disabled={running} onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
+                {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="ri" disabled={running} title={p.path} onClick={() => pickProject(p.path)}>
+                  <span><span>{base(p.path)}</span>{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
+                </button>)}
+                <hr className="cm-sep" />
+                <button type="button" role="menuitem" className="ri" disabled={running} onClick={() => { plusRef.current?.hidePopover(); addProject(refresh).then(p => p && onProject(p)); }}><span>Add project…</span></button>
+              </Menu>
+            </> : <button type="button" className="iconbtn mob-plus" aria-label="Attach files" onClick={() => fileIn.current?.click()}><Plus /></button>}
             <label className="iconbtn attach" title="Attach files">
-              <Paperclip />
+              <Plus />
               <input ref={fileIn} className="sr" type="file" multiple aria-label="Attach files"
                 onChange={e => { const files = [...e.target.files!]; e.target.value = ""; upload(files); }} />
             </label>
-            <button className="proj-chip picker picker-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={missing ? gone : project ?? undefined}
-              aria-label={`Working folder: ${project ?? "No project"}${missing ? " (missing)" : ""}. Change project`} popoverTarget="folder-menu"><Folder className="ic-s" />
-              <span className={"proj-chip-name" + (missing ? " tone-warn" : "")}>{project ? base(project) : "No project"}{missing && " (missing)"}</span><Chevron className="chev" /></button>
-            <Menu ref={pickRef} id="folder-menu" anchor="--proj" up minWidth="14rem" label="Project"
-              onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
-              <button type="button" role="menuitem" className="ri" onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
-              {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="ri" title={p.path} onClick={() => pickProject(p.path)}>
-                <span><span className="mono">{base(p.path)}</span>{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
-              </button>)}
-              <hr className="cm-sep" />
-              <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); addProject(refresh).then(p => p && onProject(p)); }}><span>Add project…</span></button>
-              <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current!.hidePopover(); openOS(project ? localUrl(project) : "/out/" + chat); }}><span>Open in Explorer</span></button>
-            </Menu>
-            <label className="sw-l"><Switch checked={think} onChange={onThink} {...tip("Model reasons before each step: better on tricky tasks, much slower")} />Think</label>
-            <button type="button" className={"iconbtn mob-think" + (think ? " is-on" : "")} aria-label={think ? "Thinking on" : "Thinking off"} aria-pressed={think} onClick={() => onThink(!think)}><Lightbulb /></button>
-            {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}>{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
-              : s.health === "stopped" && s.mode !== "local" ? "Can't reach the LAN server"
-              : "Model " + s.health}</span>}
-            {running && <Button type="button" variant={nearStop(live?.signals) ? "primary" : "text"} disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
-              {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></Button>}
-            <button ref={modeRef} className="mode picker picker-s" type="button" {...tip(local ? "Start or stop a model" : "Switch model")} disabled={!local && running}
+            <button ref={modeRef} className="mode picker picker-s" type="button" {...tip(local ? "Model & thinking" : "Switch model & effort")} disabled={!local && running}
               aria-haspopup="menu" aria-expanded={modelOpen} {...popToggle("model", modelRef)}>
               {s.mode === "remote" && <Cloud className="ic-s" />}
-              <span className="mode-t mode-full">{modeLabel}</span><span className="mode-t mode-short">{modeShort}</span><Chevron className="chev" />
+              <span className="mode-t">{modeLabel}</span>{modeNote && <span className="mode-note">{modeNote}</span>}<Chevron className="chev" />
             </button>
-            <Menu ref={modelRef} id="model-menu" anchor="--mode" up minWidth="14rem" label="Model"
+            <Menu ref={modelRef} id="model-menu" anchor="--mode" up minWidth="16rem" label="Model"
               onToggle={e => { setModelOpen(e.newState === "open"); if (e.newState === "open") (e.currentTarget.querySelector<HTMLElement>("[aria-checked=true]") ?? items(e.currentTarget)[0])?.focus(); }}>
               <div className="menu-head"><span>Model</span><IconButton label="Close menu" onClick={() => modelRef.current?.hidePopover()}><X /></IconButton></div>
+              <div className="menu-t menu-desk-t" aria-hidden>Model</div>
               {s.mode === "remote" && <p className="menu-t">Code and files you send leave this PC</p>}
               {local ? <>
                 {s.models.map(m => {
                   const on = m === s.running, busy = launch.pend === (on ? "stop" : "start:" + m);
-                  return <button key={m} type="button" role="menuitem" className="ri" title={m} disabled={busy || (!on && (s.health !== "stopped" || !!launch.pend))} onClick={() => on ? launch.stop() : start(m)}>
-                    <span className="mono">{modelName(m)}</span><span className={on ? "cm-bad" : "cm-ok"}><SwapText text={busy ? (on ? "Stopping…" : "Starting…") : on ? "Stop" : "Start"} /></span></button>;
+                  return <button key={m} type="button" role="menuitem" className="ri" title={m} aria-checked={on || undefined} disabled={busy || (!on && (s.health !== "stopped" || !!launch.pend))} onClick={() => on ? launch.stop() : start(m)}>
+                    <span>{modelName(m)}</span><span className={on ? "cm-bad" : "cm-ok"}><SwapText text={busy ? (on ? "Stopping…" : "Starting…") : on ? "Stop" : "Start"} /></span></button>;
                 })}
                 {!s.models.length && <p className="menu-t">No models in strata/modelos/</p>}
                 {launch.stray && <button type="button" role="menuitem" className="ri" disabled={launch.pend === "stop"} onClick={launch.stop}><span>Model not from this list</span><span className="cm-bad">Stop</span></button>}
@@ -639,16 +633,47 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
                 : ml.models.map(m => {
                   const need = s.mode === "lan" && m.context == null;  // a LAN model needs its context window first (Settings > Model)
                   return <button key={m.id} type="button" role="menuitemradio" aria-checked={m.id === s.model} className="ri" onClick={() => need ? (modelRef.current!.hidePopover(), openSettings("model")) : pickModelId(m.id)}>
-                    <span><span className="mono">{m.id}</span>{m.key_missing && <small className="flag"> key missing</small>}{need && <small className="flag"> needs context</small>}</span>{m.id === s.model && <Check className="ic-s" />}
+                    <span><span>{m.id}</span>{m.key_missing && <small className="flag"> key missing</small>}{need && <small className="flag"> needs context</small>}</span>{m.id === s.model && <Check className="ic-s" />}
                   </button>;
                 })}
               {ml?.mode === s.mode && !ml.error && !ml.models.length && <p className="menu-t">{s.mode === "lan" ? "The server lists no models" : "No models in your list"}</p>}
               <hr className="cm-sep" />
+              <div className="menu-row">
+                <span className="menu-row-l"><Lightbulb className="ic-s" />Thinking</span>
+                <Switch checked={think} onChange={onThink} aria-label="Thinking" />
+              </div>
+              {!local && s.model && <div className="effort-bar" role="group" aria-label="Thinking effort">
+                {([["", "Auto"], ["low", "Low"], ["high", "High"], ["max", "Max"]] as const).map(([v, l]) => (
+                  <button key={v} type="button" className={"effort-btn" + ((s.effort ?? "") === v ? " is-on" : "")} aria-pressed={(s.effort ?? "") === v} onClick={() => pickEffort(v || null)}>{l}</button>
+                ))}
+              </div>}
+              <hr className="cm-sep" />
               <button type="button" role="menuitem" className="ri" onClick={() => { modelRef.current!.hidePopover(); openSettings("model"); }}><span>Model settings</span></button>
             </Menu>
+            {!started && <>
+              <button className="proj-chip picker picker-s" type="button" aria-haspopup="menu" aria-expanded={pickOpen} disabled={running} title={missing ? gone : project ?? undefined}
+                aria-label={`Working folder: ${project ?? "No project"}${missing ? " (missing)" : ""}. Change project`} popoverTarget="folder-menu"><Folder className="ic-s" />
+                <span className={"proj-chip-name" + (missing ? " tone-warn" : "")}>{project ? base(project) : "No project"}{missing && " (missing)"}</span><Chevron className="chev" /></button>
+              <Menu ref={pickRef} id="folder-menu" anchor="--proj" up minWidth="14rem" label="Project"
+                onToggle={e => { setPickOpen(e.newState === "open"); if (e.newState === "open") items(e.currentTarget)[s.projects.findIndex(p => p.path === project) + 1]?.focus(); }}>
+                <button type="button" role="menuitem" className="ri" onClick={() => pickProject(null)}><span>No project</span>{!project && <Check className="ic-s" />}</button>
+                {s.projects.map(p => <button key={p.path} type="button" role="menuitem" className="ri" title={p.path} onClick={() => pickProject(p.path)}>
+                  <span><span>{base(p.path)}</span>{p.trusted ? <small> trusted</small> : p.writable && <small> writable</small>}</span>{project === p.path && <Check className="ic-s" />}
+                </button>)}
+                <hr className="cm-sep" />
+                <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current?.hidePopover(); addProject(refresh).then(p => p && onProject(p)); }}><span>Add project…</span></button>
+                <button type="button" role="menuitem" className="ri" onClick={() => { pickRef.current?.hidePopover(); openOS(project ? localUrl(project) : "/out/" + chat); }}><span>Open in Explorer</span></button>
+              </Menu>
+            </>}
+            <span className="bar-spacer" aria-hidden />
+            {s.health !== "ready" && <span className={"nomodel" + (s.health === "not set up" ? " muted" : " tone-warn")}>{s.mode !== "local" && s.health === "not set up" ? <button type="button" onClick={() => openSettings("model")}>Set up a model</button>
+              : s.health === "stopped" && s.mode !== "local" ? "Can't reach the LAN server"
+              : "Model " + s.health}</span>}
+            {running && <Button type="button" variant={nearStop(live?.signals) ? "primary" : "text"} disabled={asked} onClick={() => { setAsked(true); onAnswerNow(); }}
+              {...tip("Stop calling tools and write the final answer now", asked)}><SwapText text={asked ? "Answering…" : "Answer now"} /></Button>}
             <Button variant={stopping ? "danger" : elsewhere && !noModel ? "text" : "primary"} type="button" aria-label={main} {...tip(main, !chat)}
               disabled={!chat} aria-disabled={noModel} onClick={noModel ? undefined : stopping ? () => onSubmit() : () => send()}>
-              <IconSwap on={stopping} a={<><Enter className="ic-s send-desk" /><ArrowUp className="ic-s send-mob" /></>} b={<Stop className="ic-s" />} />
+              <IconSwap on={stopping} a={<ArrowUp className="ic-s" />} b={<Stop className="ic-s" />} />
             </Button>
           </div></div></div>
         </div>

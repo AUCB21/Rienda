@@ -56,6 +56,7 @@ def status():
         "n_ctx": props and props["default_generation_settings"]["n_ctx"],  # Local with a model running, else null
         "model": c["model"] or None,  # the selected id outside Local (Local: whatever the launcher runs, see running) and its provider, for the mode indicator
         "provider": None if mode == "local" else "lan" if mode == "lan" else next((m["provider"] for m in c["models"] if m["id"] == c["model"]), None),
+        "effort": None if mode == "local" or not c["model"] else c["model_settings"].get(c["model"], {}).get("reasoning_effort"),
         "searxng": searx,
         "chat": history.CHAT,
         "active": runs.active(),
