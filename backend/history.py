@@ -359,16 +359,16 @@ def fork_chat(chat_id):  # -> a new chat with a copy of every turn (ratings rese
     return new
 
 
-def compact_chat(chat, summary, keep):  # all but the last `keep` turns become compacted (still searchable); summary replaces them
-    assert keep > 0, "keep at least one turn"
+def compact_chat(chat, summary, keep):  # all but the last `keep` turns become compacted (still searchable); summary replaces them (keep=0 compacts all turns)
+    assert keep >= 0, "keep must be non-negative"
     with DB_LOCK:
         c = db()
         rows = c.execute("SELECT id, question, web, ord FROM turns WHERE chat = ? AND NOT compacted ORDER BY ord", (chat,)).fetchall()
         assert len(rows) > keep, "not enough turns to compact"
         first = rows[0][1]  # keeps the sidebar title
-        old = rows[:-keep]
+        old = rows[:-keep] if keep else rows
         web = max((r[2] or 0) for r in old)  # the summary carries web text if they did
-        ord_ = rows[-keep][3] - 0.5
+        ord_ = (rows[-keep][3] - 0.5) if keep else rows[-1][3]
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with c:
             c.executemany("UPDATE turns SET compacted = 1 WHERE id = ?", [(r[0],) for r in old])

@@ -425,7 +425,7 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
     held.current = top; stick.current = false; setAway(false); setUnseen(false);
     el.scrollTo({ top, behavior: REDUCED_MOTION?.matches ? "auto" : "smooth" });
   }, [live]);
-  useEffect(() => { if (stick.current) conv.current!.scrollTop = conv.current!.scrollHeight; else if (conv.current!.scrollHeight - Math.max(conv.current!.scrollTop, held.current) - conv.current!.clientHeight > 40) { setAway(true); setUnseen(true); } }, [pairs, live]);  // dot only when something new is below
+  useEffect(() => { if (stick.current || busy) conv.current!.scrollTop = conv.current!.scrollHeight; else if (conv.current!.scrollHeight - Math.max(conv.current!.scrollTop, held.current) - conv.current!.clientHeight > 40) { setAway(true); setUnseen(true); } }, [pairs, live, busy, slot]);  // dot only when something new is below
   // (declared after the switch-to-bottom effect above, which would undo it) #chat/<id>/t/<n>: once the chat's turns are in, scroll to turn n and flash it (once per hash; a streamed update must not re-scroll)
   const hash = useHash(), seen = useRef("");
   useEffect(() => {
@@ -536,7 +536,10 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
             <IconButton tone="danger" type="button" label="Remove from queue" title="Remove" onClick={() => onUnqueue(q)}><X /></IconButton>
           </div>)}
 
-          {busy && <div className="reply-note" role="status"><span className="spin" aria-hidden />{busy}</div>}
+          {busy && <Fragment>
+            <div className="user-wrap"><div className="user-msg">/compact</div></div>
+            <div className="reply-note" role="status"><span className="spin" aria-hidden />{busy}</div>
+          </Fragment>}
           {!running && !live && !busy && slot && slot.kind !== "done" && <div className={"reply-note" + (slot.kind === "error" ? " tone-bad" : "")}>{slot.text}{slot.kind === "error" && <Cause kind={slot.cause} />}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
         </div>
       </div>

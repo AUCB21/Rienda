@@ -384,13 +384,17 @@ export default function App() {
     }
     if (text === undefined) setDraft("");
     if (task === "/clear") return clear();
-    if (task === "/compact") {  // manual compaction: summarize older turns (all but the last 2), no run
+    if (task === "/compact") {  // manual compaction: summarize older turns (or all turns if <= 3), no run
       const k = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;
-      const n = Math.max(pairs.length - 2, 0);
-      setBusy({ chat, text: `Compacting ${n} older turn${n === 1 ? "" : "s"}` }); session.note("");
+      const n = pairs.length > 3 ? pairs.length - 2 : pairs.length;
+      setBusy({ chat, text: n > 0 ? `Compacting ${n} turn${n === 1 ? "" : "s"}…` : "Compacting…" }); session.note("");
       return post("/api/compact", { chat }).then(
-        r => session.note(r.ok ? `compacted: ~${k(r.before)} → ~${k(r.after)} tokens` : r.error),
-        (e: Error) => session.note("compact failed: " + e.message)).finally(() => { setBusy(null); if (L.current.chat === chat) openChat(chat); });
+        r => {
+          setBusy(null);
+          if (r.ok && L.current.chat === chat) { setPairs(r.pairs); refresh(); }
+          session.note(r.ok ? `Compacted: ~${k(r.before)} → ~${k(r.after)} tokens` : r.error);
+        },
+        (e: Error) => { setBusy(null); session.note("Compact failed: " + e.message); });
     }
     if (Notification.permission === "default") Notification.requestPermission();
     if (running || busy?.chat === chat) return setQueue([...queue, { chat, text: task }]);  // this window follows another chat's run: start after it

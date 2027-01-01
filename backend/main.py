@@ -619,12 +619,13 @@ async def api_compact(chat: str = Body(embed=True)):  # manual /compact: summari
 
 async def _compact(chat, keep):
     past = turns(chat)
-    if len(past) <= keep + 1:
+    if not past:
         return {"ok": False, "error": "not enough history to compact"}
-    old = past[:-keep]
+    eff_keep = keep if len(past) > keep + 1 else 0
+    old = past[:-eff_keep] if eff_keep else past
     text = "\n\n".join(
         f"Q: {t['question']}\nA: {t['answer']}"
-        + "\ntools: " + ", ".join(c["function"]["name"] for m in t.get("msgs", []) for c in m.get("tool_calls") or [])
+        + ("\ntools: " + ", ".join(c["function"]["name"] for m in t.get("msgs", []) for c in m.get("tool_calls") or []) if t.get("msgs") else "")
         for t in old
     )
     llm_mod, loop_mod = import_module("llm"), import_module("loop")
@@ -638,8 +639,13 @@ async def _compact(chat, keep):
         if llm_mod.is_connection_error(e):
             return {"ok": False, "error": llm_mod.UNREACHABLE}
         raise
-    compact_chat(chat, "[Earlier conversation compacted]\n" + summary, keep)  # old turns stay searchable
-    tok = lambda ps: asyncio.to_thread(llm_mod.text_tokens, a, "".join(p["question"] + p["answer"] for p in ps))
+    compact_chat(chat, "[Earlier conversation compacted]\n" + summary, eff_keep)  # old turns stay searchable
+    loop_mod.HOT.pop(chat, None)  # drop cached pre-compact prompt prefix so next turn uses the summary
+    tok = lambda ps: asyncio.to_thread(
+        llm_mod.text_tokens,
+        a,
+        "".join(p["question"] + p["answer"] + "".join(str(m.get("content") or "") for m in p.get("msgs", [])) for p in ps),
+    )
     after = turns(chat)
     return {"ok": True, "pairs": after, "before": await tok(past), "after": await tok(after)}
 
