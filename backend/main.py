@@ -21,7 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import config as C
 import history, lifetime, runs, services
 from config import cfg, load_perms, local_path, memory_facts, project_of, save_memory, save_perms, save_settings
-from history import compact_chat, delete_chat, select_chat, turns
+from history import compact_chat, delete_chat, select_chat, truncate_from, turns
 from services import health, script_for, searxng_health, searxng_stop, searxng_up, start_model, stop_model
 
 WEB = (
@@ -603,6 +603,14 @@ async def api_steer(  # async: mutates the control dict on the event-loop thread
     if not runs.steer(chat, message, answer_now, auto=auto if isinstance(auto, bool) else None):
         return {"ok": False, "error": "no active run for this chat"}
     return {"ok": True}
+
+
+@app.post("/api/chat/truncate")
+def api_truncate(chat: str = Body(), turn: int = Body()):
+    assert not runs.busy(chat), "a run is active; stop it first"
+    pairs = truncate_from(chat, turn)
+    import_module("loop").HOT.pop(chat, None)
+    return {"ok": True, "pairs": pairs}
 
 
 @app.post("/api/compact")

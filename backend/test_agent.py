@@ -442,6 +442,9 @@ assert [c["web"] for c in history.chats() if c["id"] == "8"] == [True]  # one we
 history.compact_chat("8", "ALL_SUMMARY", 0)  # keep=0 compacts every turn into one summary, preserving title and web flag
 assert [t["question"] for t in history.turns("8")] == ["first zebra"] and history.turns("8")[0]["answer"] == "ALL_SUMMARY"
 assert [c for c in history.chats() if c["id"] == "8"] == [{"id": "8", "title": "first zebra", "count": 1, "web": True}]
+t2 = history.add_to_history("8", "second msg", "a2", [], {})
+history.add_to_history("8", "third msg", "a3", [], {})
+assert [t["question"] for t in history.truncate_from("8", t2)] == ["first zebra"]
 history.delete_chat("8")
 assert history.search("zebra") == [] and history.search("SUMMARY") == []
 history.add_to_history("r1", "quokka habitat", "plain answer", [], {}), history.add_to_history("r2", "quokka diet", "web answer", [], {}, [{"role": "assistant", "content": None, "tool_calls": [call("c8", "read_page", "{}")]}])

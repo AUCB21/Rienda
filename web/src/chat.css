@@ -13,8 +13,14 @@
   .mode-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .msgs { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:var(--s-8) var(--pad) var(--s-6); container-type:size }  /* size: a sent question reserves one view (100cqh) under it, see the anchor in Chat.tsx */
   .thread { width:var(--col); margin-inline:auto; display:flex; flex-direction:column; gap:var(--s-6); min-width:0; container-type:inline-size }
-  .user-wrap { align-self:flex-end; max-width:80%; min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-1h) }
+  .user-wrap { align-self:flex-end; max-width:80%; min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:var(--s-1) }
+  .user-wrap.is-edit { width:100%; max-width:100% }
   .user-msg { font-size:var(--read); background:var(--bubble); border:1px solid var(--edge); box-shadow:var(--elev-bubble); padding:var(--s-3) var(--s-4); border-radius:var(--r-lg); color:var(--t-hi); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty; max-width:100% }
+  .user-actions { display:flex; align-items:center; gap:.125rem; opacity:0; transition:opacity var(--d-hover) var(--eo) }
+  .user-wrap:focus-within .user-actions, .user-actions:focus-within { opacity:1 }
+  .user-edit { width:100%; display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-3); background:var(--raised); border:1px solid var(--edge-hi); border-radius:var(--r-xl); box-shadow:var(--elev-raised) }
+  .user-edit textarea { display:block; width:100%; min-height:3rem; max-height:min(16rem,35dvh); resize:none; background:transparent; border:0; outline:0; padding:var(--s-1); color:var(--t-hi); font:inherit; font-size:var(--read); line-height:var(--lh-read); caret-color:var(--accent-t) }
+  .user-edit-bar { display:flex; justify-content:flex-end; gap:var(--s-1h) }
   .queue-row { display:flex; align-items:center; gap:var(--s-2); min-height:var(--h-m); padding-left:var(--s-2); border-radius:var(--r-sm); color:var(--t-2); font-size:var(--fs-sm); transition:background var(--d-hover) var(--eo) }
   .user-msg.is-q { color:var(--t-3); border-style:dashed; background:none }
   .reply { display:flex; flex-direction:column; gap:var(--s-3); min-width:0 }
@@ -228,8 +234,8 @@
 @layer state {
   @media (hover: hover) { .queue-row:hover { background:var(--hover) } }
   @media (hover: hover) { .md .mtable tbody tr:hover { background:var(--fill) } }
-  @media (hover: hover) { .reply:hover .reply-actions { opacity:1 } }
-  @media (hover: none) { .reply-actions { opacity:1 } }
+  @media (hover: hover) { .reply:hover .reply-actions, .user-wrap:hover .user-actions { opacity:1 } }
+  @media (hover: none) { .reply-actions, .user-actions { opacity:1 } }
   @media (hover: hover) { .box:hover { border-color:var(--edge-hi); background:var(--surface-hover) } }
   /* composer pill active states (clean rounded highlight, no left vertical side-bar on desktop or mobile) */
   .box :is(.mode, .proj-chip)[aria-expanded=true] { background:var(--surface-hover); color:var(--t-hi) }

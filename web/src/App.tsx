@@ -346,6 +346,20 @@ export default function App() {
     if (v === "auto") setAutos(a => ({ ...a, [chat]: true }));
     session.choose(it, v);
   });
+  const editTurn = useStable(async (turnId: number, text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || running || busy?.chat === chat || s?.health !== "ready") return;
+    const p = projectOf(chat);
+    if (p) pend.current.set(chat, p);  // editing the 1st turn empties turns() temporarily: keep the project binding
+    try {
+      const r = await post("/api/chat/truncate", { chat, turn: turnId });
+      setPairs(r.pairs);
+      setFailed(null);
+      session.drop();
+      refresh();
+      session.ask(trimmed, chat);
+    } catch (e) { toast("edit failed: " + (e as Error).message); }
+  });
   // text only for small non-binary files (content-type is unreliable: .ts maps to video/mp2t); images and html render from the url
   // the one way to a file view (Files tab, Run tab, chat links, Ctrl+K): a wide window opens (or shows) a tab in the right column, which un-collapses without touching the remembered rail choice; a narrow one has no room for it and keeps the dialog
   const setPtab = useStable((tab: string) => setPanes(p => p[chat]?.project === project ? { ...p, [chat]: { ...p[chat], tab } } : p));
@@ -503,7 +517,7 @@ export default function App() {
           draft={drafts[chat] ?? ""} onDraft={onDraftStable} onSubmit={onSubmit} onEnter={onEnterStable} onAnswerNow={onAnswerNowStable} choose={choose}
           queue={chatQueue} onUnqueue={onUnqueueStable} onRetry={onRetryStable} onFile={openFile}
           onClear={onClearStable} busy={busy?.chat === chat ? busy.text : null}
-          onUndo={onUndo}
+          onUndo={onUndo} onEdit={editTurn}
           sideOpen={!collapsed} onSide={onSideStable} railOpen={narrow ? rail : !railOff} onRail={onRailStable} />
       <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}
       {!railHidden && <button className="resizer" type="button" aria-label={paneOn ? "Resize file panel" : "Resize activity panel"} title="Drag or press ← → to resize; double-click or Home resets" {...(paneOn ? resizer("pane", 20, -1, 0.6) : resizer("rail", 16, -1))} />}

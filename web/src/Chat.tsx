@@ -27,7 +27,7 @@ type Props = {
   since?: number; s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; slot: Slot | null; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: (text?: string) => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
-  onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
+  onClear: () => void; onUndo: (project: string, ref: string) => void; onEdit: (turnId: number, text: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
 };
 
 // 👍/👎 on a saved answer: clicking the chosen one again clears it; recall ranks rated turns up or down
@@ -261,11 +261,37 @@ const Ai = memo(function Ai({ id, since, list, running, retry, fix, link, scratc
 }, (a, b) => a.id === b.id && a.since === b.since && a.running === b.running && a.retry === b.retry && a.fix === b.fix && a.link === b.link && a.scratch === b.scratch && a.choose === b.choose && sameBlocks(a.list, b.list));
 
 // a saved turn: memoized, so only a change of its own props (or of the run state, the file list, the link rules) renders it again
-const Turn = memo(function Turn({ p, n, chat, last, running, file, link, scratch, choose, onUndo, onSubmit }: { p: Pair; n: number; chat: string; last: boolean; running: boolean; file: (c: string) => string | undefined; scratch: string;
-  link: (l: string) => ReactNode; choose: Props["choose"]; onUndo: Props["onUndo"]; onSubmit: Props["onSubmit"] }) {
+const Turn = memo(function Turn({ p, n, chat, last, running, canSend, file, link, scratch, choose, onUndo, onEdit, onSubmit }: { p: Pair; n: number; chat: string; last: boolean; running: boolean; canSend: boolean; file: (c: string) => string | undefined; scratch: string;
+  link: (l: string) => ReactNode; choose: Props["choose"]; onUndo: Props["onUndo"]; onEdit: Props["onEdit"]; onSubmit: Props["onSubmit"] }) {
   const t = useMemo(() => turn(p), [p]), cps = running ? [] : t.checkpoints;  // one Undo per project, offered only while no run is active
+  const [editing, setEditing] = useState(false), [val, setVal] = useState(p.question);
+  const ta = useRef<HTMLTextAreaElement>(null);
+  const editable = !running && p.id != null && !p.answer.startsWith("[Earlier conversation compacted]");
+  useEffect(() => { if (running) setEditing(false); }, [running]);
+  useLayoutEffect(() => {
+    const el = ta.current;
+    if (!editing || !el) return;
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + "px";
+  }, [editing, val]);
+  useEffect(() => { if (editing && ta.current) { ta.current.focus(); ta.current.setSelectionRange(ta.current.value.length, ta.current.value.length); } }, [editing]);
+  const save = () => { if (!val.trim() || !canSend || p.id == null) return; setEditing(false); onEdit(p.id, val); };
   return <>
-    <div className="user-wrap" data-turn={n}><div className="user-msg">{p.question}</div></div>
+    <div className={"user-wrap" + (editing ? " is-edit" : "")} data-turn={n}>
+      {editing ? <div className="user-edit">
+        <textarea ref={ta} aria-label="Edit message" rows={1} value={val} onChange={e => setVal(e.target.value)}
+          onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); setEditing(false); } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); save(); } }} />
+        <div className="user-edit-bar">
+          <Button size="s" type="button" onClick={() => setEditing(false)}>Cancel</Button>
+          <Button size="s" type="button" variant="primary" disabled={!val.trim() || !canSend} title={canSend ? "Re-run from this message (Enter)" : "Start a model to send"} onClick={save}>Send</Button>
+        </div>
+      </div> : <>
+        <div className="user-msg">{p.question}</div>
+        {editable && <div className="user-actions">
+          <IconButton label="Edit message" title="Edit message" onClick={() => { setVal(p.question); setEditing(true); }}><Pencil /></IconButton>
+        </div>}
+      </>}
+    </div>
     <article className="reply">
       <Ai id={chat + "|" + p.question} list={t.blocks} running={false} fix="" link={link} scratch={scratch} choose={choose} />
       <Answer answer={p.answer} v={t.verdict} file={file} onContinue={last ? () => onSubmit("continue from Not verified") : undefined} />
@@ -286,10 +312,10 @@ const sameChatProps = (a: Props, b: Props) =>
   a.draft === b.draft && a.queue === b.queue && a.busy === b.busy && a.sideOpen === b.sideOpen && a.railOpen === b.railOpen &&
   a.onSaved === b.onSaved && a.refresh === b.refresh && a.onOpen === b.onOpen && a.onProject === b.onProject && a.onThink === b.onThink &&
   a.onDraft === b.onDraft && a.onSubmit === b.onSubmit && a.onEnter === b.onEnter && a.onAnswerNow === b.onAnswerNow && a.choose === b.choose &&
-  a.onUnqueue === b.onUnqueue && a.onRetry === b.onRetry && a.onFile === b.onFile && a.onClear === b.onClear && a.onUndo === b.onUndo &&
+  a.onUnqueue === b.onUnqueue && a.onRetry === b.onRetry && a.onFile === b.onFile && a.onClear === b.onClear && a.onUndo === b.onUndo && a.onEdit === b.onEdit &&
   a.onSide === b.onSide && a.onRail === b.onRail;
 
-export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, onEdit, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
   const scratch = s.roots.out + "/" + chat + "/";  // a no-project chat's own folder: paths inside it show relative
   const link = useCallback((l: string) => linkLine(l, s, onFile, scratch), [s.roots, s.projects, onFile, scratch]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
@@ -522,7 +548,7 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
               : <>{modeLabel}. Model {s.health}.</>}</p>
           </div>}
 
-          {pairs.map((p, i) => <Turn key={p.id ?? i} p={p} n={i + 1} chat={chat} last={i === pairs.length - 1 && !running && !elsewhere} running={running} file={fileUrl} link={link} scratch={scratch} choose={choose} onUndo={onUndo} onSubmit={send} />)}
+          {pairs.map((p, i) => <Turn key={p.id ?? i} p={p} n={i + 1} chat={chat} last={i === pairs.length - 1 && !running && !elsewhere} running={running || !!busy} canSend={s.health === "ready" && !running && !busy} file={fileUrl} link={link} scratch={scratch} choose={choose} onUndo={onUndo} onEdit={onEdit} onSubmit={send} />)}
 
           {live && <Fragment>
             <div ref={sent} className="user-wrap"><div className="user-msg">{live.task}</div></div>

@@ -359,6 +359,17 @@ def fork_chat(chat_id):  # -> a new chat with a copy of every turn (ratings rese
     return new
 
 
+def truncate_from(chat, turn_id):  # drop turn_id and every later active turn in this chat (for editing/re-running a message)
+    with DB_LOCK:
+        c = db()
+        row = c.execute("SELECT ord FROM turns WHERE id = ? AND chat = ? AND NOT compacted", (turn_id, chat)).fetchone()
+        assert row, f"unknown turn {turn_id}"
+        with c:
+            c.execute("DELETE FROM turns WHERE chat = ? AND NOT compacted AND ord >= ?", (chat, row[0]))
+            c.execute("DELETE FROM failed_runs WHERE chat = ?", (chat,))
+    return turns(chat)
+
+
 def compact_chat(chat, summary, keep):  # all but the last `keep` turns become compacted (still searchable); summary replaces them (keep=0 compacts all turns)
     assert keep >= 0, "keep must be non-negative"
     with DB_LOCK:
