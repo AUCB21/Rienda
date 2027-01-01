@@ -53,19 +53,22 @@ async def _guard_path(p, path, emit, label, extra=""):
     assert not p.is_dir() and not (free and p.as_posix() == project), f"not a file: {path!r}"  # a folder (the chat folder's root included) is refused before any ask
     stamp = lambda: p.exists() and (p.stat().st_mtime_ns, p.stat().st_size)
     seen = stamp()
-    if not free and project not in load_perms():
+    if not free and not C.is_auto() and project not in load_perms():
         choice = await guard.approve(
             emit,
             f"{label} {p.as_posix()}{extra}\nin {project}, not writable yet",
             {
                 "once": "Allow once",
                 "always": f"Always allow writing in {project}",
+                "auto": "Allow all in this chat",
                 "deny": "Deny",
             },
         )
         if choice == "deny":
             return None
-        if choice == "always":
+        if choice == "auto":
+            C.set_auto(True)
+        elif choice == "always":
             grant(project)
     if not free:
         await checkpoint_once(project, emit)  # before the write/delete, so the user can undo it

@@ -247,6 +247,39 @@ def load_env():  # ENV_FILE -> ENV, in place; a missing file = no keys yet
     ENV.update(parse_env(ENV_FILE.read_text("utf-8")) if ENV_FILE.exists() else {})
 
 
+_HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$", re.I)
+
+
+def allowed_hosts():  # exact hosts for Host/Origin checks: always loopback + comma-separated ALLOWED_HOSTS from ENV_FILE (no wildcards/schemes/ports)
+    hosts = ["127.0.0.1", "localhost"]
+    for raw in ENV.get("ALLOWED_HOSTS", "").split(","):
+        h = raw.strip().lower()
+        if not h:
+            continue
+        assert "*" not in h and ".." not in h and _HOST_RE.fullmatch(h), f"invalid host in ALLOWED_HOSTS: {raw.strip()!r}"
+        if h not in hosts:
+            hosts.append(h)
+    return hosts
+
+
+def allowed_origins(hosts=None):  # exact origins for CSRF checks (main.py) and the agent browser's own-UI blocklist (dispatch.py)
+    origins = [f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (PORT, 5199)]
+    for h in allowed_hosts() if hosts is None else hosts:
+        if h not in ("127.0.0.1", "localhost"):
+            origins.extend((f"https://{h}", f"http://{h}", f"http://{h}:{PORT}"))
+    return origins
+
+
+def is_auto():  # True when Auto mode is active for the current run (composer toggle or "Allow all in this chat")
+    ctrl = RUN.get().get("control")
+    return bool(ctrl and ctrl.get("auto"))
+
+
+def set_auto(on=True):  # flips Auto mode on the active run's control dict (shared by subagents)
+    if ctrl := RUN.get().get("control"):
+        ctrl["auto"] = bool(on)
+
+
 def keys():  # the names ENV_FILE may hold: KEYS and the keys of the providers the user added
     return KEYS + tuple(key_name(p) for p in cfg()["providers"])
 

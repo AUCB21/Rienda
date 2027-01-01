@@ -14,9 +14,7 @@ from tools import TOOLS, guard
 # The agent's browser must not open this app's own page or API: from there it could approve itself (POST /api/settings).
 # ponytail: a blocklist, and Playwright says it's no security boundary. 5199 = this UI's own dev server (web/vite.config.ts), so Vite's default 5173 stays free for the agent's projects;
 # TrustedHostMiddleware in main.py refuses other names for 127.0.0.1. Upgrade: a token the page gets out of band.
-BLOCKED = ";".join(
-    f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (C.PORT, 5199)
-)
+BLOCKED = ";".join(C.allowed_origins())
 PLAYWRIGHT_MCP_VERSION = "0.0.86"  # pinned: the version in the npx cache (2026-11-19); bump deliberately
 _MCP_FLAGS = [
     "--headless",
@@ -198,7 +196,7 @@ class Dispatcher:
         if not f and (text := self.browser.refuse(name, args)):
             return Outcome(text, False)
         confirm = self._confirm if self._confirm is not None else C.cfg()["confirm_tools"]
-        if name in confirm and await guard.approve(emit, f"{name}\n{json.dumps(args, indent=1, ensure_ascii=False)}", {"once": "Allow", "deny": "Deny"}) == "deny":
+        if not C.is_auto() and name in confirm and await guard.approve(emit, f"{name}\n{json.dumps(args, indent=1, ensure_ascii=False)}", {"once": "Allow", "deny": "Deny"}) == "deny":
             return Outcome(guard.DENIED, False)
         if f:  # failed = the tool raised or the user denied it
             text, ok = await self.local(f, args, emit)

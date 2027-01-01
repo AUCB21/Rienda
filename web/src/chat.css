@@ -129,7 +129,11 @@
   .welcome h2 .ic { width:1.5rem; height:1.5rem; margin-right:var(--pad-row); vertical-align:-.2em; color:var(--t-3) }  /* the app's prompt glyph inline with the text, not boxed above it: on a phone it stays on the first line when the heading wraps */
   .welcome p { margin:0; max-width:30rem; color:var(--t-3); text-wrap:pretty }
   /* ---------- composer ---------- */
-  .composer { position:relative; padding:var(--pad-row) var(--pad) var(--s-5) }
+  .composer { position:relative; padding:var(--pad-row) var(--pad) var(--s-3) }
+  .comp-sub { width:var(--col); margin:var(--s-2) auto 0; padding-inline:var(--s-1); display:flex; align-items:center; justify-content:flex-start }
+  .auto-bar { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:var(--h-s); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); color:var(--t-3); cursor:pointer; transition:color var(--d-hover) var(--eo) }
+  .auto-bar .ic-s { width:.875rem; height:.875rem; color:inherit }
+  .auto-bar.is-on { color:var(--accent-t) }
   /* mobile-only elements hidden on desktop (qualified with .box so it beats .iconbtn { display:grid } in style.css) */
   .comp-pill-wrap, .box .mob-plus, .box .mob-think, .mode-short, .send-mob { display:none }
   :is(.comp-pill, .mode) > span:has(> .dot) { display:inline-flex; align-items:center }
@@ -155,7 +159,8 @@
   .mode { margin-left:auto; max-width:100%; anchor-name:--mode }  /* the model picker, pushed right of the bar so Run / Stop ends it */
   /* mobile composer (<=40em): compact single-row capsule at rest, expands to 1 textarea + 1 clean toolbar row on focus/draft, with floating status pill above */
   @media (max-width:40em) {
-    .composer { padding:var(--s-2) var(--s-3) max(var(--s-3), env(safe-area-inset-bottom)); touch-action:pan-x }
+    .composer { padding:var(--s-2) var(--s-3) max(var(--s-2), env(safe-area-inset-bottom)); touch-action:pan-x }
+    .comp-sub { margin-top:var(--s-1h); padding-inline:var(--s-2) }
     .comp-pill-wrap { display:flex; justify-content:center; margin-bottom:var(--s-2) }
     .comp-pill { display:inline-flex; align-items:center; gap:var(--s-1h); min-height:var(--h-s); padding:0 var(--s-3); border:1px solid var(--edge); border-radius:var(--r-pill); background:var(--raised); box-shadow:var(--elev-tip); color:var(--t-2); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--sans); animation:pop var(--d-enter) var(--eo) both }
     .comp-pill.is-warn { color:var(--warn-t) }

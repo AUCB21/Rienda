@@ -63,6 +63,7 @@ export default function App() {
   const [failed, setFailed] = useState<Live | null>(null);  // the open chat's last question, when its run failed or was stopped: it saves no turn
   const [drafts, setDrafts] = useState<Record<string, string>>(() => JSON.parse(sessionStorage.getItem("drafts") ?? "{}"));  // unsent text per chat, the open chat's included; kept over a reload
   const [think, setThink] = useState(false);
+  const [autos, setAutos] = useState<Record<string, boolean>>({});  // per-chat Auto mode (approves commands & writes in that chat even after web content)
   const [palette, setPalette] = useState(false);  // Ctrl+K
   const [busy, setBusy] = useState<{ chat: string; text: string } | null>(null);  // /compact in progress: its chat (messages to it queue) and its status line
   const hash = useHash(), route = settingsRoute(hash), proj = projectRoute(hash), away = onPage(hash);  // #settings/<page> or #project/<name>: the page replaces the chat column
@@ -108,12 +109,12 @@ export default function App() {
   const chatPane = panes[chat]?.project === project ? panes[chat] : undefined;
   const ptabs = chatPane?.tabs ?? NONE, ptab = chatPane?.tab ?? "";
   const paneOn = !railHidden && !narrow && ptabs.some(t => t.url === ptab);  // a file is showing: the column is the wide pane
-  const L = useRef({ chat, think, projectOf, busy });  // latest values for the run session, which outlives the render that started a run
-  L.current = { chat, think, projectOf, busy };
+  const L = useRef({ chat, think, autos, projectOf, busy });  // latest values for the run session, which outlives the render that started a run
+  L.current = { chat, think, autos, projectOf, busy };
   const [session] = useState(() => createRunSession({
     fetch: (...a) => fetch(...a), post, notify, now: Date.now,
     frame: f => { const h = requestAnimationFrame(f); return () => cancelAnimationFrame(h); },
-    chat: () => L.current.chat, think: () => L.current.think, projectOf: id => L.current.projectOf(id),
+    chat: () => L.current.chat, think: () => L.current.think, auto: () => !!L.current.autos[L.current.chat], projectOf: id => L.current.projectOf(id),
     onDone: (c, p) => { if (c === L.current.chat) flushSync(() => { setPairs(ps => [...ps, p]); setFailed(null); }); },  // flushSync: the pair commits before the session's live: null (sync priority)
     onWrote: () => onWrote(), refresh: () => refresh(), clear: id => clearChat(id),
     locked: id => L.current.busy?.chat === id,
@@ -341,7 +342,14 @@ export default function App() {
     id === L.current.chat ? openChat(null, p) : refresh();
   };
   const clearChat = useStable(clear);  // for the run session, which is built once
-  const choose = useStable((it: Item, v: string) => session.choose(it, v));
+  const choose = useStable((it: Item, v: string) => {
+    if (v === "auto") setAutos(a => ({ ...a, [chat]: true }));
+    session.choose(it, v);
+  });
+  const onAutoStable = useStable((on: boolean) => {
+    setAutos(a => ({ ...a, [chat]: on }));
+    if (running && live?.chat === chat) session.setAuto(chat, on);
+  });
   // text only for small non-binary files (content-type is unreliable: .ts maps to video/mp2t); images and html render from the url
   // the one way to a file view (Files tab, Run tab, chat links, Ctrl+K): a wide window opens (or shows) a tab in the right column, which un-collapses without touching the remembered rail choice; a narrow one has no room for it and keeps the dialog
   const setPtab = useStable((tab: string) => setPanes(p => p[chat]?.project === project ? { ...p, [chat]: { ...p[chat], tab } } : p));
@@ -491,7 +499,7 @@ export default function App() {
         {route && <Settings s={s} ml={ml} onSaved={onSavedStable} refresh={refresh} onTurn={openTurn} onSide={onSideStable} sideOpen={!collapsed} />}
         {proj != null && <Project path={proj} s={s} refresh={refresh} onNewIn={onNewInStable} onSide={onSideStable} sideOpen={!collapsed} />}
       </Suspense>
-      <Chat since={live ? active?.find(a => a.chat === chat && a.task === live.task)?.started : undefined} ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={shown} running={here} elsewhere={(running && !here) || busy?.chat === chat} slot={running && !here ? null : slot} think={think} onThink={setThink}
+      <Chat since={live ? active?.find(a => a.chat === chat && a.task === live.task)?.started : undefined} ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={shown} running={here} elsewhere={(running && !here) || busy?.chat === chat} slot={running && !here ? null : slot} think={think} onThink={setThink} auto={!!autos[chat]} onAuto={onAutoStable}
           draft={drafts[chat] ?? ""} onDraft={onDraftStable} onSubmit={onSubmit} onEnter={onEnterStable} onAnswerNow={onAnswerNowStable} choose={choose}
           queue={chatQueue} onUnqueue={onUnqueueStable} onRetry={onRetryStable} onFile={openFile}
           onClear={onClearStable} busy={busy?.chat === chat ? busy.text : null}

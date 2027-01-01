@@ -222,6 +222,18 @@ assert cmd("echo hi && echo x") == tools.guard.DENIED and "always" not in asked[
 assert cmd("echo hix") == tools.guard.DENIED  # prefix matches whole words only
 assert cmd("echo hi \necho x") == tools.guard.DENIED and "always" not in asked[-1]  # a newline chains too
 assert cmd("echo -n hi") == tools.guard.DENIED and "always" not in asked[-1]  # a flag is no prefix to remember ("python -c")
+# per-chat Auto mode: "auto" choice enables auto for the rest of the run (even chained commands & web-tainted chats) without writing permissions.json
+_ctrl_auto = {"inject": [], "answer_now": False, "auto": False}
+_tok_auto = config.RUN.set({"web": True, "checkpointed": set(), "chat": "auto-test", "title": "", "control": _ctrl_auto})
+_asked_saved = list(asked)
+try:
+    asked.clear()
+    assert cmd("echo a && echo b", "auto").startswith("exit code 0") and "auto" in asked[-1] and _ctrl_auto["auto"] is True
+    asked.clear()
+    assert cmd("echo c && echo d", "deny").startswith("exit code 0") and not asked  # auto stays active even with web=True
+finally:
+    asked[:] = _asked_saved
+    config.RUN.reset(_tok_auto)
 before = config.load_perms()  # "trust" from the card: the project runs every command without asking, chained ones too
 assert "trust" in asked[-1] and cmd("echo a && echo b", "trust").startswith("exit code 0") and config.load_perms()[(base / "app").as_posix()]["trust"] is True
 asked.clear()
@@ -496,7 +508,7 @@ assert ask("echo q2 && echo y", "deny") == tools.guard.DENIED and asked and "eve
 assert "*" not in [p["path"] for p in main.status()["projects"]] and all(p["path"].startswith(base.as_posix()) for p in main.status()["projects"])
 config.save_perms(perms0)
 config.WORKDIR.set(c7); asked.clear()  # no cwd: a command runs in the chat folder
-assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("$PWD.Path", emit=None))[1]).endswith("\\7\n") and list(asked[-1]) == ["once", "everywhere", "deny"]  # no "Always" on a folder deleted with its chat
+assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("$PWD.Path", emit=None))[1]).endswith("\\7\n") and list(asked[-1]) == ["once", "everywhere", "auto", "deny"]  # no persistent "Always"/"Trust" on a folder deleted with its chat; per-chat "auto" stays available
 config.WORKDIR.set(base)
 assert config.project_of(c7 / "a/b.txt") == c7.as_posix()  # a chat folder is its own project
 for bad in [lambda: config.project_of(config.TMP.parent / "x"), lambda: config.project_of(config.TMP), lambda: config.grant(c7.as_posix()), lambda: config.save_perms({c7.as_posix(): {"allow": []}})]:  # outside both roots (AssertionError, not ValueError), the TMP root, no grants on a chat folder
@@ -934,6 +946,25 @@ assert main.app.exception_handlers[AssertionError] is main.refused and r.status_
 for o, ok in [("https://evil.example", False), ("null", False), (f"http://127.0.0.1:{config.PORT}", True), (None, True)]:
     ran, status, _ = asgi("/api/stop", "POST", o)
     assert ran == ok and status == (200 if ok else 403), o
+# ALLOWED_HOSTS in ENV_FILE extends loopback with exact hosts only (no wildcards/schemes/ports) and feeds allowed_origins
+_ah_saved = config.ENV.get("ALLOWED_HOSTS")
+try:
+    config.ENV.pop("ALLOWED_HOSTS", None)
+    assert config.allowed_hosts() == ["127.0.0.1", "localhost"]
+    config.ENV["ALLOWED_HOSTS"] = " Rienda.Example.com , 100.64.0.5, localhost, "
+    assert config.allowed_hosts() == ["127.0.0.1", "localhost", "rienda.example.com", "100.64.0.5"]
+    _ao = set(config.allowed_origins())
+    assert {"https://rienda.example.com", "http://rienda.example.com", f"http://rienda.example.com:{config.PORT}", "https://100.64.0.5", f"http://100.64.0.5:{config.PORT}"} <= _ao
+    for _bad in ("*", "*.trycloudflare.com", "https://rienda.example.com", "rienda.example.com:8000", "a..b"):
+        config.ENV["ALLOWED_HOSTS"] = _bad
+        try:
+            config.allowed_hosts()
+            raise SystemExit(f"bad ALLOWED_HOSTS not caught: {_bad}")
+        except AssertionError:
+            pass
+finally:
+    if _ah_saved is None: config.ENV.pop("ALLOWED_HOSTS", None)
+    else: config.ENV["ALLOWED_HOSTS"] = _ah_saved
 # clearing an unsaved chat (no turns, maybe cache rows) works; deleting an unknown chat is refused
 history.cache_put("unsaved", "web_search", "k", "cached")
 assert main.api_clear(chat="unsaved")["ok"] and history.cached("unsaved", "web_search", "k") is None

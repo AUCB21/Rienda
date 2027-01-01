@@ -13,12 +13,12 @@ SHOTS = {}  # chat id -> the live dict its runs' browser fills (dispatch.Browser
 
 
 class Run:
-    def __init__(self, task, project=None):
+    def __init__(self, task, project=None, auto=False):
         self.started = int(time.time() * 1000)  # ms, as the page's clock counts: its "12s" is right on a page that joins later
         self.task, self.project = task, project  # project: for a page that watches a run it didn't start (another device): an unsaved chat keeps its project only in the starting browser
         self._log, self._latest_idx, self._dead, self.subs = [], {}, 0, set()  # _log + tombstoned _latest_idx: chronological O(1) replay buffer; subs: live queues
         self._pending_kind, self._pending_chunks = None, []
-        self.control = {"inject": [], "answer_now": False}  # see steer()
+        self.control = {"inject": [], "answer_now": False, **({"auto": True} if auto else {})}  # see steer()
         self.steered = []  # the user's mid-run messages, to tell them from subagent reports in inject
         self.t = None  # the asyncio.Task (a strong ref: the run must finish and save even if the page disconnects)
         self.ended = asyncio.Event()  # set when the run's terminal handling is over, whatever the outcome
@@ -118,8 +118,8 @@ def stream(chat, replay):  # plain def: subscribe now, not when Starlette first 
     return gen()
 
 
-def start(chat, task, work, on_stopped, project=None):  # work(run): the coroutine function that does the run and finish()es it; on_stopped(): the ledger row of a cancel. Returns the first subscriber's stream
-    r = RUNS[chat] = Run(task, project)
+def start(chat, task, work, on_stopped, project=None, auto=False):  # work(run): the coroutine function that does the run and finish()es it; on_stopped(): the ledger row of a cancel. Returns the first subscriber's stream
+    r = RUNS[chat] = Run(task, project, auto=auto)
     s = stream(chat, False)  # subscribe before work() can finish
     r.t = asyncio.create_task(work(r))
 
@@ -139,7 +139,7 @@ def start(chat, task, work, on_stopped, project=None):  # work(run): the corouti
     return s
 
 
-def steer(chat, message, answer_now):  # False: no run for this chat
+def steer(chat, message=None, answer_now=False, auto=None):  # False: no run for this chat
     if not (r := RUNS.get(chat)):
         return False
     if message and message.strip():
@@ -147,6 +147,11 @@ def steer(chat, message, answer_now):  # False: no run for this chat
         r.control["inject"].append(message.strip())
     if answer_now:
         r.control["answer_now"] = True
+    if auto is not None:
+        if auto:
+            r.control["auto"] = True
+        else:
+            r.control.pop("auto", None)
     return True
 
 

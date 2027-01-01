@@ -89,8 +89,8 @@ def status():
 
 app = FastAPI()  # blocking endpoints are plain def (threadpool); only /api/run is async
 app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"]
-)  # no DNS names pointing at 127.0.0.1 (see BLOCKED)
+    TrustedHostMiddleware, allowed_hosts=C.allowed_hosts()
+)  # loopback plus exact hosts from ALLOWED_HOSTS in ENV_FILE (see dispatch.BLOCKED)
 app.mount(
     "/out", StaticFiles(directory=C.TMP, check_dir=False)
 )  # the files of chats without a project (TMP/<chat>/…), for preview and download
@@ -101,7 +101,7 @@ async def refused(request, e):  # a route's assert reaches the page as {"error"}
     return JSONResponse({"error": str(e)}, status_code=400)
 
 
-OWN = {f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (C.PORT, 5199)}  # the app and vite's dev server (web/vite.config.ts)
+OWN = set(C.allowed_origins())  # the app, vite's dev server (web/vite.config.ts), and exact hosts from ALLOWED_HOSTS in ENV_FILE
 _OWN_BYTES = frozenset(o.encode("latin-1") for o in OWN)
 _CSP_HEADER = (b"content-security-policy", b"sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads")
 
@@ -521,6 +521,7 @@ async def api_run(
     think: bool = Body(embed=True),
     chat: str = Body(embed=True),
     project: str | None = Body(None, embed=True),
+    auto: bool = Body(False, embed=True),
 ):
     if chat in runs.LOCKS:  # the page queues the message
         return JSONResponse({"error": "this chat is being compacted"}, status_code=423)
@@ -580,7 +581,7 @@ async def api_run(
         kill_servers(chat)
         history.run_failed(chat, task, "stopped", "", round(time.monotonic() - t0))
 
-    s = runs.start(chat, task, work, stopped, project)
+    s = runs.start(chat, task, work, stopped, project, auto=auto is True)
     return StreamingResponse(s, media_type="text/event-stream")
 
 
@@ -596,8 +597,9 @@ async def api_steer(  # async: mutates the control dict on the event-loop thread
     chat: str = Body(embed=True),
     message: str | None = Body(None, embed=True),
     answer_now: bool = Body(False, embed=True),
+    auto: bool | None = Body(None, embed=True),
 ):
-    if not runs.steer(chat, message, answer_now):
+    if not runs.steer(chat, message, answer_now, auto=auto if isinstance(auto, bool) else None):
         return {"ok": False, "error": "no active run for this chat"}
     return {"ok": True}
 

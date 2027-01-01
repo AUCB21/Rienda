@@ -31,7 +31,7 @@ async def command_ok(
     scratch = d.is_relative_to(C.TMP)  # a no-project chat folder: nothing "Always" can be granted on it
     perms = load_perms()
     trust = perms.get(project, {}).get("trust")
-    if trust and not RUN.get()["web"]:
+    if C.is_auto() or (trust and not RUN.get()["web"]):
         return d
     allowed = perms.get(project, {"allow": []})["allow"] + perms.get("*", {"allow": []})["allow"]  # "*": prefixes for every project
     if chained or not any(command == a or command.startswith(a + " ") for a in allowed):
@@ -52,12 +52,15 @@ async def command_ok(
                 ),
                 **({"everywhere": f"Always allow “{prefix}” in every project"} if prefix else {}),
                 **({} if trust or scratch else {"trust": f"Always allow all commands in {project}"}),
+                "auto": "Allow all in this chat",
                 "deny": "Deny",
             },
         )
         if choice == "deny":
             return None
-        if choice == "everywhere":
+        if choice == "auto":
+            C.set_auto(True)
+        elif choice == "everywhere":
             grant("*", prefix)
         elif choice in ("always", "trust"):
             grant(project, prefix if choice == "always" else None, trust=choice == "trust")

@@ -10,7 +10,7 @@ export type RunState = { live: Live | null; running: boolean; queue: Queued[]; s
 export type Deps = {
   fetch: typeof fetch; post: (url: string, body: object) => Promise<unknown>; notify: (pre: string, body: string) => void; now: () => number;
   frame: (f: () => void) => () => void;  // returns its cancel
-  chat: () => string; think: () => boolean; projectOf: (id: string) => string | null;
+  chat: () => string; think: () => boolean; auto?: () => boolean; projectOf: (id: string) => string | null;
   onDone: (chat: string, pair: Pair) => void;  // the saved answer: App appends it when that chat is open
   onWrote: () => void;  // a write happened: the file lists read again
   refresh: () => void;  // a run ended with nothing queued: re-read /api/status
@@ -61,7 +61,7 @@ export function createRunSession(d: Deps) {
     };
     try {
       const go = (url: string) => d.fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ task, think: d.think(), chat: forChat, project: d.projectOf(forChat) || null }) });
+        body: JSON.stringify({ task, think: d.think(), ...(d.auto?.() ? { auto: true } : {}), chat: forChat, project: d.projectOf(forChat) || null }) });
       let res = await go(resume ? "/api/attach" : "/api/run");
       if (res.status === 423) { held = true; cur = null; return set({ live: null, queue: [{ chat: forChat, text: task }, ...state.queue] }); }  // being compacted
       if (res.status === 409) { if (!resume) d.restore?.(forChat, task); res = await go("/api/attach"); }  // this chat already has a live run
@@ -128,6 +128,7 @@ export function createRunSession(d: Deps) {
       r => { if ((r as { ok?: boolean }).ok === false) ask(message, chat); },  // the run ended first: it is the next question
       (e: Error) => { d.restore?.(chat, message); failed(e); }),
     answerNow: (chat: string) => d.post("/api/steer", { chat, answer_now: true }).catch(failed),
+    setAuto: (chat: string, auto: boolean) => d.post("/api/steer", { chat, auto }).catch(failed),
     choose: (it: Item, v: string) => {  // a choice on an approval or question card
       const c = cur;
       d.post("/api/confirm", { id: it.id, choice: v }).catch((e: Error) => { failed(e); if (c && c === cur && it.id && c.choose(it.id, "")) flush(); });  // the card opens again
