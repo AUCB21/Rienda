@@ -15,7 +15,7 @@ export type Agent = {
   temperature: number | null; temperature_think: number | null; top_p: number | null; top_p_think: number | null;
   answer_tokens: number; search_results: number; cmd_timeout: number; cache_days: number; slots_keep: number;
   tokens_per_call: number; fail_limit: number; search_budget: number; search_unread: number; result_chars: number; page_chars: number; subagents: number;
-  all_browser_tools: boolean; verified_ending: boolean;
+  all_browser_tools: boolean; verified_ending: boolean; auto_approve: boolean;
 };
 type Meta = { at: string; chat?: string; title?: string };
 export type Grant = { allow: string[]; trust?: boolean; meta?: Record<string, Meta> };  // "*" = machine-wide prefixes
@@ -67,7 +67,7 @@ export function Num({ p, spec: [k, label, help, min, max, step], nullable, save 
     <div className="muted" id={k + "-d"}>{help}</div>{err && <div className="tone-bad" role="alert">{err}</div>}</div>;
 }
 
-export function Toggle({ p, k, title, desc }: { p: P; k: "use_memory" | "generate_memory" | "all_browser_tools" | "verified_ending"; title: ReactNode; desc: ReactNode }) {
+export function Toggle({ p, k, title, desc }: { p: P; k: "use_memory" | "generate_memory" | "all_browser_tools" | "verified_ending" | "auto_approve"; title: ReactNode; desc: ReactNode }) {
   return <Row id={k} title={title} desc={desc} err={p.e(k)} reset={p.reset(k)}>
     <Switch id={k} aria-describedby={k + "-d"} checked={p.a[k]} onChange={on => p.sa(k, on)} /></Row>;
 }

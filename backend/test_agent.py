@@ -222,13 +222,15 @@ assert cmd("echo hi && echo x") == tools.guard.DENIED and "always" not in asked[
 assert cmd("echo hix") == tools.guard.DENIED  # prefix matches whole words only
 assert cmd("echo hi \necho x") == tools.guard.DENIED and "always" not in asked[-1]  # a newline chains too
 assert cmd("echo -n hi") == tools.guard.DENIED and "always" not in asked[-1]  # a flag is no prefix to remember ("python -c")
-# per-chat Auto mode: "auto" choice enables auto for the rest of the run (even chained commands & web-tainted chats) without writing permissions.json
-_ctrl_auto = {"inject": [], "answer_now": False, "auto": False}
-_tok_auto = config.RUN.set({"web": True, "checkpointed": set(), "chat": "auto-test", "title": "", "control": _ctrl_auto})
+# per-chat Auto mode: hidden on prompts 1 & 2, appears inside Always allow on prompt 3+, and picking "auto" enables it for the rest of the run (even web-tainted)
+_ctrl_auto = {"inject": [], "answer_now": False}
+_tok_auto = config.RUN.set({"web": True, "checkpointed": set(), "chat": "auto-test", "title": "", "control": _ctrl_auto, "asks": 0})
 _asked_saved = list(asked)
 try:
     asked.clear()
-    assert cmd("echo a && echo b", "auto").startswith("exit code 0") and "auto" in asked[-1] and _ctrl_auto["auto"] is True
+    assert cmd("echo a && echo b", "deny") == tools.guard.DENIED and "auto" not in asked[-1]  # prompt 1: hidden
+    assert cmd("echo a && echo b", "deny") == tools.guard.DENIED and "auto" not in asked[-1]  # prompt 2: hidden
+    assert cmd("echo a && echo b", "auto").startswith("exit code 0") and "auto" in asked[-1] and _ctrl_auto.get("auto") is True  # prompt 3: offered & activated
     asked.clear()
     assert cmd("echo c && echo d", "deny").startswith("exit code 0") and not asked  # auto stays active even with web=True
 finally:
@@ -508,7 +510,7 @@ assert ask("echo q2 && echo y", "deny") == tools.guard.DENIED and asked and "eve
 assert "*" not in [p["path"] for p in main.status()["projects"]] and all(p["path"].startswith(base.as_posix()) for p in main.status()["projects"])
 config.save_perms(perms0)
 config.WORKDIR.set(c7); asked.clear()  # no cwd: a command runs in the chat folder
-assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("$PWD.Path", emit=None))[1]).endswith("\\7\n") and list(asked[-1]) == ["once", "everywhere", "auto", "deny"]  # no persistent "Always"/"Trust" on a folder deleted with its chat; per-chat "auto" stays available
+assert asyncio.run((setattr(tools.guard, "approve", answer("once")), tools.shell.run_command("$PWD.Path", emit=None))[1]).endswith("\\7\n") and list(asked[-1]) == ["once", "everywhere", "deny"]  # no "Always" on a folder deleted with its chat (and "auto" stays hidden until the 3rd prompt)
 config.WORKDIR.set(base)
 assert config.project_of(c7 / "a/b.txt") == c7.as_posix()  # a chat folder is its own project
 for bad in [lambda: config.project_of(config.TMP.parent / "x"), lambda: config.project_of(config.TMP), lambda: config.grant(c7.as_posix()), lambda: config.save_perms({c7.as_posix(): {"allow": []}})]:  # outside both roots (AssertionError, not ValueError), the TMP root, no grants on a chat folder

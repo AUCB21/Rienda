@@ -54,13 +54,14 @@ async def _guard_path(p, path, emit, label, extra=""):
     stamp = lambda: p.exists() and (p.stat().st_mtime_ns, p.stat().st_size)
     seen = stamp()
     if not free and not C.is_auto() and project not in load_perms():
+        offer_auto = C.bump_ask()
         choice = await guard.approve(
             emit,
             f"{label} {p.as_posix()}{extra}\nin {project}, not writable yet",
             {
                 "once": "Allow once",
                 "always": f"Always allow writing in {project}",
-                "auto": "Allow all in this chat",
+                **({"auto": "Allow all in this chat"} if offer_auto else {}),
                 "deny": "Deny",
             },
         )

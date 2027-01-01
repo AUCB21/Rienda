@@ -156,6 +156,7 @@ def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all
         "cache_days": 14,  # tool results cached per chat (history.cached) are reused this long, then purged when the DB opens
         "slots_keep": 5,  # newest prompt-cache files kept (~700 MB each at 31K tokens)
         "confirm_tools": sorted(CONFIRM),
+        "auto_approve": False,
         "model": GEMINI[0] if mode == "remote" else "",  # the selected id and the mode's list; Local uses neither (the model is whatever the launcher runs). LAN entries: {"id", "context"}; Remote: {"id", "provider"} (the provider fixes the context)
         "models": [{"id": m, "provider": "gemini"} for m in GEMINI] if mode == "remote" else [],
         "model_settings": {},  # {model id: {key of PER_MODEL: value}}: what each model of this mode sets for itself
@@ -270,14 +271,25 @@ def allowed_origins(hosts=None):  # exact origins for CSRF checks (main.py) and 
     return origins
 
 
-def is_auto():  # True when Auto mode is active for the current run (composer toggle or "Allow all in this chat")
+AUTO_ASK_THRESHOLD = 3  # show per-chat "Allow all in this chat" inside Always allow only from the 3rd approval prompt in a chat
+
+
+def is_auto():  # True when Auto mode is active globally (Settings › Permissions) or for the current chat/run
     ctrl = RUN.get().get("control")
-    return bool(ctrl and ctrl.get("auto"))
+    return bool((ctrl and ctrl.get("auto")) or cfg()["auto_approve"])
 
 
 def set_auto(on=True):  # flips Auto mode on the active run's control dict (shared by subagents)
     if ctrl := RUN.get().get("control"):
         ctrl["auto"] = bool(on)
+
+
+def bump_ask():  # counts non-question approval prompts in this chat; returns True once the 3rd prompt is reached
+    run = RUN.get()
+    if run.get("control") is None:
+        return False
+    run["asks"] = run.get("asks", 0) + 1
+    return run["asks"] >= AUTO_ASK_THRESHOLD
 
 
 def keys():  # the names ENV_FILE may hold: KEYS and the keys of the providers the user added

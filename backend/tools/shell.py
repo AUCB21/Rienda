@@ -39,6 +39,7 @@ async def command_ok(
         prefix = (
             None if chained or words[1:] and words[1][0] == "-" else " ".join(words[:2])
         )
+        offer_auto = C.bump_ask()
         choice = await guard.approve(
             emit,
             f"{tool}{'' if scratch else ' in ' + d.as_posix()}\n{command}"  # a no-project chat's folder is no place to name: the page already says No project
@@ -52,7 +53,7 @@ async def command_ok(
                 ),
                 **({"everywhere": f"Always allow “{prefix}” in every project"} if prefix else {}),
                 **({} if trust or scratch else {"trust": f"Always allow all commands in {project}"}),
-                "auto": "Allow all in this chat",
+                **({"auto": "Allow all in this chat"} if offer_auto else {}),
                 "deny": "Deny",
             },
         )

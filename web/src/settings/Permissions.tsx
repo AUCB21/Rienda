@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { setUnsaved } from "../route";
 import { Button, IconButton, Switch } from "../ui";
 import { X } from "../Dialog";
-import { Add, Grant, P, provText, Row, Sec } from "./ui";
+import { Add, Grant, P, provText, Row, Sec, Toggle } from "./ui";
 
 // the project list is edited here and saved as a whole; Cancel puts the saved one back
 export default function Permissions({ p }: { p: P }) {
@@ -11,6 +11,9 @@ export default function Permissions({ p }: { p: P }) {
   useEffect(() => { setUnsaved(dirty); return () => setUnsaved(false); }, [dirty]);  // leaving with edits asks "Discard changes?"
   const { a } = p;
   return <>
+  <Sec name="Auto mode">
+    <Toggle p={p} k="auto_approve" title="Auto mode" desc="Run commands and file edits without asking in every chat (keeps Undo checkpoints; reading secrets still asks)." />
+  </Sec>
   <Sec name="Projects and commands">
     <div className="muted">Folders the agent may write to, and commands it may run there without asking.</div>
     {Object.entries({ "*": { allow: [] }, ...perms } as Record<string, Grant>).map(([path, { allow, trust, meta }]) => (

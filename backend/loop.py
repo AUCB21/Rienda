@@ -360,9 +360,10 @@ async def run(
         msgs = copy.deepcopy(hot[3]) if hot and hot[:3] == (len(past), project, model) and hot[4] <= (n_ctx - answer_tokens) * 3 // 4 else first_msgs(project, past, lim, keep_reasoning=local)  # deep copy: run mutates messages in place (trim_history), a failed run must leave HOT intact
         msgs.append({"role": "user", "content": task})
         ref = Referee(lim, n_ctx // lim["tokens_per_call"] if lim["tokens_per_call"] else None, msgs, bool(project) and shell.green(project))  # None = no cap on tool calls
-        if not sub:  # a subagent shares its parent's (undo snapshots, web taint)
+        if not sub:  # a subagent shares its parent's (undo snapshots, web taint, approval count)
             title = (history.chat_title(chat) if chat is not None else None) or task  # grants record which chat made them
-            RUN.set({"web": history.web(chat), "checkpointed": set(), "chat": chat, "title": title[:80], "cap": lim["subagents"], "control": control, "think": think, "project": project, "live": live})
+            past_asks = sum(1 for t in past for e in t.get("trace", []) if e.get("type") == "approval" and not e.get("question"))
+            RUN.set({"web": history.web(chat), "checkpointed": set(), "chat": chat, "title": title[:80], "cap": lim["subagents"], "control": control, "think": think, "project": project, "live": live, "asks": past_asks})
         if not project:
             C.chat_dir(chat).mkdir(parents=True, exist_ok=True)
         WORKDIR.set(Path(project).resolve() if project else C.chat_dir(chat))

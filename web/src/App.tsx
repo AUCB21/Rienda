@@ -346,10 +346,6 @@ export default function App() {
     if (v === "auto") setAutos(a => ({ ...a, [chat]: true }));
     session.choose(it, v);
   });
-  const onAutoStable = useStable((on: boolean) => {
-    setAutos(a => ({ ...a, [chat]: on }));
-    if (running && live?.chat === chat) session.setAuto(chat, on);
-  });
   // text only for small non-binary files (content-type is unreliable: .ts maps to video/mp2t); images and html render from the url
   // the one way to a file view (Files tab, Run tab, chat links, Ctrl+K): a wide window opens (or shows) a tab in the right column, which un-collapses without touching the remembered rail choice; a narrow one has no room for it and keeps the dialog
   const setPtab = useStable((tab: string) => setPanes(p => p[chat]?.project === project ? { ...p, [chat]: { ...p[chat], tab } } : p));
@@ -499,7 +495,7 @@ export default function App() {
         {route && <Settings s={s} ml={ml} onSaved={onSavedStable} refresh={refresh} onTurn={openTurn} onSide={onSideStable} sideOpen={!collapsed} />}
         {proj != null && <Project path={proj} s={s} refresh={refresh} onNewIn={onNewInStable} onSide={onSideStable} sideOpen={!collapsed} />}
       </Suspense>
-      <Chat since={live ? active?.find(a => a.chat === chat && a.task === live.task)?.started : undefined} ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={shown} running={here} elsewhere={(running && !here) || busy?.chat === chat} slot={running && !here ? null : slot} think={think} onThink={setThink} auto={!!autos[chat]} onAuto={onAutoStable}
+      <Chat since={live ? active?.find(a => a.chat === chat && a.task === live.task)?.started : undefined} ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={shown} running={here} elsewhere={(running && !here) || busy?.chat === chat} slot={running && !here ? null : slot} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={onDraftStable} onSubmit={onSubmit} onEnter={onEnterStable} onAnswerNow={onAnswerNowStable} choose={choose}
           queue={chatQueue} onUnqueue={onUnqueueStable} onRetry={onRetryStable} onFile={openFile}
           onClear={onClearStable} busy={busy?.chat === chat ? busy.text : null}

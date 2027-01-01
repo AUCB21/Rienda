@@ -31,6 +31,7 @@ export const INDEX: [page: string, title: string, desc: string, only?: Mode][] =
   ["search", "Search engine", "Start or stop the local SearXNG."],
   ["search", "Sources", "Pages the agent has read before, by site: the address, how many chats read it and when. Open one in your browser."],
   ["search", "Test search", "Run one query against the local SearXNG."],
+  ["permissions", "Auto mode", "Run commands and file edits without asking in every chat (keeps Undo checkpoints; reading secrets still asks)."],
   ["permissions", "Projects and commands", "Folders the agent may write to, commands it may run there without asking, and which projects are trusted."],
   ["limits", "Context tokens per tool call", "A run may make context size ÷ this many tool calls."],
   ["limits", "Failure limit", "Failed tool calls add up; at this score the agent must write its final answer."],

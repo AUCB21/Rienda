@@ -24,7 +24,7 @@ const CMDS: Record<string, string> = { "/compact": "Summarize older turns to fre
 
 type Props = {
   ml?: ModelList; onSaved: () => void; refresh: () => Promise<unknown>; onOpen: (id: string) => void;  // the model list outside Local (the composer's picker switches it); a selection is a settings save
-  since?: number; s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; slot: Slot | null; think: boolean; onThink: (v: boolean) => void; auto: boolean; onAuto: (v: boolean) => void;
+  since?: number; s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; slot: Slot | null; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: (text?: string) => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
   onClear: () => void; onUndo: (project: string, ref: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
@@ -86,8 +86,8 @@ const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: 
   const { head, body, why } = askParts(it.text);  // "run_command in C:/…" heads the card; the box shows just the command
   // the card already names the project: "… in C:/work/x" -> "… here"; the full label stays as the tooltip
   const short = (l: string) => l.replace(/ in [A-Za-z]:\/\S*$/, " here").replace(/ in every project$/, " everywhere");
-  // controls: the first option (once) is Primary, "auto" is a direct 1-tap button, any other persistent "always" scopes go under "Always allow", and "deny" sits on the right
-  const [[once, onceLabel], ...more] = Object.entries(it.options!), autoOpt = more.find(([v]) => v === "auto"), always = more.filter(([v]) => v !== "deny" && v !== "auto");
+  // three controls: the first option (once) is Primary, every other allow option (including per-chat "auto" from prompt #3+) goes under "Always allow", and "deny" sits on the right
+  const [[once, onceLabel], ...more] = Object.entries(it.options!), always = more.filter(([v]) => v !== "deny");
   return <div ref={card} className="panel ask" role="group" aria-labelledby={id}>
     <span className="sr" role="alert">Approval needed: {head}</span>
     <div className="ask-t"><Shield className="ic-s" /><span id={id}>Allow this?</span><span className="muted ask-w" title={head}>{head}</span></div>
@@ -95,7 +95,6 @@ const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: 
     {why && <div className="muted step-ok-t">{why}</div>}
     <div className="ask-a">
       <Button ref={first} type="button" variant="primary" title={onceLabel} onClick={() => choose(it, once)}>{onceLabel}</Button>
-      {autoOpt && <Button type="button" title={autoOpt[1]} onClick={() => choose(it, autoOpt[0])}>{autoOpt[1]}</Button>}
       {!!always.length && <>
         <Button type="button" aria-haspopup="menu" popoverTarget={id + "m"} style={{ anchorName: a } as CSSProperties}>Always allow<Chevron className="chev" /></Button>
         <Menu id={id + "m"} anchor={a} up label="Always allow"
@@ -283,14 +282,14 @@ const sameChatStatus = (a: Status, b: Status) =>
 
 const sameChatProps = (a: Props, b: Props) =>
   sameChatStatus(a.s, b.s) && a.since === b.since && a.ml === b.ml && a.hidden === b.hidden && a.files === b.files && a.chat === b.chat && a.project === b.project &&
-  a.pairs === b.pairs && a.live === b.live && a.running === b.running && a.elsewhere === b.elsewhere && a.slot === b.slot && a.think === b.think && a.auto === b.auto &&
+  a.pairs === b.pairs && a.live === b.live && a.running === b.running && a.elsewhere === b.elsewhere && a.slot === b.slot && a.think === b.think &&
   a.draft === b.draft && a.queue === b.queue && a.busy === b.busy && a.sideOpen === b.sideOpen && a.railOpen === b.railOpen &&
-  a.onSaved === b.onSaved && a.refresh === b.refresh && a.onOpen === b.onOpen && a.onProject === b.onProject && a.onThink === b.onThink && a.onAuto === b.onAuto &&
+  a.onSaved === b.onSaved && a.refresh === b.refresh && a.onOpen === b.onOpen && a.onProject === b.onProject && a.onThink === b.onThink &&
   a.onDraft === b.onDraft && a.onSubmit === b.onSubmit && a.onEnter === b.onEnter && a.onAnswerNow === b.onAnswerNow && a.choose === b.choose &&
   a.onUnqueue === b.onUnqueue && a.onRetry === b.onRetry && a.onFile === b.onFile && a.onClear === b.onClear && a.onUndo === b.onUndo &&
   a.onSide === b.onSide && a.onRail === b.onRail;
 
-export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, auto, onAuto, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, busy, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
   const scratch = s.roots.out + "/" + chat + "/";  // a no-project chat's own folder: paths inside it show relative
   const link = useCallback((l: string) => linkLine(l, s, onFile, scratch), [s.roots, s.projects, onFile, scratch]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
@@ -652,13 +651,6 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
               <IconSwap on={stopping} a={<><Enter className="ic-s send-desk" /><ArrowUp className="ic-s send-mob" /></>} b={<Stop className="ic-s" />} />
             </Button>
           </div></div></div>
-        </div>
-        <div className="comp-sub">
-          <label className={"auto-bar" + (auto ? " is-on" : "")} {...tip("Auto-approve commands and edits in this chat (keeps Undo checkpoints; secrets still ask)")}>
-            <Switch checked={auto} onChange={onAuto} aria-label="Auto mode for this chat" />
-            <Shield className="ic-s" />
-            <span>Auto</span>
-          </label>
         </div>
       </div>
 
