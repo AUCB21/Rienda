@@ -180,7 +180,7 @@ test("chatFiles tracks one chat's reads, outlines, edits and deletes, newest fir
 
 test("askMeta and askOptions parse shell, file, secret and MCP approvals cleanly", () => {
   assert.deepEqual(askMeta("run_command in C:/Projects/Rienda\nnpm test\ntrust is paused: this chat has web content"), {
-    title: "Bash command", cwd: "C:/Projects/Rienda", command: "npm test", shell: true, why: "Trust is paused: this chat has web content",
+    title: "Run command", cwd: "C:/Projects/Rienda", command: "npm test", shell: true, why: "Trust is paused: this chat has web content",
   });
   assert.deepEqual(askMeta("write_file C:/Projects/Rienda/a.py (12 chars)\nin C:/Projects/Rienda, not writable yet"), {
     title: "Write file", cwd: "C:/Projects/Rienda", command: "C:/Projects/Rienda/a.py (12 chars)", shell: false, why: "",
@@ -188,13 +188,16 @@ test("askMeta and askOptions parse shell, file, secret and MCP approvals cleanly
   assert.deepEqual(askMeta("read_file C:/Projects/Rienda/.env\nlooks like a secret"), {
     title: "Read secret", cwd: "", command: "C:/Projects/Rienda/.env", shell: false, why: "looks like a secret",
   });
-  const opts = askOptions({ once: "Allow once", always: "Always allow “npm test” in C:/Projects/Rienda", auto: "Allow all in this chat", deny: "Deny" }, true);
-  assert.deepEqual(opts.map(o => [o.id, o.label, o.hint]), [
-    ["once", "Yes", "Run this command once"],
-    ["always", "Yes, don't ask again for “npm test”", "This project"],
-    ["auto", "Yes, allow all in this chat", "Auto for this chat"],
-    ["deny", "No, and tell the agent what to do differently", "Deny & steer"],
+  const rows = (o: Record<string, string>, question?: boolean) => askOptions(o, question).map(r => [r.id, r.label, r.hint, !!r.broad]);
+  assert.deepEqual(rows({ once: "Allow once", always: "Always allow “npm test” in C:/My Projects/Rienda", everywhere: "Always allow “npm test” in every project", trust: "Always allow all commands in /srv/app", auto: "Allow all in this chat", deny: "Deny" }), [
+    ["once", "Allow once", "", false],
+    ["always", "Always allow “npm test”", "This project", false],
+    ["everywhere", "Always allow “npm test”", "All projects", true],
+    ["trust", "Always allow all commands", "This project", true],
+    ["auto", "Allow all", "This chat", true],
   ]);
+  const q = { "AUCB21 (this repo only)": "AUCB21 (this repo only)", "call f()": "call f()" };
+  assert.deepEqual(rows(q, true), [["AUCB21 (this repo only)", "AUCB21", "this repo only", false], ["call f()", "call f()", "", false]]);  // the id, what the agent gets, stays whole
 });
 
 test("draftFileSpans highlights workspace file paths with or without @ and surrounding punctuation", () => {

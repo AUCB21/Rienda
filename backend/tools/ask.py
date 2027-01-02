@@ -10,7 +10,7 @@ from . import guard
     "Pauses the run until they reply and returns their answer. Never use this for command/file approvals (the app handles those).",
     {
         "question": guard.STR,
-        "options": {"type": "array", "items": guard.STR, "description": "optional quick-reply choices"},
+        "options": {"type": "array", "items": guard.STR, "description": "optional quick-reply choices, each a complete answer. Never one that asks the user to type something: the card always has a text field for that"},
     },
     ["question"],
 )

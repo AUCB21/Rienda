@@ -618,10 +618,10 @@
   /* row hover: the accent wash. A span is a static row (Run tab files without a link). A danger row keeps its red */
   @media (hover: hover) { .ri:not(span, :disabled, .pg-t):hover, .chat:hover > .chat-pick { background:var(--hover); color:var(--t-hi) } }
   .ri.danger:is(:hover, :focus-visible):not(:disabled) { color:var(--bad-t) }
-  :is(.ri:is([aria-current], [aria-selected=true]), .ri:hover) :is(.muted, small) { color:var(--t-2) }  /* the wash under a row lowers --t-3 to 3.5:1 in dark: the hint steps up */
-  /* selected (R-D11), one rule: a current page or chat (aria-current), a search result or composer-list option (aria-selected), an open picker or diff row (aria-expanded) = --accent-s fill + a 2px --accent bar, 6px in from the top and bottom, + --t-hi. The Settings nav (.snav) is the sliding pill instead. Disclosure heads (thread steps, project groups) use aria-expanded too, so only these names qualify */
-  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:var(--accent-s); color:var(--t-hi) }
-  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true]))::after { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; background:var(--accent-t); pointer-events:none }  /* the bar is a pseudo-element, so the row's own background is the tint (text contrast reads against it) */
+  :is(.ri:is([aria-current], [aria-selected=true]), .ask .ri:focus, .ri:hover) :is(.muted, small) { color:var(--t-2) }  /* the wash under a row lowers --t-3 to 3.5:1 in dark: the hint steps up */
+  /* selected (R-D11), one rule: a current page or chat (aria-current), a search result or composer-list option (aria-selected), the focused row of a question or approval card, an open picker or diff row (aria-expanded) = --accent-s fill + a 2px --accent bar, 6px in from the top and bottom, + --t-hi. The Settings nav (.snav) is the sliding pill instead. Disclosure heads (thread steps, project groups) use aria-expanded too, so only these names qualify */
+  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .ask .ri:focus, .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { background:var(--accent-s); color:var(--t-hi) }
+  :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .ask .ri:focus, .picker[aria-expanded=true], .frow:has([aria-expanded=true]))::after { content:''; position:absolute; left:0; top:var(--s-1h); bottom:var(--s-1h); width:2px; background:var(--accent-t); pointer-events:none }  /* the bar is a pseudo-element, so the row's own background is the tint (text contrast reads against it) */
   .frow:has([aria-expanded=true]) .file { color:var(--t-hi) }
   @media (hover: hover) { .pg-h:hover { background:var(--hover) } .pg-h:hover .pg-t, .pg-h:hover .chev { color:var(--t-hi) } }  /* project rows share the rounded --hover pill wash of .ri rows */
   @media (hover: none) { :is(.pg-new, .pg-del) { opacity:1 } }
@@ -663,9 +663,9 @@
   /* forced colors drop backgrounds and shadows: what they drew (the selected row, the sliding pill, the switch, the meter, the resizer line) gets an outline or a border in system colors */
   @media (forced-colors: active) {
     :focus-visible { outline-color:Highlight }
-    :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { outline:2px solid Highlight; outline-offset:-2px }
+    :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .ask .ri:focus, .picker[aria-expanded=true], .frow:has([aria-expanded=true])) { outline:2px solid Highlight; outline-offset:-2px }
     :is(.tabs, .snav)::before { box-sizing:border-box; border:2px solid Highlight }
-    :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .picker[aria-expanded=true], .frow:has([aria-expanded=true]))::after, .snav::after { display:none }
+    :is(.ri:is([aria-current], [aria-selected=true]):not(.snav *), .ask .ri:focus, .picker[aria-expanded=true], .frow:has([aria-expanded=true]))::after, .snav::after { display:none }
     .sw { border:1px solid ButtonText } .sw[aria-checked=true] { background:Highlight } .sw i { background:ButtonText } .sw[aria-checked=true] i { background:HighlightText }
     .meter i { background:ButtonText; border-right:1px solid Canvas }
     .resizer:focus-visible::after, .resizer.is-drag::after { background:Highlight }

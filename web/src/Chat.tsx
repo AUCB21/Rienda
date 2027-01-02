@@ -1,14 +1,15 @@
 import "./chat.css";
-import { FormEvent, Fragment, memo, ReactNode, RefObject, TouchEvent as RTouchEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, ReactNode, RefObject, TouchEvent as RTouchEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder, More, Paperclip, Pencil, Plus, Shield, Sidebar, SidebarRight, Lightbulb, Stop, Terminal, ThumbDown, ThumbUp, Undo, Upload, Warn, X } from "./Dialog";
 import { flushSync } from "react-dom";
 import { Cause } from "./Cause";
+import { allowed, Ask, Done } from "./Decision";
 import type { Slot } from "./runSession";
 import { addProject, ago, base, modelName, dur, forkChat, get, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, post, renameChat, useLaunch, Item, Live, Pair, Queued, RouteDecision, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
-import { askMeta, askOptions, askParts, Block, blocks, commandArgs, draftFileSpans, label, parts, turn } from "./thread.ts";
+import { askParts, Block, blocks, commandArgs, draftFileSpans, label, parts, turn } from "./thread.ts";
 import { Button, DiffNums, REDUCED_MOTION, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip, useStable } from "./ui";
 
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -58,113 +59,6 @@ const Think = memo(function Think({ it, busy, current, id }: { it: Item; busy: b
     </button>
     <div className="acc"><div className="acc-in" inert={!open}><div ref={body} className="think-b" onScroll={e => { const p = e.currentTarget; up.current = p.scrollHeight - p.scrollTop - p.clientHeight > 30; }}>{it.text}{busy && <span className="caret" aria-hidden />}</div></div></div>
   </div>;
-});
-
-const Ask = memo(function Ask({ it, choose }: { it: Item; choose: (it: Item, v: string, feedback?: string) => void }) {
-  const first = useRef<HTMLButtonElement>(null), inp = useRef<HTMLInputElement>(null), steerRef = useRef<HTMLInputElement>(null), id = useId();
-  const [reply, setReply] = useState(""), [sel, setSel] = useState(0);
-  const card = useRef<HTMLDivElement>(null);
-  const meta = useMemo(() => it.question ? null : askMeta(it.text), [it.question, it.text]);
-  const opts = useMemo(() => it.question || !it.options ? [] : askOptions(it.options, !!meta?.shell), [it.question, it.options, meta?.shell]);
-  const denyOn = !it.question && opts[sel]?.id === "deny";
-  // a new approval or question comes into view and takes focus, unless the user is typing (composer, search) (then the role=alert text only announces it)
-  useEffect(() => {
-    card.current?.scrollIntoView({ block: "nearest" });
-    if (!document.activeElement?.matches("input,textarea")) (it.question ? (first.current ?? inp.current) : card.current)?.focus({ preventScroll: true });
-  }, []);
-  useEffect(() => { if (denyOn) steerRef.current?.focus({ preventScroll: true }); }, [denyOn]);
-  useEffect(() => {
-    if (it.chosen || it.question || !opts.length) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (document.querySelector("dialog[open],.menu:popover-open")) return;
-      const ae = document.activeElement as HTMLElement | null;
-      if (ae && (ae.matches("input,textarea,select,[contenteditable]") || ae.isContentEditable)) return;
-      if (e.key === "ArrowDown" || e.key === "j") { e.preventDefault(); setSel(i => (i + 1) % opts.length); }
-      else if (e.key === "ArrowUp" || e.key === "k") { e.preventDefault(); setSel(i => (i - 1 + opts.length) % opts.length); }
-      else if (/^[1-9]$/.test(e.key)) {
-        const idx = Number(e.key) - 1;
-        if (idx >= opts.length) return;
-        e.preventDefault();
-        setSel(idx);
-        if (opts[idx].id !== "deny") choose(it, opts[idx].id);
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        const chosen = opts[sel];
-        if (!chosen) return;
-        choose(it, chosen.id, chosen.id === "deny" ? reply.trim() || undefined : undefined);
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        choose(it, "deny");
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [it, opts, sel, reply, choose]);
-  if (it.chosen) return <Done text={it.text} label={it.chosen} deny={!it.question && it.chosen === it.options!.deny} question={it.question} />;
-  if (it.question) {
-    const qOpts = Object.entries(it.options ?? {});
-    const send = (e: FormEvent) => { e.preventDefault(); const v = reply.trim(); if (v) choose(it, v); };
-    return <div ref={card} className="panel ask" role="group" aria-labelledby={id}>
-      <span className="sr" role="alert">Question: {it.text.split("\n")[0]}</span>
-      <div className="ask-t"><span id={id}>Question</span></div>
-      <div className="md"><Md text={it.text} /></div>
-      {!!qOpts.length && <div className="ask-a is-opts">{qOpts.map(([v, label], i) =>
-        <Button key={v} ref={i === 0 ? first : undefined} type="button" variant={i === 0 ? "primary" : undefined} onClick={() => choose(it, v)}>{label}</Button>)}</div>}
-      <form className="ask-a" onSubmit={send}>
-        <input ref={inp} type="text" value={reply} onChange={e => setReply(e.target.value)} placeholder="Type a reply…" aria-label="Reply" />
-        <Button type="submit" variant={qOpts.length ? undefined : "primary"} disabled={!reply.trim()}>Reply</Button>
-      </form>
-    </div>;
-  }
-  const m = meta!;
-  return <div ref={card} tabIndex={-1} className="panel ask is-perm" role="group" aria-labelledby={id}>
-    <span className="sr" role="alert">Approval needed: {m.title}</span>
-    <div className="ask-head">
-      <span id={id} className="ask-title"><Bolt className="ic-s" />{m.title}</span>
-      {m.cwd && <span className="ask-cwd" title={m.cwd}>{m.cwd}</span>}
-    </div>
-    <div className={"ask-cmd" + (m.shell ? " is-shell" : "")}>
-      {m.shell && <span className="ask-ps" aria-hidden>$</span>}
-      <code>{m.command}</code>
-    </div>
-    {m.why && <p className="ask-why">{m.why}</p>}
-    <p className="ask-q">Do you want to proceed?</p>
-    <div className="ask-list" role="listbox" aria-label="Permission options">
-      {opts.map((opt, idx) => {
-        const active = idx === sel;
-        return <button key={opt.id} type="button" role="option" aria-selected={active} title={opt.raw}
-          className={"ask-opt" + (active ? " is-on" : "")}
-          onClick={() => { setSel(idx); if (opt.id !== "deny") choose(it, opt.id); }}>
-          <span className="ask-opt-l">
-            <span className="ask-cur" aria-hidden>{active ? "❯" : ""}</span>
-            <span className="ask-idx" aria-hidden>{idx + 1}.</span>
-            <span className="ask-lbl">{opt.label}</span>
-          </span>
-          {opt.hint && <span className="ask-hint">{opt.hint}</span>}
-        </button>;
-      })}
-    </div>
-    {denyOn && <form className="ask-steer" onSubmit={e => { e.preventDefault(); choose(it, "deny", reply.trim() || undefined); }}>
-      <input ref={steerRef} type="text" className="ask-steer-in" value={reply} onChange={e => setReply(e.target.value)}
-        placeholder="Type instruction for agent and press Enter…" aria-label="Instruction for agent"
-        onKeyDown={e => {
-          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); steerRef.current?.blur(); card.current?.focus({ preventScroll: true }); }
-          else if (e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); setSel(i => (i - 1 + opts.length) % opts.length); card.current?.focus({ preventScroll: true }); }
-          else if (e.key === "ArrowDown") { e.preventDefault(); e.stopPropagation(); setSel(i => (i + 1) % opts.length); card.current?.focus({ preventScroll: true }); }
-        }} />
-      <button type="submit" className="ask-steer-go">{reply.trim() ? "Steer" : "Deny"}</button>
-    </form>}
-  </div>;
-});
-
-const allowed = (label: string) => label.replace(/^(Always a|A)llow\b/, "$1llowed");  // past tense: "Allow once" -> "Allowed once"
-// the one-line outcome of an approval or question card, live or saved: what was decided and the command or question (struck through when denied)
-const Done = memo(function Done({ text, label, deny, at, question }: { text: string; label: string; deny: boolean; at?: string; question?: boolean }) {
-  const { head, body } = askParts(text);
-  const verb = question ? `Answered: ${label}` : deny ? "Denied" : allowed(label);
-  return <div className={"decision" + (deny ? " is-deny" : "")}>{!question && <Shield className="ic-s" />}<span>{verb}</span>
-    <span className="decision-text mono">{question ? head : body.replaceAll("\n", " ") || head}</span>{at && <span className="muted" title={at}>{at.slice(11, 16)}</span>}</div>;
 });
 
 // a diff as numbered lines (new-side numbers; removed lines get none), gaps between hunks folded; link turns the header path into a link
