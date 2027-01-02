@@ -70,7 +70,7 @@ def local_preset():  # 1-click Local preset when both fable5 and frontend-expert
     return {
         "enabled": True,
         "default": fable,
-        "threshold": 0.58,
+        "threshold": 0.52,
         "handoff_threshold": 0.68,
         "routes": [
             {"name": "frontend_ui", "model": fee, "examples": list(PRESET_EXAMPLES["frontend_ui"])},
@@ -218,7 +218,7 @@ def _read_feedback(mode):
     return out
 
 
-def _fit_linear(X, y, weights, n_classes, lam=0.35, steps=220, lr=0.4):  # weighted L2-regularized multinomial logistic regression
+def _fit_linear(X, y, weights, n_classes, lam=0.08, steps=350, lr=0.6):  # weighted L2-regularized multinomial logistic regression
     n, d = X.shape
     W = np.zeros((d, n_classes), dtype=np.float64)
     b = np.zeros(n_classes, dtype=np.float64)

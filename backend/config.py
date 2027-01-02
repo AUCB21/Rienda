@@ -162,7 +162,7 @@ def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all
         "model": GEMINI[0] if mode == "remote" else "",  # the selected id and the mode's list; Local uses neither (the model is whatever the launcher runs). LAN entries: {"id", "context"}; Remote: {"id", "provider"} (the provider fixes the context)
         "models": [{"id": m, "provider": "gemini"} for m in GEMINI] if mode == "remote" else [],
         "model_settings": {},  # {model id: {key of PER_MODEL: value}}: what each model of this mode sets for itself
-        "router": {"enabled": False, "default": "", "threshold": 0.58, "handoff_threshold": 0.68, "routes": []},  # per-mode smart router over this mode's available models
+        "router": {"enabled": False, "default": "", "threshold": 0.52, "handoff_threshold": 0.68, "routes": []},  # per-mode smart router over this mode's available models
         "providers": {},  # shared: {id: {"name", "url"}}, the OpenAI-compatible endpoints added in Settings › Providers; the key is ENV's key_name(id)
     } | {k: v[mode == "remote"] for k, v in LIMITS.items()} | {k: None for k in SAMPLING if mode != "lan"}
 
