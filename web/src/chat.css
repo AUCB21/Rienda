@@ -64,13 +64,45 @@
   .call-o { color:var(--t) }
   .call-r { color:var(--t-3) }
   .step-b .think-b { padding:0 }  /* the step body already insets */
-  /* approval card: neutral, the shield is the only warn color */
+  /* question & CLI keyboard permission card */
   .ask { scroll-margin-block:var(--s-6); display:grid; gap:var(--s-3); padding:var(--s-3); animation:pop var(--d-enter) var(--eo) both }
   .ask-t { display:flex; align-items:center; gap:var(--s-2); min-width:0; font-weight:var(--fw-m); font-size:var(--fs-sm); color:var(--t-hi) }
   .ask-t .ic-s { flex:none; color:var(--warn-t) }
   .ask-a { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-1) }
   .ask-a .btn:last-child { margin-left:auto }
   .ask-a.is-opts .btn:last-child { margin-left:0 }
+  /* CLI keyboard-first permission card: strictly monospace, Obsidian 8K palette with warm amber caution accent */
+  .ask.is-perm { gap:var(--s-2); padding:var(--s-4); border-color:color-mix(in srgb, var(--warn) 38%, var(--line)); font:var(--fw-r) var(--fs-xs)/var(--lh-row) var(--mono); color:var(--t) }
+  .ask-head { display:flex; align-items:center; justify-content:space-between; gap:var(--s-3); min-width:0 }
+  .ask-title { flex:none; display:inline-flex; align-items:center; gap:var(--s-1h); font-weight:var(--fw-b); color:var(--warn-t) }
+  .ask-title .ic-s { width:.875rem; height:.875rem; flex:none; color:var(--warn-t) }
+  .ask-cwd { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:var(--fw-r); color:var(--t-3) }
+  .ask-cmd { display:flex; align-items:flex-start; gap:var(--s-2); padding:var(--pad-row) var(--s-3); margin-bottom:var(--s-1); border:1px solid var(--line); border-radius:var(--r-md); background:var(--sunken); color:var(--t-hi); line-height:var(--lh-body); overflow-x:auto }
+  .ask-cmd code { font:inherit; color:inherit; white-space:pre-wrap; overflow-wrap:anywhere }
+  .ask-cmd.is-shell code { white-space:pre; overflow-wrap:normal }
+  .ask-ps { flex:none; color:var(--t-3); user-select:none }
+  .ask-why { margin:0; color:var(--warn-t); line-height:var(--lh-row) }
+  .ask-q { margin:0; color:var(--t-2); line-height:var(--lh-row) }
+  .ask-list { display:flex; flex-direction:column; gap:var(--s-1) }
+  .ask-opt { display:flex; align-items:center; justify-content:space-between; gap:var(--s-3); width:100%; min-height:var(--h-s); padding:var(--s-1h) var(--pad-row); border-radius:var(--r-sm); background:none; color:var(--t-2); font:var(--fw-r) var(--fs-xs)/var(--lh-row) var(--mono); text-align:left; transition:background-color var(--d-hover) var(--eo), color var(--d-hover) var(--eo) }
+  .ask-opt.is-on { background:var(--warn-s); color:var(--warn-t); font-weight:var(--fw-m) }
+  .ask-opt-l { display:flex; align-items:baseline; gap:var(--s-2); min-width:0 }
+  .ask-cur { flex:none; width:1ch; color:var(--warn-t) }
+  .ask-idx { flex:none; color:var(--t-3); font-variant-numeric:tabular-nums }
+  .ask-opt.is-on .ask-idx { color:var(--t-2) }
+  .ask-lbl { min-width:0; overflow-wrap:anywhere }
+  .ask-hint { flex:none; color:var(--t-3); font-weight:var(--fw-r); white-space:nowrap }
+  .ask-steer { display:flex; align-items:center; gap:var(--s-2); padding-left:var(--s-6); margin-top:var(--s-1) }
+  .ask-steer-in { flex:1; min-width:0; height:var(--h-s); padding:0 var(--pad-row); border:1px solid var(--line-ui); border-radius:var(--r-sm); background:var(--sunken); color:var(--t-hi); font:var(--fw-r) var(--fs-xs)/var(--lh-row) var(--mono) }
+  .ask-steer-in::placeholder { color:var(--t-3) }
+  .ask-steer-in:focus { border-color:var(--warn); outline:0 }
+  .ask-steer-go { flex:none; min-height:var(--h-s); padding:0 var(--pad-row); border:1px solid var(--line); border-radius:var(--r-sm); background:var(--fill); color:var(--t-hi); font:var(--fw-m) var(--fs-xs)/var(--lh-ctl) var(--mono) }
+  @media (max-width:40em) {
+    .ask-hint { display:none }
+    .ask-steer { padding-left:var(--s-4) }
+    .ask-steer-in { height:var(--h-m); font-size:var(--fs-md) }
+    .ask-steer-go { min-height:var(--h-m) }
+  }
   .step-b { display:grid; gap:var(--pad-row); padding:var(--s-1) var(--s-3) var(--s-3) }
   /* code view (diffs) */
   .diff-body { max-height:min(28rem,50dvh); overflow-y:auto; overflow-x:hidden; padding:var(--s-2) 0; font:var(--fs-xs)/var(--lh-read) var(--mono); color:var(--t) }
@@ -226,7 +258,6 @@
   .group-in > :is(.reply-note, .decision) { padding:var(--s-1h) var(--s-2) }
   .step-allowed { flex:none; display:grid; color:var(--t-3) }
   .step-ok-t { font-size:var(--fs-xs) }
-  .ask-w { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fs-xs) var(--mono) }  /* the call and its folder, next to "Allow this?" */
 }
 @layer surfaces {
   .menu-t { margin:0; padding:var(--s-1h) var(--pad-row); font-size:var(--fs-xs); font-weight:var(--fw-m); color:var(--t-3); overflow-wrap:anywhere; max-width:20rem }  /* a group label or a note in a menu, at the row text's inset; a long note wraps instead of stretching the menu */
@@ -249,6 +280,7 @@
   .box :is(.mode, .proj-chip)[aria-expanded=true]::after { display:none }
   @media (hover: hover) { .box :is(.mode, .proj-chip):hover:not(:disabled) { background:var(--fill-2); color:var(--t-hi) } }
   @media (hover: hover) { .effort-btn:hover:not(.is-on) { background:var(--fill); color:var(--t-hi) } }
+  @media (hover: hover) { .ask-opt:hover:not(.is-on) { background:var(--fill); color:var(--t-hi) } .ask-steer-go:hover { background:var(--fill-2); border-color:var(--edge-hi) } }
   @media (max-width:40em) {
     .box .mode[aria-expanded=true] { background:var(--surface-hover); border-color:var(--edge-hi); color:var(--t-hi) }
     .comp-pill[aria-expanded=true] { border-color:var(--edge-hi) }

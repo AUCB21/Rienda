@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Item, Pair } from "./api.ts";
-import { blocks, chatFiles, checkpoints, hostsOf, label, parseEnding, resolvePath, scanChatFiles, summary, touched, turn, turnItems, type Block } from "./thread.ts";
+import { askMeta, askOptions, blocks, chatFiles, checkpoints, hostsOf, label, parseEnding, resolvePath, scanChatFiles, summary, touched, turn, turnItems, type Block } from "./thread.ts";
 
 const diff = "--- before\n+++ C:/x/a.py\n@@ -1,1 +1,2 @@\n a\n+b";
 const cp = "checkpoint refs/agent/abc in C:/x (undo: git ...)";
@@ -176,4 +176,23 @@ test("chatFiles tracks one chat's reads, outlines, edits and deletes, newest fir
   assert.ok(merged[1].path === "C:/x/A.py" && merged[1].gone && merged[1].diffs.length === 0);
   // another chat in the same project starts empty
   assert.deepEqual(chatFiles([], "C:/x"), []);
+});
+
+test("askMeta and askOptions parse shell, file, secret and MCP approvals cleanly", () => {
+  assert.deepEqual(askMeta("run_command in C:/Projects/Rienda\nnpm test\ntrust is paused: this chat has web content"), {
+    title: "Bash command", cwd: "C:/Projects/Rienda", command: "npm test", shell: true, why: "Trust is paused: this chat has web content",
+  });
+  assert.deepEqual(askMeta("write_file C:/Projects/Rienda/a.py (12 chars)\nin C:/Projects/Rienda, not writable yet"), {
+    title: "Write file", cwd: "C:/Projects/Rienda", command: "C:/Projects/Rienda/a.py (12 chars)", shell: false, why: "",
+  });
+  assert.deepEqual(askMeta("read_file C:/Projects/Rienda/.env\nlooks like a secret"), {
+    title: "Read secret", cwd: "", command: "C:/Projects/Rienda/.env", shell: false, why: "looks like a secret",
+  });
+  const opts = askOptions({ once: "Allow once", always: "Always allow “npm test” in C:/Projects/Rienda", auto: "Allow all in this chat", deny: "Deny" }, true);
+  assert.deepEqual(opts.map(o => [o.id, o.label, o.hint]), [
+    ["once", "Yes", "Run this command once"],
+    ["always", "Yes, don't ask again for “npm test”", "This project"],
+    ["auto", "Yes, allow all in this chat", "Auto for this chat"],
+    ["deny", "No, and tell the agent what to do differently", "Deny & steer"],
+  ]);
 });

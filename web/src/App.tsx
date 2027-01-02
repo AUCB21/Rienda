@@ -344,9 +344,9 @@ export default function App() {
     id === L.current.chat ? openChat(null, p) : refresh();
   };
   const clearChat = useStable(clear);  // for the run session, which is built once
-  const choose = useStable((it: Item, v: string) => {
+  const choose = useStable((it: Item, v: string, feedback?: string) => {
     if (v === "auto") setAutos(a => ({ ...a, [chat]: true }));
-    session.choose(it, v);
+    session.choose(it, v, feedback);
   });
   const editTurn = useStable(async (turnId: number, text: string) => {
     const trimmed = text.trim();

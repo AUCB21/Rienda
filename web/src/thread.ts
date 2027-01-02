@@ -176,6 +176,32 @@ export const askParts = (text: string) => {
   const [head, ...rest] = text.split("\n"), why = rest.length > 1 && rest.at(-1)!.startsWith("trust is paused: ") ? cap(rest.pop()!) : "";
   return { head, body: rest.join("\n"), why };
 };
+// structured metadata for the CLI permission card header & command box
+export function askMeta(text: string): { title: string; cwd: string; command: string; shell: boolean; why: string } {
+  const { head, body, why } = askParts(text);
+  const cmdM = /^(run_command|check)(?: in (.+))?$/.exec(head);
+  if (cmdM) return { title: cmdM[1] === "check" ? "Check command" : "Bash command", cwd: cmdM[2] ?? "", command: body, shell: true, why };
+  const fileM = /^(write_file|edit_file|delete_file|read_file) (.+)$/.exec(head);
+  if (fileM) {
+    const titles: Record<string, string> = { write_file: "Write file", edit_file: "Edit file", delete_file: "Delete file", read_file: "Read secret" };
+    const ctxM = /^in (.+?), not writable yet$/.exec(body);
+    return { title: titles[fileM[1]], cwd: ctxM ? ctxM[1] : "", command: fileM[2], shell: false, why: ctxM ? why : (why || body) };
+  }
+  return { title: head, cwd: "", command: body || head, shell: false, why };
+}
+// format backend approval options into clean CLI keyboard rows (label + secondary hint)
+export function askOptions(options: Record<string, string>, shell: boolean): { id: string; label: string; hint: string; raw: string }[] {
+  const stripScope = (l: string) => l.replace(/^Always allow /, "Yes, don't ask again for ").replace(/ in [A-Za-z]:\/\S*$/, "").replace(/ in every project$/, "");
+  return Object.entries(options).map(([id, raw]) => {
+    if (id === "once") return { id, raw, label: "Yes", hint: shell ? "Run this command once" : "Allow once" };
+    if (id === "always") return { id, raw, label: raw.startsWith("Always allow writing") ? "Yes, allow writing in this project" : stripScope(raw), hint: "This project" };
+    if (id === "everywhere") return { id, raw, label: stripScope(raw), hint: "All projects" };
+    if (id === "trust") return { id, raw, label: "Yes, trust all commands in this project", hint: "Trust project" };
+    if (id === "auto") return { id, raw, label: "Yes, allow all in this chat", hint: "Auto for this chat" };
+    if (id === "deny") return { id, raw, label: "No, and tell the agent what to do differently", hint: "Deny & steer" };
+    return { id, raw, label: raw, hint: "" };
+  });
+}
 // the call an allowed approval was for: the nearest one before it whose tool and object the approval's text names
 const asked = (run: Block[], it: Item) => {
   if (it.question || !(it.type === "approval" ? it.choice !== "deny" : it.type === "confirm" && it.chosen !== it.options?.deny)) return -1;

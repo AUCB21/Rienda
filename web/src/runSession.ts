@@ -129,9 +129,12 @@ export function createRunSession(d: Deps) {
       (e: Error) => { d.restore?.(chat, message); failed(e); }),
     answerNow: (chat: string) => d.post("/api/steer", { chat, answer_now: true }).catch(failed),
     setAuto: (chat: string, auto: boolean) => d.post("/api/steer", { chat, auto }).catch(failed),
-    choose: (it: Item, v: string) => {  // a choice on an approval or question card
-      const c = cur;
-      d.post("/api/confirm", { id: it.id, choice: v }).catch((e: Error) => { failed(e); if (c && c === cur && it.id && c.choose(it.id, "")) flush(); });  // the card opens again
+    choose: (it: Item, v: string, feedback?: string) => {  // a choice on an approval or question card (optional steering feedback when denying)
+      const c = cur, fb = feedback?.trim();
+      const send = fb && state.live
+        ? d.post("/api/steer", { chat: state.live.chat, message: fb }).catch(failed).then(() => d.post("/api/confirm", { id: it.id, choice: v }))
+        : d.post("/api/confirm", { id: it.id, choice: v });
+      send.catch((e: Error) => { failed(e); if (c && c === cur && it.id && c.choose(it.id, "")) flush(); });  // the card opens again
       if (state.live && cur && it.id && cur.choose(it.id, it.options?.[v] ?? v)) flush();
     },
   };

@@ -210,6 +210,13 @@ test("choose posts /api/confirm and marks the live card chosen, later events kee
   gate.send([{ type: "content", text: "go" }]); await tick(); t.frames[0]();
   assert.equal(t.session.get().live!.items[0].chosen, "Run once");
   assert.ok(t.notes.includes("● Approval waiting: run?"));
+  // denying with steering feedback injects /api/steer before resolving /api/confirm
+  gate.send([{ type: "confirm", id: "k2", text: "run2?", options: { once: "Allow once", deny: "Deny" } }]); await tick();
+  t.frames[0]();
+  const card2 = t.session.get().live!.items[2];
+  t.session.choose(card2, "deny", "use pytest instead");
+  await tick();
+  assert.deepEqual(t.posts.slice(1), [["/api/steer", { chat: "c", message: "use pytest instead" }], ["/api/confirm", { id: "k2", choice: "deny" }]]);
   gate.end(); await p;
 });
 
