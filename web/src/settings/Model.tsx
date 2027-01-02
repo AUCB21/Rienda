@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { modelName, Mode, post } from "../api";
-import Dialog, { Pencil, RotateCcw } from "../Dialog";
-import { Button, IconButton, Tabs } from "../ui";
-import { LaunchBtn, Num, Own, P, Row, Sec, SLink, Spec, TestRow } from "./ui";
+import Dialog, { Bolt, Pencil, Plus, RotateCcw, X } from "../Dialog";
+import { Button, IconButton, Switch, Tabs } from "../ui";
+import { LaunchBtn, Num, Own, P, RouterCfg, RouterRoute, Row, Sec, SLink, Spec, TestRow } from "./ui";
 
 const SAMPLING: Spec[] = [
   ["temperature", "Temperature", "Sampling randomness when Think is off. Lower keeps code and tool calls deterministic.", 0, 2, 0.05],
@@ -152,6 +152,89 @@ function OwnSettings({ p }: { p: P }) {
   </Sec>;
 }
 
+function SmartRouter({ p }: { p: P }) {
+  const { a, s, d } = p;
+  const avail = a.mode === "local" ? s.models : a.models.map(m => m.id);
+  const labelOf = (id: string) => a.mode === "local" ? modelName(id) : id;
+  const [draft, setDraft] = useState<RouterCfg>(a.router);
+  const [trainMsg, setTrainMsg] = useState<{ busy?: boolean; text: string; bad?: boolean }>();
+  useEffect(() => setDraft(a.router), [a.mode, a.router]);
+  const info = d.router_info;
+  const preset = info?.preset;
+  const err = p.e("router");
+
+  const saveRouter = (next: RouterCfg) => p.save("router", { agent: { router: next } });
+  const toggle = (on: boolean) => {
+    if (on && draft.routes.length < 2 && preset) return saveRouter({ ...preset, enabled: true });
+    return saveRouter({ ...draft, enabled: on });
+  };
+  const setRoute = (i: number, patch: Partial<RouterRoute>) =>
+    setDraft(r => ({ ...r, routes: r.routes.map((x, j) => j === i ? { ...x, ...patch } : x) }));
+  const addRoute = () => setDraft(r => ({
+    ...r,
+    default: r.default || avail[0] || "",
+    routes: [...r.routes, { name: `route_${r.routes.length + 1}`, model: avail[r.routes.length % Math.max(1, avail.length)] ?? "", examples: ["Describe tasks for this model"] }],
+  }));
+  const delRoute = (i: number) => setDraft(r => ({ ...r, routes: r.routes.filter((_, j) => j !== i) }));
+  const train = async () => {
+    setTrainMsg({ busy: true, text: "Training…" });
+    setTrainMsg(await post("/api/router/train").then(
+      r => ({ text: `Trained on ${r.samples} examples (${r.feedback_used} feedback) · LOO accuracy ${Math.round(r.loo_accuracy * 100)}%` }),
+      (e: Error) => ({ text: e.message, bad: true }),
+    ));
+    p.reload();
+  };
+
+  return <Sec name="Smart Router">
+    <Row id="router-on" title="Auto-route by task" err={err}
+      desc={a.mode === "local"
+        ? "Auto-switches local models on new chats and suggests a 1-click session handoff mid-chat when the task shifts."
+        : `Routes among the models configured in ${a.mode.toUpperCase()} mode using Granite 107M embeddings.`}>
+      <Switch id="router-on" aria-describedby="router-on-d" checked={a.router.enabled} disabled={avail.length < 2 && !a.router.enabled} onChange={toggle} />
+    </Row>
+    {avail.length < 2 && <p className="muted">Add at least 2 models in this mode to enable the router.</p>}
+    {avail.length >= 2 && <>
+      <div className="router-bar">
+        <label className="router-def">
+          <span className="muted">Default model</span>
+          <select value={draft.default} onChange={e => setDraft({ ...draft, default: e.target.value })}>
+            <option value="">Select default…</option>
+            {avail.map(id => <option key={id} value={id}>{labelOf(id)}</option>)}
+          </select>
+        </label>
+        {preset && <Button size="s" type="button" onClick={() => saveRouter(preset)}>Load Fable-5 + FEE preset</Button>}
+      </div>
+      <div className="router-list">
+        {draft.routes.map((rt, i) => <div key={i} className="router-card">
+          <div className="router-card-head">
+            <input aria-label="Route name" value={rt.name} placeholder="route_name" onChange={e => setRoute(i, { name: e.target.value })} />
+            <select aria-label="Target model" value={rt.model} onChange={e => setRoute(i, { model: e.target.value })}>
+              <option value="">Select model…</option>
+              {avail.map(id => <option key={id} value={id}>{labelOf(id)}</option>)}
+            </select>
+            <IconButton label="Remove route" title="Remove route" onClick={() => delRoute(i)}><X className="ic-s" /></IconButton>
+          </div>
+          <textarea aria-label={`Examples for ${rt.name}`} rows={3} value={rt.examples.join("\n")}
+            placeholder="One example prompt per line (Spanish or English)"
+            onChange={e => setRoute(i, { examples: e.target.value.split("\n").map(x => x.trim()).filter(Boolean) })} />
+        </div>)}
+      </div>
+      <div className="router-actions">
+        <Button icon={Plus} size="s" type="button" onClick={addRoute}>Add route</Button>
+        <Button size="s" variant="primary" type="button" onClick={() => saveRouter(draft)}>Save routes</Button>
+        {a.router.routes.length >= 2 && <Button icon={Bolt} size="s" type="button" disabled={trainMsg?.busy} onClick={train}>
+          {info?.trained ? "Retrain classifier" : "Train classifier"}
+        </Button>}
+        <span className="muted">
+          {info?.trained ? "Neural head active" : "Prototype mode"}
+          {info?.feedback_count ? ` · ${info.feedback_count} feedback` : ""}
+        </span>
+      </div>
+      {trainMsg && <div role="status" className={"test-out " + (trainMsg.bad ? "tone-bad" : "muted")}>{trainMsg.text}</div>}
+    </>}
+  </Sec>;
+}
+
 export default function Model({ p }: { p: P }) {
   const { a, s } = p;
   return <>
@@ -171,6 +254,7 @@ export default function Model({ p }: { p: P }) {
     </Sec>}
     {a.mode === "lan" && <Lan p={p} />}
     {a.mode === "remote" && <Remote p={p} />}
+    <SmartRouter p={p} />
     {a.mode === "local" ? <Sec name="Answer length"><div className="grid2"><Num p={p} spec={ANSWER} /></div></Sec> : <OwnSettings p={p} />}
     <Sec name="Test">{a.mode === "local" && !s.running ? <p className="muted">Start a model above to test it.</p> : <TestRow what="model" done={p.reload} title="Test connection" desc={a.mode === "local" ? "Send a tiny message to the running model and measure its speed." : `Send a tiny message to ${a.model || "the selected model"} and measure its speed.`} />}</Sec>
   </>;

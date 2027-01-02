@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Bolt, Check, Chevron, Cloud, CopyBtn, File, Folder,
 import { flushSync } from "react-dom";
 import { Cause } from "./Cause";
 import type { Slot } from "./runSession";
-import { addProject, ago, base, modelName, dur, forkChat, get, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, post, renameChat, useLaunch, Item, Live, Pair, Queued, Status, when } from "./api";
+import { addProject, ago, base, modelName, dur, forkChat, get, localUrl, nearStop, rootUrl, tidy, toast, FileItem, ModelList, openOS, post, renameChat, useLaunch, Item, Live, Pair, Queued, RouteDecision, Status, when } from "./api";
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
@@ -27,7 +27,9 @@ type Props = {
   since?: number; s: Status; hidden: boolean; files: FileItem[]; chat: string; project: string | null; onProject: (p: string | null) => void; pairs: Pair[]; live: Live | null; running: boolean; elsewhere: boolean; slot: Slot | null; think: boolean; onThink: (v: boolean) => void;
   draft: string; onDraft: (v: string) => void; onSubmit: (text?: string) => void; onEnter: () => void; onAnswerNow: () => void; choose: (it: Item, v: string) => void;
   queue: Queued[]; onUnqueue: (q: Queued) => void; onRetry: () => void; onFile: (name: string, url: string) => void;
-  onClear: () => void; onUndo: (project: string, ref: string) => void; onEdit: (turnId: number, text: string) => void; busy: string | null; sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact), narrated at the end of the thread
+  onClear: () => void; onUndo: (project: string, ref: string) => void; onEdit: (turnId: number, text: string) => void; busy: { text: string; cmd?: string } | null;
+  handoff: { chat: string; task: string; decision: RouteDecision } | null; onHandoffAccept: () => void; onHandoffStay: () => void;
+  sideOpen: boolean; onSide: () => void; railOpen: boolean; onRail: () => void;  // busy: a non-run job in progress (/compact, routing/handoff)
 };
 
 // 👍/👎 on a saved answer: clicking the chosen one again clears it; recall ranks rated turns up or down
@@ -266,7 +268,7 @@ const Turn = memo(function Turn({ p, n, chat, last, running, canSend, file, link
   const t = useMemo(() => turn(p), [p]), cps = running ? [] : t.checkpoints;  // one Undo per project, offered only while no run is active
   const [editing, setEditing] = useState(false), [val, setVal] = useState(p.question);
   const ta = useRef<HTMLTextAreaElement>(null);
-  const editable = !running && p.id != null && !p.answer.startsWith("[Earlier conversation compacted]");
+  const editable = !running && p.id != null && !p.answer.startsWith("[Earlier conversation compacted]") && !p.answer.startsWith("[Handoff from chat #");
   useEffect(() => { if (running) setEditing(false); }, [running]);
   useLayoutEffect(() => {
     const el = ta.current;
@@ -304,18 +306,19 @@ const Turn = memo(function Turn({ p, n, chat, last, running, canSend, file, link
 });
 
 const sameChatStatus = (a: Status, b: Status) =>
-  a === b || (a.mode === b.mode && a.health === b.health && a.running === b.running && a.model === b.model && a.effort === b.effort && a.models === b.models && a.roots === b.roots && a.projects === b.projects && a.chats === b.chats && a.searxng === b.searxng);
+  a === b || (a.mode === b.mode && a.health === b.health && a.running === b.running && a.model === b.model && a.effort === b.effort && a.router?.enabled === b.router?.enabled && a.models === b.models && a.roots === b.roots && a.projects === b.projects && a.chats === b.chats && a.searxng === b.searxng);
 
 const sameChatProps = (a: Props, b: Props) =>
   sameChatStatus(a.s, b.s) && a.since === b.since && a.ml === b.ml && a.hidden === b.hidden && a.files === b.files && a.chat === b.chat && a.project === b.project &&
   a.pairs === b.pairs && a.live === b.live && a.running === b.running && a.elsewhere === b.elsewhere && a.slot === b.slot && a.think === b.think &&
-  a.draft === b.draft && a.queue === b.queue && a.busy === b.busy && a.sideOpen === b.sideOpen && a.railOpen === b.railOpen &&
+  a.draft === b.draft && a.queue === b.queue && a.busy === b.busy && a.handoff === b.handoff && a.sideOpen === b.sideOpen && a.railOpen === b.railOpen &&
   a.onSaved === b.onSaved && a.refresh === b.refresh && a.onOpen === b.onOpen && a.onProject === b.onProject && a.onThink === b.onThink &&
   a.onDraft === b.onDraft && a.onSubmit === b.onSubmit && a.onEnter === b.onEnter && a.onAnswerNow === b.onAnswerNow && a.choose === b.choose &&
   a.onUnqueue === b.onUnqueue && a.onRetry === b.onRetry && a.onFile === b.onFile && a.onClear === b.onClear && a.onUndo === b.onUndo && a.onEdit === b.onEdit &&
+  a.onHandoffAccept === b.onHandoffAccept && a.onHandoffStay === b.onHandoffStay &&
   a.onSide === b.onSide && a.onRail === b.onRail;
 
-export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, onEdit, busy, sideOpen, onSide, railOpen, onRail }: Props) {
+export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidden, files, chat, project, onProject, pairs, live, running, elsewhere, slot, think, onThink, draft, onDraft, onSubmit, onEnter, onAnswerNow, choose, queue, onUnqueue, onRetry, onFile, onClear, onUndo, onEdit, busy, handoff, onHandoffAccept, onHandoffStay, sideOpen, onSide, railOpen, onRail }: Props) {
   const local = s.mode === "local";
   const scratch = s.roots.out + "/" + chat + "/";  // a no-project chat's own folder: paths inside it show relative
   const link = useCallback((l: string) => linkLine(l, s, onFile, scratch), [s.roots, s.projects, onFile, scratch]);  // stable, so the memoized saved turns skip polls, keystrokes and stream frames
@@ -499,7 +502,8 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
   const PopIcon = snap.current.at ? File : Terminal;
 
   // S3: the icon-only main button's name says what Enter/click does. Stop (danger) with nothing typed, steer with text, queue behind another chat's run; with no model ready it is aria-disabled (still hoverable) and says so
-  const steer = running && !!draft.trim(), stopping = running && !steer, noModel = !running && s.health !== "ready" && draft.trim() !== "/clear";  // /clear is local: no model needed
+  const canRouteStart = s.mode === "local" && !!s.router?.enabled;
+  const steer = running && !!draft.trim(), stopping = running && !steer, noModel = !running && s.health !== "ready" && !canRouteStart && draft.trim() !== "/clear";  // /clear is local: no model needed; local router auto-starts models
   const main = stopping ? "Stop (Esc)" : steer ? "Send to the running task (Enter). Esc stops" : noModel ? "Start a model to send the prompt" : elsewhere ? "Queue (Enter)" : "Send (Enter)";
   const start = (m: string) => { localStorage.lastModel = m; launch.start(m); };
   const started = !!(pairs.length || live);  // once a chat starts, its project is locked (shown in the header) and leaves the composer
@@ -563,8 +567,8 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
           </div>)}
 
           {busy && <Fragment>
-            <div className="user-wrap"><div className="user-msg">/compact</div></div>
-            <div className="reply-note" role="status"><span className="spin" aria-hidden />{busy}</div>
+            {busy.cmd && <div className="user-wrap"><div className="user-msg">{busy.cmd}</div></div>}
+            <div className="reply-note" role="status"><span className="spin" aria-hidden />{busy.text}</div>
           </Fragment>}
           {!running && !live && !busy && slot && slot.kind !== "done" && <div className={"reply-note" + (slot.kind === "error" ? " tone-bad" : "")}>{slot.text}{slot.kind === "error" && <Cause kind={slot.cause} />}</div>}  {/* a note (compact result, undo, a refused command); a failed or stopped run shows in its own trace, and "done in" is only announced */}
         </div>
@@ -591,6 +595,17 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
               <Chevron className="chev" />
             </button>
           )}
+        </div>}
+        {handoff && <div className="handoff-card" role="region" aria-label="Model handoff suggestion">
+          <div className="handoff-head">
+            <Bolt className="ic-s" />
+            <span><b>{handoff.decision.target_label ?? handoff.decision.target}</b> fits this task better ({handoff.decision.route}, {Math.round((handoff.decision.confidence ?? 0) * 100)}%).</span>
+          </div>
+          <div className="handoff-sub muted">Opens a new session carrying a compact summary from this chat and switches model.</div>
+          <div className="handoff-actions">
+            <Button size="s" variant="primary" type="button" onClick={onHandoffAccept}>Handoff to {handoff.decision.target_label ?? handoff.decision.target}</Button>
+            <Button size="s" type="button" onClick={onHandoffStay}>Stay on {handoff.decision.current_label ?? "current"}</Button>
+          </div>
         </div>}
         <span className="sr" role="status">{running ? "Working…" : slot?.text}</span>  {/* announces transitions only */}
         <div ref={boxRef} className={"box" + (boxOpen ? " is-exp" : "")}

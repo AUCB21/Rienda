@@ -2276,10 +2276,13 @@ for why, fix in [("a start is still pending", lambda: None), ("a chat-model llam
 assert len(spawned) == 1
 services.STARTING[0] -= services.START_TIMEOUT + 1; pids.discard(202)
 services.start_model("fake.sh"); assert len(spawned) == 2  # a start that never answered stops blocking after the timeout
+pids.add(202)
 services.subprocess.run = lambda cmd, **kw: (killed.append(cmd), types.SimpleNamespace(stdout="", stderr=""))[1]
 services.PROC = types.SimpleNamespace(pid=4242, poll=lambda: None)
 services.stop_model(); assert services.STARTING[0] == 0.0
-assert killed == [["taskkill", "/F", "/T", *k] for k in (["/PID", "4242"], ["/IM", "llama-server.exe"], ["/IM", "strata.exe"])], killed  # the script's tree, then both servers by name; never python.exe
+assert killed[:3] == [["taskkill", "/F", "/T", *k] for k in (["/PID", "4242"], ["/PID", "202"], ["/IM", "strata.exe"])], killed  # PROC, non-embedder chat model pid, strata.exe; never kills EMBEDDER (101)
+assert not any("/IM" in c and "llama-server.exe" in c for c in killed), killed
+pids.discard(202)
 services.PROC = None
 for k, v in sv_saved.items():
     if k == "Popen": services.subprocess.Popen = v
@@ -2384,4 +2387,66 @@ for err in (urllib.error.HTTPError(config.EMBED_URL, 500, "x", {}, io.BytesIO(b"
     except OSError: pass
     assert ups == [1], err
 services.embed_up, services.urlopen = eu, eo
+# Granite 107M config + Smart Router + Handoff tests
+assert config.EMBED_DIM == 384 and "granite-embedding-107m-multilingual-Q8_0.gguf" in " ".join(config.EMBED_CMD)
+assert services.PREFIX == {"search_query": "", "search_document": "", "classification": ""}
+assert history.SCHEMA_VERSION == 3 and history.MAX_DISTANCE == 0.38
+import router as rt_mod
+rw_saved, rf_saved = config.ROUTER_WEIGHTS, config.ROUTER_FEEDBACK
+config.ROUTER_WEIGHTS, config.ROUTER_FEEDBACK = base / "router_weights.npz", base / "router_feedback.jsonl"
+ms_saved, rs_saved, emb_saved = services.MODEL_SCRIPTS, services.running_script, services.embed
+try:
+    s_fable = str(base / "qwen4-35b-a3b-fable5" / "start.sh")
+    s_fee = str(base / "qwen4-35b-a3b-frontend-expert" / "start.sh")
+    services.MODEL_SCRIPTS = lambda: [Path(s_fable), Path(s_fee)]
+    preset = rt_mod.local_preset()
+    assert preset and preset["default"] == s_fable and len(preset["routes"]) == 2
+    # strict mode validation: remote model rejected in local mode
+    try:
+        config.save_settings({"mode": "local", "router": preset | {"default": "gemini-3.8-flash"}})
+        raise SystemExit("cross-mode router default accepted")
+    except AssertionError as e:
+        assert "not available in local mode" in str(e), e
+    config.save_settings({"mode": "local", "router": preset})
+    # deterministic orthogonal mock embeddings (UI vs Bug/Backend)
+    def fake_embed(texts, kind):
+        out = []
+        for t in texts:
+            v = [0.0] * config.EMBED_DIM
+            tl = t.lower()
+            is_bug = any(w in tl for w in ("bug", "fix", "debug", "arregl", "test", "commit", "outdated", "middleware", "falla", "error 500", "sql", "login"))
+            if not is_bug and any(w in tl for w in ("ui", "react", "css", "landing", "dashboard", "html", "interfaz", "diseño", "pantalla")):
+                v[0] = 1.0
+            else:
+                v[1] = 1.0
+            out.append(v)
+        return out
+    services.embed = fake_embed
+    services.running_script = lambda: None  # stopped: new chat auto-switches to specialist
+    d_new = rt_mod.decide("Build a modern React dashboard UI with dark mode", "999", config.cfg())
+    assert d_new["action"] == "auto_switch" and d_new["target"] == s_fee and d_new["route"] == "frontend_ui", d_new
+    services.running_script = lambda: s_fee  # already on FEE: stays
+    d_same = rt_mod.decide("Build a modern React dashboard UI with dark mode", "999", config.cfg())
+    assert d_same["action"] == "stay" and d_same["reason"] == "already_active", d_same
+    # mid-chat hysteresis & domain-shift handoff suggestion
+    history._insert("999", "Build landing page", "Built landing page.", [], {}, None)
+    d_short = rt_mod.decide("dale probalo", "999", config.cfg())
+    assert d_short["action"] == "stay" and d_short["reason"] == "short_followup", d_short
+    d_shift = rt_mod.decide("Fix the 500 error bug in backend SQL query and pytest", "999", config.cfg())
+    assert d_shift["action"] == "suggest_handoff" and d_shift["target"] == s_fable and d_shift["current_route"] == "frontend_ui", d_shift
+    # feedback + neural linear head training
+    n_fb = rt_mod.record_feedback("Fix auth bug in login API", "general_code", "general_code", True, mode="local")
+    assert n_fb == 1
+    tr = rt_mod.train(config.cfg())
+    assert tr["samples"] >= 15 and tr["feedback_used"] == 1 and tr["loo_accuracy"] >= 0.9, tr
+    cls_trained = rt_mod.classify("Fix auth bug in login API", config.cfg())
+    assert cls_trained["trained"] and cls_trained["route"] == "general_code", cls_trained
+    # handoff_chat creates a new chat carrying summary and project
+    hc = history.handoff_chat("999", "[Handoff from chat #999]\nSummary of UI work.", "Landing · fable5", project=app_)
+    hp = history.turns(hc)
+    assert len(hp) == 1 and hp[0]["answer"].startswith("[Handoff from chat #999]") and history.chat_project(hc) == app_
+finally:
+    config.ROUTER_WEIGHTS, config.ROUTER_FEEDBACK = rw_saved, rf_saved
+    services.MODEL_SCRIPTS, services.running_script, services.embed = ms_saved, rs_saved, emb_saved
+    config.save_settings({"mode": "local", "router": config.defaults("local")["router"]})
 print("ok")

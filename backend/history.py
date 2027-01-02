@@ -9,10 +9,10 @@ CHAT = None  # chat the next question belongs to (set at startup to the newest o
 conn = None  # opened on first use, so tests can repoint C.DB first
 DB_LOCK = threading.RLock()  # serializes shared sqlite3.Connection access across FastAPI worker threads & background vector indexing
 INDEXING = threading.Lock()  # one index_vectors() at a time: the startup backfill thread vs a turn saved meanwhile
-MAX_DISTANCE = 0.30  # cosine distance cut for vector hits (EmbeddingGemma-2, 12 paraphrases incl. Spanish: 0.13-0.28, unrelated >= 0.307), since
+MAX_DISTANCE = 0.38  # cosine distance cut for vector hits (Granite-107M-Multilingual Q8_0: 12 ES<->EN paraphrases 0.14-0.29, unrelated 0.49-0.59, +0.198 gap), since
 # nearest neighbours always exist and an unrelated web turn must not come back and pause trust mode
 MIN_VEC_CHARS = 40  # shorter turns ("ok", "thanks") get no vector: they sit ~0.27 from any short query; keyword search still finds them
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 _CHATS_CACHE = [None]  # (id(conn), total_changes, list[dict])
 
 
@@ -64,7 +64,10 @@ def db():
             import sqlite_vec  # lazy: loaded only when the DB opens
             sqlite_vec.load(c)
             c.enable_load_extension(False)
-            if c.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
+            ver = c.execute("PRAGMA user_version").fetchone()[0]
+            if ver < SCHEMA_VERSION:
+                if ver and ver < 3:  # Granite-107M switch: rebuild turns_vec from float[768] to float[384]
+                    c.execute("DROP TABLE IF EXISTS turns_vec")
                 c.executescript(SCHEMA)
                 c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             cut = _cutoff()
@@ -144,6 +147,12 @@ def _insert(chat, question, answer, trace, stats, msgs, web=None, outcome=None):
 def web(chat):  # the saved flag: some turn still in this chat's context read web content (a compacted turn's flag lives on in its summary)
     with DB_LOCK:
         return bool(db().execute("SELECT max(web) FROM turns WHERE chat = ? AND NOT compacted", (chat,)).fetchone()[0])
+
+
+def chat_project(chat):  # saved project path for `chat` from chat_meta, or None
+    with DB_LOCK:
+        row = db().execute("SELECT json_extract(data, '$.project') FROM chat_meta WHERE chat = ?", (chat,)).fetchone()
+    return row[0] if row and row[0] else None
 
 
 def chat_title(chat):  # single-chat title lookup (matches chats() without scanning every chat)
@@ -326,7 +335,7 @@ def delete_chat(chat_id):  # an unsaved chat has no turns but may have cache row
         c.execute("DELETE FROM failed_runs WHERE chat = ?", (chat_id,))
 
 
-META = {"pinned": bool, "title": str, "unread": bool, "archived": bool, "project": str, "forked": str}  # forked: when, on a fork (its turns keep the original's dates)
+META = {"pinned": bool, "title": str, "unread": bool, "archived": bool, "project": str, "forked": str, "handoff_from": str}  # forked: when, on a fork; handoff_from: source chat id on a router handoff
 
 
 def set_meta(chat_id, **kw):  # merge sidebar flags; False or "" unsets one (an empty title falls back to the first question)
@@ -388,6 +397,24 @@ def compact_chat(chat, summary, keep):  # all but the last `keep` turns become c
                 (chat, ord_, first, summary, '{"trace": [], "stats": {}}', int(bool(web)), now),
             )
     index_new()
+
+
+def handoff_chat(from_chat, summary, title, project=None):  # new chat seeded with a compact handoff summary from `from_chat`
+    with DB_LOCK:
+        c = db()
+        top = c.execute("SELECT coalesce(max(CAST(chat AS INTEGER)), 0) FROM turns").fetchone()[0]
+        new = str(max(top, int(CHAT) if CHAT and CHAT.isdigit() else 0) + 1)
+        src_web = int(web(from_chat)) if _exists(from_chat) else 0
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with c:
+            c.execute(
+                "INSERT INTO turns(chat, ord, question, answer, tools, data, web, created) VALUES (?, 1, ?, ?, '', ?, ?, ?)",
+                (new, f"[Handoff from chat #{from_chat}]", summary, '{"trace": [], "stats": {}, "handoff": true}', src_web, now),
+            )
+        meta = {"title": title, "handoff_from": from_chat} | ({"project": project} if project else {})
+        set_meta(new, **meta)
+    index_new()
+    return new
 
 
 def next_chat():  # the id a new chat gets: one past the highest saved

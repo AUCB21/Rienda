@@ -53,6 +53,7 @@ def status():
         "running": running,
         "health": h,
         "mode": mode,
+        "router": {"enabled": bool(c["router"]["enabled"])},
         "n_ctx": props and props["default_generation_settings"]["n_ctx"],  # Local with a model running, else null
         "model": c["model"] or None,  # the selected id outside Local (Local: whatever the launcher runs, see running) and its provider, for the mode indicator
         "provider": None if mode == "local" else "lan" if mode == "lan" else next((m["provider"] for m in c["models"] if m["id"] == c["model"]), None),
@@ -516,6 +517,93 @@ def api_searxng_stop():
     return {"output": searxng_stop()}
 
 
+@app.post("/api/route")
+def api_route(task: str = Body(embed=True), chat: str | None = Body(None, embed=True)):  # classify prompt for active mode's Smart Router
+    assert isinstance(task, str) and task.strip(), "task must not be empty"
+    return import_module("router").decide(task, chat, C.cfg())
+
+
+@app.post("/api/router/switch")
+def api_router_switch(target: str = Body(embed=True)):  # switch active model within the current mode (Local: stop+start Strata; LAN/Remote: save model id)
+    assert not runs.busy(), "a run is active; stop it first"
+    c = C.cfg()
+    rt_mod = import_module("router")
+    avail = set(rt_mod.available_models(c))
+    assert target in avail, f"target model not available in {c['mode']} mode: {target!r}"
+    if c["mode"] == "local":
+        switched = services.switch_model(target)
+    else:
+        switched = c["model"] != target
+        if switched:
+            save_settings({"model": target})
+    return {"ok": True, "switched": switched, "target": target, "label": rt_mod.model_label(target)}
+
+
+@app.post("/api/chat/handoff")
+async def api_handoff(
+    from_chat: str = Body(embed=True),
+    target: str = Body(embed=True),
+    project: str | None = Body(None, embed=True),
+):  # summarize `from_chat` while outgoing model is still warm, create a new chat seeded with the handoff, and switch to `target`
+    assert not runs.busy(), "a run is active; stop it first"
+    c = C.cfg()
+    rt_mod = import_module("router")
+    assert target in set(rt_mod.available_models(c)), f"target model not available in {c['mode']} mode: {target!r}"
+    past = turns(from_chat)
+    assert past, "no turns to hand off"
+    text = (
+        "[Create a concise handoff note for a specialist model taking over in a fresh session: "
+        "state the goal, files created or edited, key decisions, and what needs to be addressed next.]\n\n"
+        + "\n\n".join(
+            f"Q: {t['question']}\nA: {t['answer']}"
+            + ("\ntools: " + ", ".join(c_["function"]["name"] for m in t.get("msgs", []) for c_ in m.get("tool_calls") or []) if t.get("msgs") else "")
+            for t in past
+        )
+    )
+    llm_mod, loop_mod = import_module("llm"), import_module("loop")
+    try:
+        a = llm_mod.active()
+        async with llm_mod.client(a) as cl:
+            summary = await loop_mod.summarize(cl, a, text)
+    except llm_mod.ProviderError as e:
+        raise AssertionError(str(e)) from None
+    except Exception as e:
+        if llm_mod.is_connection_error(e):
+            raise AssertionError(llm_mod.UNREACHABLE) from None
+        raise
+    src_proj = project or history.chat_project(from_chat)
+    tgt_label = rt_mod.model_label(target)
+    src_title = history.chat_title(from_chat) or f"Chat {from_chat}"
+    new_chat = history.handoff_chat(
+        from_chat,
+        f"[Handoff from chat #{from_chat} ({a['model']} → {tgt_label})]\n{summary}",
+        title=f"{src_title} · {tgt_label}",
+        project=src_proj,
+    )
+    if c["mode"] == "local":
+        await asyncio.to_thread(services.switch_model, target)
+    elif c["model"] != target:
+        save_settings({"model": target})
+    select_chat(new_chat)
+    return {"ok": True, "chat": new_chat, "pairs": turns(new_chat), "target": target, "label": tgt_label}
+
+
+@app.post("/api/router/feedback")
+def api_router_feedback(
+    task: str = Body(embed=True),
+    predicted: str = Body(embed=True),
+    chosen: str = Body(embed=True),
+    accepted: bool = Body(embed=True),
+):
+    n = import_module("router").record_feedback(task, predicted, chosen, accepted)
+    return {"ok": True, "feedback_count": n}
+
+
+@app.post("/api/router/train")
+def api_router_train():
+    return {"ok": True, **import_module("router").train(C.cfg())}
+
+
 @app.post("/api/run")
 async def api_run(
     task: str = Body(embed=True),
@@ -714,6 +802,7 @@ def api_settings():  # everything the Settings view edits
                       for i in C.remote_providers(c) for p in [llm_mod.provider(i, c)]],
         "remote": {k: r[k] for k in ("model", "models", "model_settings")},  # Settings › Providers edits them in any mode
         "presets": C.PRESETS, "efforts": C.EFFORTS,
+        "router_info": import_module("router").info(c),
         "lan_url": C.ENV.get("LAN_URL", ""),  # a URL, not a secret: shown and editable. LAN_API_KEY and the API keys are never returned
         "paths": {"Chats, settings and logs": C.ETC.as_posix(), "Files of chats without a project": C.TMP.as_posix(), "Prompt cache": C.SLOTS.as_posix()},
     }

@@ -1,6 +1,6 @@
 import { CSSProperties, PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent, TouchEvent as RTouchEvent, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { get, httpError, FileItem, post, toast, Item, Live, ModelList, Pair, Queued, Status } from "./api";
+import { get, httpError, FileItem, post, toast, Item, Live, ModelList, Pair, Queued, RouteDecision, Status } from "./api";
 import { createRunSession } from "./runSession";
 import Sidebar from "./Sidebar";
 import Chat from "./Chat";
@@ -65,7 +65,8 @@ export default function App() {
   const [think, setThink] = useState(false);
   const [autos, setAutos] = useState<Record<string, boolean>>({});  // per-chat Auto mode (approves commands & writes in that chat even after web content)
   const [palette, setPalette] = useState(false);  // Ctrl+K
-  const [busy, setBusy] = useState<{ chat: string; text: string } | null>(null);  // /compact in progress: its chat (messages to it queue) and its status line
+  const [busy, setBusy] = useState<{ chat: string; text: string; cmd?: string } | null>(null);  // /compact or router switch/handoff in progress
+  const [handoff, setHandoff] = useState<{ chat: string; task: string; decision: RouteDecision } | null>(null);  // pending mid-chat handoff suggestion
   const hash = useHash(), route = settingsRoute(hash), proj = projectRoute(hash), away = onPage(hash);  // #settings/<page> or #project/<name>: the page replaces the chat column
   const [tick, setTick] = useState(0);  // bumped when Settings saves: the model list and the LAN host are read again
   const [ml, setMl] = useState<ModelList>();  // the active mode's models outside Local (/api/models is a network call in LAN, so not on the 2 s poll)
@@ -154,6 +155,7 @@ export default function App() {
   // project: the pending one for a new chat (none by default); the server may hand back the id of a running unsaved chat, which keeps its own
   async function openChat(id: string | null, project: string | null = null) {
     disarm();
+    setHandoff(null);
     const r = await post("/api/chat", { id });
     if (id === null && !session.streaming(r.chat)) project ? pend.current.set(r.chat, project) : pend.current.delete(r.chat);
     const left = session.get().live;
@@ -314,7 +316,7 @@ export default function App() {
   const disarm = () => { clearTimeout(armed.current); armed.current = 0; };
   const setDraft = (v: string) => { disarm(); setDrafts(d => ({ ...d, [chat]: v })); };
   const unqueue = (id: string) => setQueue(session.get().queue.filter(q => q.chat !== id));  // setQueue takes an array, not an updater; read now: a question queued during an await stays
-  const forget = (id: string) => { setDrafts(({ [id]: _, ...d }) => d); setPanes(({ [id]: _, ...p }) => p); pend.current.delete(id); if (id === L.current.chat) session.drop(); };  // a chat that is gone or cleared: its draft, open tabs and pending project go
+  const forget = (id: string) => { setDrafts(({ [id]: _, ...d }) => d); setPanes(({ [id]: _, ...p }) => p); pend.current.delete(id); if (id === L.current.chat) { session.drop(); setHandoff(null); } };  // a chat that is gone or cleared: its draft, open tabs and pending project go
   const del = async (id: string) => {
     unqueue(id);  // first: the run's "stopped" arrives before this returns, and the session's ask then starts the next queued question
     await post("/api/chat/delete", { id });
@@ -389,7 +391,8 @@ export default function App() {
   const submit = (text?: string) => {  // Run / Stop button; a text (the Verified card's Continue) is sent in place of the draft, which stays
     if (here) return session.stop(chat);  // this chat's run; its handler then gets the "stopped" event
     const task = (text ?? drafts[chat] ?? "").trim();
-    if (!task || (s?.health !== "ready" && task !== "/clear")) return;  // no model: no run (Enter lands here too)
+    const canRouteStart = s?.mode === "local" && !!s?.router?.enabled;
+    if (!task || (s?.health !== "ready" && !canRouteStart && task !== "/clear")) return;  // no model: no run (Enter lands here too)
     if (busy?.chat === chat && task === "/compact") return;
     if (task === "/clear" && !armed.current) {
       const armMsg = "Press Enter again to clear this chat";
@@ -397,11 +400,12 @@ export default function App() {
       return session.note(armMsg);
     }
     if (text === undefined) setDraft("");
+    setHandoff(null);
     if (task === "/clear") return clear();
     if (task === "/compact") {  // manual compaction: summarize older turns (or all turns if <= 3), no run
       const k = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;
       const n = pairs.length > 3 ? pairs.length - 2 : pairs.length;
-      setBusy({ chat, text: n > 0 ? `Compacting ${n} turn${n === 1 ? "" : "s"}…` : "Compacting…" }); session.note("");
+      setBusy({ chat, text: n > 0 ? `Compacting ${n} turn${n === 1 ? "" : "s"}…` : "Compacting…", cmd: "/compact" }); session.note("");
       return post("/api/compact", { chat }).then(
         r => {
           setBusy(null);
@@ -412,8 +416,66 @@ export default function App() {
     }
     if (Notification.permission === "default") Notification.requestPermission();
     if (running || busy?.chat === chat) return setQueue([...queue, { chat, text: task }]);  // this window follows another chat's run: start after it
+    if (s?.router?.enabled) {
+      setBusy({ chat, text: "Routing…" }); session.note("");
+      void (async () => {
+        try {
+          const d = await post("/api/route", { task, chat }) as RouteDecision;
+          if (d.action === "auto_switch" && d.target) {
+            const lbl = d.target_label ?? d.target;
+            setBusy({ chat, text: `Switching to ${lbl}…` });
+            await post("/api/router/switch", { target: d.target });
+            await refresh();
+            setBusy(null);
+            session.note(`Routed → ${lbl}` + (d.confidence ? ` (${Math.round(d.confidence * 100)}%)` : ""));
+            session.ask(task, chat);
+          } else if (d.action === "suggest_handoff" && d.target) {
+            setBusy(null);
+            setHandoff({ chat, task, decision: d });
+          } else {
+            setBusy(null);
+            session.ask(task, chat);
+          }
+        } catch (e) {
+          setBusy(null);
+          setDrafts(dr => ({ ...dr, [chat]: dr[chat]?.trim() ? task + "\n" + dr[chat] : task }));
+          session.note("Router failed: " + (e as Error).message);
+        }
+      })();
+      return;
+    }
     session.ask(task, chat);
   };
+  const acceptHandoff = useStable(async () => {
+    const h = handoff;
+    if (!h) return;
+    setHandoff(null);
+    const lbl = h.decision.target_label ?? h.decision.target!;
+    setBusy({ chat: h.chat, text: `Handing off to ${lbl}…` }); session.note("");
+    if (h.decision.route) post("/api/router/feedback", { task: h.task, predicted: h.decision.route, chosen: h.decision.route, accepted: true }).catch(() => {});
+    try {
+      const r = await post("/api/chat/handoff", { from_chat: h.chat, target: h.decision.target, project: projectOf(h.chat) });
+      setBusy(null);
+      setChat(r.chat);
+      setPairs(r.pairs);
+      setFailed(null);
+      session.drop();
+      await refresh();
+      session.note(`Handoff → ${lbl}`);
+      session.ask(h.task, r.chat);
+    } catch (e) {
+      setBusy(null);
+      setDrafts(dr => ({ ...dr, [h.chat]: dr[h.chat]?.trim() ? h.task + "\n" + dr[h.chat] : h.task }));
+      session.note("Handoff failed: " + (e as Error).message);
+    }
+  });
+  const stayHandoff = useStable(() => {
+    const h = handoff;
+    if (!h) return;
+    setHandoff(null);
+    if (h.decision.route) post("/api/router/feedback", { task: h.task, predicted: h.decision.route, chosen: h.decision.current_route ?? "stay", accepted: false }).catch(() => {});
+    session.ask(h.task, h.chat);
+  });
   // global shortcuts: Ctrl+K the command palette, / the sidebar search (outside a field), Ctrl+L composer, Esc in the composer stops the run; with no run, Esc opens a new chat (unless Esc belongs to a page, field, popup, menu, drawer or dialog)
   const ended = useRef(0);  // when this chat's run ended: an Esc meant to stop it must not leave the chat
   useEffect(() => { if (here) return () => { ended.current = Date.now(); }; }, [here]);
@@ -516,7 +578,8 @@ export default function App() {
       <Chat since={live ? active?.find(a => a.chat === chat && a.task === live.task)?.started : undefined} ml={ml} onSaved={onSavedStable} refresh={refresh} onOpen={onOpenChat} s={s} hidden={away} files={files} chat={chat} project={project} onProject={onProjectStable} pairs={pairs} live={shown} running={here} elsewhere={(running && !here) || busy?.chat === chat} slot={running && !here ? null : slot} think={think} onThink={setThink}
           draft={drafts[chat] ?? ""} onDraft={onDraftStable} onSubmit={onSubmit} onEnter={onEnterStable} onAnswerNow={onAnswerNowStable} choose={choose}
           queue={chatQueue} onUnqueue={onUnqueueStable} onRetry={onRetryStable} onFile={openFile}
-          onClear={onClearStable} busy={busy?.chat === chat ? busy.text : null}
+          onClear={onClearStable} busy={busy?.chat === chat ? busy : null}
+          handoff={handoff?.chat === chat ? handoff : null} onHandoffAccept={acceptHandoff} onHandoffStay={stayHandoff}
           onUndo={onUndo} onEdit={editTurn}
           sideOpen={!collapsed} onSide={onSideStable} railOpen={narrow ? rail : !railOff} onRail={onRailStable} />
       <div hidden={away} style={{ display: "contents" }}>{/* the activity rail shows chat data: hidden on a page, kept mounted */}

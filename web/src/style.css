@@ -418,6 +418,16 @@
   .pick-list { display:flex; flex-direction:column; max-height:16rem; margin-top:var(--s-2); overflow:auto; overscroll-behavior:contain }
   .pick-list .ri { flex:none; white-space:normal; overflow-wrap:anywhere }
   .test-out { padding:var(--s-1) 0 var(--s-2); font-size:var(--fs-xs); text-align:left }
+  .router-bar { display:flex; align-items:flex-end; justify-content:space-between; gap:var(--s-3); flex-wrap:wrap; padding:var(--s-3) 0 var(--s-2); border-top:1px solid var(--line2) }
+  .router-def { display:flex; flex-direction:column; gap:var(--s-1); font-size:var(--fs-xs) }
+  .router-def select { min-width:14rem }
+  .router-list { display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-2) 0 }
+  .router-card { display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-3); border:1px solid var(--line); border-radius:var(--r-lg); background:var(--sunken) }
+  .router-card-head { display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap }
+  .router-card-head input { flex:1 1 8rem; min-width:0 }
+  .router-card-head select { flex:2 1 12rem; min-width:0 }
+  .router-card textarea { width:100%; resize:vertical; font-size:var(--fs-xs); line-height:var(--lh-body) }
+  .router-actions { display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; padding:var(--s-1) 0 var(--s-2) }
   .model-head, .model-row { display:grid; grid-template-columns:var(--cols); align-items:center; gap:var(--s-1h) var(--s-3) }
   .model-head { padding:var(--s-1) 0; font:var(--fw-m) var(--fs-xs) var(--sans); color:var(--t-3) }
   .model-head > :first-child { padding-left:calc(var(--s-4) + var(--s-3)) }

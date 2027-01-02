@@ -38,7 +38,7 @@ def embed_up():  # waits until it answers; an exit (bad model path, port taken) 
     raise AssertionError("embedding server not ready after 60 s")
 
 
-PREFIX = {"search_query": "task: search result | query: ", "search_document": "title: none | text: "}  # EmbeddingGemma's prompts
+PREFIX = {"search_query": "", "search_document": "", "classification": ""}  # Granite 107M Multilingual uses no task prefixes
 
 
 def embed(texts, kind):  # kind: "search_query" (what recall looks for) or "search_document" (stored turns)
@@ -231,13 +231,55 @@ def start_model(script):
         )
 
 
-def stop_model():  # ponytail: kills every llama-server (the embedder too: embed() restarts it in ~1 s on next use) and strata.exe, after the started script's whole tree (Strata's python front end is named python.exe, as Rienda is)
+def stop_model():  # kills the chat model (PROC tree, non-embedder llama-server PIDs, strata.exe, and any serve.server on LLM_URL's port) while keeping EMBEDDER warm
     global CURRENT
     CURRENT = None
     STARTING[0] = 0.0
     kills = [["/PID", str(PROC.pid)]] if PROC and PROC.poll() is None else []
-    rs = [subprocess.run(["taskkill", "/F", "/T", *k], capture_output=True, text=True) for k in kills + [["/IM", "llama-server.exe"], ["/IM", "strata.exe"]]]
-    return "\n".join((r.stdout + r.stderr).strip() for r in rs)
+    for pid in sorted(model_pids()):
+        kills.append(["/PID", str(pid)])
+    kills.append(["/IM", "strata.exe"])
+    rs = [subprocess.run(["taskkill", "/F", "/T", *k], capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW) for k in kills]
+    # Strata launchers hand serve.server to a child python.exe that can survive bash kill; reap it if still listening on LLM_URL's port
+    port = urlsplit(C.LLM_URL).port
+    if port and listening(C.LLM_URL):
+        ps = (f"Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue | ForEach-Object {{"
+              " $p = Get-CimInstance Win32_Process -Filter \"ProcessId=$($_.OwningProcess)\";"
+              " if ($p -and $p.CommandLine -match 'serve\\.server') { taskkill /PID $p.ProcessId /T /F | Out-Null } }")
+        subprocess.run(["pwsh", "-NoProfile", "-Command", ps], capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    return "\n".join((r.stdout + r.stderr).strip() for r in rs if (r.stdout + r.stderr).strip())
+
+
+def running_script():  # the active local launcher script if ready/loading, else None
+    h = health()
+    if h == "loading":
+        return CURRENT
+    if h != "ready":
+        return None
+    scripts = list(map(str, MODEL_SCRIPTS()))
+    with urlopen(C.LLM_URL.removesuffix("/v1") + "/props", timeout=5) as r:
+        props = json.load(r)
+    return script_for(props["model_path"], scripts) or (CURRENT if CURRENT and unmatchable(CURRENT) else None)
+
+
+def switch_model(script, timeout=180):  # ensure local launcher `script` is running and ready; returns True if a switch happened
+    assert script in map(str, MODEL_SCRIPTS()), f"unknown script: {script!r}"
+    if health() == "ready" and running_script() == script:
+        return False
+    if health() != "stopped" or model_pids():
+        stop_model()
+        deadline = time.monotonic() + 30.0
+        while time.monotonic() < deadline and (health() != "stopped" or model_pids()):
+            time.sleep(0.25)
+        assert health() == "stopped" and not model_pids(), "previous model did not stop in time"
+    start_model(script)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if health() == "ready":
+            return True
+        assert PROC is None or PROC.poll() is None, f"model launcher exited (code {PROC.returncode}): see {C.LOG}"
+        time.sleep(0.5)
+    raise AssertionError(f"model did not become ready within {timeout} s")
 
 
 _M_ARG_RE = re.compile(r"-m\s+(\S+)")

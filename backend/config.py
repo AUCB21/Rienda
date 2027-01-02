@@ -95,18 +95,20 @@ SYSTEM = """You are an agent on the user's Windows PC. Do the work with your too
 - Cite source URLs for facts from the web.
 - Final answer: what you did and what the checks showed. No status tables, no restating the plan."""
 SEARX = "http://127.0.0.1:8888"  # the local SearXNG (docker-compose.yml)
-EMBED_URL = "http://127.0.0.1:9932"  # CPU-only llama-server for recall's vector search (services.embed)
-# EmbeddingGemma-2 Q8_0 (310 MB, ggml-org/embeddinggemma-2-GGUF): 768 dims, 8192-token window, multilingual (Spanish
-# queries find English turns), prefixes in services.embed. -ngl 0 + --device none (+ CUDA hidden in services.embed_up):
-# no VRAM taken from the chat model
+EMBED_URL = "http://127.0.0.1:9932"  # CPU-only llama-server for recall's vector search and Smart Router (services.embed)
+# IBM Granite Embedding 107M Multilingual Q8_0 (121 MB, bartowski/granite-embedding-107m-multilingual-GGUF):
+# 384 dims, 512-token window, CLS pooling, no prefixes, multilingual (ES<->EN). -ngl 0 + --device none (+ CUDA hidden
+# in services.embed_up): 0 VRAM, ~336 MB private RAM, ~4 ms short / ~65 ms doc on CPU.
 LLAMA = HOME / "llama"  # llama.cpp: bin/ (llama-server for the embedder), models/ (its GGUF), slots/; gitignored, never published
 STRATA = HOME / "strata"  # Strata: control/ (the engine), home/ (its state and logs), modelos/<model>/ (GGUF, pack/, config.json, start.sh); gitignored
-EMBED_CMD = [str(LLAMA / "bin" / "llama-server.exe"), "-m", str(LLAMA / "models/embeddinggemma-2-Q8_0.gguf"), "--embedding",
-             "--host", "127.0.0.1", "--port", "9932", "-ngl", "0", "--device", "none", "-np", "1",
-             "-c", "8192", "-b", "8192", "-ub", "8192", "--sleep-idle-seconds", "300"]  # 5 min unused: unloads the model (~0.3 GB resident, 1.3 GB committed); the next embed wakes it in ~1 s
+EMBED_CMD = [str(LLAMA / "bin" / "llama-server.exe"), "-m", str(LLAMA / "models/granite-embedding-107m-multilingual-Q8_0.gguf"),
+             "--embedding", "--pooling", "cls", "--host", "127.0.0.1", "--port", "9932", "-ngl", "0", "--device", "none",
+             "-np", "1", "-c", "512", "-b", "512", "-ub", "512", "--sleep-idle-seconds", "300"]  # 5 min unused: unloads model; wakes in ~1 s
 SLOTS = LLAMA / "slots"  # llama-server's --slot-save-path: one prompt-cache file per model+chat (loop.slot)
-EMBED_DIM = 768
-EMBED_CHARS = 6000  # input cut, well inside the window even for dense text (8000 random symbols fit); prose ~2.5 s on CPU
+EMBED_DIM = 384
+EMBED_CHARS = 1400  # input cut inside the 512-token window even for dense Spanish/code (~65 ms on CPU)
+ROUTER_WEIGHTS = ETC / "router_weights.npz"
+ROUTER_FEEDBACK = ETC / "router_feedback.jsonl"
 
 
 MODES = ("local", "lan", "remote")  # one at a time: settings.json = shared keys + "mode" + one dict of MODE_KEYS per mode
@@ -127,7 +129,7 @@ LIMITS = {  # the small-model limits (Local and LAN) and the "off" of each (Remo
     "verified_ending": (True, False),  # an answer is sent back while the edited code was not run or the project's check fails; forced answers end with "Verified:" / "Not verified:" lists
     "subagents": (0, 0),  # subagents one run may have at once in LAN and Remote (max 3), 0 = none; Local: its launcher's slots (llm.slots)
 }
-MODE_KEYS = {"model", "models", "model_settings", "temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens"} | LIMITS.keys()
+MODE_KEYS = {"model", "models", "model_settings", "router", "temperature", "temperature_think", "top_p", "top_p_think", "answer_tokens"} | LIMITS.keys()
 
 
 def key_name(provider):  # where a provider's key lives in ENV_FILE: GEMINI_API_KEY, NVIDIA_API_KEY...
@@ -160,6 +162,7 @@ def defaults(mode="local"):  # every setting; mode picks the limits (Remote: all
         "model": GEMINI[0] if mode == "remote" else "",  # the selected id and the mode's list; Local uses neither (the model is whatever the launcher runs). LAN entries: {"id", "context"}; Remote: {"id", "provider"} (the provider fixes the context)
         "models": [{"id": m, "provider": "gemini"} for m in GEMINI] if mode == "remote" else [],
         "model_settings": {},  # {model id: {key of PER_MODEL: value}}: what each model of this mode sets for itself
+        "router": {"enabled": False, "default": "", "threshold": 0.58, "handoff_threshold": 0.68, "routes": []},  # per-mode smart router over this mode's available models
         "providers": {},  # shared: {id: {"name", "url"}}, the OpenAI-compatible endpoints added in Settings › Providers; the key is ENV's key_name(id)
     } | {k: v[mode == "remote"] for k, v in LIMITS.items()} | {k: None for k in SAMPLING if mode != "lan"}
 
@@ -225,6 +228,36 @@ def save_settings(
             assert mode == "remote" or (type(m["context"]) is int and m["context"] >= 1), f"context of {m['id']} must be a whole number of at least 1"
             assert mode != "remote" or m["provider"] in (ids := REMOTE_PROVIDERS + tuple(providers)), f"provider of {m['id']} must be one of {ids}"
         assert len({m["id"] for m in changes["models"]}) == len(changes["models"]), "model ids must be unique"
+    if "router" in changes:
+        rt = changes["router"]
+        rkeys = {"enabled", "default", "threshold", "handoff_threshold", "routes"}
+        assert isinstance(rt, dict) and set(rt) == rkeys, f"router must have exactly {sorted(rkeys)}"
+        assert type(rt["enabled"]) is bool, "router.enabled must be a bool"
+        assert isinstance(rt["default"], str), "router.default must be a string"
+        for tk in ("threshold", "handoff_threshold"):
+            tv = rt[tk]
+            assert type(tv) in (int, float) and 0.0 < tv <= 1.0, f"router.{tk} must be between 0 and 1"
+        assert isinstance(rt["routes"], list), "router.routes must be a list"
+        seen_names = set()
+        for entry in rt["routes"]:
+            assert isinstance(entry, dict) and set(entry) == {"name", "model", "examples"}, "each route must have name, model and examples"
+            assert isinstance(entry["name"], str) and entry["name"].strip(), "route name must be a non-empty string"
+            assert entry["name"] not in seen_names, f"duplicate route name: {entry['name']}"
+            seen_names.add(entry["name"])
+            assert isinstance(entry["model"], str) and entry["model"].strip(), f"route {entry['name']} must name a model"
+            assert isinstance(entry["examples"], list) and entry["examples"] and all(isinstance(x, str) and x.strip() for x in entry["examples"]), f"route {entry['name']} needs at least one non-empty example"
+        if rt["enabled"]:
+            assert len(rt["routes"]) >= 2, "router needs at least 2 routes to be enabled"
+            assert rt["default"].strip(), "router.default must be set when enabled"
+            if mode == "local":
+                import services as _sv
+                avail = {str(x) for x in _sv.MODEL_SCRIPTS()}
+            else:
+                mlist = changes["models"] if "models" in changes else s.get(mode, {}).get("models", d["models"])
+                avail = {m["id"] for m in mlist if isinstance(m, dict)}
+            assert rt["default"] in avail, f"router.default is not available in {mode} mode: {rt['default']}"
+            for entry in rt["routes"]:
+                assert entry["model"] in avail, f"route {entry['name']} model not available in {mode} mode: {entry['model']}"
     assert changes.get("system_prompt", "x").strip(), "system prompt can't be empty"
     assert all(isinstance(t, str) and t for t in changes.get("confirm_tools", [])), (
         "confirm_tools must be tool names"

@@ -14,6 +14,7 @@ export const INDEX: [page: string, title: string, desc: string, only?: Mode][] =
   ["model", "Running model", "Start or stop a local model with its launch script.", "local"],
   ["model", "Server models", "Pick the model to run on your LAN server.", "lan"],
   ["model", "Models", "Pick the model to run.", "remote"],
+  ["model", "Smart Router", "Auto-switch models on new chats and suggest a 1-click session handoff mid-chat when the task shifts."],
   ["model", "Temperature", "Sampling randomness when Think is off. Lower keeps code and tool calls deterministic."],
   ["model", "Temperature (Think)", "The same when Think is on."],
   ["model", "Top-p", "Only the likeliest words that add up to this share are considered when Think is off."],

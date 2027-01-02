@@ -9,9 +9,12 @@ export type Entry = { id: string; context?: number; provider?: string };  // a s
 export type Own = { answer_tokens?: number; reasoning_effort?: string; context?: number; temperature?: number | null; temperature_think?: number | null; top_p?: number | null; top_p_think?: number | null };
 // a Remote provider from the backend (/api/settings): built in (Gemini, OpenAI) or added in Providers; key: its name in .env; window: it says a model's context window
 export type Provider = { id: string; name: string; url: string; key: string; builtin: boolean; window: boolean };
+export type RouterRoute = { name: string; model: string; examples: string[] };
+export type RouterCfg = { enabled: boolean; default: string; threshold: number; handoff_threshold: number; routes: RouterRoute[] };
+export type RouterInfo = { trained: boolean; feedback_count: number; preset: RouterCfg | null };
 // the active mode's settings (cfg()); the four sampling keys are null = not sent, the provider's default
 export type Agent = {
-  mode: Mode; instructions: string; use_memory: boolean; generate_memory: boolean; system_prompt: string; confirm_tools: string[]; model: string; models: Entry[]; model_settings: Record<string, Own>; providers: Record<string, { name: string; url: string }>;
+  mode: Mode; instructions: string; use_memory: boolean; generate_memory: boolean; system_prompt: string; confirm_tools: string[]; model: string; models: Entry[]; model_settings: Record<string, Own>; router: RouterCfg; providers: Record<string, { name: string; url: string }>;
   temperature: number | null; temperature_think: number | null; top_p: number | null; top_p_think: number | null;
   answer_tokens: number; search_results: number; cmd_timeout: number; cache_days: number; slots_keep: number;
   tokens_per_call: number; fail_limit: number; search_budget: number; search_unread: number; result_chars: number; page_chars: number; subagents: number;
@@ -19,7 +22,7 @@ export type Agent = {
 };
 type Meta = { at: string; chat?: string; title?: string };
 export type Grant = { allow: string[]; trust?: boolean; meta?: Record<string, Meta> };  // "*" = machine-wide prefixes
-export type Data = { memory: string[]; permissions: Record<string, Grant>; agent: Agent; defaults: Agent; keys: Record<string, boolean>; providers: Provider[]; remote: Pick<Agent, "model" | "models" | "model_settings">; presets: Record<string, { name: string; url: string }>; efforts: string[]; lan_url: string; paths: Record<string, string> };
+export type Data = { memory: string[]; permissions: Record<string, Grant>; agent: Agent; defaults: Agent; keys: Record<string, boolean>; providers: Provider[]; remote: Pick<Agent, "model" | "models" | "model_settings">; presets: Record<string, { name: string; url: string }>; efforts: string[]; router_info?: RouterInfo; lan_url: string; paths: Record<string, string> };
 // what every page gets: the loaded settings and the helpers that save them (Settings.tsx)
 export type P = {
   d: Data; a: Agent; df: Agent; s: Status; ml?: ModelList; launch: Launch;  // launch: start/stop of the local model and SearXNG (useLaunch)
