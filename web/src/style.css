@@ -263,6 +263,9 @@
   .side .empty { display:block; padding:var(--s-1) var(--pad-row) }  /* the no-results line: block, so the quoted query flows inline */
   .side .empty b { display:inline; color:var(--t-2) }
   .chat { position:relative; display:flex; align-items:center; min-width:0 }  /* the row's wrapper: the pick button is the .ri row, the ⋯ overlays its end */
+  .chat.is-child { padding-left:calc(var(--s-5) * var(--depth, 1)) }  /* forked & handoff child sessions nest under their parent with a crisp tree hairline */
+  .chat.is-child::before { content:''; position:absolute; left:calc(var(--s-5) * var(--depth, 1) - var(--s-3)); top:0; width:var(--s-2); height:50%; border-left:1px solid var(--edge-hi); border-bottom:1px solid var(--edge-hi); border-bottom-left-radius:var(--r-xs); pointer-events:none }
+  .chat.is-child:not(.is-last)::after { content:''; position:absolute; left:calc(var(--s-5) * var(--depth, 1) - var(--s-3)); top:50%; bottom:calc(var(--s-1) * -1); border-left:1px solid var(--edge-hi); pointer-events:none }
   .chat-pick { flex:1; min-height:var(--h-s) }  /* chat rows are S 28 (44 on touch, state layer) */
   /* the LED (a run: this chat's, or one of the project's) or the unread dot, at the row's end where the ⋯ sits: one column, and the row's buttons take its place on hover */
   .row-dot { position:absolute; right:calc(var(--s-1) + var(--h-s) / 2 - .1875rem); top:50%; margin-top:-.1875rem; width:.375rem; height:.375rem; border-radius:50%; background:var(--t-hi); transition:opacity var(--d-hover) var(--eo) }

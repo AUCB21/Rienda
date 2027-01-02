@@ -304,7 +304,7 @@ def allowed_origins(hosts=None):  # exact origins for CSRF checks (main.py) and 
     return origins
 
 
-AUTO_ASK_THRESHOLD = 3  # show per-chat "Allow all in this chat" inside Always allow only from the 3rd approval prompt in a chat
+AUTO_ASK_THRESHOLD = 1  # offer per-chat "Allow all in this chat" right away on every CLI permission prompt
 
 
 def is_auto():  # True when Auto mode is active globally (Settings › Permissions) or for the current chat/run

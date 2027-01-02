@@ -222,15 +222,13 @@ assert cmd("echo hi && echo x") == tools.guard.DENIED and "always" not in asked[
 assert cmd("echo hix") == tools.guard.DENIED  # prefix matches whole words only
 assert cmd("echo hi \necho x") == tools.guard.DENIED and "always" not in asked[-1]  # a newline chains too
 assert cmd("echo -n hi") == tools.guard.DENIED and "always" not in asked[-1]  # a flag is no prefix to remember ("python -c")
-# per-chat Auto mode: hidden on prompts 1 & 2, appears inside Always allow on prompt 3+, and picking "auto" enables it for the rest of the run (even web-tainted)
+# per-chat Auto mode: offered on every approval prompt in a run, and picking "auto" enables it for the rest of the run (even web-tainted)
 _ctrl_auto = {"inject": [], "answer_now": False}
 _tok_auto = config.RUN.set({"web": True, "checkpointed": set(), "chat": "auto-test", "title": "", "control": _ctrl_auto, "asks": 0})
 _asked_saved = list(asked)
 try:
     asked.clear()
-    assert cmd("echo a && echo b", "deny") == tools.guard.DENIED and "auto" not in asked[-1]  # prompt 1: hidden
-    assert cmd("echo a && echo b", "deny") == tools.guard.DENIED and "auto" not in asked[-1]  # prompt 2: hidden
-    assert cmd("echo a && echo b", "auto").startswith("exit code 0") and "auto" in asked[-1] and _ctrl_auto.get("auto") is True  # prompt 3: offered & activated
+    assert cmd("echo a && echo b", "auto").startswith("exit code 0") and "auto" in asked[-1] and _ctrl_auto.get("auto") is True  # prompt 1: offered & activated
     asked.clear()
     assert cmd("echo c && echo d", "deny").startswith("exit code 0") and not asked  # auto stays active even with web=True
 finally:

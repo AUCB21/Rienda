@@ -451,21 +451,32 @@ export default function App() {
     if (!h) return;
     setHandoff(null);
     const lbl = h.decision.target_label ?? h.decision.target!;
-    setBusy({ chat: h.chat, text: `Handing off to ${lbl}…` }); session.note("");
+    const srcProj = projectOf(h.chat);
+    setBusy({ chat: h.chat, text: `Preparing handoff to ${lbl}…` }); session.note("");
     if (h.decision.route) post("/api/router/feedback", { task: h.task, predicted: h.decision.route, chosen: h.decision.route, accepted: true }).catch(() => {});
+    let targetChat = h.chat;
     try {
-      const r = await post("/api/chat/handoff", { from_chat: h.chat, target: h.decision.target, project: projectOf(h.chat) });
-      setBusy(null);
+      // 1. Create the forked child chat first (before stopping/loading the new model) so it opens immediately in the sidebar
+      const r = await post("/api/chat/handoff", { from_chat: h.chat, target: h.decision.target, project: srcProj, switch: false });
+      targetChat = r.chat;
+      const proj = r.project ?? srcProj;
+      if (proj) pend.current.set(r.chat, proj);  // keep project bound synchronously before next status poll so /api/run never falls back to scratch TMP
+      if (autos[h.chat]) setAutos(a => ({ ...a, [r.chat]: true }));
       setChat(r.chat);
       setPairs(r.pairs);
       setFailed(null);
       session.drop();
+      // 2. Show the loading spinner inside the newly forked chat while switching/booting the target model
+      setBusy({ chat: r.chat, text: `Loading ${lbl}…` });
+      void refresh();
+      await post("/api/router/switch", { target: h.decision.target });
+      setBusy(null);
       await refresh();
       session.note(`Handoff → ${lbl}`);
       session.ask(h.task, r.chat);
     } catch (e) {
       setBusy(null);
-      setDrafts(dr => ({ ...dr, [h.chat]: dr[h.chat]?.trim() ? h.task + "\n" + dr[h.chat] : h.task }));
+      setDrafts(dr => ({ ...dr, [targetChat]: dr[targetChat]?.trim() ? h.task + "\n" + dr[targetChat] : h.task }));
       session.note("Handoff failed: " + (e as Error).message);
     }
   });

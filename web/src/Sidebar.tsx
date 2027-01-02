@@ -44,10 +44,12 @@ function Hit({ text, q }: { text: string; q: string }) {
 }
 
 // memoized: the handlers are stable and take the chat, so a poll or a stream frame renders only the rows whose own props changed
-const ChatRow = memo(function ChatRow({ c, q, snippet, active, answering, renaming, menuOpen, meta, saved, onOpen, onMenu, onRename }: { c: Chat; q: string; snippet?: string; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: string; saved: boolean; onOpen: (c: Chat) => void; onMenu: (id: string, x: number, y: number) => void; onRename: (c: Chat, v: string | null) => void }) {
+const ChatRow = memo(function ChatRow({ c, q, snippet, active, answering, renaming, menuOpen, meta, saved, depth = 0, last = true, onOpen, onMenu, onRename }: { c: Chat; q: string; snippet?: string; active: boolean; answering: boolean; renaming: boolean; menuOpen: boolean; meta: string; saved: boolean; depth?: number; last?: boolean; onOpen: (c: Chat) => void; onMenu: (id: string, x: number, y: number) => void; onRename: (c: Chat, v: string | null) => void }) {
   const hit = !!snippet;
+  // when a handoff child is visibly nested under its parent, lead with the specialist model name instead of repeating the truncated parent title
+  const displayTitle = depth > 0 && c.handoff_from && !q && c.title.includes(" · ") ? c.title.slice(c.title.lastIndexOf(" · ") + 3) : c.title;
   return (
-    <div style={{ "--vtn": "c-" + CSS.escape(c.id) } as CSSProperties} className={"chat" + (answering ? " is-wait" : "") + (menuOpen ? " is-menu" : "")}
+    <div style={{ "--vtn": "c-" + CSS.escape(c.id), ...(depth > 0 ? { "--depth": depth } : {}) } as CSSProperties} className={"chat" + (depth > 0 ? " is-child" : "") + (depth > 0 && last ? " is-last" : "") + (answering ? " is-wait" : "") + (menuOpen ? " is-menu" : "")}
       onContextMenu={saved ? (e => {
         e.preventDefault();
         (e.currentTarget.querySelector(".chat-pick") as HTMLElement | null)?.focus({ preventScroll: true });  // the menu returns focus here
@@ -55,7 +57,7 @@ const ChatRow = memo(function ChatRow({ c, q, snippet, active, answering, renami
       }) : undefined}>
       {renaming ? <RenameInput title={c.title} onDone={v => onRename(c, v)} /> : <button className={"ri chat-pick" + (hit ? " is-hit" : "")} title={c.title} aria-current={active || undefined} onClick={() => onOpen(c)}>
         {(answering || c.unread) && <i className={"row-dot" + (answering ? " is-live" : "")} role="img" aria-label={answering ? "running" : "unread"} />}
-        <span className="chat-title"><Hit text={c.title} q={q} /></span>
+        <span className="chat-title"><Hit text={displayTitle} q={q} /></span>
         <span className={"chat-meta muted" + (answering ? " shine" : "") + (hit ? " is-hit" : "")}>{snippet ? snippet.split(/\[(.*?)\]/).map((p, i) => i % 2 ? <mark key={i}>{p}</mark> : p) : meta}</span>
       </button>}
       {saved && !renaming && <button className="iconbtn chat-more" aria-label={"Actions for " + c.title} {...tip("Chat actions")} aria-haspopup="menu" aria-expanded={menuOpen}
@@ -140,6 +142,42 @@ function ChatMenu({ c, x, y, canDelete, canMove, running, project, projects, onC
 const EMPTY_SET: ReadonlySet<string> = new Set();
 const EMPTY_HITS: ReadonlyMap<string, SearchHit> = new Map();
 const EMPTY_COUNTS: ReadonlyMap<string, number> = new Map();
+
+// order chats in a project group as a flat tree: forked/handoff children sit directly under their parent (capped at depth 3)
+function flattenTree(cs: Chat[], running: ReadonlySet<string>): { c: Chat; depth: number; last: boolean }[] {
+  const byId = new Set(cs.map(c => c.id));
+  const kids = new Map<string, Chat[]>();
+  const roots: Chat[] = [];
+  for (const c of cs) {
+    const p = c.handoff_from ?? c.forked_from;
+    if (p && p !== c.id && byId.has(p)) {
+      let arr = kids.get(p);
+      if (!arr) { arr = []; kids.set(p, arr); }
+      arr.push(c);
+    } else roots.push(c);
+  }
+  const sort = (arr: Chat[]) => {
+    let hasPinned = false;
+    for (const x of arr) if (x.pinned) { hasPinned = true; break; }
+    const byRun = [...arr].sort((a, b) => +running.has(b.id) - +running.has(a.id));
+    return hasPinned ? [...byRun.filter(c => running.has(c.id)), ...byRun.filter(c => c.pinned && !running.has(c.id)), ...byRun.filter(c => !c.pinned && !running.has(c.id))] : byRun;
+  };
+  const out: { c: Chat; depth: number; last: boolean }[] = [];
+  const seen = new Set<string>();
+  const walk = (list: Chat[], depth: number) => {
+    const ordered = sort(list);
+    ordered.forEach((c, i) => {
+      if (seen.has(c.id)) return;
+      seen.add(c.id);
+      out.push({ c, depth, last: i === ordered.length - 1 });
+      const ch = kids.get(c.id);
+      if (ch) walk(ch, Math.min(depth + 1, 3));
+    });
+  };
+  walk(roots, 0);
+  for (const c of cs) if (!seen.has(c.id)) out.push({ c, depth: 0, last: true });
+  return out;
+}
 
 // Only compare drafts of OTHER chats (the current chat's keystrokes never show "draft" on its own row).
 const sameOtherDrafts = (a: Record<string, string>, b: Record<string, string>, chat: string) => {
@@ -234,14 +272,14 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
     localStorage.setItem("folded", JSON.stringify(f));
     setFolded(f);
   };
-  const rowOf = (c: Chat) => {
+  const rowOf = (c: Chat, depth = 0, last = true) => {
     const nq = qCount.get(c.id) ?? 0, answering = running.has(c.id);
     const draft = c.id !== chat && drafts[c.id]?.trim();
     const meta = [c.pinned && "pinned", answering && "answering", nq > 0 && `${nq} queued`, draft && "draft"].filter(Boolean).join(" · ");
     const h = q ? hitMap.get(c.id) : undefined;  // a content match shows where it matched; the search marks it with [ ]
     const saved = savedSet.has(c.id);  // the unsaved "New chat" row has no menu
     return <ChatRow key={c.id} c={c} q={q} snippet={h ? h.snippet : undefined} active={!away && c.id === chat} answering={answering} renaming={renaming === c.id} menuOpen={menu?.id === c.id}
-      meta={meta} saved={saved} onOpen={onOpenRow} onMenu={openMenu} onRename={onRenameRow} />;
+      meta={meta} saved={saved} depth={depth} last={last} onOpen={onOpenRow} onMenu={openMenu} onRename={onRenameRow} />;
   };
   const state = s.health.split(" ")[0];
   const icons = collapsed && !phone;  // the 64-wide icon column; on the phone a collapsed sidebar is a closed drawer, never icons
@@ -283,10 +321,8 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
         const tag = tagOf(info);
         const fixed = !!q;  // open for good while searching (no toggle, no chevron); otherwise every group folds, the open chat's too
         const open = fixed || !foldedSet.has(k);
-        let hasPinned = false;
-        for (let i = 0; i < cs.length; i++) if (cs[i].pinned) { hasPinned = true; break; }
-        const ordered = hasPinned ? [...cs.filter(c => running.has(c.id)), ...cs.filter(c => c.pinned && !running.has(c.id)), ...cs.filter(c => !c.pinned && !running.has(c.id))] : cs;  // running rows lead their group, then pinned ones
-        const live = open ? [] : ordered.filter(c => running.has(c.id));  // a folded group still shows its running chats under its name
+        const tree = flattenTree(cs, running);
+        const live = open ? [] : tree.filter(n => running.has(n.c.id));  // a folded group still shows its running chats under its name
         return <div key={k} className={"sec hc pg" + (open ? " is-open" : "")}>
           <div className="pg-h">
             <button className="ri pg-t" aria-expanded={open} title={[key ?? "Chats without a project", tag].filter(Boolean).join(" · ")} onClick={fixed ? undefined : () => toggleFold(k)}>
@@ -295,14 +331,14 @@ export default memo(function Sidebar({ s, chat, drafts, queue, liveChat, collaps
             <IconButton label={key ? `New chat in ${name}` : "New chat without a project"} className="pg-new" onClick={() => onNewIn(key)}><Plus className="ic-s" /></IconButton>
             {!q && cs.some(c => savedSet.has(c.id)) && <IconButton label={key ? `Delete all chats in ${name}` : "Delete all chats without a project"} className="pg-del" tone="danger" onClick={() => setDelAll({ key })}><Trash className="ic-s" /></IconButton>}
           </div>
-          {live.length > 0 && <div className="list pg-list">{live.map(rowOf)}</div>}
-          <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{(live.length ? ordered.filter(c => !running.has(c.id)) : ordered).map(rowOf)}</div></div></div>
+          {live.length > 0 && <div className="list pg-list">{live.map(n => rowOf(n.c))}</div>}
+          <div className="acc"><div className="acc-in" inert={!open}><div className="list pg-list">{(live.length ? tree.filter(n => !running.has(n.c.id)) : tree).map(n => rowOf(n.c, n.depth, n.last))}</div></div></div>
         </div>;
       })}
       {!shownCount && <p className="empty">{q ? <>No chat mentions <b>{q}</b>. Titles and messages were both searched.</> : "No chats yet"}</p>}
 
       {archived.length > 0 && <Section title={`Archived (${archived.length})`} {...sec("arch", !!q)}>
-        <div className="list">{archived.map(rowOf)}</div>
+        <div className="list">{archived.map(c => rowOf(c))}</div>
       </Section>}
 
       </div>

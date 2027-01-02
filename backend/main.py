@@ -544,48 +544,56 @@ async def api_handoff(
     from_chat: str = Body(embed=True),
     target: str = Body(embed=True),
     project: str | None = Body(None, embed=True),
-):  # summarize `from_chat` while outgoing model is still warm, create a new chat seeded with the handoff, and switch to `target`
+    switch: bool = Body(True, embed=True),
+):  # summarize `from_chat` while outgoing model is still warm, create a new chat seeded with the handoff, and optionally switch to `target`
     assert not runs.busy(), "a run is active; stop it first"
     c = C.cfg()
     rt_mod = import_module("router")
     assert target in set(rt_mod.available_models(c)), f"target model not available in {c['mode']} mode: {target!r}"
     past = turns(from_chat)
     assert past, "no turns to hand off"
-    text = (
-        "[Create a concise handoff note for a specialist model taking over in a fresh session: "
-        "state the goal, files created or edited, key decisions, and what needs to be addressed next.]\n\n"
-        + "\n\n".join(
-            f"Q: {t['question']}\nA: {t['answer']}"
-            + ("\ntools: " + ", ".join(c_["function"]["name"] for m in t.get("msgs", []) for c_ in m.get("tool_calls") or []) if t.get("msgs") else "")
-            for t in past
-        )
-    )
     llm_mod, loop_mod = import_module("llm"), import_module("loop")
-    try:
-        a = llm_mod.active()
-        async with llm_mod.client(a) as cl:
-            summary = await loop_mod.summarize(cl, a, text)
-    except llm_mod.ProviderError as e:
-        raise AssertionError(str(e)) from None
-    except Exception as e:
-        if llm_mod.is_connection_error(e):
-            raise AssertionError(llm_mod.UNREACHABLE) from None
-        raise
+    src_model = c["model"] or (rt_mod.model_label(rs) if (rs := services.running_script()) else "current")
+    # fast-path: if the chat is already a single compacted/handoff summary, reuse it instantaneously without another LLM pass
+    if len(past) == 1 and past[0]["answer"].startswith(("[Earlier conversation compacted]", "[Handoff from chat #")):
+        summary = past[0]["answer"].split("\n", 1)[1].strip() if "\n" in past[0]["answer"] else past[0]["answer"]
+    else:
+        text = (
+            "[Create a concise handoff note for a specialist model taking over in a fresh session: "
+            "state the goal, files created or edited, key decisions, and what needs to be addressed next.]\n\n"
+            + "\n\n".join(
+                f"Q: {t['question']}\nA: {t['answer']}"
+                + ("\ntools: " + ", ".join(c_["function"]["name"] for m in t.get("msgs", []) for c_ in m.get("tool_calls") or []) if t.get("msgs") else "")
+                for t in past
+            )
+        )
+        try:
+            a = llm_mod.active()
+            src_model = a["model"]
+            async with llm_mod.client(a) as cl:
+                summary = await loop_mod.summarize(cl, a, text)
+        except llm_mod.ProviderError as e:
+            raise AssertionError(str(e)) from None
+        except Exception as e:
+            if llm_mod.is_connection_error(e):
+                raise AssertionError(llm_mod.UNREACHABLE) from None
+            raise
     src_proj = project or history.chat_project(from_chat)
     tgt_label = rt_mod.model_label(target)
     src_title = history.chat_title(from_chat) or f"Chat {from_chat}"
     new_chat = history.handoff_chat(
         from_chat,
-        f"[Handoff from chat #{from_chat} ({a['model']} → {tgt_label})]\n{summary}",
+        f"[Handoff from chat #{from_chat} ({src_model} → {tgt_label})]\n{summary}",
         title=f"{src_title} · {tgt_label}",
         project=src_proj,
     )
-    if c["mode"] == "local":
-        await asyncio.to_thread(services.switch_model, target)
-    elif c["model"] != target:
-        save_settings({"model": target})
+    if switch is True:
+        if c["mode"] == "local":
+            await asyncio.to_thread(services.switch_model, target)
+        elif c["model"] != target:
+            save_settings({"model": target})
     select_chat(new_chat)
-    return {"ok": True, "chat": new_chat, "pairs": turns(new_chat), "target": target, "label": tgt_label}
+    return {"ok": True, "chat": new_chat, "pairs": turns(new_chat), "project": src_proj, "target": target, "label": tgt_label}
 
 
 @app.post("/api/router/feedback")
