@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Item, Pair } from "./api.ts";
-import { askMeta, askOptions, blocks, chatFiles, checkpoints, hostsOf, label, parseEnding, resolvePath, scanChatFiles, summary, touched, turn, turnItems, type Block } from "./thread.ts";
+import { askMeta, askOptions, blocks, chatFiles, checkpoints, draftFileSpans, hostsOf, label, parseEnding, resolvePath, scanChatFiles, summary, touched, turn, turnItems, type Block } from "./thread.ts";
 
 const diff = "--- before\n+++ C:/x/a.py\n@@ -1,1 +1,2 @@\n a\n+b";
 const cp = "checkpoint refs/agent/abc in C:/x (undo: git ...)";
@@ -194,5 +194,20 @@ test("askMeta and askOptions parse shell, file, secret and MCP approvals cleanly
     ["always", "Yes, don't ask again for “npm test”", "This project"],
     ["auto", "Yes, allow all in this chat", "Auto for this chat"],
     ["deny", "No, and tell the agent what to do differently", "Deny & steer"],
+  ]);
+});
+
+test("draftFileSpans highlights workspace file paths with or without @ and surrounding punctuation", () => {
+  const fs = new Set(["cc-track/docs/dev/SQLITE_MIGRATION_PLAN.md", "src/app.ts"]);
+  assert.deepEqual(draftFileSpans("plain text without files", fs), [{ text: "plain text without files" }]);
+  assert.deepEqual(draftFileSpans("el plan cc-track/docs/dev/SQLITE_MIGRATION_PLAN.md está listo?", fs), [
+    { text: "el plan " },
+    { text: "cc-track/docs/dev/SQLITE_MIGRATION_PLAN.md", file: true },
+    { text: " está listo?" },
+  ]);
+  assert.deepEqual(draftFileSpans("ver (@src/app.ts), gracias!", fs), [
+    { text: "ver (" },
+    { text: "@src/app.ts", file: true },
+    { text: "), gracias!" },
   ]);
 });

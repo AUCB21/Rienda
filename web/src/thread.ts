@@ -202,6 +202,39 @@ export function askOptions(options: Record<string, string>, shell: boolean): { i
     return { id, raw, label: raw, hint: "" };
   });
 }
+// split a composer draft into plain text and recognized workspace file spans (O(draft length), even with thousands of files)
+export function draftFileSpans(draft: string, fileSet: ReadonlySet<string>): { text: string; file?: boolean }[] {
+  if (!draft || !fileSet.size) return draft ? [{ text: draft }] : [];
+  const out: { text: string; file?: boolean }[] = [];
+  const push = (text: string, file?: boolean) => {
+    if (!text) return;
+    const prev = out.at(-1);
+    if (!file && prev && !prev.file) prev.text += text;
+    else out.push(file ? { text, file: true } : { text });
+  };
+  let any = false;
+  for (const m of draft.matchAll(/(\s+)|(\S+)/g)) {
+    if (m[1]) { push(m[1]); continue; }
+    const tok = m[2];
+    const lead = /^[(\[{"'`@]+/.exec(tok)?.[0] ?? "";
+    const rest = tok.slice(lead.length);
+    const trail = /[)\]}"',;:!?]+$/.exec(rest)?.[0] ?? "";
+    const core = trail ? rest.slice(0, -trail.length) : rest;
+    if (core && fileSet.has(core)) {
+      any = true;
+      const atLead = lead.endsWith("@");
+      push(atLead ? lead.slice(0, -1) : lead);
+      push((atLead ? "@" : "") + core, true);
+      push(trail);
+    } else if (fileSet.has(tok)) {
+      any = true;
+      push(tok, true);
+    } else {
+      push(tok);
+    }
+  }
+  return any ? out : [{ text: draft }];
+}
 // the call an allowed approval was for: the nearest one before it whose tool and object the approval's text names
 const asked = (run: Block[], it: Item) => {
   if (it.question || !(it.type === "approval" ? it.choice !== "deny" : it.type === "confirm" && it.chosen !== it.options?.deny)) return -1;

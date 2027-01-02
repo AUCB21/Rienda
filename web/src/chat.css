@@ -184,7 +184,13 @@
   .handoff-actions { display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; margin-top:var(--s-1) }
   .box { position:relative; anchor-name:--comp; width:var(--col); margin-inline:auto; background:var(--raised); border:1px solid var(--edge); border-radius:var(--r-2xl); box-shadow:var(--elev-raised); transition:border-color var(--d-hover) var(--eo), background-color var(--d-hover) var(--eo) }  /* unified soft 24px corners across desktop & mobile */
   .box:has(textarea:focus) { border-color:var(--edge-hi) }  /* the caret shows the focus; prefers-contrast gets the ring (style.css) */
-  .box textarea { display:block; width:100%; min-height:3.5rem; max-height:min(14rem,30dvh); resize:none; background:transparent; border:0; outline:0; color:var(--t); font:inherit; font-size:var(--fs-sm); line-height:var(--lh-read); padding:var(--s-3) var(--s-5) var(--s-1); caret-color:var(--accent-t) }
+  .ta-wrap { position:relative }
+  .ta-wrap > :is(textarea, .ta-hl) { display:block; width:100%; min-height:3.5rem; max-height:min(14rem,30dvh); border:0; font:inherit; font-size:var(--fs-sm); line-height:var(--lh-read); padding:var(--s-3) var(--s-5) var(--s-1); white-space:pre-wrap; overflow-wrap:anywhere }
+  .ta-wrap > textarea { position:relative; z-index:1; resize:none; background:transparent; outline:0; color:var(--t); caret-color:var(--accent-t) }
+  .ta-wrap.has-hl > textarea { color:transparent }
+  .ta-wrap.has-hl > textarea::selection { background:var(--accent-s); color:transparent }
+  .ta-hl { position:absolute; inset:0; overflow:hidden; pointer-events:none; color:var(--t); user-select:none }
+  .ta-file { background:var(--accent-s); color:var(--accent-t); border-radius:var(--r-xs); box-shadow:0 0 0 2px var(--accent-s), inset 0 0 0 1px var(--edge); box-decoration-break:clone; -webkit-box-decoration-break:clone }
   .box textarea::placeholder { color:var(--t-3) }
   .bar-acc, .bar-in { display:contents }  /* desktop: transparent wrapper so .bar stays a direct flex row */
   .bar { display:flex; align-items:center; gap:var(--s-1h); flex-wrap:wrap; padding:var(--s-1h) var(--s-3) var(--s-3) }
@@ -218,9 +224,9 @@
     .box .mob-plus { display:grid }
     /* single fluid mobile layout: textarea keeps constant single-line base height while .bar-acc glides 0fr <-> 1fr in lockstep with the iOS keyboard */
     .box { width:100%; border-radius:var(--r-2xl) }
-    .box > textarea { font-size:var(--fs-md); min-height:3rem; max-height:min(10rem,26dvh); padding:var(--s-3) calc(var(--s-8) + var(--s-3)); line-height:var(--lh-row); transition:padding var(--d-open) var(--eo) }  /* 16px prevents iOS viewport zoom on focus */
-    .box:not(.is-exp) > textarea { overflow:hidden; white-space:nowrap; touch-action:pan-x }
-    .box.is-exp > textarea { padding:var(--s-3) var(--s-4) var(--s-1); line-height:var(--lh-body); touch-action:pan-y }
+    .box .ta-wrap > :is(textarea, .ta-hl) { font-size:var(--fs-md); min-height:3rem; max-height:min(10rem,26dvh); padding:var(--s-3) calc(var(--s-8) + var(--s-3)); line-height:var(--lh-row); transition:padding var(--d-open) var(--eo) }  /* 16px prevents iOS viewport zoom on focus */
+    .box:not(.is-exp) .ta-wrap > :is(textarea, .ta-hl) { overflow:hidden; white-space:nowrap; touch-action:pan-x }
+    .box.is-exp .ta-wrap > :is(textarea, .ta-hl) { padding:var(--s-3) var(--s-4) var(--s-1); line-height:var(--lh-body); touch-action:pan-y }
     .bar-acc { display:grid; grid-template-rows:0fr; transition:grid-template-rows var(--d-open) var(--eo) }
     .box.is-exp .bar-acc { grid-template-rows:1fr }
     .bar-in { display:block; overflow:hidden; min-height:0 }

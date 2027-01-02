@@ -8,7 +8,7 @@ import { addProject, ago, base, modelName, dur, forkChat, get, localUrl, nearSto
 import { chatRoute, openSettings, settingsTo, useHash } from "./route";
 import { Md, openLink } from "./md";
 import { isDelete, parsePatch, patchPath, patchStat } from "./patch.ts";
-import { askMeta, askOptions, askParts, Block, blocks, commandArgs, label, parts, turn } from "./thread.ts";
+import { askMeta, askOptions, askParts, Block, blocks, commandArgs, draftFileSpans, label, parts, turn } from "./thread.ts";
 import { Button, DiffNums, REDUCED_MOTION, IconButton, IconSwap, items, Menu, RenameInput, SwapText, Switch, tip, useStable } from "./ui";
 
 // a "wrote N chars to <path>", "edited <path>: ..." or "+++ <path>" line whose path is under a served root -> a clickable preview link (a deleted file has nothing to open)
@@ -531,7 +531,10 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
 
   // @file tagging: the "@query" before the caret opens a list of workspace files; picking one replaces it with the path
   // "/" at the start of a draft (no space yet) opens the command list
-  const ta = useRef<HTMLTextAreaElement>(null);
+  const ta = useRef<HTMLTextAreaElement>(null), hlRef = useRef<HTMLDivElement>(null);
+  const fileSet = useMemo(() => new Set(files.map(f => f.name)), [files]);
+  const draftSpans = useMemo(() => draftFileSpans(draft, fileSet), [draft, fileSet]);
+  const hasFileRef = draftSpans.some(x => x.file);
   const [caret, setCaret] = useState(0), [hi, setHi] = useState(0), [off, setOff] = useState(false);
   const at = /(?<!\S)@([^\s@]*)$/.exec(draft.slice(0, caret));  // "@" must start a word, so "a@b" is not a tag
   const hits = off || !at ? [] : files.filter(f => f.name.toLowerCase().includes(at[1].toLowerCase())).slice(0, 8);
@@ -560,14 +563,29 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
   const modeLabel = s.mode === "local" ? (s.running ? modelName(s.running) : "No model") : (s.model || "No model");
   const modeNote = !local && s.effort ? s.effort[0].toUpperCase() + s.effort.slice(1) : think ? "Think" : "";  // calm muted suffix right beside the model name ("qwen4  Think", "gemini  High")
   const boxOpen = mobOpen || plusOpen || modelOpen || pickOpen;
+  const syncHl = () => {
+    const el = ta.current, hl = hlRef.current;
+    if (!el || !hl) return;
+    hl.style.width = el.clientWidth + "px";
+    hl.scrollTop = el.scrollTop;
+    hl.scrollLeft = el.scrollLeft;
+  };
   // auto-grow textarea only when expanded with text; compact resting state keeps single-line height
   useLayoutEffect(() => {
     const el = ta.current;
     if (!el) return;
-    if (!draft || !boxOpen) { el.style.height = ""; return; }
+    if (!draft || !boxOpen) { el.style.height = ""; syncHl(); return; }
     el.style.height = "auto";
     el.style.height = el.scrollHeight + "px";
-  }, [draft, boxOpen]);
+    syncHl();
+  }, [draft, boxOpen, hasFileRef]);
+  useEffect(() => {
+    const el = ta.current;
+    if (!el || !hasFileRef || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(syncHl);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasFileRef]);
 
   return (
     <main className="main" hidden={hidden} onDragEnter={() => { depth.current++; setDragging(true); }} onDragOver={e => e.preventDefault()}
@@ -667,19 +685,25 @@ export default memo(function Chat({ since, ml, onSaved, refresh, onOpen, s, hidd
               <PopIcon className="ic-s" /><span className="pop-l">{it.label}</span><span className="pop-d muted">{it.desc}</span>
             </button>)}
           </div>
-          <textarea ref={ta} aria-label="Message" rows={1} value={draft} placeholder="Ask or give a task"
-            role="combobox" aria-autocomplete="list" aria-expanded={popOpen} aria-controls={popOpen ? "composer-pop" : undefined} aria-activedescendant={popOpen ? "pop-" + hi : undefined}
-            onFocus={() => { if (Date.now() - downAt.current > 300) setMobOpen(true); }} onClick={() => { if (Date.now() - downAt.current > 300) setMobOpen(true); }}
-            onChange={e => { onDraft(e.target.value); setCaret(e.target.selectionStart); setHi(0); setOff(false); }} onSelect={e => setCaret(e.currentTarget.selectionStart)}
-            onKeyDown={e => {
-              if (list.length && !e.nativeEvent.isComposing) {  // the open list takes these keys; Enter picks instead of sending
-                const k = e.key;
-                if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); setHi((hi + (k === "ArrowDown" ? 1 : list.length - 1)) % list.length); return; }
-                if (k === "Enter" || k === "Tab") { e.preventDefault(); return list[hi].pick(); }
-                if (k === "Escape") { e.preventDefault(); return setOff(true); }
-              }
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
-            }} />
+          <div className={"ta-wrap" + (hasFileRef ? " has-hl" : "")}>
+            {hasFileRef && <div ref={hlRef} className="ta-hl" aria-hidden>{draftSpans.map((sp, i) =>
+              sp.file ? <mark key={i} className="ta-file">{sp.text}</mark> : <Fragment key={i}>{sp.text}</Fragment>
+            )}{draft.endsWith("\n") ? "\u200b" : ""}</div>}
+            <textarea ref={ta} aria-label="Message" rows={1} value={draft} placeholder="Ask or give a task"
+              role="combobox" aria-autocomplete="list" aria-expanded={popOpen} aria-controls={popOpen ? "composer-pop" : undefined} aria-activedescendant={popOpen ? "pop-" + hi : undefined}
+              onFocus={() => { if (Date.now() - downAt.current > 300) setMobOpen(true); }} onClick={() => { if (Date.now() - downAt.current > 300) setMobOpen(true); }}
+              onScroll={syncHl}
+              onChange={e => { onDraft(e.target.value); setCaret(e.target.selectionStart); setHi(0); setOff(false); }} onSelect={e => setCaret(e.currentTarget.selectionStart)}
+              onKeyDown={e => {
+                if (list.length && !e.nativeEvent.isComposing) {  // the open list takes these keys; Enter picks instead of sending
+                  const k = e.key;
+                  if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); setHi((hi + (k === "ArrowDown" ? 1 : list.length - 1)) % list.length); return; }
+                  if (k === "Enter" || k === "Tab") { e.preventDefault(); return list[hi].pick(); }
+                  if (k === "Escape") { e.preventDefault(); return setOff(true); }
+                }
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
+              }} />
+          </div>
           <div className="bar-acc"><div className="bar-in"><div className="bar">
             {!started ? <>
               <button type="button" className="iconbtn mob-plus" aria-label="Attach files or choose project" aria-haspopup="menu" aria-expanded={plusOpen} {...popToggle("plus", plusRef)}><Plus /></button>
